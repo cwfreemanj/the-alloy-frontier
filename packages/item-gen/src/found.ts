@@ -201,3 +201,35 @@ export function generateBlueprint(seed: string, ctx: BlueprintContext): Generate
   const worth = Math.round((10 + piece.materials.reduce((a, m) => a + m.quantity, 0) * 2) * (1 + tier) ** 2);
   return sealBlueprint({ id, generator: GENERATOR, seed, context: { ...ctx, level }, rarity, name, lore, piece, ...(set ? { set } : {}), requirement: { branch: 'smithing', level: piece.masteryRequirement }, worth });
 }
+
+/**
+ * Blueprints from NPCs and quests (AF-025; the creative director listed both as sources on 2026-11-28).
+ * STAND-IN numbers, theirs to change: Bram offers two found blueprints a day, at twice their worth, and Orla
+ * gives one when the main quest ends.
+ */
+export const BLUEPRINT_SHOP = { offers: 2, markup: 2 } as const;
+export const QUEST_BLUEPRINT = { area: 'foundry', level: 3 } as const;
+
+/** The shop's day: a new set of offers every real (UTC) day. STAND-IN until the "day" decision (AF-012). */
+export function shopDay(now: number): number {
+  return Math.floor(now / 86_400_000);
+}
+
+/** Bram's blueprints for sale on a day, for one character (the same character and day give the same ones). */
+export function shopBlueprints(character: string, day: number): GeneratedBlueprint[] {
+  const out: GeneratedBlueprint[] = [];
+  for (let i = 0; i < BLUEPRINT_SHOP.offers; i++) {
+    out.push(generateBlueprint(`shop:bram:${character}:${day}:${i}`, { area: i % 2 === 0 ? 'trail' : 'quarry', source: 'trade', sourceId: 'bram', level: 2 + 2 * i }));
+  }
+  return out;
+}
+
+/** What Bram asks for a blueprint. */
+export function shopPrice(bp: GeneratedBlueprint): number {
+  return Math.round(bp.worth * BLUEPRINT_SHOP.markup);
+}
+
+/** The blueprint Orla gives when the main quest ends. */
+export function questBlueprint(character: string, step: string): GeneratedBlueprint {
+  return generateBlueprint(`quest:${character}:${step}`, { area: QUEST_BLUEPRINT.area, source: 'quest', sourceId: step, level: QUEST_BLUEPRINT.level });
+}

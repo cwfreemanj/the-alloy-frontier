@@ -69,4 +69,21 @@ describe('titles and scroll sales on the server', () => {
     expect(s.data.inventory.coins).toBeGreaterThan(coins);
     expect(s.data.inventory.scrolls?.[scroll]).toBeUndefined();
   });
+
+  it("buys one of Bram's blueprints through the server, once (AF-025)", async () => {
+    const { player, room } = setup();
+    const p = await player('acct-buybp');
+    const s = p.char!.session;
+    s.data.inventory.coins = 100_000;
+    p.send({ t: 'state', s: avatar(NPCS.bram.pos.x, NPCS.bram.pos.z) });
+    const [o] = s.blueprintOffers();
+    expect(p.act({ k: 'buyBlueprint', offer: 0 })).toMatchObject({ ok: true });
+    expect(s.data.inventory.coins).toBe(100_000 - o.price);
+    expect(Object.values(s.data.inventory.scrolls ?? {}).map((b) => b.id)).toContain(o.bp.id);
+    expect(p.act({ k: 'buyBlueprint', offer: 0 })).toMatchObject({ ok: false });
+    // A malformed offer never reaches the rules.
+    const before = room.stats.malformed;
+    (p as unknown as { act: (a: unknown) => unknown }).act({ k: 'buyBlueprint', offer: -1 });
+    expect(room.stats.malformed).toBe(before + 1);
+  });
 });

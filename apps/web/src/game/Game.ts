@@ -916,7 +916,7 @@ export class Game {
   }
 
   openMerchant(): void {
-    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }));
+    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }));
     this.setModal('merchant', p.el);
     this.panel = p;
     void this.act({ k: 'event', ev: 'open_merchant' });

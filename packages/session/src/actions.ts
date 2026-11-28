@@ -33,6 +33,8 @@ export type CharAction =
   | { k: 'sellScroll'; scroll: string }
   /** Give a scroll to a nearby signed-in player (the world server handles it; `to` is their player id). */
   | { k: 'giveScroll'; scroll: string; to: string }
+  /** Buy one of Bram's blueprints (its place in today's offers). */
+  | { k: 'buyBlueprint'; offer: number }
   /** Show a title above the name (null: none). */
   | { k: 'title'; title: string | null }
   | { k: 'talk'; npc: 'orla' }
@@ -157,6 +159,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
     case 'giveScroll':
       // Moving a scroll between two characters needs both: only the world server can do it.
       return no('online_only', 'Sign in and play in the shared world to give blueprints to other players.');
+    case 'buyBlueprint': {
+      if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
+      const { value: ok, events } = captureEvents(s, () => s.buyBlueprint(a.offer));
+      return ok ? { ok: true, events } : no('buyBlueprint', warnText(events, 'Could not buy that.'), events);
+    }
     case 'sellScroll': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
       const { value: ok, events } = captureEvents(s, () => s.sellScroll(a.scroll));

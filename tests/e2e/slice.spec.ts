@@ -557,6 +557,8 @@ test('found blueprints: learn a scroll in the inventory (it stays), then forge i
   await page.getByTestId(`learn-${scroll}`).click();
   await expect(page.getByTestId(`learn-${scroll}`)).toHaveText('Learned');
   await expect(page.locator(`[data-scroll="${scroll}"]`)).toBeVisible();
+  // The scroll shows the range of stats it makes (the creative director's yes, 28 Nov).
+  await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
   await page.keyboard.press('Escape');
   // Forge it: it is listed under its category, marked Found.
   const bp = await page.evaluate(() => {
@@ -635,7 +637,7 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   expect(errors).toEqual([]);
 });
 
-test('sell a blueprint scroll to Bram, and show a title earned at Smithing 25', async ({ page }) => {
+test('sell a blueprint scroll to Bram, buy one of his, and show a title earned at Smithing 25', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
   const scroll = (await page.evaluate(() => {
@@ -650,6 +652,19 @@ test('sell a blueprint scroll to Bram, and show a title earned at Smithing 25', 
   await page.getByTestId(`sell-${scroll}`).click();
   await expect.poll(coins).toBeGreaterThan(before);
   await expect(page.getByTestId(`sell-${scroll}`)).toHaveCount(0);
+  // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
+  await page.evaluate(() => {
+    ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins = 100000;
+  });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
+  await expect(page.getByTestId('blueprint-offers')).toBeVisible();
+  const scrolls = () => page.evaluate(() => Object.keys(((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { scrolls?: object } } }).data.inventory.scrolls ?? {}).length);
+  const had = await scrolls();
+  await page.getByTestId('buy-blueprint-0').click();
+  await expect(page.getByTestId('buy-blueprint-0')).toHaveText('Sold');
+  await expect(page.getByTestId('buy-blueprint-0')).toBeDisabled();
+  expect(await scrolls()).toBe(had + 1);
   await page.keyboard.press('Escape');
   // A title: earned at Smithing 25, shown from the Proficiencies screen.
   await page.evaluate(() => {
