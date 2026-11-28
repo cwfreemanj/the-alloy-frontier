@@ -346,6 +346,24 @@ export class AccountService {
    * revision: the server is the only writer while the player is in the world.
    * `key` is the character's store key (charKey).
    */
+  /**
+   * Server-side save of several characters in one write: all or none. For changes that span two characters
+   * (a scroll given from one to another), so a crash can't keep one side and lose the other.
+   */
+  async serverPutSaves(saves: { key: string; raw: string; savedAt: number }[]): Promise<void> {
+    const accounts = [...new Set(saves.map((s) => s.key.split('~')[0]))].sort(); // a fixed order: no deadlock
+    const run = async (): Promise<void> => {
+      const recs: [string, SaveRec][] = [];
+      for (const s of saves) {
+        const cur = await this.kv.get<SaveRec>(`save:${s.key}`);
+        recs.push([`save:${s.key}`, { raw: s.raw, revision: (cur?.revision ?? 0) + 1, savedAt: s.savedAt, updatedAt: this.now() }]);
+      }
+      await this.kv.putMany(recs);
+    };
+    const locked = accounts.reduceRight<() => Promise<void>>((inner, acct) => () => this.withLock(acct, inner), run);
+    await locked();
+  }
+
   async serverPutSave(key: string, raw: string, savedAt: number): Promise<{ revision: number }> {
     return this.withLock(key.split('~')[0], async () => {
       const cur = await this.kv.get<SaveRec>(`save:${key}`);

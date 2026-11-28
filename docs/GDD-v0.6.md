@@ -202,7 +202,7 @@ rates, perk strengths.
 | AF-020 | **The real blueprint generator**: `generateBlueprint`, the drop table, `RESOURCE_RARITY` | The creative director. Replaces the stand-in in `packages/item-gen/src/found.ts` |
 | AF-021 | **The Crafting branch**: the workbench in the forge, the first jewelry and cape recipes, Crafting perks | **BUILT** (#44): four recipes (two rings, a pendant, a cloak; STAND-IN values), Crafting XP and level gate, Jeweler and Tailor. Not yet: looks on the character, found Crafting blueprints |
 | AF-022 | **Selling scrolls** to Bram, at their worth | **BUILT** (#45): a "Sell blueprints" section in Bram's shop; learned blueprints stay learned |
-| AF-023 | **Trading and giving** scrolls (and later items) between players | **Giving BUILT** (#49): Give in the inventory, to a signed-in player within 4 m; the server moves the scroll. Not yet: a trade window (scroll for coins or items), giving items |
+| AF-023 | **Trading and giving** scrolls (and later items) between players | **Giving BUILT** (#49): Give in the inventory, to a signed-in player within 4 m; the server moves the scroll and saves both characters in one write (#50). Not yet: a trade window (scroll for coins or items), giving items |
 | AF-024 | **Set bonuses** | After AF-021 and the creative director's set design |
 | AF-025 | **Quest-reward blueprints**, blueprints from **NPCs** (given or sold), and blueprints found in the open world | Quest steps, NPC offers and world pick-ups |
 | AF-026 | **Armor on the character, phase 2**: chest and leg pieces fitted to Maria and Exo | The creative director's area (fitting from the workshop's body measurements) |

@@ -10,7 +10,8 @@ const avatar = (x: number, z: number): AvatarState => ({ x, y: 0, z, yaw: 0, spd
 const bp = (seed: string) => generateBlueprint(seed, { area: 'trail', source: 'enemy', sourceId: 'scavenger', level: 2 });
 
 function setup() {
-  const host = new CharacterHost(new MemoryCharacterStore(), () => 1_000_000);
+  const store = new MemoryCharacterStore();
+  const host = new CharacterHost(store, () => 1_000_000);
   const room = new WorldRoom(() => 1_000_000, host, () => 0.99, true);
   const player = async (acct: string | null) => {
     const inbox: WorldServerMsg[] = [];
@@ -27,7 +28,7 @@ function setup() {
     };
     return { id, char, inbox, send, act };
   };
-  return { room, player };
+  return { room, player, store, host };
 }
 
 describe('giving scrolls', () => {
@@ -53,6 +54,35 @@ describe('giving scrolls', () => {
     expect(toast(a.inbox)).toContain('You gave');
     expect(toast(b.inbox)).toContain('gave you a blueprint');
     expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: false, error: 'unknown_scroll' });
+  });
+
+  it('saves both characters at once, straight away', async () => {
+    const { player, store, host } = setup();
+    const a = await player('acct-give-e');
+    const b = await player('acct-give-f');
+    const scroll = a.char!.session.addBlueprint(bp('give-3'))!;
+    const id = a.char!.session.data.inventory.scrolls![scroll].id;
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(1, 0) });
+    expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: true });
+    await Promise.all([host.settled('acct-give-e'), host.settled('acct-give-f')]);
+    expect(store.saved.get('acct-give-e')!.inventory.scrolls?.[scroll]).toBeUndefined();
+    expect(Object.values(store.saved.get('acct-give-f')!.inventory.scrolls ?? {}).map((x) => x.id)).toEqual([id]);
+    expect(a.char!.dirty || b.char!.dirty).toBe(false);
+  });
+
+  it('writes neither character when the joint save fails, and keeps both for the next flush', async () => {
+    const store = new MemoryCharacterStore();
+    store.saveMany = async () => {
+      throw new Error('database down');
+    };
+    const host = new CharacterHost(store, () => 1_000_000);
+    const a = await host.open('acct-x');
+    const b = await host.open('acct-y');
+    await host.saveTogether([a, b]);
+    expect(store.saved.size).toBe(0);
+    expect(a.dirty && b.dirty).toBe(true);
+    expect(host.lastError).toBe('database down');
   });
 
   it('refuses guests, unknown players, yourself, and a full bag', async () => {

@@ -91,6 +91,26 @@ for (const [label, make] of [
       expect(JSON.parse((await svc.getSave(id))!.raw).data.player.x).toBe(3);
     });
 
+    it('saves two characters in one write (a scroll given between them)', async () => {
+      const kv = make();
+      const svc = new AccountService(kv);
+      await svc.serverPutSave('acct-a', goodSave(1), 1);
+      await svc.serverPutSaves([
+        { key: 'acct-a', raw: goodSave(5), savedAt: 5 },
+        { key: 'acct-b~2', raw: goodSave(6), savedAt: 5 },
+      ]);
+      expect((await svc.getSaveByKey('acct-a'))!.revision).toBe(2);
+      expect(JSON.parse((await svc.getSaveByKey('acct-a'))!.raw).data.player.x).toBe(5);
+      expect((await svc.getSaveByKey('acct-b~2'))!.revision).toBe(1);
+      // All or none: an entry that can't be stored stops the whole write.
+      const cyclic: Record<string, unknown> = {};
+      cyclic.self = cyclic;
+      await expect(kv.putMany<unknown>([['x:1', 1], ['x:2', cyclic]])).rejects.toThrow();
+      expect(await kv.get('x:1')).toBeNull();
+      await kv.putMany([['x:1', 1], ['x:2', 2]]);
+      expect([await kv.get('x:1'), await kv.get('x:2')]).toEqual([1, 2]);
+    });
+
     it('rejects tampered, corrupted and oversized imports, and caps imported coins', async () => {
       const svc = new AccountService(make());
       const r = await svc.register('Cheater', 'password1', 'ip');

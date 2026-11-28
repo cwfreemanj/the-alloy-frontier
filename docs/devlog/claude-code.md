@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 12:01 — Saving both characters of a give in one write
+- **PR:** 50
+- **Asked for:** Neal: keep developing. Next: the known limit from #49, where a crash between two saves could duplicate or lose a given scroll.
+- **Done:** KV.putMany writes several keys all or none (one INSERT statement in Postgres; memory and file storage set them together). AccountService.serverPutSaves saves several characters in one write, under each account's lock taken in a fixed order. CharacterStore.saveMany and CharacterHost.saveTogether, which waits for any write already under way. The world server now saves both characters straight after a give, together. If the joint save fails, nothing is written and both stay marked changed for the regular flush.
+- **Not done / deferred:** If the joint save fails and the server then crashes before the regular flush, the give is lost from both sides (the scroll stays with the giver in storage), which is safe: no duplicate. Built on #49's branch: merge #49 first.
+- **Verified:** npm run typecheck; npm test 305/305 (4 new: putMany and serverPutSaves on memory and pg-mem storage, the give saved at once, a failed joint save writes neither); npm run build; npm run test:e2e 26/26.
+
 ## 2026-11-28 11:52 — Giving blueprint scrolls to other players (AF-023, part 1)
 - **PR:** 49
 - **Asked for:** Neal: keep going.

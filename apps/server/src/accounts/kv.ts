@@ -16,6 +16,8 @@ export interface KV {
   /** Insert only if missing. Returns false when the key already existed. */
   putIfAbsent<T>(key: string, value: T): Promise<boolean>;
   delete(key: string): Promise<void>;
+  /** Write several keys at once: all of them or none (one statement in Postgres). */
+  putMany<T>(entries: [string, T][]): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -38,6 +40,11 @@ export class MemoryKV implements KV {
   }
   async delete(key: string): Promise<void> {
     if (this.m.delete(key)) this.changed();
+  }
+  async putMany<T>(entries: [string, T][]): Promise<void> {
+    const encoded = entries.map(([k, v]) => [k, JSON.stringify(v)] as const); // fail before writing anything
+    for (const [k, v] of encoded) this.m.set(k, v);
+    if (encoded.length) this.changed();
   }
   protected changed(): void {}
   async close(): Promise<void> {}
@@ -171,6 +178,14 @@ export class PostgresKV implements KV {
   async delete(key: string): Promise<void> {
     await this.ready;
     await this.db.query('DELETE FROM alloy_kv WHERE k = $1', [key]);
+  }
+  async putMany<T>(entries: [string, T][]): Promise<void> {
+    if (!entries.length) return;
+    await this.ready;
+    // One INSERT statement: Postgres applies all rows or none.
+    const rows = entries.map((_, i) => `($${2 * i + 1}, $${2 * i + 2}, now())`).join(', ');
+    const params = entries.flatMap(([k, v]) => [k, JSON.stringify(v)]);
+    await this.db.query(`INSERT INTO alloy_kv (k, v, updated_at) VALUES ${rows} ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now()`, params);
   }
   async close(): Promise<void> {
     await this.db.end();
