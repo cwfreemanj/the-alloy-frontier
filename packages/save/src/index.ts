@@ -30,6 +30,8 @@ export interface SessionData {
     introSeen: boolean;
     /** Searched containers: play time when each refills, and times searched (optional in older saves). */
     containers?: Record<string, { readyAt: number; n: number }>;
+    /** Blueprints bought from Bram on his current day (optional in older saves). */
+    bramBought?: { day: number; ids: string[] };
   };
   stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null };
   /** Snapshot taken when the quest ends (for the summary screen). */

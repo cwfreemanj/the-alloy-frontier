@@ -167,6 +167,9 @@ levels 25, 50 and 100.
 
 **Found blueprints** (STAND-IN, `packages/item-gen/src/found.ts`)
 - **Drop chances:** enemies 5%, elites 50%, chests 30%, trail caches 20%, barrels 2%.
+- **Bram's blueprints** (#48): two a day per character (one from the trail, one from the quarry), at twice their
+  worth; a new pair every real (UTC) day until the "day" decision (AF-012). **Orla's quest reward:** one
+  blueprint from the foundry when the main quest ends.
 - **Set pieces:** 5% of found armor blueprints (`SET_CHANCE`; set blueprints are rare, D19).
 - **Rarity** rises with the area's level (and a little in chests). Each rarity tier above Common adds +5% damage
   or +6% defense, +3 required mastery, and more materials.
@@ -207,7 +210,7 @@ rates, perk strengths.
 | AF-022 | **Selling scrolls** to Bram, at their worth | **BUILT** (#45): a "Sell blueprints" section in Bram's shop; learned blueprints stay learned |
 | AF-023 | **Trading and giving** scrolls (and later items) between players | After AF-022; server-checked ownership |
 | AF-024 | **Set bonuses** | After AF-021 and the creative director's set design |
-| AF-025 | **Quest-reward blueprints**, blueprints from **NPCs** (given or sold), and blueprints found in the open world | Quest steps, NPC offers and world pick-ups |
+| AF-025 | **Quest-reward blueprints**, blueprints from **NPCs** (given or sold), and blueprints found in the open world | **Quest and NPC BUILT** (#48): Orla gives a blueprint when the quest ends; Bram sells two a day. Not yet: world pick-ups |
 | AF-026 | **Armor on the character, phase 2**: chest and leg pieces fitted to Maria and Exo | The creative director's area (fitting from the workshop's body measurements) |
 | AF-027 | **Titles** at a branch's top milestone, shown to other players | **BUILT** (#45): earned at branch levels 25, 50 and 100 (STAND-IN names); one shown above the name; the server decides what others see |
 
