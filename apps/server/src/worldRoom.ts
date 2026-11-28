@@ -268,6 +268,7 @@ export class WorldRoom {
       me.send({ t: 'actResult', id, ok: false, error, message });
     };
     if (!c) return refuse('guest', 'Guests keep their character in their browser.');
+    if (c.saving) return refuse('busy', 'Saving a blueprint gift: try again in a moment.');
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
     if (a.k === 'gather' && t - c.lastGatherAt < MIN_GATHER_INTERVAL_MS) return refuse('too_fast', 'Still gathering.');
@@ -293,17 +294,39 @@ export class WorldRoom {
     if (!other || other === me) return refuse('unknown_player', 'That player isn’t here.');
     if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive blueprints.`);
     if (!me.state || !other.state || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
+    if (other.char.saving) return refuse('busy', `${other.name} is busy: try again in a moment.`);
     if (!other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
+    const oc = other.char;
     const given = captureEvents(c.session, () => c.session.giveScroll(scrollId, other.name));
     if (!given.value) return refuse('unknown_scroll', 'You don’t have that blueprint.');
     const bp = given.value;
-    const got = captureEvents(other.char.session, () => other.char!.session.receiveScroll(bp, me.name));
-    this.stats.acts++;
-    // Both characters are saved now, in one write: a crash can't leave the scroll in both bags, or neither.
-    void this.host?.saveTogether([c, other.char]);
-    me.send({ t: 'actResult', id, ok: true });
-    this.pushChar(me, given.events, true);
-    this.pushChar(other, got.events, true);
+    const got = captureEvents(oc.session, () => oc.session.receiveScroll(bp, me.name));
+    if (!got.value) {
+      const back = captureEvents(c.session, () => c.session.undoGive({ returned: bp, scrollId }, `${other.name} couldn't take that blueprint. It's back in your bag.`));
+      this.pushChar(me, back.events, true);
+      return refuse('not_received', `${other.name} couldn't take that blueprint.`);
+    }
+    const newId = got.value;
+    const finish = (saved: boolean): void => {
+      if (saved) {
+        this.stats.acts++;
+        me.send({ t: 'actResult', id, ok: true });
+        this.pushChar(me, given.events, true);
+        this.pushChar(other, got.events, true);
+      } else {
+        // Nothing was written: put both bags back as they were, then tell the giver.
+        const back = captureEvents(c.session, () => c.session.undoGive({ returned: bp, scrollId }, 'The gift couldn’t be saved, so the blueprint stayed with you.'));
+        const gone = captureEvents(oc.session, () => oc.session.undoGive({ taken: newId }, 'A blueprint gift couldn’t be saved and was cancelled.'));
+        refuse('save_failed', 'The gift couldn’t be saved. The blueprint is still yours.');
+        this.pushChar(me, back.events, true);
+        this.pushChar(other, gone.events, true);
+      }
+      this.host?.endSaving([c, oc], !saved);
+    };
+    // Both characters are saved in one write, and the give is confirmed only once that write has committed:
+    // a crash can't leave the scroll in both bags, or neither, or tell the giver it went when it didn't.
+    if (!this.host) return finish(true);
+    void this.host.saveTogether([c, oc]).then(finish);
   }
 
   /** Send the character now, or soon (coalesced) for frequent changes like weapon XP. */

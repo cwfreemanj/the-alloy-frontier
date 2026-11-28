@@ -72,6 +72,11 @@ export interface LiveCharacter {
   /** A 'char' message is owed to the client. */
   due: boolean;
   lastSentAt: number;
+  /**
+   * A change spanning this and another character (a give) is being saved. Until it lands, this character
+   * isn't written on its own, and the world server refuses its actions.
+   */
+  saving?: boolean;
 }
 
 /** How long a changed character waits before it is written (writes are batched). */
@@ -95,7 +100,7 @@ export class CharacterHost {
       cur.refs++;
       return cur.c;
     }
-    await this.writing.get(accountId); // a just-closed copy may still be saving
+    while (this.writing.has(accountId)) await this.writing.get(accountId); // a just-closed copy may still be saving
     const again = this.live.get(accountId);
     if (again) {
       again.refs++;
@@ -156,28 +161,53 @@ export class CharacterHost {
   /**
    * Write several characters now, in one all-or-nothing save: for changes that span them (a scroll given
    * from one player to another). It waits for any write of theirs already under way, so it lands last.
+   * Resolves true once the save has committed, false if nothing was written. Until then the characters
+   * are marked `saving` and aren't written on their own, so a separate save can't land one side of the change.
+   * On false the caller must undo the change on both characters (they are then saved again normally).
    */
-  saveTogether(cs: LiveCharacter[]): Promise<void> {
+  saveTogether(cs: LiveCharacter[]): Promise<boolean> {
     const prev = Promise.all(cs.map((c) => this.writing.get(c.accountId) ?? Promise.resolve()));
-    for (const c of cs) c.dirty = false;
+    for (const c of cs) {
+      c.dirty = false;
+      c.saving = true;
+    }
     const snapshot = cs.map((c) => ({ key: c.accountId, data: JSON.parse(JSON.stringify(c.session.data)) as SessionData }));
-    const p: Promise<void> = prev
+    const done: Promise<boolean> = prev
       .then(() => this.store.saveMany(snapshot))
-      .catch((e: unknown) => {
-        // Nothing was written: keep them dirty so the regular flush retries.
-        this.lastError = (e as Error).message;
-        for (const c of cs) this.changed(c);
-        console.error(`Could not save characters ${cs.map((c) => c.accountId).join(', ')} together: ${this.lastError}`);
-      })
-      .finally(() => {
-        for (const c of cs) if (this.writing.get(c.accountId) === p) this.writing.delete(c.accountId);
-      });
+      .then(
+        () => true,
+        (e: unknown) => {
+          this.lastError = (e as Error).message;
+          console.error(`Could not save characters ${cs.map((c) => c.accountId).join(', ')} together: ${this.lastError}`);
+          return false;
+        },
+      );
+    const p: Promise<void> = done.then(() => {
+      for (const c of cs) if (this.writing.get(c.accountId) === p) this.writing.delete(c.accountId);
+    });
     for (const c of cs) this.writing.set(c.accountId, p);
-    return p;
+    return done;
+  }
+
+  /**
+   * Call once the caller has acted on saveTogether's result (and undone the change if it failed): the
+   * characters can be written on their own again, and any that changed meanwhile, or left, are written now.
+   */
+  endSaving(cs: LiveCharacter[], failed: boolean): void {
+    for (const c of cs) {
+      c.saving = false;
+      if (failed) this.changed(c);
+      if (c.dirty && (failed || !this.live.has(c.accountId))) void this.write(c);
+    }
   }
 
   private write(c: LiveCharacter): Promise<void> {
     const prev = this.writing.get(c.accountId) ?? Promise.resolve();
+    if (c.saving) {
+      // Written with the other side of its change, or after it (endSaving).
+      c.dirty = true;
+      return prev;
+    }
     c.dirty = false;
     const snapshot = JSON.parse(JSON.stringify(c.session.data)) as SessionData;
     const p = prev
