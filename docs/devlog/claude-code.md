@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 12:01 — Saving both characters of a give in one write
+- **PR:** 50
+- **Asked for:** Neal: keep developing. Next: the known limit from #49, where a crash between two saves could duplicate or lose a given scroll.
+- **Done:** KV.putMany writes several keys all or none (one INSERT statement in Postgres; memory and file storage set them together). AccountService.serverPutSaves saves several characters in one write, under each account's lock taken in a fixed order. CharacterStore.saveMany and CharacterHost.saveTogether, which waits for any write already under way. The world server now saves both characters straight after a give, together. If the joint save fails, nothing is written and both stay marked changed for the regular flush.
+- **Not done / deferred:** If the joint save fails and the server then crashes before the regular flush, the give is lost from both sides (the scroll stays with the giver in storage), which is safe: no duplicate. Built on #49's branch: merge #49 first.
+- **Verified:** npm run typecheck; npm test 305/305 (4 new: putMany and serverPutSaves on memory and pg-mem storage, the give saved at once, a failed joint save writes neither); npm run build; npm run test:e2e 26/26.
+
+## 2026-11-28 11:52 — Giving blueprint scrolls to other players (AF-023, part 1)
+- **PR:** 49
+- **Asked for:** Neal: keep going.
+- **Done:** A signed-in player can give a found blueprint scroll to another signed-in player within 4 m: a Give button on each scroll in the inventory lists the players close enough. The world server moves the scroll (new giveScroll action, handled in worldRoom.ts, not in applyAction): it checks the giver has it, the other player is signed in, close, and has room; both are told. A learned blueprint stays learned. Guests can't give or receive. Session.giveScroll, receiveScroll, canReceiveScroll; RANGE.give = 4; protocol parses the action. GDD AF-023 and section 3.1 updated.
+- **Not done / deferred:** No two-sided trade (scroll for coins or items) yet, and no giving of forged items. The two characters are saved one after the other, not in one database transaction: a server crash between the two saves could duplicate or lose the scroll. Worth fixing before trading items of real value.
+- **Verified:** npm run typecheck; npm test 301/301 (3 new server tests: a real give, every refusal, the guest browser); npm run build; npm run test:e2e 26/26, including a new two-browser test where one account gives a scroll to another.
+
 ## 2026-11-28 11:38 — Blueprints from Orla and Bram (AF-025, part 1)
 - **PR:** 48
 - **Asked for:** Neal: keep going. Next was AF-025, which the creative director's 28 Nov answers unblocked: blueprints from quests and NPCs.

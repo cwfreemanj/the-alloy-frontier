@@ -178,6 +178,8 @@ function charAction(v: unknown): CharAction | null {
     case 'scrap':
     case 'sellScroll':
       return str(v.scroll, 64) ? { k: v.k, scroll: v.scroll } : null;
+    case 'giveScroll':
+      return str(v.scroll, 64) && str(v.to, 64) ? { k: 'giveScroll', scroll: v.scroll as string, to: v.to as string } : null;
     case 'buyBlueprint':
       return Number.isInteger(v.offer) && (v.offer as number) >= 0 && (v.offer as number) < 8 ? { k: 'buyBlueprint', offer: v.offer as number } : null;
     case 'title':
