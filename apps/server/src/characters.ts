@@ -18,6 +18,8 @@ import type { AccountService } from './accounts/service';
 export interface CharacterStore {
   load(key: string): Promise<SessionData | null>;
   save(key: string, data: SessionData): Promise<void>;
+  /** Save several characters at once: all or none. */
+  saveMany(entries: { key: string; data: SessionData }[]): Promise<void>;
 }
 
 export function accountCharacterStore(svc: AccountService, now: () => number = Date.now): CharacterStore {
@@ -33,6 +35,10 @@ export function accountCharacterStore(svc: AccountService, now: () => number = D
       const t = now();
       await svc.serverPutSave(key, serialize(data, t), t);
     },
+    async saveMany(entries) {
+      const t = now();
+      await svc.serverPutSaves(entries.map((e) => ({ key: e.key, raw: serialize(e.data, t), savedAt: t })));
+    },
   };
 }
 
@@ -47,6 +53,10 @@ export class MemoryCharacterStore implements CharacterStore {
   async save(id: string, data: SessionData) {
     this.writes++;
     this.saved.set(id, JSON.parse(JSON.stringify(data)) as SessionData);
+  }
+  async saveMany(entries: { key: string; data: SessionData }[]) {
+    const copies = entries.map((e) => [e.key, JSON.parse(JSON.stringify(e.data)) as SessionData] as const);
+    for (const [k, d] of copies) this.saved.set(k, d);
   }
 }
 
@@ -141,6 +151,29 @@ export class CharacterHost {
   /** Resolves once any save of this account that is still being written has landed. */
   async settled(accountId: string): Promise<void> {
     await this.writing.get(accountId);
+  }
+
+  /**
+   * Write several characters now, in one all-or-nothing save: for changes that span them (a scroll given
+   * from one player to another). It waits for any write of theirs already under way, so it lands last.
+   */
+  saveTogether(cs: LiveCharacter[]): Promise<void> {
+    const prev = Promise.all(cs.map((c) => this.writing.get(c.accountId) ?? Promise.resolve()));
+    for (const c of cs) c.dirty = false;
+    const snapshot = cs.map((c) => ({ key: c.accountId, data: JSON.parse(JSON.stringify(c.session.data)) as SessionData }));
+    const p: Promise<void> = prev
+      .then(() => this.store.saveMany(snapshot))
+      .catch((e: unknown) => {
+        // Nothing was written: keep them dirty so the regular flush retries.
+        this.lastError = (e as Error).message;
+        for (const c of cs) this.changed(c);
+        console.error(`Could not save characters ${cs.map((c) => c.accountId).join(', ')} together: ${this.lastError}`);
+      })
+      .finally(() => {
+        for (const c of cs) if (this.writing.get(c.accountId) === p) this.writing.delete(c.accountId);
+      });
+    for (const c of cs) this.writing.set(c.accountId, p);
+    return p;
   }
 
   private write(c: LiveCharacter): Promise<void> {

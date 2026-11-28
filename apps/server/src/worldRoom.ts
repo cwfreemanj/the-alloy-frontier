@@ -299,8 +299,8 @@ export class WorldRoom {
     const bp = given.value;
     const got = captureEvents(other.char.session, () => other.char!.session.receiveScroll(bp, me.name));
     this.stats.acts++;
-    this.host?.changed(c);
-    this.host?.changed(other.char);
+    // Both characters are saved now, in one write: a crash can't leave the scroll in both bags, or neither.
+    void this.host?.saveTogether([c, other.char]);
     me.send({ t: 'actResult', id, ok: true });
     this.pushChar(me, given.events, true);
     this.pushChar(other, got.events, true);
