@@ -27,7 +27,7 @@ import {
   grantItem,
   materialTotals,
   type ForgeRequest,
-  type InventoryState, sellScroll } from '@alloy/crafting';
+  type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
 import {
   QUEST_EDGE_YOU_MAKE,
   ATTRIBUTE_XP,
@@ -448,6 +448,41 @@ export class Session {
     }
     this.setInventory(r.inventory);
     this.emit({ type: 'toast', text: `Learned ${r.blueprint.name}. It is in the forge now.`, tone: 'good' });
+    return true;
+  }
+
+  /**
+   * Hand a scroll to another player (AF-023). Only the world server calls this, after checking the other
+   * player can receive it; it returns the blueprint to pass on, or null. A learned blueprint stays learned.
+   */
+  giveScroll(scrollId: string, to: string): GeneratedBlueprint | null {
+    const scrolls = this.data.inventory.scrolls;
+    const bp = scrolls && typeof scrollId === 'string' && Object.prototype.hasOwnProperty.call(scrolls, scrollId) ? scrolls[scrollId] : undefined;
+    const r = discardScroll(this.data.inventory, scrollId);
+    if (!bp || !r.ok) {
+      this.emit({ type: 'toast', text: 'You don’t have that blueprint.', tone: 'warn' });
+      return null;
+    }
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `You gave ${bp.name} to ${to}.`, tone: 'good' });
+    return bp;
+  }
+
+  /** Whether this character has room for one more scroll. */
+  canReceiveScroll(): boolean {
+    return Object.keys(this.data.inventory.scrolls ?? {}).length < MAX_SCROLLS;
+  }
+
+  /** A scroll another player gave (AF-023). */
+  receiveScroll(bp: GeneratedBlueprint, from: string): boolean {
+    const r = addScroll(this.data.inventory, bp);
+    if (!r.ok) {
+      this.emit({ type: 'toast', text: r.message, tone: 'warn' });
+      return false;
+    }
+    this.setInventory(r.inventory);
+    const known = this.data.inventory.learned?.[bp.id] ? ' (already learned)' : '';
+    this.emit({ type: 'toast', text: `${from} gave you a blueprint: ${bp.name}${known}. Learn it in your inventory (I).`, tone: 'good' });
     return true;
   }
 

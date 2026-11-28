@@ -39,7 +39,7 @@ import { lookToNet, wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { SaveSystem } from '../state/Save';
-import { Session, containerCooldown, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
+import { RANGE, Session, containerCooldown, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
@@ -515,6 +515,12 @@ export class Game {
     };
   }
 
+  /** Other players within `r` metres (for giving scrolls). */
+  private playersNear(r: number): { id: string; name: string }[] {
+    const me = this.player.pos2;
+    return [...this.online.remotes.values()].filter((o) => o.state && Math.hypot(o.position.x - me.x, o.position.z - me.z) <= r).map((o) => ({ id: o.id, name: o.name }));
+  }
+
   private remoteSlash(r: RemotePlayer, atk: string): void {
     const a = (ATTACKS as Record<string, (typeof ATTACKS)[keyof typeof ATTACKS] | undefined>)[atk];
     if (!a || dist2(r.pos2, this.player.pos2) > 60) return;
@@ -866,6 +872,7 @@ export class Game {
       (perk) => this.act({ k: 'perk', perk }),
       (branch) => this.act({ k: 'perkRespec', branch }),
       (title) => this.act({ k: 'title', title }),
+      this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }) } : null,
     );
     this.setModal('inventory', p.el);
     this.panel = p;

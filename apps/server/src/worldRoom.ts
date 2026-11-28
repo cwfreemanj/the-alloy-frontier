@@ -9,7 +9,7 @@
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
 import { WORLD_LIMITS, WORLD_PROTOCOL, parseWorldClientMsg, type AvatarState, type CharAction, type EnemyNetState, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, applyAction, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -271,6 +271,7 @@ export class WorldRoom {
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
     if (a.k === 'gather' && t - c.lastGatherAt < MIN_GATHER_INTERVAL_MS) return refuse('too_fast', 'Still gathering.');
+    if (a.k === 'giveScroll') return this.giveScroll(me, c, id, a.scroll, a.to, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
     const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK });
     if (!r.ok) return refuse(r.error, r.message);
@@ -281,6 +282,28 @@ export class WorldRoom {
     this.host?.changed(c);
     me.send({ t: 'actResult', id, ok: true, ...(r.item ? { item: r.item } : {}) });
     this.pushChar(me, r.events, true);
+  }
+
+  /**
+   * Give a found blueprint to a nearby signed-in player (AF-023). The server moves the scroll from one
+   * character to the other, after checking the giver has it, the other player is close and has room.
+   */
+  private giveScroll(me: Member, c: LiveCharacter, id: number, scrollId: string, to: string, refuse: (error: string, message: string) => void): void {
+    const other = this.members.get(to);
+    if (!other || other === me) return refuse('unknown_player', 'That player isn’t here.');
+    if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive blueprints.`);
+    if (!me.state || !other.state || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
+    if (!other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
+    const given = captureEvents(c.session, () => c.session.giveScroll(scrollId, other.name));
+    if (!given.value) return refuse('unknown_scroll', 'You don’t have that blueprint.');
+    const bp = given.value;
+    const got = captureEvents(other.char.session, () => other.char!.session.receiveScroll(bp, me.name));
+    this.stats.acts++;
+    this.host?.changed(c);
+    this.host?.changed(other.char);
+    me.send({ t: 'actResult', id, ok: true });
+    this.pushChar(me, given.events, true);
+    this.pushChar(other, got.events, true);
   }
 
   /** Send the character now, or soon (coalesced) for frequent changes like weapon XP. */

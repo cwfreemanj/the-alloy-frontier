@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 11:52 — Giving blueprint scrolls to other players (AF-023, part 1)
+- **PR:** 49
+- **Asked for:** Neal: keep going.
+- **Done:** A signed-in player can give a found blueprint scroll to another signed-in player within 4 m: a Give button on each scroll in the inventory lists the players close enough. The world server moves the scroll (new giveScroll action, handled in worldRoom.ts, not in applyAction): it checks the giver has it, the other player is signed in, close, and has room; both are told. A learned blueprint stays learned. Guests can't give or receive. Session.giveScroll, receiveScroll, canReceiveScroll; RANGE.give = 4; protocol parses the action. GDD AF-023 and section 3.1 updated.
+- **Not done / deferred:** No two-sided trade (scroll for coins or items) yet, and no giving of forged items. The two characters are saved one after the other, not in one database transaction: a server crash between the two saves could duplicate or lose the scroll. Worth fixing before trading items of real value.
+- **Verified:** npm run typecheck; npm test 301/301 (3 new server tests: a real give, every refusal, the guest browser); npm run build; npm run test:e2e 26/26, including a new two-browser test where one account gives a scroll to another.
+
 ## 2026-11-28 10:16 — GDD v0.6 brought up to date
 - **PR:** 46
 - **Asked for:** Neal: updated GDD.

@@ -14,7 +14,7 @@ import { NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYiel
 import type { Session, SessionEvent } from './session';
 
 /** Interaction ranges in metres (what the browser offers the prompt at). */
-export const RANGE = { npc: 3, anvil: 2.8, node: 2.6, workbench: 2.2 } as const;
+export const RANGE = { npc: 3, anvil: 2.8, node: 2.6, workbench: 2.2, give: 4 } as const;
 
 /** A forge request as a client sends it: the authority fills in the maker and the time. */
 export type ClientForgeRequest = Omit<ForgeRequest, 'maker' | 'createdAt'>;
@@ -31,6 +31,8 @@ export type CharAction =
   | { k: 'scrap'; scroll: string }
   /** Sell a scroll to Bram at its worth. */
   | { k: 'sellScroll'; scroll: string }
+  /** Give a scroll to a nearby signed-in player (the world server handles it; `to` is their player id). */
+  | { k: 'giveScroll'; scroll: string; to: string }
   /** Show a title above the name (null: none). */
   | { k: 'title'; title: string | null }
   | { k: 'talk'; npc: 'orla' }
@@ -152,6 +154,9 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const said = [...events].reverse().find((e) => e.type === 'toast') as { text?: string } | undefined;
       return ok ? { ok: true, events } : no('learn', said?.text ?? 'Could not learn that.', events);
     }
+    case 'giveScroll':
+      // Moving a scroll between two characters needs both: only the world server can do it.
+      return no('online_only', 'Sign in and play in the shared world to give blueprints to other players.');
     case 'sellScroll': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
       const { value: ok, events } = captureEvents(s, () => s.sellScroll(a.scroll));

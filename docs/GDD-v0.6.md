@@ -68,7 +68,7 @@ They asked for these on 27 Nov. All three are answered, and most of it is built.
 | **Generated on the fly** from the area's resources, with a chance of a rarer one | **Built against a stand-in.** The server generates each blueprint where it drops, from the area, the source and the area's level. Their generator replaces the stand-in in one file: `packages/item-gen/src/found.ts`. |
 | **Dropped from enemies** | **Built:** about 5% of enemies, 50% of elites (the Warden, the Raider Captain). |
 | **Found in chests, crates, the environment** | **Built for containers:** chests 30%, trail caches 20%, barrels 2%. Pick-ups in the open world aren't built yet (the `environment` source exists). |
-| **Traded** | **Not built.** Scrolls stay after learning so they can be traded later. Selling scrolls to Bram comes first. |
+| **Traded** | **Giving built** (#49): hand a scroll to a nearby signed-in player. Selling to Bram built (#45). A two-sided trade (scroll for coins) isn't built yet. |
 | **Received from quests** | **Not built.** The `quest` source exists; it needs quest steps that give one. |
 
 How it works for a player: a found blueprint is a **scroll** in the bag. **Learn** it in the inventory; the
@@ -202,7 +202,7 @@ rates, perk strengths.
 | AF-020 | **The real blueprint generator**: `generateBlueprint`, the drop table, `RESOURCE_RARITY` | The creative director. Replaces the stand-in in `packages/item-gen/src/found.ts` |
 | AF-021 | **The Crafting branch**: the workbench in the forge, the first jewelry and cape recipes, Crafting perks | **BUILT** (#44): four recipes (two rings, a pendant, a cloak; STAND-IN values), Crafting XP and level gate, Jeweler and Tailor. Not yet: looks on the character, found Crafting blueprints |
 | AF-022 | **Selling scrolls** to Bram, at their worth | **BUILT** (#45): a "Sell blueprints" section in Bram's shop; learned blueprints stay learned |
-| AF-023 | **Trading and giving** scrolls (and later items) between players | After AF-022; server-checked ownership |
+| AF-023 | **Trading and giving** scrolls (and later items) between players | **Giving BUILT** (#49): Give in the inventory, to a signed-in player within 4 m; the server moves the scroll. Not yet: a trade window (scroll for coins or items), giving items |
 | AF-024 | **Set bonuses** | After AF-021 and the creative director's set design |
 | AF-025 | **Quest-reward blueprints**, blueprints from **NPCs** (given or sold), and blueprints found in the open world | Quest steps, NPC offers and world pick-ups |
 | AF-026 | **Armor on the character, phase 2**: chest and leg pieces fitted to Maria and Exo | The creative director's area (fitting from the workshop's body measurements) |

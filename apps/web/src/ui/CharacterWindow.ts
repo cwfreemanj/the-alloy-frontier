@@ -128,6 +128,8 @@ function gearLine(item: ItemInstance): HTMLElement | null {
 export class CharacterWindow {
   readonly el = h('div', { class: 'cs', role: 'dialog', 'aria-label': 'Character' });
   private selected: string | null;
+  /** The scroll whose "Give to…" list is open. */
+  private givingScroll: string | null = null;
   private sort: SortKey = 'rating';
   private confirmDiscard = false;
   /** True while a points request is with the authority (buttons are disabled meanwhile). */
@@ -164,6 +166,8 @@ export class CharacterWindow {
     private onPerkRespec: (branch: CraftBranch) => Promise<unknown> = async () => {},
     /** Show a title above the name (null: none). */
     private onTitle: (title: string | null) => Promise<unknown> = async () => {},
+    /** Giving scrolls to nearby players (AF-023); null when not in the shared world signed in. */
+    private giving: { nearby: () => { id: string; name: string }[]; give: (scroll: string, to: string) => Promise<unknown> } | null = null,
   ) {
     this.selected = session.inventory.equipped.weapon ?? session.inventory.itemOrder[0] ?? null;
     window.addEventListener('keydown', this.onKey);
@@ -456,8 +460,12 @@ export class CharacterWindow {
             { class: 'row', style: 'gap:6px;margin-top:4px' },
             h('button', { class: 'cs-btn small primary', 'data-testid': `learn-${id}`, disabled: known, title: known ? "You've already learned this blueprint." : '', onclick: () => void this.onLearn(id).then(() => this.render()) }, known ? 'Learned' : 'Learn'),
             h('span', { class: 'spacer' }),
+            this.giving
+              ? h('button', { class: 'cs-btn small', 'data-testid': `give-${id}`, onclick: () => ((this.givingScroll = this.givingScroll === id ? null : id), this.render()) }, 'Give')
+              : null,
             h('button', { class: 'cs-btn small', 'data-testid': `scrap-${id}`, onclick: () => void this.onScrap(id).then(() => this.render()) }, 'Discard'),
           ),
+          this.givingScroll === id && this.giving ? this.giveTo(id, this.giving) : null,
         ),
       );
     }
@@ -669,6 +677,20 @@ export class CharacterWindow {
       ),
       panel('Crafting & gathering', 'smithing', sub('Branches'), h('div', { class: 'cs-list' }, ...crafting), sub('Gathering (the roots)'), h('div', { class: 'cs-list' }, ...gathering)),
     );
+  }
+
+  /** The players close enough to receive a scroll, each a button. */
+  private giveTo(scroll: string, giving: NonNullable<CharacterWindow['giving']>): HTMLElement {
+    const near = giving.nearby();
+    const out = h('div', { class: 'row', style: 'gap:6px;margin-top:4px;flex-wrap:wrap', 'data-testid': 'give-to' });
+    if (!near.length) out.append(h('span', { class: 'cs-note' }, 'Stand next to another player to give them this blueprint.'));
+    else out.append(h('span', { class: 'cs-note' }, 'Give to:'));
+    for (const p of near) {
+      out.append(
+        h('button', { class: 'cs-btn small primary', 'data-testid': `give-to-${p.id}`, onclick: () => void giving.give(scroll, p.id).then(() => ((this.givingScroll = null), this.render())) }, p.name),
+      );
+    }
+    return out;
   }
 
   /** Titles (AF-027): earned at branch levels; one is shown above your name to other players. */

@@ -178,6 +178,8 @@ function charAction(v: unknown): CharAction | null {
     case 'scrap':
     case 'sellScroll':
       return str(v.scroll, 64) ? { k: v.k, scroll: v.scroll } : null;
+    case 'giveScroll':
+      return str(v.scroll, 64) && str(v.to, 64) ? { k: 'giveScroll', scroll: v.scroll as string, to: v.to as string } : null;
     case 'title':
       return v.title === null || (str(v.title, 32) && /^[a-z_]+$/.test(v.title as string)) ? { k: 'title', title: v.title as string | null } : null;
     case 'talk':

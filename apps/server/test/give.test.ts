@@ -1,0 +1,81 @@
+/** Giving blueprint scrolls between players (AF-023): the server moves the scroll, after its own checks. */
+import { describe, expect, it } from 'vitest';
+import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
+import { generateBlueprint } from '@alloy/item-gen';
+import { Session, applyAction, newSessionData } from '@alloy/session';
+import { CharacterHost, MemoryCharacterStore } from '../src/characters';
+import { WorldRoom } from '../src/worldRoom';
+
+const avatar = (x: number, z: number): AvatarState => ({ x, y: 0, z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null });
+const bp = (seed: string) => generateBlueprint(seed, { area: 'trail', source: 'enemy', sourceId: 'scavenger', level: 2 });
+
+function setup() {
+  const host = new CharacterHost(new MemoryCharacterStore(), () => 1_000_000);
+  const room = new WorldRoom(() => 1_000_000, host, () => 0.99, true);
+  const player = async (acct: string | null) => {
+    const inbox: WorldServerMsg[] = [];
+    const char = acct ? await host.open(acct) : null;
+    let id: string;
+    if (acct) id = room.join(acct, (m) => inbox.push(m), acct, () => {}, char)!;
+    else id = room.handle(null, JSON.stringify({ t: 'hello', name: 'Guest', protocol: WORLD_PROTOCOL }), (m) => inbox.push(m))!;
+    let n = 0;
+    const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
+    const act = (a: unknown) => {
+      const rid = ++n;
+      send({ t: 'act', id: rid, a });
+      return inbox.find((m) => m.t === 'actResult' && m.id === rid) as Extract<WorldServerMsg, { t: 'actResult' }>;
+    };
+    return { id, char, inbox, send, act };
+  };
+  return { room, player };
+}
+
+describe('giving scrolls', () => {
+  it('moves the scroll to a nearby signed-in player; learned blueprints stay learned', async () => {
+    const { player } = setup();
+    const a = await player('acct-give-a');
+    const b = await player('acct-give-b');
+    const sa = a.char!.session;
+    const sb = b.char!.session;
+    const scroll = sa.addBlueprint(bp('give-1'))!;
+    expect(applyAction(sa, { k: 'learn', scroll }, { pos: null }).ok).toBe(true);
+    const id = sa.data.inventory.scrolls![scroll].id;
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(20, 0) });
+    expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: false, error: 'out_of_range' });
+    b.send({ t: 'state', s: avatar(2, 0) });
+    expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: true });
+    expect(sa.data.inventory.scrolls?.[scroll]).toBeUndefined();
+    expect(sa.data.inventory.learned?.[id]).toBeTruthy();
+    expect(Object.values(sb.data.inventory.scrolls ?? {}).map((x) => x.id)).toEqual([id]);
+    // Both are told; the scroll can't be given twice.
+    const toast = (inbox: WorldServerMsg[]) => JSON.stringify(inbox.filter((m) => m.t === 'char'));
+    expect(toast(a.inbox)).toContain('You gave');
+    expect(toast(b.inbox)).toContain('gave you a blueprint');
+    expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: false, error: 'unknown_scroll' });
+  });
+
+  it('refuses guests, unknown players, yourself, and a full bag', async () => {
+    const { player } = setup();
+    const a = await player('acct-give-c');
+    const b = await player('acct-give-d');
+    const g = await player(null);
+    const scroll = a.char!.session.addBlueprint(bp('give-2'))!;
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(1, 0) });
+    g.send({ t: 'state', s: avatar(0, 1) });
+    expect(a.act({ k: 'giveScroll', scroll, to: g.id })).toMatchObject({ ok: false, error: 'guest' });
+    expect(a.act({ k: 'giveScroll', scroll, to: 'nobody' })).toMatchObject({ ok: false, error: 'unknown_player' });
+    expect(a.act({ k: 'giveScroll', scroll, to: a.id })).toMatchObject({ ok: false, error: 'unknown_player' });
+    expect(g.act({ k: 'giveScroll', scroll, to: a.id })).toMatchObject({ ok: false, error: 'guest' });
+    const sb = b.char!.session;
+    for (let i = 0; i < 200; i++) sb.addBlueprint(bp(`fill-${i}`));
+    expect(a.act({ k: 'giveScroll', scroll, to: b.id })).toMatchObject({ ok: false, error: 'scrolls_full' });
+    expect(a.char!.session.data.inventory.scrolls?.[scroll]).toBeDefined();
+  });
+
+  it('is refused in a guest’s own browser', () => {
+    const s = new Session(newSessionData(1));
+    expect(applyAction(s, { k: 'giveScroll', scroll: 'x', to: 'y' }, { pos: null })).toMatchObject({ ok: false, error: 'online_only' });
+  });
+});

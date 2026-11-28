@@ -228,3 +228,44 @@ test('two character slots: a second character, and a deliberate, confirmed delet
   await expect.poll(async () => (await state(page)).quest.step, { timeout: 15_000 }).toBe('first_blood');
   await page.context().close();
 });
+
+test('give a blueprint scroll to another signed-in player standing nearby (AF-023)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type W = { world: { id: string; others: { id: string; name: string }[] } };
+  const scrolls = (p: Page) => p.evaluate(() => Object.keys((window as unknown as { __alloy: { session: () => { data: { inventory: { scrolls?: object } } } } }).__alloy.session().data.inventory.scrolls ?? {}));
+  // Giver: a guest finds a blueprint, then brings the character into a new account.
+  const a = await freshBrowser(browser);
+  await expect(a.getByTestId('acct-username')).toBeVisible({ timeout: 15_000 });
+  await a.getByTestId('new-game').click();
+  await a.evaluate(() => {
+    const x = (window as unknown as { __alloy: { blueprint: (area: string, seed: string, level: number) => string; save: () => string } }).__alloy;
+    x.blueprint('trail', 'e2e-give', 3);
+    x.save();
+  });
+  await a.reload();
+  await signIn(a, uniq(), 'give-a-scroll', true);
+  await a.getByTestId('slot-1-name').fill(charName());
+  await a.getByTestId('slot-1-import').click();
+  await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
+  const [scroll] = await scrolls(a);
+  expect(scroll).toBeTruthy();
+  // Receiver: another account, standing next to the giver.
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'take-a-scroll', true);
+  await createIn(b, 1);
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  const bId = ((await state(b)) as unknown as W).world.id;
+  await a.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(4, -4));
+  await b.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(5.5, -4));
+  await expect.poll(async () => ((await state(a)) as unknown as W).world.others.some((o) => o.id === bId), { timeout: 15_000 }).toBe(true);
+  await a.waitForTimeout(1500); // the server learns both positions
+  // Give it from the inventory.
+  await a.keyboard.press('KeyI');
+  await a.getByRole('tab', { name: 'Inventory' }).click();
+  await a.getByTestId(`give-${scroll}`).click();
+  await a.getByTestId(`give-to-${bId}`).click();
+  await expect.poll(async () => (await scrolls(a)).length, { timeout: 15_000 }).toBe(0);
+  await expect.poll(async () => (await scrolls(b)).length, { timeout: 15_000 }).toBe(1);
+  await a.context().close();
+  await b.context().close();
+});
