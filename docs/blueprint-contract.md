@@ -175,5 +175,8 @@ the creative director can drop in the real one without touching the rest.
 - **Other players** see found weapons and shields: the avatar message carries their look (`wpn.lk`, `gr.ol`,
   `gr.hl`, optional and checked by the server).
 
-**Not built yet:** selling, trading and giving scrolls; quest rewards; the proficiency branches (Crafting and
-Alchemy blueprints wait for the tree); set bonuses.
+**Built since:** selling scrolls to Bram (#45); a quest-reward blueprint from Orla and two blueprints a day for
+sale at Bram's (#48; `shopBlueprints`, `questBlueprint` in `found.ts`, sources `quest` and `trade`).
+
+**Not built yet:** trading and giving scrolls between players; blueprints found in the open world; Crafting and
+Alchemy blueprints; set bonuses.

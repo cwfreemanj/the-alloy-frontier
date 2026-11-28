@@ -31,6 +31,8 @@ export type CharAction =
   | { k: 'scrap'; scroll: string }
   /** Sell a scroll to Bram at its worth. */
   | { k: 'sellScroll'; scroll: string }
+  /** Buy one of Bram's blueprints (its place in today's offers). */
+  | { k: 'buyBlueprint'; offer: number }
   /** Show a title above the name (null: none). */
   | { k: 'title'; title: string | null }
   | { k: 'talk'; npc: 'orla' }
@@ -151,6 +153,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       // "You've already learned this blueprint." is an info toast, not a warning: pass on the last toast.
       const said = [...events].reverse().find((e) => e.type === 'toast') as { text?: string } | undefined;
       return ok ? { ok: true, events } : no('learn', said?.text ?? 'Could not learn that.', events);
+    }
+    case 'buyBlueprint': {
+      if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
+      const { value: ok, events } = captureEvents(s, () => s.buyBlueprint(a.offer));
+      return ok ? { ok: true, events } : no('buyBlueprint', warnText(events, 'Could not buy that.'), events);
     }
     case 'sellScroll': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');

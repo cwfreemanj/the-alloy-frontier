@@ -72,7 +72,7 @@ import {
   createQuestState,
   currentStep,
   type QuestEvent, chooseTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
+import { RARITY_LABEL, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
@@ -451,6 +451,33 @@ export class Session {
     return true;
   }
 
+  /** Bram's blueprints for sale today, with their price and whether this character already bought them. */
+  blueprintOffers(now = Date.now()): { bp: GeneratedBlueprint; price: number; sold: boolean }[] {
+    const day = shopDay(now);
+    const bought = this.data.world.bramBought?.day === day ? this.data.world.bramBought.ids : [];
+    return shopBlueprints(String(this.data.createdAt), day).map((bp) => ({ bp, price: shopPrice(bp), sold: bought.includes(bp.id) }));
+  }
+
+  /** Buy one of Bram's blueprints (by its place in today's offers). */
+  buyBlueprint(offer: number): boolean {
+    const now = Date.now();
+    const o = this.blueprintOffers(now)[offer];
+    const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), false);
+    if (!o) return warn('Bram has no such blueprint.');
+    if (o.sold) return warn('You already bought that blueprint today.');
+    if (this.data.inventory.coins < o.price) return warn(`You need ${o.price} coins for that blueprint.`);
+    const r = addScroll(this.data.inventory, o.bp);
+    if (!r.ok) return warn(r.message);
+    r.inventory.coins -= o.price;
+    this.setInventory(r.inventory);
+    const day = shopDay(now);
+    const prev = this.data.world.bramBought?.day === day ? this.data.world.bramBought.ids : [];
+    this.data.world.bramBought = { day, ids: [...prev, o.bp.id] };
+    const known = this.data.inventory.learned?.[o.bp.id] ? ' (already learned)' : '';
+    this.emit({ type: 'toast', text: `Bought ${o.bp.name} from Bram for ${o.price} coins${known}. Learn it in your inventory (I).`, tone: 'good' });
+    return true;
+  }
+
   /** Sell a scroll to Bram at its worth (a learned blueprint stays learned). */
   sellScroll(scrollId: string): boolean {
     const r = sellScroll(this.data.inventory, scrollId);
@@ -639,6 +666,8 @@ export class Session {
       const best = eq && (eq.source === 'masterwork_forge' || eq.source === 'quick_forge') ? eq : crafted[0];
       this.data.summary = { itemId: best?.itemId ?? null, masteryAtStart: 10, weaponLevelAtStart: 1 };
       this.addCoins(25);
+      // Orla's thanks include a blueprint (AF-025): a quest-reward blueprint, found in the foundry.
+      this.addBlueprint(questBlueprint(String(this.data.createdAt), 'report'));
     }
     this.quest({ type: 'talk', npc });
   }

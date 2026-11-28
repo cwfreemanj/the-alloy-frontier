@@ -23,6 +23,8 @@ export class MerchantPanel {
     private onBuy: (stockId: string, qty: number) => Promise<unknown>,
     /** Sell a found blueprint scroll at its worth (AF-022). */
     private onSellScroll: (scrollId: string) => Promise<unknown> = async () => {},
+    /** Buy one of today's found blueprints (AF-025). */
+    private onBuyBlueprint: (offer: number) => Promise<unknown> = async () => {},
   ) {
     this.render();
   }
@@ -59,6 +61,26 @@ export class MerchantPanel {
         );
       }
       body.append(row);
+    }
+    // Found blueprints for sale: a new pair each day (AF-025).
+    const offers = this.session.blueprintOffers();
+    if (offers.length) {
+      const coins = this.session.inventory.coins;
+      const shop = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'blueprint-offers' }, h('b', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day."'));
+      offers.forEach((o, i) => {
+        const known = !!this.session.inventory.learned?.[o.bp.id];
+        shop.append(
+          h(
+            'div',
+            { class: 'row', style: 'margin-top:6px;gap:8px' },
+            h('span', { style: `color:${RARITY_COLORS[o.bp.rarity]}` }, o.bp.name),
+            h('span', { class: 'small muted' }, `${RARITY_LABEL[o.bp.rarity]} · needs Smithing ${o.bp.requirement.level}${known ? ' · learned' : ''}`),
+            h('span', { class: 'spacer' }),
+            h('button', { class: 'btn small', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || coins < o.price, onclick: () => void this.onBuyBlueprint(i).then(() => this.render()) }, o.sold ? 'Sold' : `Buy · ${o.price} c`),
+          ),
+        );
+      });
+      body.append(shop);
     }
     // Found blueprints: Bram buys scrolls at their worth (learned ones stay learned).
     const scrolls = Object.entries(this.session.inventory.scrolls ?? {});

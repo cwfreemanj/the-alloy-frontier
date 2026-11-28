@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 11:38 — Blueprints from Orla and Bram (AF-025, part 1)
+- **PR:** 48
+- **Asked for:** Neal: keep going. Next was AF-025, which the creative director's 28 Nov answers unblocked: blueprints from quests and NPCs.
+- **Done:** Orla gives a found blueprint (source quest, the foundry) when the main quest ends. Bram sells two found blueprints a day per character (one trail, one quarry) at twice their worth, each once a day; a new pair every real UTC day. New in found.ts: BLUEPRINT_SHOP, shopDay, shopBlueprints, shopPrice, questBlueprint (STAND-IN, the creative director's to change). Session.blueprintOffers and buyBlueprint; the buyBlueprint action (near Bram), parsed by the protocol; world.bramBought saved (optional, older saves fine). Bram's shop shows 'Blueprints for sale'. Buying and selling scrolls count as village activity for raids. GDD AF-025 and balance records, blueprint contract updated.
+- **Not done / deferred:** World pick-ups (scrolls lying in the open) need placed world objects: left for later. The shop's 'day' is a real UTC day until AF-012's 'day' decision. The shop doesn't show the estimated stats from #47 (not merged yet); it can once #47 is in.
+- **Verified:** npm run typecheck; npm test 302/302 (4 new: shop rotation and price, buying once near Bram with coins, Orla's reward given once, the server path and a malformed offer); npm run build; npm run test:e2e 25/25 (the Bram test now buys a blueprint).
+
 ## 2026-11-28 10:16 — GDD v0.6 brought up to date
 - **PR:** 46
 - **Asked for:** Neal: updated GDD.
