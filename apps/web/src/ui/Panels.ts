@@ -2,7 +2,7 @@
 import { buildLabel } from '../buildInfo';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { MERCHANT_STOCK, materialTotal, merchantPreview } from '@alloy/crafting';
-import { itemDisplayName, type ItemInstance, RARITY_LABEL } from '@alloy/item-gen';
+import { estimateStats, itemDisplayName, type ItemInstance, RARITY_LABEL } from '@alloy/item-gen';
 import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-rules';
 import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
@@ -69,6 +69,8 @@ export class MerchantPanel {
       const shop = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'blueprint-offers' }, h('b', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day."'));
       offers.forEach((o, i) => {
         const known = !!this.session.inventory.learned?.[o.bp.id];
+        // What the blueprint makes, so a buyer can judge it before paying (the same range a scroll shows).
+        const est = estimateStats(o.bp.piece, o.bp.requirement.level);
         shop.append(
           h(
             'div',
@@ -78,6 +80,9 @@ export class MerchantPanel {
             h('span', { class: 'spacer' }),
             h('button', { class: 'btn small', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || coins < o.price, onclick: () => void this.onBuyBlueprint(i).then(() => this.render()) }, o.sold ? 'Sold' : `Buy · ${o.price} c`),
           ),
+          ...(est
+            ? [h('div', { class: 'small muted', 'data-testid': `shop-estimate-${i}`, title: `From the worst craft to the best at Smithing ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)]
+            : []),
         );
       });
       body.append(shop);

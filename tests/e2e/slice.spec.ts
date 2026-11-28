@@ -659,6 +659,8 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.keyboard.press('Escape');
   await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
   await expect(page.getByTestId('blueprint-offers')).toBeVisible();
+  // Each offer shows the stats it makes, as a scroll does (the shop's pieces are weapons or armour).
+  await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
   const scrolls = () => page.evaluate(() => Object.keys(((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { scrolls?: object } } }).data.inventory.scrolls ?? {}).length);
   const had = await scrolls();
   await page.getByTestId('buy-blueprint-0').click();

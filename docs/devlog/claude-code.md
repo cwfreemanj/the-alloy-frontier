@@ -10,6 +10,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** No trade window (item or scroll for coins or items) yet. Rules chosen by me as technical-director defaults, for the creative director to confirm: any unequipped item can be given, except the last tool of a kind.
 - **Verified:** npm run typecheck; npm test 318/318 (3 new: an item moves with its provenance and is saved on both sides and can be equipped by the receiver; equipped items and the last tool stay; a failed joint save puts the item back); npm run build; npm run test:e2e 26/26 (the two-browser give test now also gives a longsword).
 
+## 2026-11-28 16:29 — Estimated stats in Bram's blueprint shop
+- **PR:** 52
+- **Asked for:** Neal: continue. Left over from #48: Bram's shop didn't show the estimated stats that scrolls show since #47.
+- **Done:** Each blueprint for sale at Bram now shows 'Estimated low–high damage/defense' at the level it needs (estimateStats, the same range and tooltip as a scroll), so a buyer can judge it before paying. Client only (Panels.ts MerchantPanel); the e2e Bram test checks it.
+- **Not done / deferred:** The shop still says 'needs Smithing N' for every offer (the stand-in only makes Smithing blueprints). No server change.
+- **Verified:** npm run typecheck; npm test 315/315; npm run build; npm run test:e2e 26/26. Checked 6,000 generated shop offers: every one has an estimate, so the e2e check is not flaky.
+
 ## 2026-11-28 14:04 — A give is confirmed only after both saves commit
 - **PR:** 51
 - **Asked for:** Neal flagged that the merged give (#49/#50) told the giver it worked before both characters were saved, and asked for the server to confirm only after the joint save commits and to keep both inventories in step if it fails.
