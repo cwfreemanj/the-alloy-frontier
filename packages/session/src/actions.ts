@@ -33,6 +33,8 @@ export type CharAction =
   | { k: 'sellScroll'; scroll: string }
   /** Give a scroll to a nearby signed-in player (the world server handles it; `to` is their player id). */
   | { k: 'giveScroll'; scroll: string; to: string }
+  /** Give an unequipped item to a nearby signed-in player (the world server handles it, like giveScroll). */
+  | { k: 'giveItem'; item: string; to: string }
   /** Buy one of Bram's blueprints (its place in today's offers). */
   | { k: 'buyBlueprint'; offer: number }
   /** Show a title above the name (null: none). */
@@ -156,6 +158,8 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const said = [...events].reverse().find((e) => e.type === 'toast') as { text?: string } | undefined;
       return ok ? { ok: true, events } : no('learn', said?.text ?? 'Could not learn that.', events);
     }
+    case 'giveItem':
+      return no('online_only', 'Sign in and play in the shared world to give items to other players.');
     case 'giveScroll':
       // Moving a scroll between two characters needs both: only the world server can do it.
       return no('online_only', 'Sign in and play in the shared world to give blueprints to other players.');

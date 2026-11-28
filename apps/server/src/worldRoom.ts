@@ -272,7 +272,7 @@ export class WorldRoom {
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
     if (a.k === 'gather' && t - c.lastGatherAt < MIN_GATHER_INTERVAL_MS) return refuse('too_fast', 'Still gathering.');
-    if (a.k === 'giveScroll') return this.giveScroll(me, c, id, a.scroll, a.to, refuse);
+    if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
     const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK });
     if (!r.ok) return refuse(r.error, r.message);
@@ -286,27 +286,55 @@ export class WorldRoom {
   }
 
   /**
-   * Give a found blueprint to a nearby signed-in player (AF-023). The server moves the scroll from one
-   * character to the other, after checking the giver has it, the other player is close and has room.
+   * Give a found blueprint or an item to a nearby signed-in player (AF-023). The server moves it from one
+   * character to the other, after checking the giver has it, the other player is close and can take it.
    */
-  private giveScroll(me: Member, c: LiveCharacter, id: number, scrollId: string, to: string, refuse: (error: string, message: string) => void): void {
-    const other = this.members.get(to);
+  private give(me: Member, c: LiveCharacter, id: number, a: Extract<CharAction, { k: 'giveScroll' | 'giveItem' }>, refuse: (error: string, message: string) => void): void {
+    const isScroll = a.k === 'giveScroll';
+    const noun = isScroll ? 'blueprint' : 'item';
+    const other = this.members.get(a.to);
     if (!other || other === me) return refuse('unknown_player', 'That player isn’t here.');
-    if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive blueprints.`);
+    if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive ${noun}s.`);
     if (!me.state || !other.state || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
     if (other.char.saving) return refuse('busy', `${other.name} is busy: try again in a moment.`);
-    if (!other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
+    if (isScroll && !other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
     const oc = other.char;
-    const given = captureEvents(c.session, () => c.session.giveScroll(scrollId, other.name));
-    if (!given.value) return refuse('unknown_scroll', 'You don’t have that blueprint.');
-    const bp = given.value;
-    const got = captureEvents(oc.session, () => oc.session.receiveScroll(bp, me.name));
-    if (!got.value) {
-      const back = captureEvents(c.session, () => c.session.undoGive({ returned: bp, scrollId }, `${other.name} couldn't take that blueprint. It's back in your bag.`));
-      this.pushChar(me, back.events, true);
-      return refuse('not_received', `${other.name} couldn't take that blueprint.`);
+    // Take it from the giver, then hand it over; each side keeps what's needed to undo it.
+    let undoGiver: (text: string) => void;
+    let undoReceiver: ((text: string) => void) | null = null;
+    let given: ReturnType<typeof captureEvents<unknown>>;
+    let got: ReturnType<typeof captureEvents<unknown>>;
+    if (isScroll) {
+      const g = captureEvents(c.session, () => c.session.giveScroll(a.scroll, other.name));
+      given = g;
+      if (!g.value) return refuse('unknown_scroll', 'You don’t have that blueprint.');
+      const bp = g.value;
+      undoGiver = (text) => c.session.undoGive({ returned: bp, scrollId: a.scroll }, text);
+      const r = captureEvents(oc.session, () => oc.session.receiveScroll(bp, me.name));
+      got = r;
+      if (r.value) {
+        const newId = r.value;
+        undoReceiver = (text) => oc.session.undoGive({ taken: newId }, text);
+      }
+    } else {
+      const g = captureEvents(c.session, () => c.session.giveItem(a.item, other.name));
+      given = g;
+      if (!g.value) return refuse('cannot_give', (g.events.find((e) => e.type === 'toast') as { text?: string } | undefined)?.text ?? 'You can’t give that item.');
+      const item = g.value;
+      undoGiver = (text) => c.session.undoGive({ returnedItem: item }, text);
+      const r = captureEvents(oc.session, () => oc.session.receiveItem(item, me.name));
+      got = r;
+      if (r.value) {
+        const newId = r.value;
+        undoReceiver = (text) => oc.session.undoGive({ takenItem: newId }, text);
+      }
     }
-    const newId = got.value;
+    const undo = (who: LiveCharacter, fn: (text: string) => void, text: string) => captureEvents(who.session, () => fn(text)).events;
+    if (!undoReceiver) {
+      this.pushChar(me, undo(c, undoGiver, `${other.name} couldn't take that ${noun}. It's back in your bag.`), true);
+      return refuse('not_received', `${other.name} couldn't take that ${noun}.`);
+    }
+    const takeBack = undoReceiver;
     const finish = (saved: boolean): void => {
       if (saved) {
         this.stats.acts++;
@@ -314,17 +342,17 @@ export class WorldRoom {
         this.pushChar(me, given.events, true);
         this.pushChar(other, got.events, true);
       } else {
-        // Nothing was written: put both bags back as they were, then tell the giver.
-        const back = captureEvents(c.session, () => c.session.undoGive({ returned: bp, scrollId }, 'The gift couldn’t be saved, so the blueprint stayed with you.'));
-        const gone = captureEvents(oc.session, () => oc.session.undoGive({ taken: newId }, 'A blueprint gift couldn’t be saved and was cancelled.'));
-        refuse('save_failed', 'The gift couldn’t be saved. The blueprint is still yours.');
-        this.pushChar(me, back.events, true);
-        this.pushChar(other, gone.events, true);
+        // Nothing was written: put both bags back as they were, then tell both.
+        const back = undo(c, undoGiver, `The gift couldn’t be saved, so the ${noun} stayed with you.`);
+        const gone = undo(oc, takeBack, `A gift of ${isScroll ? 'a blueprint' : 'an item'} couldn’t be saved and was cancelled.`);
+        refuse('save_failed', `The gift couldn’t be saved. The ${noun} is still yours.`);
+        this.pushChar(me, back, true);
+        this.pushChar(other, gone, true);
       }
       this.host?.endSaving([c, oc], !saved);
     };
     // Both characters are saved in one write, and the give is confirmed only once that write has committed:
-    // a crash can't leave the scroll in both bags, or neither, or tell the giver it went when it didn't.
+    // a crash can't leave it in both bags, or neither, or tell the giver it went when it didn't.
     if (!this.host) return finish(true);
     void this.host.saveTogether([c, oc]).then(finish);
   }

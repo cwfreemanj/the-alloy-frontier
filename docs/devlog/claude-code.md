@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 16:39 — Giving items to other players (AF-023, part 2)
+- **PR:** 53
+- **Asked for:** Neal: continue. Next in AF-023 after scrolls: giving items between players.
+- **Done:** New action giveItem {item, to}, parsed by the protocol, refused offline (online_only). The world server's give handler now covers scrolls and items with the same checks (signed-in receiver within 4 m, not busy) and the same confirm-after-save from #51: one joint save, ok only after it commits, both bags put back if it fails. Session.giveItem refuses equipped items ('Unequip it before giving it away.') and the last tool of a kind (the discard rule); Session.receiveItem keeps the same sealed item, so its maker and provenance travel with it; undoGive handles items. The item details in the inventory get a Give button (online only, disabled while equipped) with the nearby-players list. GDD AF-023 row updated.
+- **Not done / deferred:** No trade window (item or scroll for coins or items) yet. Rules chosen by me as technical-director defaults, for the creative director to confirm: any unequipped item can be given, except the last tool of a kind.
+- **Verified:** npm run typecheck; npm test 318/318 (3 new: an item moves with its provenance and is saved on both sides and can be equipped by the receiver; equipped items and the last tool stay; a failed joint save puts the item back); npm run build; npm run test:e2e 26/26 (the two-browser give test now also gives a longsword).
+
 ## 2026-11-28 14:04 — A give is confirmed only after both saves commit
 - **PR:** 51
 - **Asked for:** Neal flagged that the merged give (#49/#50) told the giver it worked before both characters were saved, and asked for the server to confirm only after the joint save commits and to keep both inventories in step if it fails.

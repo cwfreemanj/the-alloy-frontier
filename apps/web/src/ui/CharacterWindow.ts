@@ -130,6 +130,7 @@ export class CharacterWindow {
   private selected: string | null;
   /** The scroll whose "Give to…" list is open. */
   private givingScroll: string | null = null;
+  private givingItem: string | null = null;
   private sort: SortKey = 'rating';
   private confirmDiscard = false;
   /** True while a points request is with the authority (buttons are disabled meanwhile). */
@@ -167,7 +168,7 @@ export class CharacterWindow {
     /** Show a title above the name (null: none). */
     private onTitle: (title: string | null) => Promise<unknown> = async () => {},
     /** Giving scrolls to nearby players (AF-023); null when not in the shared world signed in. */
-    private giving: { nearby: () => { id: string; name: string }[]; give: (scroll: string, to: string) => Promise<unknown> } | null = null,
+    private giving: { nearby: () => { id: string; name: string }[]; give: (scroll: string, to: string) => Promise<unknown>; giveItem: (item: string, to: string) => Promise<unknown> } | null = null,
   ) {
     this.selected = session.inventory.equipped.weapon ?? session.inventory.itemOrder[0] ?? null;
     window.addEventListener('keydown', this.onKey);
@@ -470,7 +471,7 @@ export class CharacterWindow {
               : null,
             h('button', { class: 'cs-btn small', 'data-testid': `scrap-${id}`, onclick: () => void this.onScrap(id).then(() => this.render()) }, 'Discard'),
           ),
-          this.givingScroll === id && this.giving ? this.giveTo(id, this.giving) : null,
+          this.givingScroll === id && this.giving ? this.giveTo(this.giving, 'blueprint', (to) => this.giving!.give(id, to).then(() => ((this.givingScroll = null), this.render()))) : null,
         ),
       );
     }
@@ -591,7 +592,25 @@ export class CharacterWindow {
         sub('Provenance'),
         h('div', { class: 'prov' }, provenanceText(sel)),
       ),
-      h('footer', { class: 'cs-item-actions' }, equipBtn, discard),
+      h(
+        'footer',
+        { class: 'cs-item-actions' },
+        equipBtn,
+        // Give it to a nearby signed-in player (only online, and only when it isn't equipped).
+        this.giving
+          ? h('button', { class: 'cs-btn', 'data-testid': 'inv-give', disabled: isEq, title: isEq ? 'Unequip it before giving it away' : 'Give it to a player next to you', onclick: () => ((this.givingItem = this.givingItem === sel.itemId ? null : sel.itemId), this.render()) }, 'Give')
+          : null,
+        discard,
+      ),
+      this.givingItem === sel.itemId && this.giving && !isEq
+        ? this.giveTo(this.giving, 'item', (to) =>
+            this.giving!.giveItem(sel.itemId, to).then(() => {
+              if (!this.session.inventory.items[sel.itemId]) this.selected = null;
+              this.givingItem = null;
+              this.render();
+            }),
+          )
+        : null,
     );
   }
 
@@ -684,17 +703,13 @@ export class CharacterWindow {
     );
   }
 
-  /** The players close enough to receive a scroll, each a button. */
-  private giveTo(scroll: string, giving: NonNullable<CharacterWindow['giving']>): HTMLElement {
+  /** The players close enough to receive a scroll or an item, each a button. */
+  private giveTo(giving: NonNullable<CharacterWindow['giving']>, noun: string, give: (to: string) => Promise<unknown>): HTMLElement {
     const near = giving.nearby();
     const out = h('div', { class: 'row', style: 'gap:6px;margin-top:4px;flex-wrap:wrap', 'data-testid': 'give-to' });
-    if (!near.length) out.append(h('span', { class: 'cs-note' }, 'Stand next to another player to give them this blueprint.'));
+    if (!near.length) out.append(h('span', { class: 'cs-note' }, `Stand next to another player to give them this ${noun}.`));
     else out.append(h('span', { class: 'cs-note' }, 'Give to:'));
-    for (const p of near) {
-      out.append(
-        h('button', { class: 'cs-btn small primary', 'data-testid': `give-to-${p.id}`, onclick: () => void giving.give(scroll, p.id).then(() => ((this.givingScroll = null), this.render())) }, p.name),
-      );
-    }
+    for (const p of near) out.append(h('button', { class: 'cs-btn small primary', 'data-testid': `give-to-${p.id}`, onclick: () => void give(p.id) }, p.name));
     return out;
   }
 

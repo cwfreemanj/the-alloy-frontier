@@ -11,6 +11,8 @@ import {
   buy,
   createInventory,
   discardItem,
+  insertItem,
+  slotOf,
   addScroll,
   discardScroll,
   learnScroll,
@@ -72,7 +74,7 @@ import {
   createQuestState,
   currentStep,
   type QuestEvent, chooseTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
+import { RARITY_LABEL, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
@@ -487,13 +489,55 @@ export class Session {
   }
 
   /**
-   * Undo a give that could not be saved (the world server calls this on both sides): the giver gets the scroll
-   * back under its old id, even with a full bag; the receiver loses the copy it was given.
+   * Hand an item to another player (AF-023). Only the world server calls this, after checking the other player
+   * can receive it; it returns the item to pass on, or null. Equipped items, and the last tool of a kind, stay.
    */
-  undoGive(side: { returned: GeneratedBlueprint; scrollId: string } | { taken: string }, text: string): void {
+  giveItem(itemId: string, to: string): ItemInstance | null {
+    const inv = this.data.inventory;
+    const item = typeof itemId === 'string' && Object.prototype.hasOwnProperty.call(inv.items, itemId) ? inv.items[itemId] : undefined;
+    const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), null);
+    if (!item) return warn('You don’t have that item.');
+    if (slotOf(inv, itemId)) return warn('Unequip it before giving it away.');
+    const r = discardItem(inv, itemId);
+    if (!r.ok) return warn(r.message);
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `You gave ${itemDisplayName(item)} to ${to}.`, tone: 'good' });
+    return item;
+  }
+
+  /** An item another player gave (AF-023). It keeps its maker and provenance. Returns its id, or null. */
+  receiveItem(item: ItemInstance, from: string): string | null {
+    if (!validateItem(item) || Object.prototype.hasOwnProperty.call(this.data.inventory.items, item.itemId)) {
+      this.emit({ type: 'toast', text: 'That item could not be received.', tone: 'warn' });
+      return null;
+    }
+    const draft = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
+    insertItem(draft, item);
+    this.setInventory(draft);
+    this.emit({ type: 'toast', text: `${from} gave you ${itemDisplayName(item)}. It is in your inventory (I).`, tone: 'good' });
+    return item.itemId;
+  }
+
+  /**
+   * Undo a give that could not be saved (the world server calls this on both sides): the giver gets the scroll
+   * or item back under its old id, even with a full bag; the receiver loses the copy it was given.
+   */
+  undoGive(
+    side: { returned: GeneratedBlueprint; scrollId: string } | { taken: string } | { returnedItem: ItemInstance } | { takenItem: string },
+    text: string,
+  ): void {
     const inv = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
     if ('returned' in side) (inv.scrolls ??= {})[side.scrollId] = side.returned;
-    else if (inv.scrolls) delete inv.scrolls[side.taken];
+    else if ('taken' in side) {
+      if (inv.scrolls) delete inv.scrolls[side.taken];
+    } else if ('returnedItem' in side) {
+      inv.items[side.returnedItem.itemId] = side.returnedItem;
+      if (!inv.itemOrder.includes(side.returnedItem.itemId)) inv.itemOrder.push(side.returnedItem.itemId);
+    } else {
+      delete inv.items[side.takenItem];
+      inv.itemOrder = inv.itemOrder.filter((id) => id !== side.takenItem);
+      for (const [slot, id] of Object.entries(inv.equipped)) if (id === side.takenItem) (inv.equipped as Record<string, string | null>)[slot] = null;
+    }
     this.setInventory(inv);
     this.emit({ type: 'toast', text, tone: 'warn' });
   }
