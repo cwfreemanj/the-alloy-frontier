@@ -872,7 +872,7 @@ export class Game {
       (perk) => this.act({ k: 'perk', perk }),
       (branch) => this.act({ k: 'perkRespec', branch }),
       (title) => this.act({ k: 'title', title }),
-      this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }) } : null,
+      this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }), giveItem: (item, to) => this.act({ k: 'giveItem', item, to }) } : null,
     );
     this.setModal('inventory', p.el);
     this.panel = p;

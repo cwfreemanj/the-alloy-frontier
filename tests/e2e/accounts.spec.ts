@@ -229,7 +229,7 @@ test('two character slots: a second character, and a deliberate, confirmed delet
   await page.context().close();
 });
 
-test('give a blueprint scroll to another signed-in player standing nearby (AF-023)', async ({ browser }) => {
+test('give a blueprint scroll and an item to another signed-in player standing nearby (AF-023)', async ({ browser }) => {
   test.setTimeout(150_000);
   type W = { world: { id: string; others: { id: string; name: string }[] } };
   const scrolls = (p: Page) => p.evaluate(() => Object.keys((window as unknown as { __alloy: { session: () => { data: { inventory: { scrolls?: object } } } } }).__alloy.session().data.inventory.scrolls ?? {}));
@@ -240,6 +240,10 @@ test('give a blueprint scroll to another signed-in player standing nearby (AF-02
   await a.evaluate(() => {
     const x = (window as unknown as { __alloy: { blueprint: (area: string, seed: string, level: number) => string; save: () => string } }).__alloy;
     x.blueprint('trail', 'e2e-give', 3);
+    // A spare longsword to give away, unequipped.
+    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean } }).session();
+    s.grantStarterWeapon();
+    s.unequip('weapon');
     x.save();
   });
   await a.reload();
@@ -266,6 +270,17 @@ test('give a blueprint scroll to another signed-in player standing nearby (AF-02
   await a.getByTestId(`give-to-${bId}`).click();
   await expect.poll(async () => (await scrolls(a)).length, { timeout: 15_000 }).toBe(0);
   await expect.poll(async () => (await scrolls(b)).length, { timeout: 15_000 }).toBe(1);
+  // Then the longsword, from the item details.
+  type Inv = { data: { inventory: { items: Record<string, { blueprintId: string }> } } };
+  const swords = (p: Page) =>
+    p.evaluate(() => Object.values(((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory.items).filter((i) => i.blueprintId === 'worn_longsword').map((i) => (i as unknown as { itemId: string }).itemId));
+  const [sword] = await swords(a);
+  expect(sword).toBeTruthy();
+  await a.getByTestId('character-window').locator(`[data-item="${sword}"]`).click();
+  await a.getByTestId('inv-give').click();
+  await a.getByTestId(`give-to-${bId}`).click();
+  await expect.poll(async () => (await swords(a)).length, { timeout: 15_000 }).toBe(0);
+  await expect.poll(async () => await swords(b), { timeout: 15_000 }).toEqual([sword]);
   await a.context().close();
   await b.context().close();
 });

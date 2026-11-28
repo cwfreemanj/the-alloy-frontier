@@ -3,10 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { generateBlueprint } from '@alloy/item-gen';
 import { Session, applyAction, newSessionData } from '@alloy/session';
+import { grantItem, toolPower } from '@alloy/crafting';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
 const avatar = (x: number, z: number): AvatarState => ({ x, y: 0, z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null });
+/** Put a spare longsword in a character's bag; returns its id. */
+const spareSword = (s: Session, tx: string): string => {
+  const r = grantItem(s.data.inventory, tx, 'worn_longsword', 1);
+  if (!r.ok || !r.item) throw new Error('grant failed');
+  s.data.inventory = r.inventory;
+  return r.item.itemId;
+};
 const bp = (seed: string) => generateBlueprint(seed, { area: 'trail', source: 'enemy', sourceId: 'scavenger', level: 2 });
 
 function setup(store = new MemoryCharacterStore()) {
@@ -169,5 +177,71 @@ describe('giving scrolls', () => {
   it('is refused in a guest’s own browser', () => {
     const s = new Session(newSessionData(1));
     expect(applyAction(s, { k: 'giveScroll', scroll: 'x', to: 'y' }, { pos: null })).toMatchObject({ ok: false, error: 'online_only' });
+  });
+});
+
+describe('giving items', () => {
+  it('moves an unequipped item, with its maker and provenance, to a nearby signed-in player', async () => {
+    const { player, store, host } = setup();
+    const a = await player('acct-item-a');
+    const b = await player('acct-item-b');
+    const sa = a.char!.session;
+    const sb = b.char!.session;
+    const sword = spareSword(sa, 'tx-item-1');
+    const before = JSON.stringify(sa.data.inventory.items[sword]);
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(20, 0) });
+    expect(await a.act({ k: 'giveItem', item: sword, to: b.id })).toMatchObject({ ok: false, error: 'out_of_range' });
+    b.send({ t: 'state', s: avatar(2, 0) });
+    expect(await a.act({ k: 'giveItem', item: sword, to: b.id })).toMatchObject({ ok: true });
+    expect(sa.data.inventory.items[sword]).toBeUndefined();
+    expect(sa.data.inventory.itemOrder).not.toContain(sword);
+    expect(JSON.stringify(sb.data.inventory.items[sword])).toBe(before); // the same sealed item
+    expect(sb.data.inventory.itemOrder).toContain(sword);
+    const toasts = (inbox: WorldServerMsg[]) => JSON.stringify(inbox.filter((m) => m.t === 'char'));
+    expect(toasts(a.inbox)).toContain('You gave');
+    expect(toasts(b.inbox)).toContain('gave you');
+    expect(await a.act({ k: 'giveItem', item: sword, to: b.id })).toMatchObject({ ok: false, error: 'cannot_give' });
+    // Saved together, and the receiver can use it.
+    await Promise.all([host.settled('acct-item-a'), host.settled('acct-item-b')]);
+    expect(store.saved.get('acct-item-a')!.inventory.items[sword]).toBeUndefined();
+    expect(store.saved.get('acct-item-b')!.inventory.items[sword]).toBeDefined();
+    expect(await b.act({ k: 'equip', item: sword })).toMatchObject({ ok: true });
+  });
+
+  it('keeps equipped items and the last tool of a kind', async () => {
+    const { player } = setup();
+    const a = await player('acct-item-c');
+    const b = await player('acct-item-d');
+    const sa = a.char!.session;
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(1, 0) });
+    const pick = sa.data.inventory.equipped.tool!;
+    expect(await a.act({ k: 'giveItem', item: pick, to: b.id })).toMatchObject({ ok: false, error: 'cannot_give', message: 'Unequip it before giving it away.' });
+    const hatchet = Object.values(sa.data.inventory.items).find((i) => toolPower(i, 'woodcutting') > 0)!.itemId;
+    expect(await a.act({ k: 'giveItem', item: hatchet, to: b.id })).toMatchObject({ ok: false, error: 'cannot_give' });
+    expect(sa.data.inventory.items[pick] && sa.data.inventory.items[hatchet]).toBeTruthy();
+    expect(applyAction(sa, { k: 'giveItem', item: hatchet, to: b.id }, { pos: null })).toMatchObject({ ok: false, error: 'online_only' });
+  });
+
+  it('puts the item back with the giver, and takes it from the receiver, when the joint save fails', async () => {
+    const store = new MemoryCharacterStore();
+    store.saveMany = async () => {
+      throw new Error('database down');
+    };
+    const { player, host } = setup(store);
+    const a = await player('acct-item-e');
+    const b = await player('acct-item-f');
+    const sword = spareSword(a.char!.session, 'tx-item-2');
+    a.send({ t: 'state', s: avatar(0, 0) });
+    b.send({ t: 'state', s: avatar(1, 0) });
+    expect(await a.act({ k: 'giveItem', item: sword, to: b.id })).toMatchObject({ ok: false, error: 'save_failed' });
+    expect(a.char!.session.data.inventory.items[sword]).toBeDefined();
+    expect(a.char!.session.data.inventory.itemOrder).toContain(sword);
+    expect(b.char!.session.data.inventory.items[sword]).toBeUndefined();
+    expect(b.char!.session.data.inventory.itemOrder).not.toContain(sword);
+    await Promise.all([host.settled('acct-item-e'), host.settled('acct-item-f')]);
+    expect(store.saved.get('acct-item-e')!.inventory.items[sword]).toBeDefined();
+    expect(store.saved.get('acct-item-f')!.inventory.items[sword]).toBeUndefined();
   });
 });
