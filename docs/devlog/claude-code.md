@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-28 14:04 — A give is confirmed only after both saves commit
+- **PR:** 51
+- **Asked for:** Neal flagged that the merged give (#49/#50) told the giver it worked before both characters were saved, and asked for the server to confirm only after the joint save commits and to keep both inventories in step if it fails.
+- **Done:** worldRoom.giveScroll now waits for CharacterHost.saveTogether, which resolves true only once the one-statement joint save has committed; only then does the giver get ok and both players get their toasts. While it is pending both characters are marked saving: their actions are refused (busy) and no separate save of either can be written, so one side can't land alone. If the joint save fails, both bags are put back (the giver's scroll under its old id, the receiver's copy removed), both players are told, the giver gets save_failed, and both are then saved normally. If the receiver can't take the scroll, the giver gets it back at once (before, it was lost). New Session.undoGive; receiveScroll returns the new scroll id. CharacterHost.open waits out chained writes.
+- **Not done / deferred:** Not checked whether any gives happened on the live server since #49 went live (that needs the database, which I didn't open). A player who drops mid-save is handled (their character is written after the joint save) but only covered indirectly by the tests. The rollback ignores the 200-scroll cap for the giver, by design.
+- **Verified:** npm run typecheck; npm test 315/315 (new: the give isn't confirmed and both players are busy until the save commits, a regular flush doesn't write either side meanwhile; a failed joint save puts both bags back, tells both, and the later normal saves match); npm run build; npm run test:e2e 26/26.
+
 ## 2026-11-28 12:01 — Saving both characters of a give in one write
 - **PR:** 50
 - **Asked for:** Neal: keep developing. Next: the known limit from #49, where a crash between two saves could duplicate or lose a given scroll.

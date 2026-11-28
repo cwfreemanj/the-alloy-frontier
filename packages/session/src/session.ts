@@ -473,17 +473,29 @@ export class Session {
     return Object.keys(this.data.inventory.scrolls ?? {}).length < MAX_SCROLLS;
   }
 
-  /** A scroll another player gave (AF-023). */
-  receiveScroll(bp: GeneratedBlueprint, from: string): boolean {
+  /** A scroll another player gave (AF-023). Returns its new scroll id, or null. */
+  receiveScroll(bp: GeneratedBlueprint, from: string): string | null {
     const r = addScroll(this.data.inventory, bp);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });
-      return false;
+      return null;
     }
     this.setInventory(r.inventory);
     const known = this.data.inventory.learned?.[bp.id] ? ' (already learned)' : '';
     this.emit({ type: 'toast', text: `${from} gave you a blueprint: ${bp.name}${known}. Learn it in your inventory (I).`, tone: 'good' });
-    return true;
+    return r.scrollId;
+  }
+
+  /**
+   * Undo a give that could not be saved (the world server calls this on both sides): the giver gets the scroll
+   * back under its old id, even with a full bag; the receiver loses the copy it was given.
+   */
+  undoGive(side: { returned: GeneratedBlueprint; scrollId: string } | { taken: string }, text: string): void {
+    const inv = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
+    if ('returned' in side) (inv.scrolls ??= {})[side.scrollId] = side.returned;
+    else if (inv.scrolls) delete inv.scrolls[side.taken];
+    this.setInventory(inv);
+    this.emit({ type: 'toast', text, tone: 'warn' });
   }
 
   /** Bram's blueprints for sale today, with their price and whether this character already bought them. */
