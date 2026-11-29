@@ -62,6 +62,11 @@ export interface ActionContext {
   y?: number;
   /** Extra range allowed for latency (the server uses RANGE_SLACK; local play uses 0). */
   slack?: number;
+  /**
+   * The authority's own randomness, for rolls a player must not be able to predict (a risky gathering
+   * stroke). The world server passes it; offline play falls back to a seeded roll.
+   */
+  rng?: () => number;
 }
 
 export const RANGE_SLACK = 1.5;
@@ -110,7 +115,10 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         // A risky stroke with a tool below the node's tier: it may break (kept, repairable) or the
         // vein may crumble (nothing gained; it regrows). Rolled here, by the authority.
         const tool = s.tool(plan.kind).item!;
-        const roll = new Rng(`gather-risk:${def.id}:${rt.gathers}:${tool.itemId}:${Math.floor(s.data.playTime * 10)}`);
+        // Online the server's own rng decides: every input to the seeded roll reaches the client, so a
+        // modified client could otherwise swing only when the roll is safe.
+        const seeded = new Rng(`gather-risk:${def.id}:${rt.gathers}:${tool.itemId}:${Math.floor(s.data.playTime * 10)}`);
+        const roll = { next: ctx.rng ?? (() => seeded.next()) };
         if (roll.next() < plan.rules.toolBreak) {
           const { events } = captureEvents(s, () => {
             const inv = s.data.inventory;

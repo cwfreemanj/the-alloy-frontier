@@ -514,6 +514,8 @@ export class Session {
     const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), null);
     if (!item) return warn('You don’t have that item.');
     if (slotOf(inv, itemId)) return warn('Unequip it before giving it away.');
+    // A tool's broken state is kept on the character (inv.wear), not on the item, so it would not travel.
+    if (inv.wear?.[itemId]?.broken) return warn('Repair it at the anvil before giving it away.');
     const r = discardItem(inv, itemId);
     if (!r.ok) return warn(r.message);
     this.setInventory(r.inventory);

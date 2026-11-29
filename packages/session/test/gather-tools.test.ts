@@ -93,7 +93,22 @@ describe('gathering against rarity', () => {
     expect(seen.gathered).toBeGreaterThan(0);
   });
 
-  it('the same stroke rolls the same way (it is seeded, not random)', () => {
+  it("online, the server's own rng decides a risky stroke, not anything the client can see", () => {
+    const rare = node('rock', 'rare');
+    const stroke = (rng: () => number, playTime: number) => {
+      const s = fresh();
+      s.data.playTime = playTime;
+      const r = applyAction(s, { k: 'gather', node: rare.id }, { ...at(rare.pos), rng });
+      return r.ok ? (r.mishap ?? 'gathered') : r.error;
+    };
+    // Whatever the seeded roll would say for this moment, the server's roll wins.
+    for (const t of [0, 7, 13]) {
+      expect(stroke(() => 0, t)).toBe('tool_broke');
+      expect(stroke(() => 0.999, t)).toBe('gathered');
+    }
+  });
+
+  it('offline, the same stroke rolls the same way (it is seeded)', () => {
     const rare = node('rock', 'rare');
     const run = () => {
       const s = fresh();
@@ -123,6 +138,19 @@ describe('repairs', () => {
     expect(s.data.inventory.wear?.[id]).toBeUndefined();
     expect(s.toolPower('mining')).toBe(1);
     expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_broken' });
+  });
+
+  it("a broken tool can't be given away (its broken state stays with the character, so it would arrive mended)", () => {
+    const { s, id } = broken();
+    applyAction(s, { k: 'unequip', slot: 'tool' }, { pos: null });
+    const toasts: string[] = [];
+    s.on((e) => {
+      if (e.type === 'toast') toasts.push(e.text);
+    });
+    expect(s.giveItem(id, 'Friend')).toBeNull();
+    expect(toasts.at(-1)).toMatch(/Repair it/);
+    expect(s.data.inventory.items[id]).toBeDefined();
+    expect(s.data.inventory.wear?.[id]?.broken).toBe(true);
   });
 
   it('refuses without enough coins, and for items not owned', () => {
