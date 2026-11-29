@@ -64,6 +64,8 @@ Each stage is its own pull request, keeps old saves loading, and keeps old clien
 3. **Tools as items:** the game already has a tool slot with `mining`/`woodcutting`. Add `herbalism` (sickles), one slot
    per kind, the tier from rarity, and the gather rules (break chance, node loss, time) checked by the server.
    Pickaxes and wood axes come from Smithing; sickles and lashed tools from Crafting.
+   **Done** on `frontier-stage-3`: see [frontier-stage-3.md](frontier-stage-3.md). A broken flag lives in
+   `inventory.wear` (the start of stage 7); repairs at the anvil.
 4. **Proficiency branches:** add item branches under the existing three (decision F1 below), award branch XP on crafts,
    and gate found blueprints on both levels. Old saves start every branch at 1. The perk table (D22) carries over.
 5. **New-path blueprints:** `BlueprintArea` gains the three biomes; `generateBlueprint` delegates to the frontier generator

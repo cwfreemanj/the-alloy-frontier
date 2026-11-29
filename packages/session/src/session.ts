@@ -22,7 +22,9 @@ import {
   equippedItems,
   equippedWeapon,
   normalizeEquipped,
-  toolPower,
+  toolTier,
+  equippedTool,
+  TOOL_SLOT,
   unequip,
   type EquipSlot,
   executeForge,
@@ -199,28 +201,29 @@ export class Session {
   gear() {
     return equippedItems(this.data.inventory);
   }
-  /** Power of the equipped tool for a kind of gathering (0 = none). */
+  /** Tier of the tool in a kind's slot (0 = none, or broken). Stage 3: one slot per kind. */
   toolPower(kind: ToolKind): number {
-    const id = this.data.inventory.equipped.tool;
-    return toolPower(id ? this.data.inventory.items[id] : null, kind);
+    return equippedTool(this.data.inventory, kind).tier;
+  }
+  /** The tool in a kind's slot: the item, its tier, and whether it's broken. */
+  tool(kind: ToolKind) {
+    return equippedTool(this.data.inventory, kind);
   }
   /**
-   * Gathering needs tools: every character owns at least a basic pickaxe and hatchet
-   * (granted once if missing, e.g. characters made before tools existed).
+   * Gathering needs tools: every character owns at least a basic pickaxe, hatchet and sickle
+   * (granted once if missing, e.g. characters made before tools existed, or before sickles), and a
+   * tool granted here goes straight into its slot. Tools the player takes off stay off.
    */
   private ensureStarterTools(): void {
     const at = this.data.createdAt || Date.now();
-    for (const [kind, bp] of [['mining', 'worn_pickaxe'], ['woodcutting', 'worn_hatchet']] as const) {
+    for (const [kind, bp] of [['mining', 'worn_pickaxe'], ['woodcutting', 'worn_hatchet'], ['herbalism', 'worn_sickle']] as const) {
       const inv = this.data.inventory;
-      if (Object.values(inv.items).some((i) => toolPower(i, kind) > 0)) continue;
+      if (Object.values(inv.items).some((i) => toolTier(i, kind) > 0)) continue;
       const r = grantItem(inv, `grant-starter-${bp}`, bp, at);
-      if (r.ok) this.data.inventory = r.inventory;
-    }
-    const inv = this.data.inventory;
-    if (!inv.equipped.tool) {
-      const pick = Object.values(inv.items).find((i) => toolPower(i, 'mining') > 0);
-      if (pick) {
-        const e = equipItem(inv, pick.itemId, at, 'tool');
+      if (!r.ok) continue;
+      this.data.inventory = r.inventory;
+      if (r.item && !r.inventory.equipped[TOOL_SLOT[kind]]) {
+        const e = equipItem(r.inventory, r.item.itemId, at, TOOL_SLOT[kind]);
         if (e.ok) this.data.inventory = e.inventory;
       }
     }
@@ -498,6 +501,8 @@ export class Session {
     const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), null);
     if (!item) return warn('You don’t have that item.');
     if (slotOf(inv, itemId)) return warn('Unequip it before giving it away.');
+    // A tool's broken state is kept on the character (inv.wear), not on the item, so it would not travel.
+    if (inv.wear?.[itemId]?.broken) return warn('Repair it at the anvil before giving it away.');
     const r = discardItem(inv, itemId);
     if (!r.ok) return warn(r.message);
     this.setInventory(r.inventory);

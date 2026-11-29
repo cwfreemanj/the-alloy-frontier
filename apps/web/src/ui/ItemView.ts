@@ -148,7 +148,7 @@ export function drawSword(canvas: HTMLCanvasElement, item: ItemInstance | null, 
   if (!bp) return;
   const v = bp.visual;
   if (bp.family !== 'longsword' && GEAR_DRAWINGS[bp.family]) {
-    GEAR_DRAWINGS[bp.family](ctx, w, hgt, v, item);
+    GEAR_DRAWINGS[bp.family](ctx, w, hgt, v, item, bp);
     return;
   }
   const spec = item?.forge.specialization ?? 'balanced';
@@ -207,7 +207,7 @@ export function drawSword(canvas: HTMLCanvasElement, item: ItemInstance | null, 
 
 // ---------------- Previews for the forge expansion (maces, shields, helmets, chest and leg armor) ----------------
 type Visual = NonNullable<ReturnType<typeof getBlueprint>>['visual'];
-type Draw = (ctx: CanvasRenderingContext2D, w: number, hgt: number, v: Visual, item: ItemInstance | null) => void;
+type Draw = (ctx: CanvasRenderingContext2D, w: number, hgt: number, v: Visual, item: ItemInstance | null, bp?: BlueprintDefinition) => void;
 
 function metal(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, v: Visual): CanvasGradient {
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
@@ -237,6 +237,40 @@ function trim(ctx: CanvasRenderingContext2D, v: Visual): void {
 }
 
 const GEAR_DRAWINGS: Record<string, Draw> = {
+  // Stage 3 tools: a haft with a pick, an axe head or a sickle blade by the tool's kind.
+  tool(ctx, w, hgt, v, item, bp) {
+    const kind = bp?.equip?.tool?.kind ?? 'mining';
+    const cy = hgt / 2;
+    const len = Math.min(w * 0.5, 300);
+    const x0 = (w - len) / 2;
+    const hx = x0 + len * 0.86;
+    // Head drawn on a 100-unit grid, scaled to fit the canvas height.
+    const k = (hgt * 0.44) / 50;
+    const P = (x: number, y: number): [number, number] => [hx + x * k, cy + y * k];
+    // The haft in the lighter wood (the grip colour wraps the end), so it reads on the dark showcase.
+    ctx.fillStyle = v.guard;
+    ctx.fillRect(x0, cy - 5 * k, len, 10 * k);
+    ctx.fillStyle = v.grip;
+    ctx.fillRect(x0, cy - 6 * k, len * 0.22, 12 * k);
+    aura(ctx, v, item);
+    ctx.fillStyle = metal(ctx, hx, cy - 50 * k, hx, cy + 50 * k, v);
+    ctx.beginPath();
+    const m = (x: number, y: number) => ctx.moveTo(...P(x, y));
+    const l = (x: number, y: number) => ctx.lineTo(...P(x, y));
+    const q = (cx: number, cy2: number, x: number, y: number) => ctx.quadraticCurveTo(...P(cx, cy2), ...P(x, y));
+    if (kind === 'woodcutting') {
+      m(-8, -8); l(10, -8); q(24, -30, 32, -46); q(20, -4, 32, 40); q(22, 22, 10, 8); l(-8, 8);
+    } else if (kind === 'herbalism') {
+      m(-6, -6); q(46, -20, 18, -48); q(30, -14, 2, 6);
+    } else {
+      m(-5, -7); q(18, -26, 4, -48); q(26, -28, 10, -7); l(10, 7); q(26, 28, 4, 48); q(18, 26, -5, 7);
+    }
+    ctx.closePath();
+    ctx.fill();
+    trim(ctx, v);
+    ctx.fillStyle = v.grip;
+    ctx.fillRect(...P(-7, -9), 16 * k, 18 * k);
+  },
   mace(ctx, w, hgt, v, item) {
     const cy = hgt / 2;
     const len = Math.min(w * 0.5, 300);

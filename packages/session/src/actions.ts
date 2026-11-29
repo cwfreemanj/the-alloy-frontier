@@ -5,12 +5,14 @@
  * clock and random numbers); the browser runs the same code locally for guests. Clients
  * only ever send the action (an intent), never its result.
  */
-import { EQUIP_SLOTS, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
+import { EQUIP_SLOTS, equipInfo, isBroken, toolTier, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, generateBlueprint, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, generateBlueprint, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
-import { NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
+import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
+import { gatherRules, type GatherResult, type RarityId } from '@alloy/frontier';
+import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
 /** Interaction ranges in metres (what the browser offers the prompt at). */
@@ -49,7 +51,9 @@ export type CharAction =
   | { k: 'skillbar'; slot: number; skill: string | null }
   | { k: 'brew'; recipe: string; qty: number }
   | { k: 'consume'; item: string }
-  | { k: 'search'; id: string };
+  | { k: 'search'; id: string }
+  /** Repair a broken tool at the anvil, for coins (stage 3). */
+  | { k: 'repair'; item: string };
 
 export interface ActionContext {
   /** Where the player is, as the authority knows it. Null = unknown (range-checked actions fail). */
@@ -58,12 +62,17 @@ export interface ActionContext {
   y?: number;
   /** Extra range allowed for latency (the server uses RANGE_SLACK; local play uses 0). */
   slack?: number;
+  /**
+   * The authority's own randomness, for rolls a player must not be able to predict (a risky gathering
+   * stroke). The world server passes it; offline play falls back to a seeded roll.
+   */
+  rng?: () => number;
 }
 
 export const RANGE_SLACK = 1.5;
 
 export type ActionResult =
-  | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number } }
+  | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number }; mishap?: 'tool_broke' | 'node_lost' }
   | { ok: false; error: string; message: string; events: SessionEvent[] };
 
 /** Run fn while recording every event the session emits. */
@@ -98,15 +107,41 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       regrowNodes(s.data);
       const rt = nodeStateForGather(s.data, def.id);
       if (rt.charges <= 0) return no('depleted', 'This deposit is depleted. It will replenish.');
-      const kind = toolFor(def.material);
-      // Herbs are picked by hand; ore and wood need the right tool in the tool slot.
-      const power = kind ? s.toolPower(kind) : 1;
-      if (power <= 0) return no('no_tool', kind === 'mining' ? 'Put a pickaxe in your tool slot to mine this.' : 'Put a hatchet in your tool slot to cut this.');
-      // Better tools (25% per point of power above 1) and proficiency (1% per level above 1)
-      // add a chance of one extra unit.
+      // Stage 3: the tool's tier against the node's rarity (frontier rules, docs/frontier-stage-3.md).
+      const plan = gatherPlan(s, def);
+      if (plan.kind && plan.tier <= 0) return no(plan.broken ? 'tool_broken' : 'no_tool', plan.broken ? `Your ${TOOL_NAME[plan.kind]} is broken. Repair it at the anvil, or make a lashed one at the workbench.` : `Put a ${TOOL_NAME[plan.kind]} in your tool belt to gather this.`);
+      if (plan.rules && !plan.rules.can) return no('tool_tier', plan.rules.reason);
+      if (plan.rules && plan.kind && plan.rules.gap > 0) {
+        // A risky stroke with a tool below the node's tier: it may break (kept, repairable) or the
+        // vein may crumble (nothing gained; it regrows). Rolled here, by the authority.
+        const tool = s.tool(plan.kind).item!;
+        // Online the server's own rng decides: every input to the seeded roll reaches the client, so a
+        // modified client could otherwise swing only when the roll is safe.
+        const seeded = new Rng(`gather-risk:${def.id}:${rt.gathers}:${tool.itemId}:${Math.floor(s.data.playTime * 10)}`);
+        const roll = { next: ctx.rng ?? (() => seeded.next()) };
+        if (roll.next() < plan.rules.toolBreak) {
+          const { events } = captureEvents(s, () => {
+            const inv = s.data.inventory;
+            (inv.wear ??= {})[tool.itemId] = { broken: true };
+            s.notify({ type: 'toast', text: `Your ${itemDisplayName(tool)} broke on the ${plan.rarity} ${materialName(def.material)}. Repair it at the anvil.`, tone: 'warn' });
+          });
+          return { ok: true, events, mishap: 'tool_broke' };
+        }
+        if (roll.next() < plan.rules.nodeLoss) {
+          const { events } = captureEvents(s, () => {
+            rt.charges = 0;
+            rt.gathers++;
+            rt.respawnAt = s.data.playTime + NODE_RESPAWN_SECONDS;
+            s.gainProficiency(proficiencyFor(def.material), Math.round(GATHER_PROFICIENCY_XP / 2));
+            s.notify({ type: 'toast', text: `The ${materialName(def.material)} crumbled under a tier ${plan.tier} tool (it needs tier ${plan.rules!.need}). It will regrow.`, tone: 'warn' });
+          });
+          return { ok: true, events, mishap: 'node_lost' };
+        }
+      }
+      // A tool two tiers above the node yields one more; proficiency adds a chance of one more.
       const prof = proficiencyFor(def.material);
-      const chance = 0.25 * (power - 1) + PROFICIENCY_YIELD_BONUS * (proficiencyLevel(s.data.progression, prof) - 1);
-      const bonus = new Rng(`tool:${def.id}:${rt.gathers}`).next() < chance ? 1 : 0;
+      const chance = PROFICIENCY_YIELD_BONUS * (proficiencyLevel(s.data.progression, prof) - 1);
+      const bonus = (plan.rules?.yieldBonus ?? 0) + (new Rng(`tool:${def.id}:${rt.gathers}`).next() < chance ? 1 : 0);
       // Herbal Lore: one more herb each pick.
       const lore = def.material === 'emberleaf' && hasPerk(s.data.progression, 'herbal_lore') ? PERK_EFFECTS.herbalLoreExtra : 0;
       const qty = nodeYield(def, rt.gathers) + bonus + lore;
@@ -123,6 +158,21 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       });
       if (!ok) return no('inventory', warnText(events, 'Could not gather.'), events);
       return { ok: true, events, gathered: { node: def.id, qty } };
+    }
+    case 'repair': {
+      if (!near(ctx, FORGE_ANVIL, RANGE.anvil)) return no('out_of_range', 'Repairs are done at the anvil.');
+      const inv = s.data.inventory;
+      const item = inv.items[a.item];
+      if (!item) return no('not_owned', 'You don’t have that.');
+      if (!isBroken(inv, item.itemId)) return no('not_broken', 'It isn’t broken.');
+      const kind = equipInfo(item).tool?.kind;
+      const cost = repairCost(kind ? toolTier(item, kind) : 1);
+      if (inv.coins < cost) return no('coins', `Repairing it costs ${cost} coins.`);
+      const { events } = captureEvents(s, () => {
+        s.data.inventory = { ...inv, coins: inv.coins - cost, wear: Object.fromEntries(Object.entries(inv.wear ?? {}).filter(([id]) => id !== item.itemId)) };
+        s.notify({ type: 'toast', text: `${itemDisplayName(item)} repaired (${cost} coins).`, tone: 'good' });
+      });
+      return { ok: true, events };
     }
     case 'buy': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
@@ -318,9 +368,34 @@ export const toolFor = (material: string): ToolKind | null => {
   // Herbs, fibre, food and hides are picked or skinned by hand (sickles come in stage 3); timber needs an
   // axe; everything else a pickaxe. Same answers as before for the first slice's materials.
   const kind = isMaterialId(material) ? MATERIALS[material].kind : null;
-  if (material === 'emberleaf' || kind === 'herb' || kind === 'fibre' || kind === 'food' || kind === 'hide') return null;
+  // Stage 3: herbs, fibre and food are cut with a sickle; hides only come from kills.
+  if (material === 'emberleaf' || kind === 'herb' || kind === 'fibre' || kind === 'food') return 'herbalism';
+  if (kind === 'hide') return null;
   return material === 'ironwood' || kind === 'secondary' ? 'woodcutting' : 'mining';
 };
+
+/** What each kind of tool is called in messages. */
+export const TOOL_NAME: Record<ToolKind, string> = { mining: 'pickaxe', woodcutting: 'axe', herbalism: 'sickle' };
+
+/** Coins to repair a broken tool, by tier (stage 3; durability and full repair come in stage 7). */
+export const repairCost = (tier: number): number => 10 * tier * tier;
+
+/**
+ * How gathering a node would go with the character's tools right now: the tool kind it needs,
+ * the equipped tool's tier, the frontier rules for that tier against the node's rarity, and the
+ * channel time. The server checks the time between gathers against `seconds`; the browser
+ * channels for it. A first-slice node with a basic tool takes GATHER_SECONDS, as before.
+ */
+export function gatherPlan(s: Session, def: NodeDef): { kind: ToolKind | null; tier: number; broken: boolean; rarity: RarityId; rules: GatherResult | null; seconds: number } {
+  const kind = toolFor(def.material);
+  const rarity = (def.rarity ?? 'common') as RarityId;
+  if (!kind) return { kind, tier: 0, broken: false, rarity, rules: null, seconds: GATHER_SECONDS };
+  const t = s.tool(kind);
+  if (t.tier <= 0) return { kind, tier: 0, broken: t.broken, rarity, rules: null, seconds: GATHER_SECONDS };
+  const rules = gatherRules({ rarity, toolTier: t.tier, rootLevel: proficiencyLevel(s.data.progression, proficiencyFor(def.material)) });
+  const seconds = rules.can ? Math.round(GATHER_SECONDS * (rules.time / 2) * 100) / 100 : GATHER_SECONDS;
+  return { kind, tier: t.tier, broken: false, rarity, rules, seconds };
+}
 
 export interface CharacterStats {
   maxHealth: number;

@@ -9,7 +9,7 @@
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
 import { WORLD_LIMITS, WORLD_PROTOCOL, parseWorldClientMsg, type AvatarState, type CharAction, type EnemyNetState, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -273,17 +273,22 @@ export class WorldRoom {
     if (c.saving) return refuse('busy', 'Saving a blueprint gift: try again in a moment.');
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
-    if (a.k === 'gather' && t - c.lastGatherAt < MIN_GATHER_INTERVAL_MS) return refuse('too_fast', 'Still gathering.');
+    if (a.k === 'gather') {
+      // The channel is longer for rarer nodes and weaker tools (stage 3): allow a little less than it.
+      const def = nodeDef(a.node);
+      const need = def ? gatherPlan(c.session, def).seconds * 900 : MIN_GATHER_INTERVAL_MS;
+      if (t - c.lastGatherAt < need) return refuse('too_fast', 'Still gathering.');
+    }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng });
     if (!r.ok) return refuse(r.error, r.message);
     this.stats.acts++;
     if (a.k === 'gather') c.lastGatherAt = t;
     if ((a.k === 'gather' || a.k === 'search') && pos) this.observer.activity(pos, a.k);
     if (VILLAGE_ACTIVITY.has(a.k) && pos && this.observer.areaAt(pos) === 'village') this.raids.villageActivity();
     this.host?.changed(c);
-    me.send({ t: 'actResult', id, ok: true, ...(r.item ? { item: r.item } : {}) });
+    me.send({ t: 'actResult', id, ok: true, ...(r.item ? { item: r.item } : {}), ...(r.mishap ? { mishap: r.mishap } : {}) });
     this.pushChar(me, r.events, true);
   }
 

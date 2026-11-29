@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-stage-2` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 on this branch, built on stage 1) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-3` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 on this branch, built on stage 2) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -17,7 +17,7 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 0: real blueprint generator in `found.ts`; `@alloy/frontier` with tests (PR #54, merged)
 - [x] Stage 1: frontier materials in `MaterialId`/`MATERIALS`, save validation (PR #55, open; Neal to review)
 - [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (PR #56, open; merge #55 first; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
-- [ ] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules)
+- [x] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules, repairs) (PR #57, open; merge #55 and #56 first; Neal to review the save and action parts). Details: [../frontier-stage-3.md](../frontier-stage-3.md)
 - [ ] Stage 4: item branches under the three disciplines; XP; gating; save migration
 - [ ] Stage 5: new-path blueprints through the frontier generator; workbench and alchemy table recipes
 - [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
@@ -25,6 +25,29 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 3 is done on `frontier-stage-3`, built on stage 2 (`frontier-stage-2`, PR #56), which is built on stage 1 (PR #55).
+- **Stage 3:**
+  - `ToolKind` gains `herbalism`; ten tool blueprints (iron, ironglass and lashed pickaxes, wood axes and sickles, and
+    the Worn Sickle). `EquipInfo.tool.maxTier` caps starter and lashed tools at tier 1.
+  - Crafting: `EQUIP_SLOTS` adds `tool_wood` and `tool_herb` (`TOOL_SLOT` maps a kind to its slot); `toolTier` is
+    rarity + 1; `inventory.wear[itemId] = { broken }`, validated; `normalizeEquipped` moves an old save's axe or sickle
+    out of `tool`.
+  - Session: starter sickle; `gatherPlan`; the gather case refuses or rolls the risk (seeded) and returns a `mishap`;
+    new `repair` action at the anvil (10 × tier² coins). Herbs, fibre and food need a sickle.
+  - Protocol: `repair` parsed, `actResult.mishap` optional. No `WORLD_PROTOCOL` bump.
+  - Server: the gather pace follows `gatherPlan(...).seconds`.
+  - Client: tool belt on the character screen with tier badges; Tools tab and Repairs strip at the anvil; a tool
+    drawing; the gather prompt notes the tier; the gather channel lasts the plan's time.
+- Verified on stage 3:
+  - `npm run test:e2e` (software rendering, about 1 frame a second): 13 of 26 passed. Re-run alone, "forge
+    expansion" and "the workbench" passed (their tab and recipe counts were updated for the tools). "character window"
+    passes its new tool-belt steps and fails later, at the pause menu, in a part stage 3 doesn't change. "herbs and
+    potions" fails at its E-key gather on stage 2 too. Re-run on a machine with a GPU.
+  - `npm run typecheck` passed; `npm test`: 52 files, 385 tests passed; `npm run build` passed.
+  - A headless check of the game build: the tool belt (Broken in red, Tier 1 badges), the Tools tab with pick and axe
+    drawings, the Repairs strip, the gather prompt at a mythic seam; no console errors.
+- Next: stage 4 (item branches under the three disciplines).
+
 Stage 2 is done on `frontier-stage-2`, which is built on stage 1 (`frontier-stage-1`, PR #55): merge #55 first.
 - **Stage 2:**
   - `packages/world/src/frontierGeometry.ts` holds the paths, zones and trails (moved from `@alloy/frontier`'s layout,

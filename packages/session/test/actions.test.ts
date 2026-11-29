@@ -221,25 +221,32 @@ describe('stat points in the session', () => {
 describe('equipment in the session', () => {
   const wood = RESOURCE_NODES.find((n) => n.material === 'ironwood')!;
 
-  it('gives every character a starter pickaxe (equipped) and hatchet', () => {
+  it('gives every character a starter pickaxe, hatchet and sickle, each in its own tool slot', () => {
     const s = fresh();
     const tools = Object.values(s.inventory.items).filter((i) => i.family === 'tool');
-    expect(tools.map((t) => t.blueprintId).sort()).toEqual(['worn_hatchet', 'worn_pickaxe']);
-    expect(s.inventory.items[s.inventory.equipped.tool!].blueprintId).toBe('worn_pickaxe');
+    expect(tools.map((t) => t.blueprintId).sort()).toEqual(['worn_hatchet', 'worn_pickaxe', 'worn_sickle']);
+    const eq = s.inventory.equipped;
+    expect(s.inventory.items[eq.tool!].blueprintId).toBe('worn_pickaxe');
+    expect(s.inventory.items[eq.tool_wood!].blueprintId).toBe('worn_hatchet');
+    expect(s.inventory.items[eq.tool_herb!].blueprintId).toBe('worn_sickle');
     // Loading the same character again grants nothing more.
-    expect(Object.keys(new Session(s.data).inventory.items).length).toBe(2);
+    expect(Object.keys(new Session(s.data).inventory.items).length).toBe(3);
   });
 
-  it('needs the right tool in the tool slot to gather', () => {
+  it('needs the right tool in its slot to gather (stage 3: one slot per kind)', () => {
     const s = fresh();
-    expect(applyAction(s, { k: 'gather', node: wood.id }, at(wood.pos))).toMatchObject({ ok: false, error: 'no_tool' });
-    const hatchet = Object.values(s.inventory.items).find((i) => i.blueprintId === 'worn_hatchet')!;
-    expect(applyAction(s, { k: 'equip', item: hatchet.itemId }, { pos: null }).ok).toBe(true);
-    expect(s.inventory.equipped.tool).toBe(hatchet.itemId);
     expect(applyAction(s, { k: 'gather', node: wood.id }, at(wood.pos)).ok).toBe(true);
-    expect(applyAction(s, { k: 'gather', node: ore.id }, at(ore.pos))).toMatchObject({ ok: false, error: 'no_tool' });
-    expect(applyAction(s, { k: 'unequip', slot: 'tool' }, { pos: null }).ok).toBe(true);
+    expect(applyAction(s, { k: 'unequip', slot: 'tool_wood' }, { pos: null }).ok).toBe(true);
     expect(applyAction(s, { k: 'gather', node: wood.id }, at(wood.pos))).toMatchObject({ ok: false, error: 'no_tool' });
+    // An older browser equips every tool to `tool`: the hatchet still lands in the axe slot.
+    const hatchet = Object.values(s.inventory.items).find((i) => i.blueprintId === 'worn_hatchet')!;
+    expect(applyAction(s, { k: 'equip', item: hatchet.itemId, slot: 'tool' }, { pos: null }).ok).toBe(true);
+    expect(s.inventory.equipped.tool_wood).toBe(hatchet.itemId);
+    expect(s.inventory.items[s.inventory.equipped.tool!].blueprintId).toBe('worn_pickaxe');
+    expect(applyAction(s, { k: 'gather', node: wood.id }, at(wood.pos)).ok).toBe(true);
+    expect(applyAction(s, { k: 'gather', node: ore.id }, at(ore.pos)).ok).toBe(true);
+    expect(applyAction(s, { k: 'unequip', slot: 'tool' }, { pos: null }).ok).toBe(true);
+    expect(applyAction(s, { k: 'gather', node: ore.id }, at(ore.pos))).toMatchObject({ ok: false, error: 'no_tool' });
     expect(applyAction(s, { k: 'unequip', slot: 'nope' as never }, { pos: null })).toMatchObject({ ok: false, error: 'unknown_slot' });
   });
 

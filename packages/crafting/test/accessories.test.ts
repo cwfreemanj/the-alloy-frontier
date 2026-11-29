@@ -19,8 +19,9 @@ const craft = (blueprintId: string, level = 20, perks: string[] = [], over: Part
   executeForge(stocked(), { txId: `tx-${blueprintId}`, blueprintId, mode: 'quick', bufferQuantity: BLUEPRINTS[blueprintId].buffer.min, maker: { id: 'p1', name: 'Crafter', mastery: level, perks }, createdAt: 1, ...over });
 
 describe('the Crafting branch: accessories', () => {
-  it('has four workbench recipes (rings, a necklace, a cape), Quick only', () => {
-    const ids = Object.values(BLUEPRINTS).filter((b) => b.branch === 'crafting').map((b) => b.id);
+  it('has four workbench accessory recipes (rings, a necklace, a cape), Quick only', () => {
+    // Sickles and lashed tools are workbench recipes too (stage 3; tools.test.ts).
+    const ids = Object.values(BLUEPRINTS).filter((b) => b.branch === 'crafting' && b.family !== 'tool').map((b) => b.id);
     expect(ids).toEqual(['iron_band', 'ironglass_ring', 'ember_pendant', 'emberleaf_cloak']);
     for (const id of ids) expect(BLUEPRINTS[id].modes).toEqual(['quick']);
   });

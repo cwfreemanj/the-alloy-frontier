@@ -93,6 +93,8 @@ export class Player {
   private lungeRemaining = 0;
   private dodgeDir = new THREE.Vector2();
   gathering = 0;
+  /** How long the current gather channel lasts (stage 3: rarer nodes and weaker tools take longer). */
+  gatherTotal = 1;
   hitFlash = 0;
 
   constructor(
@@ -271,7 +273,7 @@ export class Player {
         playerAnimRequest({
           alive: c.alive,
           deadTime: this.deadTime,
-          gatherK: this.gathering > 0 ? 1 - this.gathering / 1.0 : null,
+          gatherK: this.gathering > 0 ? 1 - this.gathering / this.gatherTotal : null,
           phase: c.phase,
           attackId: c.attack?.id ?? null,
           k: c.t / Math.max(0.01, dur),

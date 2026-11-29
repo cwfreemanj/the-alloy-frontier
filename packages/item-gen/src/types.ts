@@ -54,15 +54,20 @@ export type ItemFamily = WeaponFamily | ArmorFamily | AccessoryFamily | 'tool';
 
 /** Equipment slots on the character (see docs/equipment-contract.md). 'ring' fits either ring slot. */
 export type EquipSlotKind = 'weapon' | 'offhand' | 'head' | 'shoulders' | 'neck' | 'cape' | 'chest' | 'belt' | 'hands' | 'legs' | 'feet' | 'ring' | 'tool';
-export type ToolKind = 'mining' | 'woodcutting';
+/** What a tool gathers: ore and crystal (pickaxe), timber (axe), herbs, fibre and food (sickle). */
+export type ToolKind = 'mining' | 'woodcutting' | 'herbalism';
 
 /** Where an item goes when equipped. Lives on the blueprint (items are sealed by integrity). */
 export interface EquipInfo {
   slot: EquipSlotKind;
   /** Weapons only. 2 = two-handed: also occupies the off-hand. Default 1. */
   hands?: 1 | 2;
-  /** Tools only: the gathering it allows, and how good it is (1 = basic). */
-  tool?: { kind: ToolKind; power: number };
+  /**
+   * Tools only: the gathering it allows, and its least tier (1 = basic). A made tool's tier is also
+   * its rarity + 1 (toolTier in @alloy/crafting), so a better smith makes a better pick. maxTier caps
+   * it (starter and lashed tools stay tier 1 whatever they roll).
+   */
+  tool?: { kind: ToolKind; power: number; maxTier?: number };
 }
 
 /** Flat bonuses an item gives while equipped. Attribute keys: strength, dexterity, vitality, endurance. */

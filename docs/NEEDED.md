@@ -50,6 +50,9 @@ Most important first. When an item is done, remove it here in the same pull requ
    hounds, a glass wisp and three elites. Each needs a model and moves.
 10. **Walk the three new paths** in the game once stage 2 is merged, and say what to change: zone sizes, enemy levels,
    how many deposits, the look. About 20 minutes.
+11. **Tune the tool numbers** (stage 3): the risks of gathering with a tool below a node's tier, the gather times, the
+   repair costs and the ten tool recipes, in [frontier-stage-3.md](frontier-stage-3.md), section 1. Herbs now need a
+   sickle: say if you'd rather keep them hand-picked. About 10 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -64,3 +67,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    `@alloy/frontier`, each with its own level) and builds the colliders with `buildGameColliders()`; enemies that are
    idle at home with nobody near skip their step. The protocol is unchanged. See
    [frontier-stage-2.md](frontier-stage-2.md). About 20 minutes.
+5. **Review frontier stage 3** (your area: saves, protocol and authority). The inventory gains an optional `wear` map
+   (`{ broken }` per item id, validated) and two tool slots (`tool_wood`, `tool_herb`); old saves are moved on load. A
+   new `repair` action, an optional `mishap` on `actResult`, and a per-node gather pace in the world room. The server
+   rolls the gather risk with a seeded `Rng`. No protocol bump. See [frontier-stage-3.md](frontier-stage-3.md),
+   section 2. About 20 minutes.
