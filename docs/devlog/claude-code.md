@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 11:29 — Devlog and handoff: PR #57
+- **PR:** 57
+- **Done:** Opened PR #57 (frontier stage 3, tools as items) against main; it depends on #55 and #56. Recorded the PR number in the handoff and README.
+- **Not done / deferred:** Not merged: the owner merges. #55 and #56 must merge first.
+- **Verified:** The PR opened; the branch is pushed.
+
 ## 2026-11-29 11:29 — Frontier stage 3: tools as items
 - **Asked for:** Push stage 3 of the frontier systems: pickaxes, axes and sickles as equippable tools with one slot per kind, tier from rarity, and the gather rules (break chance, node loss, time) checked by the server; pickaxes and wood axes from Smithing, sickles and lashed tools from Crafting.
 - **Done:** Tool belt: EQUIP_SLOTS adds tool_wood and tool_herb (TOOL_SLOT per kind); ToolKind adds herbalism; ten tool blueprints (iron, ironglass and lashed pickaxes, wood axes and sickles, plus the Worn Sickle); toolTier = rarity + 1, capped at 1 for starter and lashed tools (EquipInfo.tool.maxTier). inventory.wear[itemId] = { broken } beside sealed items, validated (arrays refused). Session: every character gets a starter sickle; gatherPlan and the gather case use the workshop's gatherRules: refusals (no_tool, tool_broken, tool_tier) and a seeded risk roll that can break the tool or crumble the vein (ok: true with a mishap, so it is saved); herbs, fibre and food need a sickle; new repair action at the anvil (10 x tier^2 coins). Protocol: repair parsed, actResult.mishap optional, no WORLD_PROTOCOL bump; old saves with an axe in the tool slot are moved on load and an old client's equip into 'tool' is redirected. Server: the gather pace follows gatherPlan per node. Client: tool belt on the character screen with tier badges, Tools tab and Repairs strip at the anvil, a tool drawing and a tool-tier line in the forge projection, gather prompt notes, gather channel time from the plan. Docs: frontier-stage-3.md, design record, handoff, NEEDED (creative director item 11, Neal item 5).
