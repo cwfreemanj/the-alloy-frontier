@@ -281,7 +281,7 @@ export class WorldRoom {
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng });
     if (!r.ok) return refuse(r.error, r.message);
     this.stats.acts++;
     if (a.k === 'gather') c.lastGatherAt = t;
