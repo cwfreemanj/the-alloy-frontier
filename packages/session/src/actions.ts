@@ -7,7 +7,7 @@
  */
 import { EQUIP_SLOTS, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, Rng, blueprintOf, generateBlueprint, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, generateBlueprint, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
 import { NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
@@ -306,7 +306,13 @@ export function playerHit(s: Session, attackId: string, rng: () => number, targe
 export const UNARMED: WeaponStats = { damage: 8, attackSpeed: 1, stagger: 8, staminaCostMultiplier: 1, critChance: 0 };
 
 /** Which tool a material needs. */
-export const toolFor = (material: string): ToolKind | null => (material === 'emberleaf' ? null : material === 'ironwood' ? 'woodcutting' : 'mining');
+export const toolFor = (material: string): ToolKind | null => {
+  // Herbs, fibre, food and hides are picked or skinned by hand (sickles come in stage 3); timber needs an
+  // axe; everything else a pickaxe. Same answers as before for the first slice's materials.
+  const kind = isMaterialId(material) ? MATERIALS[material].kind : null;
+  if (material === 'emberleaf' || kind === 'herb' || kind === 'fibre' || kind === 'food' || kind === 'hide') return null;
+  return material === 'ironwood' || kind === 'secondary' ? 'woodcutting' : 'mining';
+};
 
 export interface CharacterStats {
   maxHealth: number;

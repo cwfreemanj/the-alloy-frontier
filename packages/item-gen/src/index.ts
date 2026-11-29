@@ -7,3 +7,5 @@ export * from './rating';
 export * from './generate';
 export * from './found';
 export * from './estimate';
+export * from './processes';
+export * from './frontierMaterials';

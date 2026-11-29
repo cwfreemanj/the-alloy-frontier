@@ -12,6 +12,7 @@ import {
   LIMITS,
   SPECIALIZATIONS,
   TEMPERS,
+  processFor,
   generateItem,
   hashHex,
   seedFrom,
@@ -169,7 +170,9 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
         detail: `Relieved ${hammer.initialStress - hammer.remainingStress}/${hammer.initialStress} stress in ${hammer.strikesUsed}/${hammer.strikesAllowed} strikes, ${hammer.overworks} overwork(s).`,
       });
     }
-    stages.push({ stage: 'tempering', label: TEMPERS[temper].name, detail: TEMPERS[temper].description });
+    // Named for what is done to this piece (a shield is hardened and riveted, a blade quenched and honed).
+    const finish = temper === 'none' ? TEMPERS.none : processFor(bp.family).finishes[temper];
+    stages.push({ stage: 'tempering', label: finish.name, detail: finish.description });
   }
 
   if (req.mode === 'masterwork' && perks.has('steady_hands')) score = Math.min(1, score + PERK_EFFECTS.steadyHandsScore);

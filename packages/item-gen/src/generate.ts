@@ -5,6 +5,7 @@
  * caller-supplied itemId/createdAt, which are also inputs). Final stats are
  * snapshotted into `result` so later balance changes never silently alter items.
  */
+import { ARMOR_FINISH_MODS, ARMOR_PATTERN_MODS, applyArmorModifier } from './processes';
 import { getBlueprint, type BlueprintDefinition } from './blueprints';
 import { validPiece } from './found';
 import {
@@ -264,6 +265,11 @@ export function generateItem(input: GenerationInput): ItemInstance {
     for (const a of defs) {
       if (a.defense) defense *= a.defense;
       bonuses = addBonuses(bonuses, a.bonuses);
+    }
+    // The Masterwork choices change how a protective piece protects (see processes.ts): the plate
+    // layout chosen in step 1 and the hardening in step 4. Quick Forge is balanced/none: no change.
+    if (bp.baseDefense !== undefined) {
+      for (const m of [ARMOR_PATTERN_MODS[specialization], ARMOR_FINISH_MODS[temper]]) ({ defense, bonuses } = applyArmorModifier(defense, bonuses, m ?? {}));
     }
     defense = bp.baseDefense ? Math.max(1, Math.min(LIMITS.maxStat, Math.round(defense))) : 0;
     const neutral = finalizeStats({ damage: 1, attackSpeed: 1, stagger: 0, staminaCostMultiplier: 1, critChance: 0 });

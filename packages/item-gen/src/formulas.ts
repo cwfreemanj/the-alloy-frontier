@@ -6,7 +6,8 @@
 import type { ForgeMode, Specialization, TemperStrategy, WeaponStats } from './types';
 
 export const GENERATOR_VERSION = 'itemgen-0.1';
-export const BALANCE_VERSION = 'balance-0.1';
+/** 0.2: Masterwork plate layout and hardening change protective pieces (processes.ts). */
+export const BALANCE_VERSION = 'balance-0.2';
 
 /** Software-level numeric protections (GDD 4.6): overflow guards, not design caps. */
 export const LIMITS = {

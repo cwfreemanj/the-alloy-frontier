@@ -7,7 +7,9 @@
  * - Held items (maces) go in the right-hand frame: grip at the origin, head along local -Y.
  * - The shield and the helmet are placed the way the workshop fits its mannequin, using this
  *   character's own rest skeleton (T-pose), then parented to a bone so they follow the animation.
- *   The helmet is scaled from the mannequin's head to this character's.
+ *   The helmet is fitted to this character's head as modelled (measured from the skin's own
+ *   vertices), not just its bones: Exo Gray's suit head is wider and deeper than Maria's, and a
+ *   helmet sized by bone length alone let it poke through the crown (29 Nov).
  * - Chest and leg armor have no look on the character yet (phase 2: fitting to Maria and Exo).
  */
 import * as THREE from 'three';
@@ -27,6 +29,11 @@ export interface GearLook {
 /** The workshop mannequin's head (body.js), for scaling helmets to other heads. */
 const MANNEQUIN_HEAD = new THREE.Vector3(0, 1.5549, -0.0329);
 const MANNEQUIN_HEAD_TOP = new THREE.Vector3(0, 1.7649, 0.0287);
+/**
+ * The mannequin's head as modelled (body.js MANNEQUIN.head slices): half-width, front-back extent and
+ * crown height. The workshop's helmets are built around it.
+ */
+const MANNEQUIN_SKULL = { halfWidth: 0.085, zMin: -0.1098, zMax: 0.102, top: 1.772 };
 
 const looks = new Map<string, Promise<GearLook | null>>();
 
@@ -152,15 +159,94 @@ function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null 
   });
 }
 
+/** A character's head as modelled, in rest-pose metres (model space), or null if it can't be read. */
+export interface SkullFit {
+  halfWidth: number;
+  zMin: number;
+  zMax: number;
+  top: number;
+}
+
+const skulls = new WeakMap<CharacterBody, SkullFit | null>();
+
+/**
+ * Measure the head from the skin itself: every vertex mostly bound to the Head bone, taken to the
+ * rest pose. Each skinned mesh is read in its own bind space and brought into the head bone's frame,
+ * so a character made of several meshes (suit, visor, hair) measures as one head.
+ */
+export function skullOf(body: CharacterBody): SkullFit | null {
+  if (skulls.has(body)) return skulls.get(body)!;
+  let fit: SkullFit | null = null;
+  const rb = restBones(body);
+  const head = rb?.bones.get('Head');
+  if (rb && head) {
+    const f = new THREE.Vector3().setFromMatrixColumn(head.rest, 0).length() / body.unit;
+    const toMetres = new THREE.Matrix4().makeScale(1 / f, 1 / f, 1 / f).multiply(head.rest);
+    const v = new THREE.Vector3();
+    const hb = pos(head.rest).divideScalar(f);
+    let n = 0;
+    let halfWidth = 0;
+    let zMin = Infinity;
+    let zMax = -Infinity;
+    let top = -Infinity;
+    body.root.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const at = mesh.skeleton.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === 'Head');
+      if (at < 0) return;
+      const g = mesh.geometry;
+      const P = g.getAttribute('position');
+      const I = g.getAttribute('skinIndex');
+      const W = g.getAttribute('skinWeight');
+      if (!P || !I || !W) return;
+      // bind space -> the head bone's rest frame -> metres in the primary skin's rest space.
+      const m = toMetres.clone().multiply(mesh.skeleton.boneInverses[at]).multiply(mesh.bindMatrix);
+      for (let i = 0; i < P.count; i++) {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === at) w += W.getComponent(i, k);
+        if (w < 0.5) continue;
+        v.fromBufferAttribute(P, i).applyMatrix4(m);
+        halfWidth = Math.max(halfWidth, Math.abs(v.x - hb.x));
+        zMin = Math.min(zMin, v.z);
+        zMax = Math.max(zMax, v.z);
+        top = Math.max(top, v.y);
+        n++;
+      }
+    });
+    if (n >= 20 && halfWidth > 0.03 && top > hb.y) fit = { halfWidth, zMin, zMax, top };
+  }
+  skulls.set(body, fit);
+  return fit;
+}
+
+/**
+ * How to fit a mannequin helmet to a head: one uniform scale (so its shape is kept) large enough that
+ * the head fits inside in width, depth and height, with a little room; centred front to back.
+ */
+export function helmetFit(head: THREE.Vector3, skull: SkullFit | null, top: THREE.Vector3 | null): { k: number; centre: THREE.Vector3; from: THREE.Vector3 } {
+  const mannequinCentre = new THREE.Vector3(MANNEQUIN_HEAD.x, MANNEQUIN_HEAD.y, (MANNEQUIN_SKULL.zMin + MANNEQUIN_SKULL.zMax) / 2);
+  if (!skull) {
+    const k = top ? THREE.MathUtils.clamp(top.distanceTo(head) / MANNEQUIN_HEAD_TOP.distanceTo(MANNEQUIN_HEAD), 0.7, 1.4) : 1;
+    return { k, centre: head.clone(), from: MANNEQUIN_HEAD.clone() };
+  }
+  const room = 1.04;
+  const k = THREE.MathUtils.clamp(
+    room * Math.max(skull.halfWidth / MANNEQUIN_SKULL.halfWidth, (skull.zMax - skull.zMin) / (MANNEQUIN_SKULL.zMax - MANNEQUIN_SKULL.zMin), (skull.top - head.y) / (MANNEQUIN_SKULL.top - MANNEQUIN_HEAD.y)),
+    0.7,
+    1.6,
+  );
+  return { k, centre: new THREE.Vector3(head.x, head.y, (skull.zMin + skull.zMax) / 2), from: mannequinCentre };
+}
+
 /** A helmet, moved and scaled from the mannequin's head to this character's. */
 function wearHelmet(body: CharacterBody, look: GearLook): THREE.Object3D | null {
   const piece = look.group.clone();
+  const skull = skullOf(body);
   return attachAtRest(body, 'Head', piece, (restM) => {
     const head = restM('Head');
     if (!head) return null;
-    const top = restM('HeadTop_End');
-    const k = top ? THREE.MathUtils.clamp(top.distanceTo(head) / MANNEQUIN_HEAD_TOP.distanceTo(MANNEQUIN_HEAD), 0.7, 1.4) : 1;
-    return new THREE.Matrix4().makeTranslation(head.x, head.y, head.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-MANNEQUIN_HEAD.x, -MANNEQUIN_HEAD.y, -MANNEQUIN_HEAD.z));
+    const { k, centre, from } = helmetFit(head, skull, restM('HeadTop_End'));
+    return new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
   });
 }
 

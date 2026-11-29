@@ -53,6 +53,8 @@ Each stage is its own pull request, keeps old saves loading, and keeps old clien
 
 1. **Materials** (needs Neal): add the frontier materials to `MaterialId`/`MATERIALS` with their rarity; saves accept the
    new ids (old saves have none). The inventory already travels in character data, so the protocol is unchanged.
+   **Done** on `frontier-stage-1`: generated `item-gen/src/frontierMaterials.ts` (101 materials), new kinds `infusion`,
+   `fibre`, `hide`, `food`; `toolFor` follows the kind.
 2. **World:** add the paths, zones and trails to `packages/world` (Layout, Terrain heights, colliders), open the east and
    west palisade gates in Emberhold, and render the biomes (the workshop's `expedition.js` has the scatter, relic ruins,
    pools and particles). Server: resource nodes and enemies from `planFrontier` (needs Neal for the room and EnemySim).

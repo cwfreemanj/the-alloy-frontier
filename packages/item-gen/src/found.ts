@@ -6,6 +6,7 @@
  */
 import { BLUEPRINTS, getBlueprint, type BlueprintDefinition } from './blueprints';
 import { isMaterialId } from './materials';
+import { FRONTIER_MATERIALS, type FrontierMaterialId } from './frontierMaterials';
 import { Rng, hashHex, stableStringify } from './rng';
 import { RARITY_ORDER, type MaterialId, type Rarity } from './types';
 
@@ -110,8 +111,8 @@ export const BLUEPRINT_DROP = {
 } as const;
 
 /**
- * Resource rarity of the game's materials (contract: `RESOURCE_RARITY`). The full rarity tree, with the 106 workshop
- * and Expedition resources still to be added to the game, lives in `@alloy/frontier` (docs/frontier-systems.md).
+ * Resource rarity of the game's materials (contract: `RESOURCE_RARITY`), the frontier's included (from
+ * `@alloy/frontier`'s data, docs/frontier-systems.md).
  */
 export const RESOURCE_RARITY: Record<MaterialId, Rarity> = {
   iron_ore: 'common',
@@ -121,6 +122,8 @@ export const RESOURCE_RARITY: Record<MaterialId, Rarity> = {
   ironglass: 'uncommon',
   healing_salve: 'common',
   stamina_tonic: 'common',
+  // The frontier materials carry the workshop's rarity (stage 1).
+  ...(Object.fromEntries(Object.entries(FRONTIER_MATERIALS).map(([id, m]) => [id, m.rarity])) as Record<FrontierMaterialId, Rarity>),
 };
 
 /** A blueprint's coin worth: fixed by its rarity, stepped up a little by the area's level. */

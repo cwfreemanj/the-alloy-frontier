@@ -6,8 +6,12 @@
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export const RARITY_ORDER: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 
-export type MaterialId = 'iron_ore' | 'ironwood' | 'ironglass' | 'binding_flux' | 'emberleaf' | 'healing_salve' | 'stamina_tonic';
-export type MaterialKind = 'primary' | 'secondary' | 'catalyst' | 'buffer' | 'herb' | 'consumable';
+/** The first slice's materials. */
+export type CoreMaterialId = 'iron_ore' | 'ironwood' | 'ironglass' | 'binding_flux' | 'emberleaf' | 'healing_salve' | 'stamina_tonic';
+/** Every material: the first slice's and the frontier's (frontierMaterials.ts, generated). */
+export type MaterialId = CoreMaterialId | import('./frontierMaterials').FrontierMaterialId;
+/** `infusion`, `fibre`, `hide` and `food` came with the frontier materials. */
+export type MaterialKind = 'primary' | 'secondary' | 'catalyst' | 'buffer' | 'herb' | 'consumable' | 'infusion' | 'fibre' | 'hide' | 'food';
 
 export interface MaterialDefinition {
   id: MaterialId;
