@@ -1,0 +1,384 @@
+{
+ "counts": {
+  "nodes": 108,
+  "patches": 57,
+  "enemies": 69,
+  "chests": 18,
+  "relics": 33
+ },
+ "nodes": [
+  {
+   "id": "n_ashfall_0",
+   "material": "basalt_steel",
+   "rarity": "common",
+   "x": 62.681,
+   "z": 4.561,
+   "grade": 0.141
+  },
+  {
+   "id": "n_ashfall_1",
+   "material": "basalt_steel",
+   "rarity": "common",
+   "x": 59.934,
+   "z": 6.272,
+   "grade": 0.381
+  },
+  {
+   "id": "n_ashfall_2",
+   "material": "gunmetal_iron",
+   "rarity": "common",
+   "x": 65.034,
+   "z": 6.802,
+   "grade": 0.621
+  },
+  {
+   "id": "n_ashfall_3",
+   "material": "basalt_steel",
+   "rarity": "common",
+   "x": 72.433,
+   "z": 5.387,
+   "grade": 0.27
+  },
+  {
+   "id": "n_ashfall_4",
+   "material": "basalt_steel",
+   "rarity": "common",
+   "x": 70.244,
+   "z": 7.129,
+   "grade": 0.51
+  },
+  {
+   "id": "n_ashfall_5",
+   "material": "basalt_steel",
+   "rarity": "common",
+   "x": 74.856,
+   "z": 3.44,
+   "grade": 0.75
+  },
+  {
+   "id": "n_ashfall_6",
+   "material": "ashwood",
+   "rarity": "common",
+   "x": 65.944,
+   "z": -6.548,
+   "grade": 0.28
+  },
+  {
+   "id": "n_ashfall_7",
+   "material": "ashwood",
+   "rarity": "common",
+   "x": 68.376,
+   "z": -4.46,
+   "grade": 0.52
+  },
+  {
+   "id": "n_ashfall_8",
+   "material": "phoenix_mercury",
+   "rarity": "rare",
+   "x": 110.997,
+   "z": -17.594,
+   "grade": 0.077
+  },
+  {
+   "id": "n_ashfall_9",
+   "material": "phoenix_mercury",
+   "rarity": "rare",
+   "x": 108.322,
+   "z": -17.776,
+   "grade": 0.317
+  },
+  {
+   "id": "n_ashfall_10",
+   "material": "binding_flux",
+   "rarity": "common",
+   "x": 107.247,
+   "z": -8.957,
+   "grade": 0.17
+  },
+  {
+   "id": "n_ashfall_11",
+   "material": "binding_flux",
+   "rarity": "common",
+   "x": 107.215,
+   "z": -6.054,
+   "grade": 0.41
+  }
+ ],
+ "gather": [
+  {
+   "can": true,
+   "gap": 0,
+   "need": 1,
+   "time": 2,
+   "toolBreak": 0.004,
+   "nodeLoss": 0,
+   "wear": 1,
+   "yieldBonus": 0
+  },
+  {
+   "can": true,
+   "gap": 2,
+   "need": 3,
+   "time": 4.4,
+   "toolBreak": 0.349,
+   "nodeLoss": 0.548,
+   "wear": 7,
+   "yieldBonus": 0
+  },
+  {
+   "can": false,
+   "gap": 3,
+   "need": 4,
+   "reason": "Your tool glances off: epic needs a tier 4 tool (tier 2 at the very least)."
+  },
+  {
+   "can": true,
+   "gap": 2,
+   "need": 6,
+   "time": 12,
+   "toolBreak": 0.349,
+   "nodeLoss": 0.548,
+   "wear": 7,
+   "yieldBonus": 0
+  }
+ ],
+ "blueprints": [
+  {
+   "ctx": {
+    "biome": "ashfall",
+    "depth": 2,
+    "level": 12,
+    "source": "elite",
+    "sourceId": "magma_warden"
+   },
+   "seed": "GOLD-0",
+   "id": "gbp_1mluabp",
+   "rarity": "epic",
+   "tree": "crafting",
+   "branch": "leather",
+   "materials": [
+    {
+     "id": "magma_scale",
+     "qty": 2
+    },
+    {
+     "id": "ashgoat_wool",
+     "qty": 1
+    },
+    {
+     "id": "void_ichor",
+     "qty": 1
+    },
+    {
+     "id": "abyss_amethyst",
+     "qty": 1
+    }
+   ],
+   "requirement": {
+    "tree": "crafting",
+    "treeLevel": 32,
+    "branch": "leather",
+    "branchLevel": 15
+   },
+   "learnLevel": 22,
+   "worth": 1090,
+   "set": null,
+   "lore": " Aetherwright Gloves of Arc Charge: an epic leatherwork pattern from Slagfall Gorge, carried by the Magma Warden. Worked in magma warden scale, ashgoat wool, void ichor. Under a soot thumbprint: “it sings when void ichor is set right.”"
+  },
+  {
+   "ctx": {
+    "biome": "rimeglass",
+    "depth": 1,
+    "level": 5,
+    "source": "enemy",
+    "sourceId": "rime_stalker"
+   },
+   "seed": "GOLD-1",
+   "id": "gbp_1yyj8sh",
+   "rarity": "uncommon",
+   "tree": "smithing",
+   "branch": "pickaxes",
+   "materials": [
+    {
+     "id": "frostpine",
+     "qty": 4
+    },
+    {
+     "id": "rime_flint",
+     "qty": 1
+    },
+    {
+     "id": "copper",
+     "qty": 1
+    }
+   ],
+   "requirement": {
+    "tree": "smithing",
+    "treeLevel": 6,
+    "branch": "pickaxes",
+    "branchLevel": 3
+   },
+   "learnLevel": 3,
+   "worth": 90,
+   "set": null,
+   "lore": " Ice Pick: an uncommon pickaxes pattern from Frostbit Pass, torn from a rime stalker's pack. Worked in frostpine, rime flint, copper infusion. A smith’s hand notes: “the old Order paid in coin and favours for one of these.”"
+  },
+  {
+   "ctx": {
+    "biome": "thornveil",
+    "depth": 3,
+    "level": 22,
+    "source": "chest",
+    "sourceId": "chest"
+   },
+   "seed": "GOLD-2",
+   "id": "gbp_z4rk2n",
+   "rarity": "epic",
+   "tree": "crafting",
+   "branch": "boots",
+   "materials": [
+    {
+     "id": "heartbark",
+     "qty": 2
+    },
+    {
+     "id": "veil_silk",
+     "qty": 1
+    },
+    {
+     "id": "luminous_gold",
+     "qty": 1
+    },
+    {
+     "id": "dawn_topaz",
+     "qty": 1
+    }
+   ],
+   "requirement": {
+    "tree": "crafting",
+    "treeLevel": 34,
+    "branch": "boots",
+    "branchLevel": 15
+   },
+   "learnLevel": 22,
+   "worth": 1300,
+   "set": null,
+   "lore": " Solar Boots of Quickstep: an epic boots pattern from Sunken Grove, sealed in a waxed chest. Worked in matriarch heartbark, thornveil silk, luminous gold. Scratched in the margin: “the matriarch heartbark must be worked while it still remembers the ground.”"
+  },
+  {
+   "ctx": {
+    "biome": "rimeglass",
+    "depth": 2.5,
+    "level": 15,
+    "source": "cache",
+    "sourceId": "cache"
+   },
+   "seed": "GOLD-3",
+   "id": "gbp_hi7tew",
+   "rarity": "rare",
+   "tree": "crafting",
+   "branch": "garment",
+   "materials": [
+    {
+     "id": "rime_down",
+     "qty": 6
+    },
+    {
+     "id": "ion_plasma",
+     "qty": 1
+    },
+    {
+     "id": "aether_tube",
+     "qty": 1
+    }
+   ],
+   "requirement": {
+    "tree": "crafting",
+    "treeLevel": 18,
+    "branch": "garment",
+    "branchLevel": 8
+   },
+   "learnLevel": 10,
+   "worth": 360,
+   "set": null,
+   "lore": " Battle Robe of Quickstep: a rare garments pattern from Glacier Heart, rolled inside a trail cache. Worked in rime down, ion plasma, aetherglass core. A smith’s hand notes: “it sings when aetherglass core is set right.”"
+  }
+ ],
+ "biomeAt": [
+  {
+   "biome": "ashfall",
+   "zone": "cinder_steps",
+   "trail": null,
+   "depth": 1
+  },
+  {
+   "biome": "rimeglass",
+   "zone": "rimeglass_hollow",
+   "trail": null,
+   "depth": 2
+  },
+  {
+   "biome": "thornveil",
+   "zone": "sunken_grove",
+   "trail": null,
+   "depth": 3
+  },
+  {
+   "biome": "ashfall",
+   "zone": null,
+   "trail": "slag_terraces",
+   "depth": 1.5
+  },
+  null
+ ],
+ "cut": {
+  "cells": [
+   1,
+   0,
+   0,
+   1,
+   1,
+   -1,
+   1,
+   0,
+   0,
+   1,
+   0,
+   0,
+   -1,
+   0,
+   0,
+   -1,
+   1,
+   0,
+   -1,
+   0,
+   0,
+   0,
+   0,
+   -1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   0,
+   -1,
+   1,
+   0
+  ],
+  "best": 8
+ },
+ "brew": {
+  "target": {
+   "x": 0.7160459486546429,
+   "y": 0.33377337905160304,
+   "r": 0.16
+  },
+  "hazards": 0,
+  "actions": 7
+ }
+}

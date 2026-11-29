@@ -38,8 +38,10 @@ Most important first. When an item is done, remove it here in the same pull requ
 6. **Agree the blueprint contract:** [blueprint-contract.md](blueprint-contract.md). It turns your blueprint design
    into what `generateBlueprint` returns and what the game does with it. The technical director has made the four
    open decisions (section 3: learned and the scroll stays, set pieces one at a time, duplicates, the fixed list
-   stays). About 15 minutes. The game side is already built against a stand-in, so your next build step is the
-   real `generateBlueprint` and drop table: replace them in `packages/item-gen/src/found.ts` (contract section 5).
+   stays). About 15 minutes. Your real `generateBlueprint` now replaces the stand-in (contract section 6), so the
+   contract only needs your sign-off.
+7. **Confirm decisions F1–F3** in [frontier-systems.md](frontier-systems.md) (naming of disciplines and branches, mythic
+   blueprint levels, first-pass numbers). About 5 minutes.
 
 ## Technical director (git name `Neal`)
 

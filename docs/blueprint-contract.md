@@ -144,6 +144,14 @@ Rules for the generator:
 4. **Then:** selling scrolls, quest rewards, the proficiency requirement (after the tree), set bonuses,
    trading and giving between players.
 
+## 6. The real generator (2026-11-29)
+
+The creative director's generator replaced the stand-in in `found.ts`: rarity from the resources' rarity
+(`RESOURCE_RARITY`), the item level and the design's potential; looks from the area's resources; one design per set;
+worth fixed by rarity (`BLUEPRINT_WORTH`, stepped by level). The `GeneratedBlueprint` shape, sealing, validation and
+drop table are unchanged, so blueprints already in saves stay valid. The generators for the three new paths are in
+`@alloy/frontier` ([frontier-systems.md](frontier-systems.md)).
+
 ## 5. Built: the game side, with a stand-in generator (2026-11-27)
 
 Everything in section 2 except trading, giving and selling scrolls is built, against a **stand-in** generator, so
