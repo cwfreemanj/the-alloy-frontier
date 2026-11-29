@@ -16,7 +16,7 @@ stage by stage, without breaking saves, items, looks or old clients.
 ## Checklist
 - [x] Stage 0: real blueprint generator in `found.ts`; `@alloy/frontier` with tests (PR #54, merged)
 - [x] Stage 1: frontier materials in `MaterialId`/`MATERIALS`, save validation (PR #55, open; Neal to review)
-- [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (branch `frontier-stage-2`; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
+- [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (PR #56, open; merge #55 first; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
 - [ ] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules)
 - [ ] Stage 4: item branches under the three disciplines; XP; gating; save migration
 - [ ] Stage 5: new-path blueprints through the frontier generator; workbench and alchemy table recipes
