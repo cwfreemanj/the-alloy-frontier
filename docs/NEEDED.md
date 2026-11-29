@@ -42,9 +42,16 @@ Most important first. When an item is done, remove it here in the same pull requ
    contract only needs your sign-off.
 7. **Confirm decisions F1–F3** in [frontier-systems.md](frontier-systems.md) (naming of disciplines and branches, mythic
    blueprint levels, first-pass numbers). About 5 minutes.
+8. **Check the forge's per-item steps:** [forge-processes.md](forge-processes.md). Each family now has its own step
+   names and choices (a chest plate is planned, raised and hardened, not sharpened), and armour choices change
+   defense, health and stamina. Change any names or numbers. About 10 minutes.
 
 ## Technical director (git name `Neal`)
 
 1. **Play the game through once, from a new character**, and fill in a row in section 1 of
    [M4.md](M4.md). Three playthroughs are needed in all.
 2. **Tag the `v0.1.0` release** once the creative director has signed off (yours is done): section 4 of [M4.md](M4.md).
+3. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
+   `isMaterialId` (inventories and saves); armour Masterwork choices now change stats in `generateItem`; and the forge
+   and workbench screens only open in range. The protocol and the server's checks are unchanged. See the stage 1 pull
+   request and [forge-processes.md](forge-processes.md). About 15 minutes.

@@ -1,7 +1,8 @@
-import type { MaterialDefinition, MaterialId } from './types';
+import { FRONTIER_MATERIALS, type FrontierMaterialId } from './frontierMaterials';
+import type { CoreMaterialId, MaterialDefinition, MaterialId } from './types';
 
 /** First-slice materials (GDD 4.7, 4.10, 4.12). */
-export const MATERIALS: Record<MaterialId, MaterialDefinition> = {
+const CORE_MATERIALS: Record<CoreMaterialId, MaterialDefinition> = {
   iron_ore: {
     id: 'iron_ore',
     name: 'Iron Ore',
@@ -51,6 +52,12 @@ export const MATERIALS: Record<MaterialId, MaterialDefinition> = {
     description: 'A bitter emberleaf brew. Restores stamina.',
     traitNames: [],
   },
+};
+
+/** Every material the game knows: the first slice's, then the frontier's (docs/frontier-systems.md, stage 1). */
+export const MATERIALS: Record<MaterialId, MaterialDefinition> = {
+  ...CORE_MATERIALS,
+  ...(Object.fromEntries(Object.entries(FRONTIER_MATERIALS).map(([id, m]) => [id, { id: id as FrontierMaterialId, name: m.name, kind: m.kind, description: m.description, traitNames: m.traitNames }])) as Record<FrontierMaterialId, MaterialDefinition>),
 };
 
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];

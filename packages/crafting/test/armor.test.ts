@@ -46,8 +46,8 @@ describe('forge expansion: mace and armor blueprints', () => {
     expect(BLUEPRINTS.iron_helmet.equip?.slot).toBe('head');
     expect(BLUEPRINTS.iron_chestplate.equip?.slot).toBe('chest');
     expect(BLUEPRINTS.iron_platelegs.equip?.slot).toBe('legs');
-    // Armor allows only the standard pattern (specializations are weapon handling).
-    for (const id of ARMOR) expect(BLUEPRINTS[id].allowedSpecializations).toEqual(['balanced']);
+    // Armor offers every plate layout (29 Nov: each family has its own process; see processes.test.ts).
+    for (const id of ARMOR) expect(BLUEPRINTS[id].allowedSpecializations).toEqual(['balanced', 'keen', 'heavy', 'agile']);
   });
 
   it('gives armor defense that grows with craftsmanship, and neutral weapon stats', () => {

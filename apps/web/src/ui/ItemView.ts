@@ -1,5 +1,5 @@
 /** Shared item presentation: stat tables with comparison, provenance, sword preview drawing. */
-import { IMBUEMENTS, RARITY_LABEL, SPECIALIZATIONS, TEMPERS, blueprintOf, getBlueprint, itemDisplayName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
+import { IMBUEMENTS, RARITY_LABEL, blueprintOf, processFor, getBlueprint, itemDisplayName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { icon } from './icons';
@@ -93,8 +93,16 @@ export function itemHeader(item: ItemInstance): HTMLElement {
 export function traitsBlock(item: ItemInstance): HTMLElement {
   const parts: HTMLElement[] = [];
   if (item.forge.mode === 'masterwork') {
-    parts.push(h('div', { class: 'small' }, `Specialization: `, h('b', null, SPECIALIZATIONS[item.forge.specialization].name), h('span', { class: 'muted' }, ` — ${SPECIALIZATIONS[item.forge.specialization].description}`)));
-    parts.push(h('div', { class: 'small' }, `Tempering: `, h('b', null, TEMPERS[item.forge.temper].name)));
+    // Named for how this piece was made (a chest plate's layout and hardening, a blade's edge and quench).
+    const proc = processFor(item.family);
+    const protective = item.result.defense !== undefined;
+    // Armour forged before 29 Nov (balance-0.1): its layout and hardening had no effect, so say nothing.
+    if (!protective || item.balanceVersion !== 'balance-0.1') {
+      const pattern = proc.patterns[item.forge.specialization];
+      const finish = item.forge.temper === 'none' ? null : proc.finishes[item.forge.temper];
+      parts.push(h('div', { class: 'small' }, `${proc.patternLabel}: `, h('b', null, pattern.name), h('span', { class: 'muted' }, ` — ${pattern.description}`)));
+      if (finish) parts.push(h('div', { class: 'small' }, `${proc.steps[3]}: `, h('b', null, finish.name), h('span', { class: 'muted' }, ` — ${finish.description}`)));
+    }
   }
   for (const a of item.result.affixes) parts.push(h('div', { class: 'small' }, h('span', { class: 'ember' }, '◆ '), h('b', null, a.name), h('span', { class: 'muted' }, ` ${a.description}`)));
   for (const id of item.result.imbuements) {

@@ -20,13 +20,15 @@ export class WorkbenchPanel {
   readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Workbench' });
   private made: ItemInstance | null = null;
   private busy = false;
+  /** Why the last craft was refused (a toast hides behind this screen). */
+  private refused: string | null = null;
 
   constructor(
     private session: Session,
     private onClose: () => void,
     private onEquip: (itemId: string) => void,
     /** Asks the authority to craft (the same transaction as the forge). */
-    private onCraft: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance }>,
+    private onCraft: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance; message?: string }>,
   ) {
     this.render();
   }
@@ -55,6 +57,7 @@ export class WorkbenchPanel {
     void this.onCraft({ txId: this.session.nextTxId('craft'), blueprintId: bp.id, mode: 'quick', bufferQuantity: minBufferFor(bp.buffer.min, perks) }).then((r) => {
       this.busy = false;
       this.made = r.ok && r.item ? r.item : null;
+      this.refused = r.ok ? null : (r.message ?? 'The workbench refused that. Try again.');
       this.render();
     });
   }
@@ -74,6 +77,7 @@ export class WorkbenchPanel {
         ` (${Math.floor(c.xp)} / ${proficiencyXpToNext(c.level)} XP). Every piece trains it; better Crafting makes stronger pieces.`,
       ),
     );
+    if (this.refused) body.append(h('div', { class: 'small bad', 'data-testid': 'craft-refused' }, this.refused));
     if (this.made) {
       const it = this.made;
       const equipped = slotOf(inv, it.itemId) !== null;

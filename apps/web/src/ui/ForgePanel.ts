@@ -35,8 +35,10 @@ import {
   type BlueprintDefinition,
   IMBUEMENTS,
   RARITY_LABEL,
-  SPECIALIZATIONS,
-  TEMPERS,
+  ARMOR_FINISH_MODS,
+  ARMOR_PATTERN_MODS,
+  processFor,
+  type ForgeProcess,
   bufferFactor,
   materialName,
   smithFactor,
@@ -54,6 +56,12 @@ import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
 type Stage = 'setup' | 'heat' | 'hammer' | 'temper' | 'done';
 /** Feedback the game plays for the forge (sound). */
 export type ForgeFx = 'strike' | 'overwork' | 'step';
+
+/** Which of the four steps a recorded forge stage belongs to. */
+/** The defense factor of a protective piece's two Masterwork choices. */
+const armorChoiceFactor = (spec: Specialization, temper: TemperStrategy): number => (ARMOR_PATTERN_MODS[spec].defense ?? 1) * (ARMOR_FINISH_MODS[temper].defense ?? 1);
+
+const STEP_OF: Partial<Record<string, number>> = { heating: 1, hammering: 2, tempering: 3 };
 
 const TIPS_KEY = 'alloy-frontier.forge-tips';
 /** The screen is laid out at this size and scaled to fit the window, so nothing ever scrolls. */
@@ -99,6 +107,8 @@ export class ForgePanel {
   private result: ItemInstance | null = null;
   private txId: string;
   private busy = false;
+  /** Why the last finish was refused (shown beside the button: a toast hides behind this screen). */
+  private refused: string | null = null;
   /** The cells the last strike hit (for the flash and sparks), and whether it overworked. */
   private flash: { cells: number[]; over: boolean } | null = null;
   private tips = true;
@@ -108,7 +118,7 @@ export class ForgePanel {
     private onClose: () => void,
     private onEquip: (itemId: string) => void,
     /** Asks the authority to forge (server for accounts, this browser for guests). */
-    private onForge: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance }>,
+    private onForge: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance; message?: string }>,
     private fx: (f: ForgeFx) => void = () => {},
   ) {
     this.el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Forge' });
@@ -349,7 +359,7 @@ export class ForgePanel {
     col.append(section('smithing', 'Blacksmithing mastery'));
     const need = smithXpToNext(b.mastery);
     col.append(
-      h('div', { class: 'fx-mastery', title: `Every blade you forge trains this. Your smith factor multiplies the damage of everything you make (×${smithFactor(b.mastery).toFixed(3)} now).` }, h('b', null, String(b.mastery)), h('span', null, `Smith factor ×${smithFactor(b.mastery).toFixed(3)}`)),
+      h('div', { class: 'fx-mastery', title: `Every piece you forge trains this. Your smith factor multiplies the damage or defense of everything you make (×${smithFactor(b.mastery).toFixed(3)} now).` }, h('b', null, String(b.mastery)), h('span', null, `Smith factor ×${smithFactor(b.mastery).toFixed(3)}`)),
       h('div', { class: 'meter ember-meter', style: 'margin-top:6px' }, h('div', { style: `width:${Math.min(100, (b.xp / need) * 100)}%` })),
       h('div', { class: 'small muted' }, `${b.xp}/${need} XP to mastery ${b.mastery + 1}. Open-ended: no hard cap.`),
     );
@@ -391,16 +401,16 @@ export class ForgePanel {
   private tipFor(): string | null {
     if (this.result) return 'Look at what your hands made. Compare it with what you carry, then equip it or forge another.';
     if (this.mode === 'quick')
-      return 'Quick Forge makes a solid blade with no fuss. Pick a blueprint you have the materials for, then press Forge. When you want a better blade, try the Masterwork Forge.';
+      return this.process.guide.quick;
     switch (this.stage) {
       case 'setup':
-        return 'First, prepare. Choose how much Binding Flux to use (a little more is a little better, each extra batch helps less) and the fighting style of the blade. Nothing is used up until you finish.';
+        return this.process.guide.setup;
       case 'heat':
-        return 'How hot do you work the ingot? Hotter metal gives you more hammer strikes, but every wasted strike costs you more. Cherry Red is a good start.';
+        return this.process.guide.heat;
       case 'hammer':
-        return 'The numbers are stress trapped in the metal. Strike to bring them down to 0 before your strikes run out. Red outlines mean a wasted strike on metal already at 0. Stuck? Press Hint.';
+        return this.process.guide.work;
       case 'temper':
-        return 'Now cool the blade. Each route trades steadiness for performance; read the cards, then quench.';
+        return this.process.guide.finish;
       default:
         return null;
     }
@@ -429,11 +439,12 @@ export class ForgePanel {
   }
 
   private stepTrack(): HTMLElement {
+    const [prep, heat, work, finish] = this.process.steps;
     const steps: Array<[Stage, string, string]> = [
-      ['setup', '1 · Prepare', 'ingot'],
-      ['heat', '2 · Heat', 'flame'],
-      ['hammer', '3 · Hammer', 'hammer'],
-      ['temper', '4 · Temper', 'quench'],
+      ['setup', `1 · ${prep}`, 'ingot'],
+      ['heat', `2 · ${heat}`, 'flame'],
+      ['hammer', `3 · ${work}`, 'hammer'],
+      ['temper', `4 · ${finish}`, 'quench'],
     ];
     const order: Stage[] = ['setup', 'heat', 'hammer', 'temper', 'done'];
     const now = order.indexOf(this.stage);
@@ -499,6 +510,11 @@ export class ForgePanel {
     );
   }
 
+  /** How this piece is made (step names, choices and Orla's words for its family). */
+  private get process(): ForgeProcess {
+    return processFor(this.bp(this.blueprintId)?.family);
+  }
+
   private missingReason(): string | null {
     const r = this.preview();
     return r.ok ? null : r.message;
@@ -511,7 +527,7 @@ export class ForgePanel {
       { class: 'row' },
       h('div', { class: 'small muted' }, 'Quick Forge: predictable, serviceable output in the standard Balanced pattern. Limited customisation (up to Uncommon).'),
       h('span', { class: 'spacer' }),
-      reason ? h('span', { class: 'small bad' }, reason) : null,
+      reason || this.refused ? h('span', { class: 'small bad', 'data-testid': 'forge-refused' }, reason ?? this.refused) : null,
       h('button', { class: 'btn primary fx-go', disabled: !!reason || this.busy, 'data-testid': 'quick-forge-confirm', onclick: () => this.commit() }, icon('hammer'), 'Forge'),
     );
   }
@@ -524,13 +540,13 @@ export class ForgePanel {
     const wrap = h('div', { style: 'display:grid;gap:10px' });
     if (this.stage === 'setup') {
       wrap.append(this.renderBuffer());
-      wrap.append(h('div', { class: 'fx-sub-h' }, '→ Specialization'));
+      wrap.append(h('div', { class: 'fx-sub-h' }, `→ ${this.process.patternLabel}`));
       const bp = this.bp(this.blueprintId)!;
       wrap.append(
         h(
           'div',
           { class: 'choices' },
-          ...bp.allowedSpecializations.map((s) => this.choiceCard(this.spec === s, SPEC_ICON[s] ?? 'weapon', SPECIALIZATIONS[s].name, SPECIALIZATIONS[s].description, { 'data-spec': s }, () => ((this.spec = s), this.render()))),
+          ...bp.allowedSpecializations.map((s) => this.choiceCard(this.spec === s, SPEC_ICON[s] ?? 'weapon', this.process.patterns[s].name, this.process.patterns[s].description, { 'data-spec': s }, () => ((this.spec = s), this.render()))),
         ),
       );
       const reason = this.missingReason();
@@ -573,7 +589,7 @@ export class ForgePanel {
               },
             },
             icon('flame'),
-            'Heat the ingot',
+            this.process.steps[1],
           ),
         ),
       );
@@ -584,7 +600,7 @@ export class ForgePanel {
         h(
           'div',
           { class: 'choices' },
-          ...(['oil', 'water', 'air'] as TemperStrategy[]).map((t) => this.choiceCard(this.temper === t, TEMPER_ICON[t] ?? 'quench', TEMPERS[t].name, TEMPERS[t].description, { 'data-temper': t }, () => ((this.temper = t), this.render()))),
+          ...(['oil', 'water', 'air'] as const).map((t) => this.choiceCard(this.temper === t, TEMPER_ICON[t] ?? 'quench', this.process.finishes[t].name, this.process.finishes[t].description, { 'data-temper': t }, () => ((this.temper = t), this.render()))),
         ),
       );
       const reason = this.missingReason();
@@ -594,8 +610,8 @@ export class ForgePanel {
           { class: 'row' },
           h('span', { class: 'small muted' }, `Hammering quality locked at ${Math.round((this.currentScore() ?? 0) * 100)}%.`),
           h('span', { class: 'spacer' }),
-          reason ? h('span', { class: 'small bad' }, reason) : null,
-          h('button', { class: 'btn primary fx-go', disabled: !!reason || this.busy, 'data-testid': 'mw-finish', onclick: () => this.commit() }, icon('quench'), 'Quench & finish'),
+          reason || this.refused ? h('span', { class: 'small bad', 'data-testid': 'forge-refused' }, reason ?? this.refused) : null,
+          h('button', { class: 'btn primary fx-go', disabled: !!reason || this.busy, 'data-testid': 'mw-finish', onclick: () => this.commit() }, icon('quench'), this.process.finishVerb),
         ),
       );
     }
@@ -654,7 +670,7 @@ export class ForgePanel {
     const score = scoreState(board, this.heat, st);
     const initial = board.cells.reduce((a, b) => a + b, 0);
     const remaining = st.cells.reduce((a, b) => a + b, 0);
-    const grid = h('div', { class: 'board', style: `grid-template-columns:repeat(${board.size},54px)`, role: 'grid', 'aria-label': 'Ingot stress grid' });
+    const grid = h('div', { class: 'board', style: `grid-template-columns:repeat(${board.size},54px)`, role: 'grid', 'aria-label': `${this.process.workVerb}: stress grid` });
     this.cells = [];
     const flash = this.flash;
     this.flash = null;
@@ -764,8 +780,10 @@ export class ForgePanel {
   private commit(): void {
     if (this.busy) return;
     this.busy = true;
+    this.refused = null;
     void this.onForge(this.request()).then((r) => {
       this.busy = false;
+      this.refused = r.ok ? null : (r.message ?? 'The forge refused that. Try again.');
       if (r.ok && r.item) {
         this.result = r.item;
         this.stage = 'done';
@@ -779,13 +797,18 @@ export class ForgePanel {
     const item = this.result!;
     // In any slot (armor and shields go in their own).
     const isEquipped = slotOf(this.session.inventory, item.itemId) !== null;
+    const proc = processFor(this.bp(item.blueprintId)?.family ?? item.blueprint?.family);
     return h(
       'div',
       { class: 'forge-result fx-result', 'data-testid': 'forge-result', style: `--rarity:${RARITY_COLORS[item.result.rarity]}` },
       h('div', { class: 'small ember', style: 'letter-spacing:.12em;text-transform:uppercase' }, 'Forged'),
       itemHeader(item),
       traitsBlock(item),
-      h('div', { class: 'small', style: 'margin-top:6px;display:grid;gap:2px' }, ...item.forge.stages.map((s) => h('div', null, h('b', null, `${s.stage}: `), `${s.label} — `, h('span', { class: 'muted' }, s.detail)))),
+      h(
+        'div',
+        { class: 'small', style: 'margin-top:6px;display:grid;gap:2px', 'data-testid': 'forge-steps' },
+        ...item.forge.stages.map((s) => h('div', null, h('b', null, `${STEP_OF[s.stage] !== undefined ? proc.steps[STEP_OF[s.stage]!] : s.stage}: `), `${s.label} — `, h('span', { class: 'muted' }, s.detail))),
+      ),
       h(
         'div',
         { class: 'row', style: 'margin-top:10px' },
@@ -841,13 +864,14 @@ export class ForgePanel {
         'table',
         { class: 'stat-table fx-breakdown' },
         armor ? row('Base defense', String(r.plan.blueprint.baseDefense), 'How well the blueprint protects before any craftsmanship.') : row('Base material damage', String(r.plan.blueprint.baseDamage), 'What the blueprint deals before any craftsmanship.'),
-        row(`Smith (mastery ${f.mastery})`, `×${f.smithFactor.toFixed(3)}`, 'Your blacksmithing mastery. It grows with every blade you forge.'),
+        row(`Smith (mastery ${f.mastery})`, `×${f.smithFactor.toFixed(3)}`, 'Your blacksmithing mastery. It grows with every piece you forge.'),
         row(`Material (q ${Math.round(item.materialQuality * 100)}%)`, `×${f.materialFactor.toFixed(3)}`, 'The average quality of the ore and wood used. Rich deposits make better steel.'),
         row(`Buffer (${item.buffer.quantity} flux)`, `×${f.bufferFactor.toFixed(4)}`, 'Binding Flux used. More helps a little, less each time.'),
         row(`Forge (${this.mode === 'quick' ? 'Quick' : `${Math.round(f.forgeScore * 100)}%`})`, `×${f.forgeFactor.toFixed(3)}`, 'How well the hammering went (Masterwork), or the fixed Quick Forge result.'),
-        row(armor ? 'Formula defense' : 'Formula damage', String(f.formulaDamage), 'All of the above multiplied together.', true),
+        armor && this.mode === 'masterwork' ? row(`${this.process.patternLabel} & finish`, `×${armorChoiceFactor(f.specialization, f.temper).toFixed(3)}`, 'What the plate layout (step 1) and the hardening (step 4) do to defense.') : null,
+        row(armor ? 'Defense' : 'Formula damage', String(f.formulaDamage), armor ? 'All of the above multiplied together, with any rarity affixes.' : 'All of the above multiplied together.', true),
       ),
-      h('div', { class: 'small dim' }, 'Specialization, tempering and rarity affixes then modify the formula result.'),
+      h('div', { class: 'small dim' }, `The ${this.process.patternLabel.toLowerCase()}, the finish and rarity affixes then modify the formula result.`),
     );
     // Novice vs master comparison with the same materials (GDD 5.6 required).
     const master = this.preview(100);

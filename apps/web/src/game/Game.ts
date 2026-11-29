@@ -878,9 +878,24 @@ export class Game {
     this.panel = p;
   }
 
+  /**
+   * Finishing at the anvil or bench is checked against where you stand (the rules refuse it from
+   * across the yard), so the screens only open there: Orla's "Use the forge" used to open it from
+   * ten metres away, and every finish was then refused.
+   */
+  private atStation(kind: 'anvil' | 'bench'): boolean {
+    const ok = kind === 'anvil' ? dist2(FORGE_ANVIL, this.player.pos2) <= RANGE.anvil : dist2(WORKBENCH, this.player.pos2) <= RANGE.workbench;
+    if (!ok) this.hud.toast(kind === 'anvil' ? 'The anvil is inside the forge hall: walk up to it and press E.' : 'The workbench is on the forge hall’s ground floor: walk up to it and press E.', 'info');
+    return ok;
+  }
+
   openForge(): void {
     if (!this.session.passed('commission')) {
       this.hud.toast('Speak with Master Smith Orla first.', 'warn');
+      return;
+    }
+    if (!this.atStation('anvil')) {
+      this.closeModal();
       return;
     }
     const p = new ForgePanel(
@@ -904,6 +919,7 @@ export class Game {
       this.hud.toast('Speak with Master Smith Orla first.', 'warn');
       return;
     }
+    if (!this.atStation('bench')) return;
     const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }));
     this.setModal('workbench', p.el);
   }
