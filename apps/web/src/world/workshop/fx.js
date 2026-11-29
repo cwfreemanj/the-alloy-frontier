@@ -93,6 +93,8 @@ export const PARTICLES = {
   smoke: { color: '#6e6a66', intensity: 1, size: 2.2, life: 9, rise: 11, riseVar: 3, spread: 0.5, spreadGrow: 4, wobble: 1.6, grow: 2.4, fade: 0.35, additive: false, opacity: 0.32 },
   dust: { color: '#fff1d0', intensity: 1.4, size: 0.05, life: 14, rise: 1.2, riseVar: 1.5, spread: 1, spreadGrow: 0.1, wobble: 2.2, grow: 0, fade: 0.7, additive: true, volume: true },
   wisps: { color: '#5fe2ff', intensity: 3.5, size: 0.12, life: 7, rise: 1.4, riseVar: 1.2, spread: 1, spreadGrow: 0.2, wobble: 1.4, grow: 0, fade: 0.6, additive: true, blink: true, volume: true },
+  snow: { color: '#eef6ff', intensity: 1.25, size: 0.06, life: 16, rise: 0.4, riseVar: 0.6, spread: 1, spreadGrow: 0.1, wobble: 2.6, grow: 0, fade: 0.75, additive: true, volume: true },
+  pollen: { color: '#ffd96a', intensity: 2.6, size: 0.07, life: 9, rise: 0.9, riseVar: 0.9, spread: 1, spreadGrow: 0.2, wobble: 1.8, grow: 0, fade: 0.6, additive: true, blink: true, volume: true },
   motes: { color: '#8fe8ff', intensity: 3, size: 0.06, life: 4, rise: 1.8, riseVar: 1, spread: 0.7, spreadGrow: 0.3, wobble: 0.3, grow: -0.3, fade: 0.5, additive: true, blink: true },
 };
 

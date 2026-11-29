@@ -3,11 +3,30 @@
  * labels on a single terrain, not separately loaded levels.
  * Coordinates are metres. +Z is north (village -> foundry).
  */
-import type { MaterialId } from '@alloy/item-gen';
+import type { BlueprintArea, MaterialId } from '@alloy/item-gen';
 import type { Vec2 } from '@alloy/game-rules';
+import { FRONTIER_ZONES, branchSdf } from './frontierGeometry';
+import { distToSegment } from './geometry2d';
+
+export { distToSegment } from './geometry2d';
+export * from './frontierGeometry';
+
+/** The first slice's four areas. */
+export type BaseZoneId = 'village' | 'trail' | 'quarry' | 'foundry';
+/** The nine zones of the three new paths (frontierGeometry.ts). */
+export type FrontierZoneId =
+  | 'cinder_steps'
+  | 'slagfall_gorge'
+  | 'ember_caldera'
+  | 'frostbit_pass'
+  | 'rimeglass_hollow'
+  | 'glacier_heart'
+  | 'briar_gate'
+  | 'thornveil_deep'
+  | 'sunken_grove';
 
 export interface Zone {
-  id: 'village' | 'trail' | 'quarry' | 'foundry';
+  id: BaseZoneId | FrontierZoneId;
   name: string;
   center: Vec2;
   radius: number;
@@ -16,11 +35,21 @@ export interface Zone {
   level: number;
 }
 
-export const ZONES: Zone[] = [
+/** The first slice's areas (the original playable area is built from these and PATH). */
+export const BASE_ZONES: Zone[] = [
   { id: 'village', name: 'Emberhold Village', center: { x: 0, z: 0 }, radius: 34, subtitle: 'Forge, merchant and the Compact\'s last frontier outpost', level: 1 },
   { id: 'trail', name: 'Ironwood Trail', center: { x: 14, z: 82 }, radius: 46, subtitle: 'Scavengers prowl the iron-veined woods', level: 1 },
   { id: 'quarry', name: 'Ironglass Quarry', center: { x: 40, z: 168 }, radius: 32, subtitle: 'Conductive crystal and the constructs that guard it', level: 2 },
   { id: 'foundry', name: 'Dormant Foundry', center: { x: 2, z: 248 }, radius: 30, subtitle: 'An automated forge of the Meridian Network, not quite asleep', level: 4 },
+];
+
+/**
+ * Every named area: the first slice's, then the nine zones of the new paths (stage 2). A frontier
+ * zone's level is the middle of its range; each enemy there carries its own level too.
+ */
+export const ZONES: Zone[] = [
+  ...BASE_ZONES,
+  ...FRONTIER_ZONES.map((z): Zone => ({ id: z.id as FrontierZoneId, name: z.name, center: z.center, radius: z.radius, subtitle: z.blurb, level: Math.round((z.level[0] + z.level[1]) / 2) })),
 ];
 
 /** The trail polyline linking all four areas. */
@@ -60,6 +89,16 @@ export interface NodeDef {
   yaw?: number;
   /** Drawn as part of the instanced scenery (grove trees), not as its own object. */
   instanced?: boolean;
+  /**
+   * Frontier nodes (stage 2): how the deposit looks. `look` is the frontier resource it shows
+   * (a deposit of Emberhold iron yields the game's iron ore), `grade` its place on that
+   * resource's colour ramp (0..1), `rarity` the rarity of what it yields.
+   */
+  kind?: 'rock' | 'tree' | 'patch';
+  look?: string;
+  grade?: number;
+  rarity?: string;
+  biome?: string;
 }
 
 export const RESOURCE_NODES: NodeDef[] = [
@@ -84,12 +123,17 @@ export const RESOURCE_NODES: NodeDef[] = [
   { id: 'ore-q2', material: 'iron_ore', pos: { x: 44, z: 150 } },
 ];
 
+/** The enemies of the three new paths (stage 2; models are placeholders until the creative director's arrive). */
+export type FrontierEnemyType = 'cinder_scavenger' | 'slaghound' | 'magma_warden' | 'rime_stalker' | 'glass_wisp' | 'frost_colossus' | 'thorn_scavenger' | 'bramble_beast' | 'grove_matriarch';
+
 export interface EnemySpawn {
   id: string;
-  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain';
+  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain' | FrontierEnemyType;
   pos: Vec2;
   yaw: number;
   patrol?: Vec2[];
+  /** This enemy's own level (frontier enemies vary within a zone); the area's level otherwise. */
+  level?: number;
 }
 
 /**
@@ -121,16 +165,8 @@ export const ENEMY_SPAWNS: EnemySpawn[] = [
   { id: 'warden', type: 'warden', pos: { x: 2, z: 252 }, yaw: Math.PI },
 ];
 
-export const WORLD_BOUNDS = { minX: -110, maxX: 130, minZ: -60, maxZ: 300 };
-
-export function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const len2 = dx * dx + dz * dz;
-  let t = len2 > 0 ? ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2 : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
-}
+/** Everything walkable fits inside (the new paths reach x -137..158, z -162..140). */
+export const WORLD_BOUNDS = { minX: -170, maxX: 190, minZ: -190, maxZ: 300 };
 
 export function distToPath(p: Vec2): number {
   let d = Infinity;
@@ -138,17 +174,26 @@ export function distToPath(p: Vec2): number {
   return d;
 }
 
-/** Signed distance from the playable area (negative inside). */
-export function playableSdf(p: Vec2): number {
+/** Signed distance from the first slice's playable area (negative inside). */
+export function basePlayableSdf(p: Vec2): number {
   let d = distToPath(p) - 13;
-  for (const z of ZONES) d = Math.min(d, Math.hypot(p.x - z.center.x, p.z - z.center.z) - z.radius);
+  for (const z of BASE_ZONES) d = Math.min(d, Math.hypot(p.x - z.center.x, p.z - z.center.z) - z.radius);
   return d;
+}
+
+/** Signed distance from the playable area, the three new paths included (negative inside). */
+export function playableSdf(p: Vec2): number {
+  return Math.min(basePlayableSdf(p), branchSdf(p));
 }
 
 export function zoneAt(p: Vec2): Zone {
   let best = ZONES[0];
   let bestD = Infinity;
-  for (const z of ZONES) {
+  // On the new paths (outside the first slice's ground, and closer to them), only their zones count:
+  // a ledge off the Ashfall Rift is the Rift's, even where the Ironwood Trail is nearer.
+  const base = basePlayableSdf(p);
+  const onBranch = base > 0 && branchSdf(p) < base;
+  for (const z of onBranch ? ZONES.slice(BASE_ZONES.length) : BASE_ZONES) {
     const d = Math.hypot(p.x - z.center.x, p.z - z.center.z) / z.radius;
     if (d < bestD) {
       bestD = d;
@@ -156,4 +201,14 @@ export function zoneAt(p: Vec2): Zone {
     }
   }
   return best;
+}
+
+/**
+ * Which blueprint area an area's finds are made from. The new paths get their own blueprints in
+ * stage 5; until then a frontier zone draws on the first slice's area of the same depth.
+ */
+export function blueprintAreaOf(id: Zone['id']): BlueprintArea {
+  if (id === 'village' || id === 'trail' || id === 'quarry' || id === 'foundry') return id;
+  const depth = FRONTIER_ZONES.find((z) => z.id === id)?.depth ?? 1;
+  return depth >= 3 ? 'foundry' : depth === 2 ? 'quarry' : 'trail';
 }

@@ -47,8 +47,17 @@ import { Hud } from '../ui/Hud';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { ALL_RESOURCE_NODES, CONTAINERS, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintAreaOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { terrainHeight } from '@alloy/world';
+import { FRONTIER_SPAWNS, RARITY } from '@alloy/frontier';
+
+/**
+ * The new paths' enemies, deposits and patches further than this (m) aren't drawn (enemies aren't
+ * animated either; their rules still run). The first slice's are drawn as before.
+ */
+const FRONTIER_DRAW_DISTANCE = 50;
+const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
+import { GAME_NODES } from '@alloy/session';
 import { EmberholdWorld } from '../world/EmberholdWorld';
 import { orlaDialogue } from './Dialogue';
 import type { RemotePlayer } from '../entities/RemotePlayer';
@@ -186,11 +195,12 @@ export class Game {
 
     this.player = new Player(this.world.colliders, null, this.character);
     this.scene.add(this.player.object);
-    for (const s of ENEMY_SPAWNS) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
+    // The first slice's enemies and the three new paths' (stage 2; the server runs the same list).
+    for (const s of [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS]) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
     this.npcs.push(new Npc(NPCS.orla.id, NPCS.orla.name, NPCS.orla.pos, NPCS.orla.yaw, { kind: 'organic', skin: '#b98468', body: '#5a3a2a', armor: '#3a3430', legs: '#2a2420', boots: '#1e1812', accent: '#ff8a3d', scale: 1.02 }));
     this.npcs.push(new Npc(NPCS.bram.id, NPCS.bram.name, NPCS.bram.pos, NPCS.bram.yaw, { kind: 'organic', skin: '#d0a888', body: '#3a5a4a', armor: '#5a4a3a', legs: '#3a3026', boots: '#241c16', accent: '#45e0ff', scale: 0.98, bulk: 1.15 }));
     for (const n of this.npcs) this.scene.add(n.object);
-    for (const d of ALL_RESOURCE_NODES) {
+    for (const d of GAME_NODES) {
       // Grove trees are drawn with the scenery: the node animates its instance there.
       // Grove trees on the steep hills outside the playable area aren't drawn (nor reachable).
       if (d.instanced && hiddenScenery('ironwood_tree', d.pos.x, d.pos.z)) continue;
@@ -1162,7 +1172,20 @@ export class Game {
 
     // Nodes (regrowth is a rule; signed in, the server's copy is what counts)
     regrowNodes(this.session.data);
-    for (const n of this.nodes) n.setState(nodeState(this.session.data, n.def.id), this.time);
+    let builds = 2; // at most two new deposit looks a frame, so walking into a zone doesn't hitch
+    for (const n of this.nodes) {
+      // The new paths' 165 deposits and patches are drawn only near the player (like the enemies).
+      if (n.def.kind) {
+        const near = dist2(n.pos2, this.player.pos2) < FRONTIER_DRAW_DISTANCE;
+        n.object.visible = near;
+        if (!near) continue;
+        if (n.needsLook) {
+          if (builds-- <= 0) continue;
+          n.ensureLook();
+        }
+      }
+      n.setState(nodeState(this.session.data, n.def.id), this.time);
+    }
 
     this.updateGathering(dt);
     this.updateInteraction();
@@ -1187,6 +1210,7 @@ export class Game {
     const online = this.online.online;
     const target = { pos: this.player.pos2, alive: this.player.combat.alive };
     for (const e of this.enemies) {
+      if (FRONTIER_ENEMY.has(e.id)) e.setFar(dist2(e.pos2, this.player.pos2) > FRONTIER_DRAW_DISTANCE);
       if (online && e.def.kind !== 'dummy') e.puppetUpdate(dt);
       else {
         e.update(dt, target);
@@ -1344,7 +1368,7 @@ export class Game {
     window.setTimeout(() => this.audio.sfx('coin', 0.8), 250);
     // Signed in, the server rolls the rewards and sends them with the character.
     if (this.mode !== 'account') {
-      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, { area: zoneAt(e.home).id });
+      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, { area: blueprintAreaOf(zoneAt(e.home).id) });
       if (r.flux) this.hud.toast('Scavenger dropped Binding Flux', 'info');
       this.hud.toast(`${d.name} defeated · +${r.coins} coins`, 'good');
     }
@@ -1567,7 +1591,7 @@ export class Game {
   /** Sound and particles of a successful gather; a felled tree crashes down a moment later. */
   private gatherFx(n: ResourceNode): void {
     const p = new THREE.Vector3(n.def.pos.x, terrainHeight(n.def.pos.x, n.def.pos.z) + 0.9, n.def.pos.z);
-    if (n.def.material === 'ironwood') {
+    if (n.def.material === 'ironwood' || n.def.kind === 'tree') {
       this.audio.sfx('chop');
       this.effects.sparks(p, '#c8935a', 12, 3); // wood chips
       if (nodeState(this.session.data, n.def.id).charges <= 0) {
@@ -1581,7 +1605,7 @@ export class Game {
           this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.12);
         }, 1000);
       }
-    } else if (n.def.material === 'emberleaf') {
+    } else if (n.def.material === 'emberleaf' || n.def.kind === 'patch') {
       this.audio.sfx('herb');
       this.effects.sparks(p, '#ffb347', 10, 1.6); // warm leaf motes
       this.effects.sparks(p, '#6f8f3a', 8, 2);
@@ -1654,7 +1678,7 @@ export class Game {
     for (const e of this.enemies) if (e.brain.alive && e.def.kind !== 'dummy' && dist2(e.pos2, this.player.pos2) < 80) markers.push({ x: e.position.x, z: e.position.z, color: e.def.kind === 'elite' ? '#ff5a3a' : '#d24a3a', r: e.def.kind === 'elite' ? 4 : 2.5 });
     for (const n of this.npcs) markers.push({ x: n.pos2.x, z: n.pos2.z, color: '#e6e1d8', r: 3 });
     // Only nearby nodes (the world has hundreds of trees): what the minimap actually shows.
-    for (const n of this.nodes) if (dist2(n.pos2, this.player.pos2) < 60 && nodeState(this.session.data, n.def.id).charges > 0) markers.push({ x: n.pos2.x, z: n.pos2.z, color: n.def.material === 'ironglass' ? '#4fe3ff' : n.def.material === 'iron_ore' ? '#b0702e' : n.def.material === 'emberleaf' ? '#ffb347' : '#8a5a2a', r: 1.6 });
+    for (const n of this.nodes) if (dist2(n.pos2, this.player.pos2) < 60 && nodeState(this.session.data, n.def.id).charges > 0) markers.push({ x: n.pos2.x, z: n.pos2.z, color: n.def.rarity ? (RARITY.find((r) => r.id === n.def.rarity)?.color ?? '#b9b4aa') : n.def.material === 'ironglass' ? '#4fe3ff' : n.def.material === 'iron_ore' ? '#b0702e' : n.def.material === 'emberleaf' ? '#ffb347' : '#8a5a2a', r: 1.6 });
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
     for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: '#5ad1ff', r: 3 });
     this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.objectivePos());

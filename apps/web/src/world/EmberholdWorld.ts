@@ -14,8 +14,10 @@ import {
   EMBERHOLD_TIME,
   PATH,
   ZONES,
-  buildWorldColliders,
+  basePlayableSdf,
+  branchSdfNear,
   distToPath,
+  distToPoly,
   emberholdItems,
   fbm,
   playableSdf,
@@ -29,6 +31,8 @@ import { TIMES, ParticleField, createGrass, createPost, createSky, sunDirection,
 import { rng } from './workshop/core.js';
 import { gameModel, setModelGlow, themeMaterial } from './WorkshopModels';
 import { buildEmberholdTerrain, groundColor } from './EmberholdTerrain';
+import { BIOMES, FRONTIER_SCENERY, biomeAt, buildGameColliders } from '@alloy/frontier';
+import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -108,6 +112,22 @@ function workshopSize(id: string): THREE.Vector3 | null {
   return out;
 }
 
+/** Signed distance to one new path's walkable ground (its path, zones and trails). */
+function biomeSdf(b: (typeof BIOMES)[number], x: number, z: number): number {
+  const p = { x, z };
+  let d = distToPoly(p, b.path).d - 10;
+  for (const zz of b.zones) d = Math.min(d, Math.hypot(x - zz.center.x, z - zz.center.z) - zz.radius);
+  for (const t of b.trails) d = Math.min(d, distToPoly(p, t.full).d - 4.5, Math.hypot(x - t.end.x, z - t.end.z) - t.r);
+  return d;
+}
+
+const distToSeg = (x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }) => {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
+};
+
 function itemMatrix(it: WorldItem, out: THREE.Matrix4): THREE.Matrix4 {
   const q = new THREE.Quaternion().setFromAxisAngle(UP, THREE.MathUtils.degToRad(it.yaw));
   return out.compose(new THREE.Vector3(it.x, terrainHeight(it.x, it.z) + it.y, it.z), q, new THREE.Vector3().setScalar(it.scale));
@@ -131,6 +151,8 @@ export class EmberholdWorld {
   private fields: ParticleField[] = [];
   private lights: HotLight[] = [];
   private grass: THREE.InstancedMesh | null = null;
+  /** The Deepwood's undergrowth (drawn only near it). */
+  private deepGrass: THREE.InstancedMesh | null = null;
   private handles = new Map<string, InstanceHandle>();
   /** Instanced scenery per model and chunk (swapped for authored models once they load). */
   private instGroups: Array<{ id: string; items: WorldItem[]; meshes: THREE.InstancedMesh[] }> = [];
@@ -143,6 +165,13 @@ export class EmberholdWorld {
     return this.handles.get(`${model}|${x},${z}`) ?? null;
   }
   private grassTime = { value: 0 };
+  /** The time of day's fog colour (each new path shades it toward its own). */
+  private readonly baseFog = new THREE.Color();
+  private readonly fogNow = new THREE.Color();
+  /** Relic ruins and pools: drawn only near the player. */
+  private frontierProps: THREE.Group | null = null;
+  /** The new paths' scenery, per 96 m chunk: drawn only within reach of the player. */
+  private frontierChunks: Array<{ mesh: THREE.InstancedMesh; x: number; z: number }> = [];
   private post: Post | null = null;
   private quality: Quality;
   private sunDir: THREE.Vector3;
@@ -158,7 +187,8 @@ export class EmberholdWorld {
     this.quality = quality;
     this.time = (EMBERHOLD_TIME in TIMES ? EMBERHOLD_TIME : 'golden') as TimeKey;
     const t = this.light();
-    this.colliders = buildWorldColliders();
+    // The baked scene's colliders and the three new paths' (the server builds the same).
+    this.colliders = buildGameColliders();
     // The cliff faces on the valley edge block like rock (browser-side: the server doesn't check walls).
     for (const c of cliffSpots()) {
       const depth = c.width * (c.model === 'cliff' ? 0.5 : 0.4);
@@ -186,6 +216,7 @@ export class EmberholdWorld {
     sc.near = 1;
     sc.far = 320;
     this.fog = new THREE.FogExp2(t.fog[0], t.fog[1]);
+    this.baseFog.set(t.fog[0]);
     scene.background = new THREE.Color(t.horizon);
     scene.fog = this.fog;
     renderer.toneMappingExposure = t.exposure;
@@ -195,8 +226,14 @@ export class EmberholdWorld {
     const detail = themeMaterial('grass').map ?? null;
     this.group.add(buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2));
     this.buildInstances();
+    this.buildFrontierScenery();
     setModelGlow(t.glow);
     this.buildFx();
+    // The three new paths: relic ruins, pools of lava, ice and water (stage 2).
+    const props = buildFrontierProps(quality);
+    this.group.add(props.group);
+    this.frontierProps = props.group;
+    for (const l of props.pulses) this.lights.push({ light: l.light, base: l.base, pulse: true });
     this.applyQuality();
     scene.add(this.group);
     // Authored models replace the workshop scenery as they arrive (the game doesn't wait).
@@ -358,8 +395,66 @@ export class EmberholdWorld {
     }
   }
 
+  /**
+   * The three new paths' trees, rocks, spires and shrubs: the workshop's models tinted for each path
+   * (frost-pale in the Hollow, charred in the Rift, mossy in the Deepwood), as in the Model Workshop.
+   * They are not swapped for the authored models, which are painted for the first slice's valley.
+   * Logs and loose rocks on steep hillsides are left out (they would hang off the slope).
+   */
+  private buildFrontierScenery(): void {
+    const byKey = new Map<string, typeof FRONTIER_SCENERY>();
+    const slope = (x: number, z: number) => Math.hypot(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
+    for (const it of FRONTIER_SCENERY) {
+      if ((it.model === 'fallen_log' && slope(it.x, it.z) > 0.3) || (it.model === 'rock_cluster' && it.solid === 0 && slope(it.x, it.z) > 0.6)) continue;
+      const k = `${it.model}|${it.tint ?? ''}|${it.k ?? 0}|${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
+      let list = byKey.get(k);
+      if (!list) byKey.set(k, (list = []));
+      list.push(it);
+    }
+    const m4 = new THREE.Matrix4();
+    const shadowsOn = this.quality !== 'low';
+    const tinted = new Map<string, THREE.Material>();
+    for (const [key, items] of byKey) {
+      const [id, tint, kStr] = key.split('|');
+      const model = gameModel(id);
+      if (!model) continue;
+      for (const p of model.parts) {
+        let material: THREE.Material = p.material;
+        const base = p.material as THREE.MeshStandardMaterial;
+        if (tint && (!base.emissive || base.emissive.getHex() === 0)) {
+          const mk = `${base.uuid}|${tint}|${kStr}`;
+          let m = tinted.get(mk) as THREE.MeshStandardMaterial | undefined;
+          if (!m) {
+            m = base.clone();
+            m.color.lerp(new THREE.Color(tint), Number(kStr));
+            tinted.set(mk, m);
+          }
+          material = m;
+        }
+        const im = new THREE.InstancedMesh(p.geometry, material, items.length);
+        items.forEach((it, i) => {
+          im.setMatrixAt(i, itemMatrix(it, m4));
+          if (ANIMATED.has(id)) {
+            const hk = `${id}|${it.x},${it.z}`;
+            const h = this.handles.get(hk) ?? { parts: [] };
+            h.parts.push({ mesh: im, index: i });
+            this.handles.set(hk, h);
+          }
+        });
+        im.instanceMatrix.needsUpdate = true;
+        im.castShadow = shadowsOn && !NO_SHADOW.has(id);
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        im.name = `frontier:${id}`;
+        this.group.add(im);
+        this.frontierChunks.push({ mesh: im, x: (Math.floor(items[0].x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(items[0].z / CHUNK) + 0.5) * CHUNK });
+      }
+    }
+  }
+
   private buildFx(): void {
-    const em: Record<ParticlePreset, Emitter[]> = { embers: [], sparks: [], smoke: [], dust: [], wisps: [], motes: [] };
+    const em: Record<ParticlePreset, Emitter[]> = { embers: [], sparks: [], smoke: [], dust: [], wisps: [], motes: [], snow: [], pollen: [] };
+    for (const [preset, list] of Object.entries(frontierEmitters()) as [ParticlePreset, Emitter[]][]) em[preset].push(...list);
     const m4 = new THREE.Matrix4();
     const v = new THREE.Vector3();
     const seen = new Map<string, number>();
@@ -409,10 +504,14 @@ export class EmberholdWorld {
 
   /** Grass clumps, kept off the trail, plazas, the quarry pit, the arena and anything placed. */
   private buildGrass(count: number): void {
+    for (const g of [this.grass, this.deepGrass]) {
+      if (!g) continue;
+      this.group.remove(g);
+      g.geometry.dispose();
+      (g.material as THREE.Material).dispose();
+    }
+    this.deepGrass = null;
     if (this.grass) {
-      this.group.remove(this.grass);
-      this.grass.geometry.dispose();
-      (this.grass.material as THREE.Material).dispose();
       this.grass = null;
     }
     if (count <= 0) return;
@@ -449,7 +548,8 @@ export class EmberholdWorld {
       const x = rand(-70, 100);
       const z = rand(-45, 280);
       const p = { x, z };
-      if (playableSdf(p) > 10) continue;
+      const bs = basePlayableSdf(p);
+      if (bs > 10 || (bs > -2 && branchSdfNear(p, 4) < 4)) continue;
       if (distToPath(p) < 2.4 + R() * 1.2) continue;
       if (Math.hypot(x - V.center.x, z - V.center.z) < 16 + R() * 4) continue;
       if (Math.hypot(x - Q.center.x, z - Q.center.z) < Q.radius - 3 || Math.hypot(x - F.center.x, z - F.center.z) < F.radius - 2) continue;
@@ -458,17 +558,44 @@ export class EmberholdWorld {
       groundColor(x, z, 0, col).lerp(tip, 0.15 + R() * 0.2);
       spots.push({ x, y: terrainHeight(x, z) - 0.03, z, yaw: R() * Math.PI * 2, s: rand(0.5, 0.95), h: R() * 0.5, color: `#${col.getHexString()}` });
     }
-    this.grass = createGrass(spots, this.grassTime);
-    // Light both sides of every blade like the ground it grows from (no dark back faces when
-    // the third-person camera looks across the grass instead of down on it).
-    const mat = this.grass.material as THREE.MeshStandardMaterial;
-    const prev = mat.onBeforeCompile;
-    mat.onBeforeCompile = (sh, r) => {
-      prev.call(mat, sh, r);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );');
+    // The Deepwood's undergrowth, as in the workshop (the Rift and the Hollow have none). Its own mesh,
+    // so it's only drawn near the Deepwood.
+    const deep: GrassSpot[] = [];
+    const share: Record<string, number> = { thornveil: 0.5, ashfall: 0, rimeglass: 0 };
+    for (const b of BIOMES) {
+      const want = Math.round(count * share[b.id]);
+      const pts = [...b.path, ...b.zones.map((z) => z.center)];
+      const [x0, x1] = [Math.min(...pts.map((p) => p.x)) - 25, Math.max(...pts.map((p) => p.x)) + 25];
+      const [z0, z1] = [Math.min(...pts.map((p) => p.z)) - 25, Math.max(...pts.map((p) => p.z)) + 25];
+      let made = 0;
+      for (let i = 0; i < want * 14 && made < want; i++) {
+        const x = rand(x0, x1);
+        const z = rand(z0, z1);
+        if (biomeSdf(b, x, z) > 4 || playableSdf({ x, z }) > 6) continue;
+        let dp = Infinity;
+        for (let k = 0; k < b.path.length - 1; k++) dp = Math.min(dp, distToSeg(x, z, b.path[k], b.path[k + 1]));
+        if (dp < 2.4 || slopeAt(x, z) > 0.55) continue;
+        groundColor(x, z, 0, col).lerp(tip, 0.2 + R() * 0.3);
+        deep.push({ x, y: terrainHeight(x, z) - 0.03, z, yaw: R() * Math.PI * 2, s: rand(0.8, 1.5), h: R() * 0.5, color: `#${col.getHexString()}` });
+        made++;
+      }
+    }
+    const make = (list: GrassSpot[]) => {
+      const grass = createGrass(list, this.grassTime);
+      // Light both sides of every blade like the ground it grows from (no dark back faces when
+      // the third-person camera looks across the grass instead of down on it).
+      const mat = grass.material as THREE.MeshStandardMaterial;
+      const prev = mat.onBeforeCompile;
+      mat.onBeforeCompile = (sh, r) => {
+        prev.call(mat, sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );');
+      };
+      mat.customProgramCacheKey = () => 'emberhold-grass';
+      this.group.add(grass);
+      return grass;
     };
-    mat.customProgramCacheKey = () => 'emberhold-grass';
-    this.group.add(this.grass);
+    this.grass = make(spots);
+    if (deep.length) this.deepGrass = make(deep);
   }
 
   /** Re-tune for a quality level: grass density, post-processing, hotspot lights. */
@@ -515,6 +642,11 @@ export class EmberholdWorld {
     this.sky.material.uniforms.uTime.value = time;
     this.sky.position.copy(this.camera.position);
     for (const f of this.fields) f.update(time);
+    this.fog.color.copy(fogAt(focus.x, focus.z, this.baseFog, this.fogNow));
+    if (this.frontierProps) for (const c of this.frontierProps.children) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < 90;
+    // A chunk is 96 m across: keep those whose centre is within 125 m (anything nearer than ~55 m shows).
+    for (const c of this.frontierChunks) c.mesh.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < 125;
+    if (this.deepGrass) this.deepGrass.visible = (biomeAt(focus.x, focus.z)?.biome.id ?? '') === 'thornveil';
     this.forge?.update(time);
     this.forge?.setInside(insideForge(focus.x, focus.z));
     for (const l of this.lights) {

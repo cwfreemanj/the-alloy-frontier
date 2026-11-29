@@ -7,6 +7,7 @@ import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
+import { depositMesh, plantMesh, rarityMarks, treeMesh } from '../world/FrontierLooks';
 
 export class Npc {
   readonly body: Rig | CharacterBody;
@@ -117,9 +118,18 @@ export class ResourceNode {
     private readonly instance: InstanceHandle | null = null,
   ) {
     this.traits = nodeTraits(def);
-    this.isTree = def.material === 'ironwood';
-    const spec = NODE_MODELS[def.material] ?? NODE_MODELS.iron_ore!;
-    if (!instance) {
+    this.isTree = def.material === 'ironwood' || def.kind === 'tree';
+    // Frontier nodes (stage 2) carry their own look: a generated deposit, a timber tree or a patch.
+    const frontier = def.kind !== undefined && !instance;
+    const spec = frontier ? { model: '', scale: 1, y: def.kind === 'rock' ? -0.08 : 0 } : (NODE_MODELS[def.material] ?? NODE_MODELS.iron_ore!);
+    if (frontier) {
+      // Built the first time the player comes near (ensureLook): generating 165 deposits and patches
+      // up front would add seconds to every start.
+      this.lazyLook = () => {
+        this.object.add(def.kind === 'rock' ? depositMesh(def) : def.kind === 'tree' ? treeMesh(def) : plantMesh(def.look ?? def.material));
+        for (const m of rarityMarks(def)) this.object.add(m);
+      };
+    } else if (!instance) {
       const model = gameModel(spec.model);
       for (const p of model?.parts ?? []) {
         let material = p.material;
@@ -162,6 +172,17 @@ export class ResourceNode {
 
   get pos2() {
     return this.def.pos;
+  }
+
+  private lazyLook: (() => void) | null = null;
+  get needsLook(): boolean {
+    return this.lazyLook !== null;
+  }
+  /** Build a frontier node's look if it hasn't been yet (called when the player first comes near). */
+  ensureLook(): void {
+    const build = this.lazyLook;
+    this.lazyLook = null;
+    build?.();
   }
 
   setState(rt: NodeRuntime, t: number): void {

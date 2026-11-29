@@ -2,7 +2,7 @@
  * Progression layers (GDD 2.2, 2.3, 4.3). Weapon mastery and blacksmith mastery are
  * deliberately separate systems and must never be conflated.
  */
-import type { WeaponFamily } from '@alloy/item-gen';
+import { MATERIALS, isMaterialId, type WeaponFamily } from '@alloy/item-gen';
 import { createAllocated, createAttributes, type AttributeLevels, type AttributeState } from './attributes';
 
 export interface ProgressionState {
@@ -71,7 +71,13 @@ export const PROFICIENCY_YIELD_BONUS = 0.01;
 
 /** Which proficiency a material trains. */
 export function proficiencyFor(material: string): GatheringProficiency {
-  return material === 'ironwood' ? 'woodcutting' : material === 'emberleaf' ? 'herbalism' : 'mining';
+  if (material === 'ironwood') return 'woodcutting';
+  if (material === 'emberleaf') return 'herbalism';
+  // Frontier materials (stage 2) by kind: timber, and everything picked by hand.
+  const kind = isMaterialId(material) ? MATERIALS[material].kind : null;
+  if (kind === 'secondary') return 'woodcutting';
+  if (kind === 'herb' || kind === 'fibre' || kind === 'food' || kind === 'hide') return 'herbalism';
+  return 'mining';
 }
 
 /** Add XP to a gathering proficiency or a leveled branch, in place. Returns the levels gained. */

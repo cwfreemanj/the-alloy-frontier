@@ -10,13 +10,14 @@
   },
   "dependencies": {
     "@alloy/crafting": "*",
+    "@alloy/frontier": "*",
     "@alloy/game-rules": "*",
     "@alloy/item-gen": "*",
     "@alloy/protocol": "*",
-    "three": "^0.187.0",
-    "@alloy/world": "*",
     "@alloy/save": "*",
-    "@alloy/session": "*"
+    "@alloy/session": "*",
+    "@alloy/world": "*",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/three": "^0.187.0"

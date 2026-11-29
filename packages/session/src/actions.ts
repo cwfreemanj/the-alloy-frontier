@@ -261,7 +261,15 @@ export function rewardKill(
     coins = lo + Math.floor(rng() * (hi - lo + 1));
     if (coins > 0) s.addCoins(coins);
     s.gainAdventurer(def.xp);
-    if (def.kind === 'melee' && rng() < 0.5) {
+    if (def.drops) {
+      // Frontier enemies drop what they're made of (hides, ores, crystals); see frontierEnemies.ts.
+      for (const [material, chance, lo, hi] of def.drops) {
+        if (rng() >= chance || !isMaterialId(material)) continue;
+        const qty = lo + Math.floor(rng() * (hi - lo + 1));
+        s.gather(`drop:${enemyId}`, material, qty, 0.55, {});
+        if (material === 'binding_flux') flux += qty;
+      }
+    } else if (def.kind === 'melee' && rng() < 0.5) {
       flux = 1 + Math.floor(rng() * 2);
       s.gather(`drop:${enemyId}`, 'binding_flux', flux, 0.5, {});
     }

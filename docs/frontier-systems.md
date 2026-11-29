@@ -59,6 +59,8 @@ Each stage is its own pull request, keeps old saves loading, and keeps old clien
    west palisade gates in Emberhold, and render the biomes (the workshop's `expedition.js` has the scatter, relic ruins,
    pools and particles). Server: resource nodes and enemies from `planFrontier` (needs Neal for the room and EnemySim).
    Enemy models and animation: creative director.
+   **Done** on `frontier-stage-2`: see [frontier-stage-2.md](frontier-stage-2.md). Enemy models are placeholders until
+   the creative director's arrive; chests and field camps on the paths wait for stage 5.
 3. **Tools as items:** the game already has a tool slot with `mining`/`woodcutting`. Add `herbalism` (sickles), one slot
    per kind, the tier from rarity, and the gather rules (break chance, node loss, time) checked by the server.
    Pickaxes and wood axes come from Smithing; sickles and lashed tools from Crafting.

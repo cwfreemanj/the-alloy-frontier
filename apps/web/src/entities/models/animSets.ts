@@ -113,6 +113,17 @@ export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
   },
 };
 
+/*
+ * The three new paths' enemies (stage 2) reuse these models and moves until the creative director's
+ * own arrive: scavengers and hounds the Scavenger's (hounds smaller), the elites the Warden's. The
+ * browser tints each for its path. The Glass Wisp is drawn as a construct rig (no entry here).
+ */
+const SCAV = ENEMY_ANIMS.scavenger!;
+const WARDEN = ENEMY_ANIMS.warden!;
+for (const id of ['cinder_scavenger', 'thorn_scavenger']) ENEMY_ANIMS[id] = { ...SCAV };
+for (const id of ['slaghound', 'rime_stalker', 'bramble_beast']) ENEMY_ANIMS[id] = { ...SCAV, heightM: 1.6 };
+for (const id of ['magma_warden', 'frost_colossus', 'grove_matriarch']) ENEMY_ANIMS[id] = { ...WARDEN };
+
 /** NPCs keyed by NPC id. */
 export const NPC_ANIMS: Record<string, { model: CharacterId; heightM: number; idle: string }> = {
   orla: { model: 'eve', heightM: 1.7, idle: 'npc_happy' },

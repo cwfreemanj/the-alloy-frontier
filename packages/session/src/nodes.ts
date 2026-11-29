@@ -1,6 +1,7 @@
 /** Resource node rules (traits, yield, charges, regrowth). Shared by the browser and the server. */
-import { Rng, materialName } from '@alloy/item-gen';
+import { MATERIALS, Rng, materialName } from '@alloy/item-gen';
 import type { NodeState, SessionData } from '@alloy/save';
+import { FRONTIER_ALL_NODES } from '@alloy/frontier';
 import { ALL_RESOURCE_NODES, type NodeDef } from '@alloy/world';
 
 export const NODE_MAX_CHARGES = 3;
@@ -10,7 +11,10 @@ export const GATHER_SECONDS = 1.0;
 
 export type NodeRuntime = NodeState;
 
-const BY_ID = new Map(ALL_RESOURCE_NODES.map((n) => [n.id, n]));
+/** Every node the player can gather from: the first slice's and the three new paths' (stage 2). */
+export const GAME_NODES: NodeDef[] = [...ALL_RESOURCE_NODES, ...FRONTIER_ALL_NODES];
+
+const BY_ID = new Map(GAME_NODES.map((n) => [n.id, n]));
 export function nodeDef(id: string): NodeDef | undefined {
   return BY_ID.get(id);
 }
@@ -20,8 +24,12 @@ export function nodeTraits(def: NodeDef): { quality: number; rich: boolean; labe
   const rng = new Rng(`node:${def.id}`);
   const r = rng.next();
   const rich = rng.next() < 0.2;
-  const quality = Math.round((rich ? 0.85 + r * 0.15 : 0.32 + r * 0.46) * 1000) / 1000;
-  const traitName = def.material === 'iron_ore' ? 'purity' : def.material === 'ironglass' ? 'conductivity' : def.material === 'emberleaf' ? 'potency' : 'grain';
+  // A frontier vein's grade (its place on the resource's colour ramp) lifts its quality a little.
+  const lift = (def.grade ?? 0) * 0.1;
+  const quality = Math.round(Math.min(1, (rich ? 0.85 + r * 0.15 : 0.32 + r * 0.46) + lift) * 1000) / 1000;
+  const kind = MATERIALS[def.material]?.kind;
+  const traitName =
+    def.material === 'iron_ore' ? 'purity' : def.material === 'ironglass' ? 'conductivity' : def.material === 'emberleaf' || kind === 'herb' ? 'potency' : def.material === 'ironwood' ? 'grain' : (MATERIALS[def.material]?.traitNames[0] ?? 'grain');
   const label = `${rich ? 'Rich ' : ''}${materialName(def.material)} · ${traitName} ${Math.round(quality * 100)}%`;
   return { quality, rich, label, traits: { [traitName]: quality } };
 }

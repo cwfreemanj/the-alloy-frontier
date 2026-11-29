@@ -1,6 +1,7 @@
 /** The painted Emberhold ground (Model Workshop terrain.js): game heights, ground colours, tiling detail. */
 import * as THREE from 'three';
-import { ZONES, distToPath, fbm, playableSdf, smoothstep, terrainHeight } from '@alloy/world';
+import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, fbm, smoothstep, terrainHeight } from '@alloy/world';
+import { BIOMES, biomeAt } from '@alloy/frontier';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
@@ -18,13 +19,13 @@ const C = {
   scorch: new THREE.Color('#3a2a22'),
 };
 
-/** Ground colour at a point; slope (0 flat .. 1 cliff) pushes toward rock. */
-export function groundColor(x: number, z: number, slope = 0, out = new THREE.Color()): THREE.Color {
+/** The first slice's ground colour at a point; slope (0 flat .. 1 cliff) pushes toward rock. */
+function baseGroundColor(x: number, z: number, slope = 0, out = new THREE.Color()): THREE.Color {
   const p = { x, z };
   const n = fbm(x / 6, z / 6, 2, 41) * 0.5 + 0.5;
   const n2 = fbm(x / 30, z / 30, 2, 77) * 0.5 + 0.5;
   out.copy(C.grass).lerp(C.grassDark, n).lerp(C.grassDry, Math.max(0, n2 - 0.55) * 1.4);
-  const sd = playableSdf(p);
+  const sd = basePlayableSdf(p);
   if (sd > 0) out.lerp(C.rock, smoothstep(2, 16, sd) * 0.8);
   out.lerp(C.rock, smoothstep(0.35, 0.7, slope) * 0.85);
   const dp = distToPath(p);
@@ -39,12 +40,44 @@ export function groundColor(x: number, z: number, slope = 0, out = new THREE.Col
   return out;
 }
 
+const BIOME_COLS = Object.fromEntries(BIOMES.map((b) => [b.id, b.ground.map((h) => new THREE.Color(h))]));
+const tmp = new THREE.Color();
+
+/**
+ * Ground colour at a point: the first slice's, shading into each new path's own ground (ash and
+ * slag with glowing seams, snow and blue ice, moss and leaf litter) and its trodden trail (Model
+ * Workshop frontier.js `groundColorX`).
+ */
+export function groundColor(x: number, z: number, slope = 0, out = new THREE.Color()): THREE.Color {
+  baseGroundColor(x, z, slope, out);
+  // Cheap early-outs: inside the village, or nowhere near a new path (biomeAt would say no too).
+  const inside = basePlayableSdf({ x, z });
+  if (inside < -6 || branchSdfNear({ x, z }, 12) > 12) return out;
+  const b = biomeAt(x, z);
+  if (!b) return out;
+  const col = BIOME_COLS[b.biome.id];
+  const n = fbm(x / 6, z / 6, 2, 41) * 0.5 + 0.5;
+  const n2 = fbm(x / 17, z / 17, 2, 47) * 0.5 + 0.5;
+  tmp.copy(col[0]).lerp(col[1], n).lerp(col[2], smoothstep(0.3, 0.7, slope) * 0.9 + Math.max(0, n2 - 0.6));
+  let dp = Infinity;
+  for (const bb of BIOMES) {
+    dp = Math.min(dp, distToPoly({ x, z }, bb.path).d);
+    for (const t of bb.trails) dp = Math.min(dp, distToPoly({ x, z }, t.full).d + 0.6);
+  }
+  tmp.lerp(b.biome.id === 'rimeglass' ? col[1] : C.dirt, (1 - smoothstep(1.4, 3.6, dp + n * 0.8)) * (b.biome.id === 'thornveil' ? 0.7 : 0.55));
+  if (b.biome.id === 'ashfall' && b.depth > 1.5) tmp.lerp(col[3], Math.max(0, fbm(x / 3, z / 3, 2, 91) - 0.55) * 1.4);
+  // The first slice's own ground (the village inside its palisade, the old trail) keeps its colour:
+  // the new paths' ground starts at the gates.
+  return out.lerp(tmp, b.weight * smoothstep(-6, 2, inside));
+}
+
 /** The ground mesh. seg is the grid spacing in metres (coarser on low quality). */
 export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2): THREE.Mesh {
+  // Covers the first slice and the three new paths (x -200..220, z -200..380).
   const width = 420;
-  const depth = 520;
+  const depth = 580;
   const cx = 10;
-  const cz = 120;
+  const cz = 90;
   const geo = new THREE.PlaneGeometry(width, depth, Math.round(width / seg), Math.round(depth / seg));
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;

@@ -18,14 +18,30 @@ const STYLES: Record<string, RigStyle> = {
   warden: { kind: 'construct', skin: '#4e4a48', body: '#3e3a38', armor: '#6e5a4a', legs: '#33302e', boots: '#2a2726', accent: '#ff7a2e', core: '#ff7a2e', scale: 1.8, bulk: 1.45 },
   raider: { kind: 'organic', skin: '#a77d62', body: '#6a2a1a', armor: '#4a3028', legs: '#3a2420', boots: '#2a1610', accent: '#ff5a1a', scale: 1 },
   raider_captain: { kind: 'organic', skin: '#a77d62', body: '#7a2414', armor: '#5a3a2a', legs: '#3a2420', boots: '#2a1610', accent: '#ff7a2e', scale: 1.3 },
+  glass_wisp: { kind: 'construct', skin: '#9fe8ff', body: '#7fcfe8', armor: '#cfefff', legs: '#6aa8c0', boots: '#4a7a90', accent: '#e8fbff', core: '#bff4ff', scale: 0.95, bulk: 0.8 },
   dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
 };
 
 /** Enemies that carry the Scavenger's hatchet. */
-const HATCHET = new Set(['scavenger', 'raider', 'raider_captain']);
-/** Raiders (AF-011) wear an ember-red tint until they get their own models. */
-const EMBER = new Set(['raider', 'raider_captain']);
-const EMBER_TINT = new THREE.Color('#c0280a');
+const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
+/** Elites that carry the Warden's furnace blade. */
+const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'grove_matriarch']);
+/**
+ * Resting tints for enemies that borrow another's model until they get their own: raiders
+ * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
+ */
+const TINTS: Record<string, [THREE.Color, number]> = {
+  raider: [new THREE.Color('#c0280a'), 0.1],
+  raider_captain: [new THREE.Color('#c0280a'), 0.1],
+  cinder_scavenger: [new THREE.Color('#ff6a2a'), 0.08],
+  slaghound: [new THREE.Color('#ff4a12'), 0.12],
+  magma_warden: [new THREE.Color('#ff4a12'), 0.12],
+  rime_stalker: [new THREE.Color('#9fe8ff'), 0.16],
+  frost_colossus: [new THREE.Color('#bfeaff'), 0.16],
+  thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.09],
+  bramble_beast: [new THREE.Color('#5a8a2a'), 0.14],
+  grove_matriarch: [new THREE.Color('#ffd65a'), 0.12],
+};
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   if (a.shape === 'circle') return ENEMY_POSES.overhead;
@@ -63,7 +79,7 @@ export class Enemy {
     if (model) {
       this.body = model;
       if (HATCHET.has(spawn.type)) this.body.rHand.add(buildHatchet());
-      if (spawn.type === 'warden') {
+      if (GREAT_BLADE.has(spawn.type)) {
         // A furnace-forged great blade sized to the Warden.
         const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
         blade.group.scale.setScalar(1.7);
@@ -107,6 +123,15 @@ export class Enemy {
 
   get brain() {
     return this.sim.brain;
+  }
+
+  /** Far from the player (stage 2: the new paths add 69 enemies): hidden, and not animated. */
+  private far = false;
+  setFar(far: boolean): void {
+    if (far === this.far) return;
+    this.far = far;
+    if (far) this.object.visible = false;
+    else this.object.visible = this.brain.alive || this.deadTime < 4.5;
   }
 
   /** Take this enemy out of the scene (raiders the server removed). */
@@ -244,6 +269,7 @@ export class Enemy {
   }
 
   private animate(dt: number): void {
+    if (this.far) return;
     const b = this.brain;
     if (b.state === 'dead') this.deadTime += dt;
     if (this.body instanceof CharacterBody && this.anims) {
@@ -315,7 +341,8 @@ export class Enemy {
     } else if (b.phase2 && this.body instanceof CharacterBody) {
       this.body.setTint(new THREE.Color('#ff5a1a'), 0.12 + Math.sin(b.stateTime * 4) * 0.05);
     } else {
-      this.body.setTint(EMBER.has(this.spawn.type) ? EMBER_TINT : null, EMBER.has(this.spawn.type) ? 0.1 : 0);
+      const tint = TINTS[this.spawn.type];
+      this.body.setTint(tint ? tint[0] : null, tint ? tint[1] : 0);
     }
     if (this.body.coreMaterial) this.body.coreMaterial.emissiveIntensity = 1.2 + glow * 2.5 + (b.phase2 ? 0.8 : 0);
   }

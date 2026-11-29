@@ -64,6 +64,11 @@ export class WorldObserver {
     return z.level + this.areas[area].bonus;
   }
 
+  /** How many levels pressure has added to an area. */
+  bonusOf(area: AreaId): number {
+    return this.areas[area]?.bonus ?? 0;
+  }
+
   areaAt(pos: Vec2): AreaId {
     return zoneAt(pos).id;
   }
