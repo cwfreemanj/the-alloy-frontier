@@ -32,7 +32,7 @@ import {
   materialTotals,
   type ForgeRequest,
   type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
-import { BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchMilestones, branchOf, type BranchId } from './branches';
+import { BRANCH_MAX, BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchLevelFor, branchMilestones, branchOf, type BranchId } from './branches';
 import {
   QUEST_EDGE_YOU_MAKE,
   ATTRIBUTE_XP,
@@ -133,6 +133,7 @@ export class Session {
     data.progression.allocated = normalizeAllocated(data.progression.allocated);
     normalizeEquipped(data.inventory);
     this.ensureStarterTools();
+    this.seedItemBranches();
     this.txCounter = data.inventory.journal.length + 1;
   }
 
@@ -229,6 +230,23 @@ export class Session {
       }
     }
   }
+  /**
+   * Once, for a character from before item branches (no `itemBranches` yet): each branch starts at the level
+   * of the rarest found blueprint already learned for it, so nobody loses a blueprint they could already make.
+   * Later learns aren't seeded: the branch has to be trained for them. The empty map marks it done.
+   */
+  private seedItemBranches(): void {
+    const p = this.data.progression;
+    if (p.itemBranches !== undefined) return;
+    const seeded: Record<string, { level: number; xp: number }> = {};
+    for (const bp of Object.values(this.data.inventory.learned ?? {})) {
+      const branch = branchOf(bp.piece);
+      const need = branchLevelFor(bp.rarity);
+      if (branch && need > (seeded[branch]?.level ?? 1)) seeded[branch] = { level: Math.min(need, BRANCH_MAX), xp: 0 };
+    }
+    p.itemBranches = seeded;
+  }
+
   /** Stat points earned (3 per adventurer rank) and not yet spent. */
   get unspentPoints(): number {
     return Math.max(0, earnedStatPoints(this.data.progression.adventurer.rank) - spentStatPoints(this.allocated));

@@ -169,3 +169,44 @@ describe('saves', () => {
     expect(deserialize(serialize(bad.data, 1)).ok).toBe(false);
   });
 });
+
+describe('characters from before item branches keep what they could make', () => {
+  /** A character with a learned rare blueprint, saved before item branches existed. */
+  const oldCharacter = () => {
+    const s = fresh();
+    stock(s);
+    const bp = found('rare');
+    s.addBlueprint(bp);
+    applyAction(s, { k: 'learn', scroll: Object.keys(s.data.inventory.scrolls ?? {})[0] }, { pos: null });
+    s.data.progression.professions.blacksmithing.mastery = 200;
+    delete s.data.progression.itemBranches;
+    return { data: s.data, bp };
+  };
+
+  it('starts the branch at the level of the rarest blueprint already learned for it', () => {
+    const { data, bp } = oldCharacter();
+    const s = new Session(data);
+    const branch = branchOf(bp.piece)!;
+    expect(itemBranchLevel(s.data.progression, branch)).toBe(branchLevelFor('rare'));
+    const r = applyAction(s, { k: 'forge', req: { txId: 'old-1', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } }, at(FORGE_ANVIL));
+    expect(r).toMatchObject({ ok: true });
+  });
+
+  it('only once: a blueprint learned afterwards still needs its branch trained', () => {
+    const { data } = oldCharacter();
+    const s = new Session(data);
+    const before = JSON.stringify(s.data.progression.itemBranches);
+    const later = found('uncommon');
+    s.addBlueprint(later);
+    const scroll = Object.entries(s.data.inventory.scrolls ?? {}).find(([, b]) => b.id === later.id)![0];
+    expect(applyAction(s, { k: 'learn', scroll }, { pos: null }).ok).toBe(true);
+    // Loading the character again doesn't seed again.
+    const again = new Session(s.data);
+    expect(JSON.stringify(again.data.progression.itemBranches)).toBe(before);
+  });
+
+  it('a new character starts with every branch at 1, marked as done', () => {
+    const s = fresh();
+    expect(s.data.progression.itemBranches).toEqual({});
+  });
+});
