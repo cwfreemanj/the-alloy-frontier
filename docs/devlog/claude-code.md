@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 14:13 — Devlog and handoff: PR #59
+- **PR:** 59
+- **Done:** Opened PR #59 (frontier stage 4, item branches) against main; it depends on #55, #56 and #57. Recorded the PR number in the handoff and README.
+- **Not done / deferred:** Not merged: the owner merges, after #55, #56 and #57.
+- **Verified:** The PR opened; the branch is pushed.
+
 ## 2026-11-29 14:12 — Frontier stage 4: item branches
 - **Asked for:** Push the next stage of the frontier systems: stage 4, item branches under the three disciplines, branch XP on crafts, and found blueprints gated on both levels; old saves start every branch at 1.
 - **Done:** packages/session/src/branches.ts maps every blueprint to a design branch (BRANCHES in @alloy/frontier) by family, discipline and tool kind, or by a new optional BlueprintDefinition.itemBranch (the lashed tools: toolmaking; validated in validPiece). Branch XP on the design's curve (40 + 22 x level, cap 50): craft XP x 1.5 from the anvil and workbench, 9 per potion from brewing (Potions, Elixirs), with toasts for XP and each level. Session.forge refuses a found blueprint whose branch is below its rarity's level (Uncommon 3, Rare 8, Epic 15, Legendary 25, Mythic 35) with branch_too_low; journal replays are not re-checked; learning is never gated. Save: optional progression.itemBranches, validated by validItemBranches in game-rules (used by @alloy/save). Screens: branches under each discipline on the Proficiencies tab, lock tags and 'Trains ...' lines at the anvil and workbench, both requirements on scrolls; on-screen wording says Disciplines (F1 still open). Tests: session branches.test.ts; server blueprints test checks the gate and XP; e2e found-blueprints checks the lock and then forges. Docs: frontier-stage-4.md, design record, handoff, NEEDED (creative director 12, Neal 6).
