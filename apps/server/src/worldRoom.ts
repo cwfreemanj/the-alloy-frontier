@@ -13,7 +13,8 @@ import { GATHER_SECONDS, RANGE_SLACK, applyAction, damageAgainst, playerHit, rew
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
-import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, buildWorldColliders, terrainHeight, type ColliderWorld } from '@alloy/world';
+import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintAreaOf, terrainHeight, type ColliderWorld } from '@alloy/world';
+import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
 const CREDIT_WINDOW_MS = 30_000;
@@ -78,9 +79,9 @@ export interface WorldStats {
 }
 
 let sharedColliders: ColliderWorld | null = null;
-/** Same deterministic colliders the browser builds from the baked Emberhold scene. */
+/** Same deterministic colliders the browser builds: the baked Emberhold scene and the three new paths. */
 export function worldColliders(): ColliderWorld {
-  sharedColliders ??= buildWorldColliders();
+  sharedColliders ??= buildGameColliders();
   return sharedColliders;
 }
 
@@ -107,7 +108,8 @@ export class WorldRoom {
   ) {
     this.observer = new WorldObserver(now);
     const colliders = worldColliders();
-    this.enemies = ENEMY_SPAWNS.filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
+    // The first slice's enemies and the three new paths' (stage 2).
+    this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
     this.raids = new RaidDirector(
       {
         now: () => this.now(),
@@ -483,7 +485,7 @@ export class WorldRoom {
     for (const id of list) {
       const m = this.members.get(id);
       if (!m?.char) continue;
-      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, { area: this.areaOf(e) });
+      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, { area: blueprintAreaOf(this.areaOf(e)) });
       this.host?.changed(m.char);
       // The Raider Captain always drops Binding Flux for everyone who helped.
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];
@@ -554,8 +556,17 @@ export class WorldRoom {
     if (r === null || e.deadFor < r) return;
     for (const m of this.members.values()) if (m.state && dist2({ x: m.state.x, z: m.state.z }, e.home) < RESPAWN_CLEAR_RADIUS) return;
     // Respawn at the area's current level.
-    e.setLevel(this.observer.levelOf(this.areaOf(e)));
+    e.setLevel(this.levelFor(e));
     e.reset();
+  }
+
+  /**
+   * An enemy's level now: the area's (or, for frontier enemies, its own) plus what pressure from
+   * over-levelled players has raised the area by.
+   */
+  private levelFor(e: EnemySim): number {
+    const area = this.areaOf(e);
+    return e.spawn.level !== undefined ? e.spawn.level + this.observer.bonusOf(area) : this.observer.levelOf(area);
   }
 
   private areaOf(e: EnemySim): AreaId {
@@ -573,7 +584,7 @@ export class WorldRoom {
     for (const c of this.observer.observe(players)) this.broadcast({ t: 'notice', text: noticeFor(c) });
     for (const e of this.enemies) {
       if (e.def.kind === 'dummy' || this.raids.owns(e.id)) continue;
-      const want = this.observer.levelOf(this.areaOf(e));
+      const want = this.levelFor(e);
       if (want === e.level) continue;
       const st = e.brain.state;
       const calm = !e.brain.alive || ((st === 'idle' || st === 'patrol' || st === 'return') && e.brain.health >= e.def.maxHealth);
@@ -586,7 +597,7 @@ export class WorldRoom {
    * start-up, before anyone has joined).
    */
   applyAreaLevels(): void {
-    for (const e of this.enemies) if (e.def.kind !== 'dummy' && !this.raids.owns(e.id)) e.setLevel(this.observer.levelOf(this.areaOf(e)));
+    for (const e of this.enemies) if (e.def.kind !== 'dummy' && !this.raids.owns(e.id)) e.setLevel(this.levelFor(e));
   }
 
   /** Relay avatars and changed enemies (called at the network rate). */

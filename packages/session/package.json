@@ -7,6 +7,7 @@
   "types": "src/index.ts",
   "dependencies": {
     "@alloy/crafting": "*",
+    "@alloy/frontier": "*",
     "@alloy/game-rules": "*",
     "@alloy/item-gen": "*",
     "@alloy/save": "*",

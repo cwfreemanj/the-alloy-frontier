@@ -3,34 +3,15 @@
  * trails to ledges and hollows, the walkable area, depth, and the seeded placement of veins, patches, chests,
  * enemies, camps and relic ruins. Rarity rises with depth (docs/frontier-systems.md).
  */
-import { distToSegment, playableSdf } from '@alloy/world';
+import { FRONTIER_BIOMES, branchSdf, distToPoly, playableSdf, trailAt as trailAtGeom, type FrontierTrailGeom, type FrontierZoneGeom } from '@alloy/world';
 import { GATHERABLES, RESOURCES, RESOURCE_RARITY } from './data';
 import { RIDX, WOODS, materialInfo } from './rarity';
 import { clamp, lerp, pick, pickW, rng, smoothstep, type Rand } from './rng';
 import type { RarityId, Role, Vec2 } from './types';
 
-export interface ZoneDef {
-  id: string;
-  name: string;
-  center: Vec2;
-  radius: number;
-  depth: number;
-  level: [number, number];
-  blurb: string;
-  biome: string;
-}
-export interface TrailDef {
-  id: string;
-  name: string;
-  path: Vec2[];
-  end: Vec2;
-  r: number;
-  /** Metres up (or down, negative) at the ledge. */
-  rise: number;
-  depth: number;
-  biome: string;
-  full: Vec2[];
-}
+/** A zone and a side trail are pure geometry, shared with the terrain (@alloy/world frontierGeometry.ts). */
+export type ZoneDef = FrontierZoneGeom;
+export type TrailDef = FrontierTrailGeom;
 export interface BiomeDef {
   id: string;
   name: string;
@@ -53,24 +34,17 @@ export interface BiomeDef {
   trails: TrailDef[];
 }
 
-const Z = (id: string, name: string, x: number, z: number, radius: number, depth: number, level: [number, number], blurb: string): ZoneDef => ({ id, name, center: { x, z }, radius, depth, level, blurb, biome: '' });
-export const BIOMES: BiomeDef[] = (
+/** What lives and grows on each path; its shape (path, zones, trails) is the world's. */
+type Life = Omit<BiomeDef, 'id' | 'name' | 'gate' | 'path' | 'zones' | 'lift' | 'trails'>;
+const LIFE: Record<string, Life> = Object.fromEntries(
+(
 [
   {
     id: 'ashfall',
-    name: 'Ashfall Rift',
-    gate: 'East gate',
     color: '#ff7a3d',
     theme: 'Volcanic rift: slag terraces, ember vents and a caldera of black glass.',
     fog: '#7a5444',
     ground: ['#4a3d36', '#6a5a4e', '#857262', '#ff6a2a'],
-    path: [{ x: 29, z: 6 }, { x: 46, z: 4 }, { x: 64, z: 0 }, { x: 80, z: -10 }, { x: 98, z: -18 }, { x: 114, z: -6 }, { x: 130, z: 6 }],
-    zones: [
-      Z('cinder_steps', 'Cinder Steps', 62, 0, 17, 1, [3, 8], 'Cooled slag terraces. Iron, flux and thistle. Scavengers pick the vents.'),
-      Z('slagfall_gorge', 'Slagfall Gorge', 98, -18, 18, 2, [9, 16], 'A cracked gorge. Hounds den between garnet seams and opal vents.'),
-      Z('ember_caldera', 'Ember Caldera', 134, 8, 21, 3, [17, 26], 'A black-glass caldera. Void flakes, dusk ruby, and the Magma Warden.'),
-    ],
-    lift: -0.02,
     palette: {
       metal: ['emberhold_iron', 'hematite_iron', 'basalt_steel', 'ashwood', 'gunmetal_iron', 'bone_ash', 'relic_brass', 'obsidian_alloy', 'orichalcum'],
       shards: ['foundry_cinder', 'garnet_splinters', 'blood_scarlet', 'lumen_slag', 'void_flake', 'eclipse_mica'],
@@ -87,19 +61,10 @@ export const BIOMES: BiomeDef[] = (
   },
   {
     id: 'rimeglass',
-    name: 'Rimeglass Hollow',
-    gate: 'West gate',
     color: '#8fe0ff',
     theme: 'A high frozen pass into ice caves of living crystal.',
     fog: '#c3d4e0',
     ground: ['#d6e2ea', '#9fbfd2', '#6c7884', '#5fd6f5'],
-    path: [{ x: -28, z: 12 }, { x: -44, z: 16 }, { x: -60, z: 22 }, { x: -74, z: 34 }, { x: -88, z: 50 }, { x: -98, z: 66 }, { x: -106, z: 86 }],
-    zones: [
-      Z('frostbit_pass', 'Frostbit Pass', -60, 22, 16, 1, [3, 8], 'A windy pass. Slate, frost glass and lichen; stalkers watch the ridge.'),
-      Z('rimeglass_hollow', 'Glasswake Caves', -88, 50, 18, 2, [9, 16], 'Ice caves where glacial heart grows through the walls.'),
-      Z('glacier_heart', 'Glacier Heart', -108, 90, 21, 3, [17, 26], 'The frozen core: rift sapphire, the ether lotus and the Frost Colossus.'),
-    ],
-    lift: 0.045,
     palette: {
       metal: ['tide_bronze', 'frostpine', 'moon_silver', 'pallid_mithril', 'meteor_cobalt', 'cobalt_steel', 'ion_titanium', 'chronium'],
       shards: ['quench_slate', 'frost_glass', 'rime_flint', 'storm_quartz', 'fulgurite_needles', 'circuit_slivers', 'resonant_quartz', 'neon_kyanite'],
@@ -116,19 +81,10 @@ export const BIOMES: BiomeDef[] = (
   },
   {
     id: 'thornveil',
-    name: 'Thornveil Deepwood',
-    gate: 'South gate',
     color: '#8fd16a',
     theme: 'An overgrown descent through briar into a sunken grove of gold-lit ruins.',
     fog: '#3c5636',
     ground: ['#2f4a26', '#3f5f2e', '#5a6a3a', '#ffd65a'],
-    path: [{ x: -2, z: -30 }, { x: -6, z: -44 }, { x: -10, z: -60 }, { x: -2, z: -78 }, { x: 8, z: -96 }, { x: 2, z: -116 }, { x: -6, z: -138 }],
-    zones: [
-      Z('briar_gate', 'Briar Gate', -10, -60, 16, 1, [3, 8], 'Briar thickets over old copper ruins. Flax, berries and briarwood.'),
-      Z('thornveil_deep', 'Thornveil Deep', 8, -96, 18, 2, [9, 16], 'Canopy shade. Jadeite blades, glowcaps and thorn scavengers.'),
-      Z('sunken_grove', 'Sunken Grove', -6, -140, 22, 3, [17, 26], 'A drowned grove lit gold. Heartwood emerald and the Grove Matriarch.'),
-    ],
-    lift: -0.035,
     palette: {
       metal: ['ironwood', 'briarwood', 'verdigris_copper', 'relic_brass', 'deep_malachite', 'starsteel', 'aurorium_gold'],
       shards: ['amber_thorns', 'cogsteel_filings', 'thorn_prism', 'jadeite_blades', 'sunburst_shards', 'purple_shimmer'],
@@ -143,81 +99,19 @@ export const BIOMES: BiomeDef[] = (
     trees: [['broadleaf_tree', 4], ['ironwood_tree', 2], ['gilded_birch', 1]],
     treeTint: '#4f7a3a',
   },
-] as Omit<BiomeDef, 'trails'>[]).map((b) => ({ ...b, trails: [] as TrailDef[] }));
-/**
- * Side trails: climbs and drops off each path to ledges and hollows (rise in metres at the end).
- * Rare veins sit at the ends; the deepest trail's ledge holds the path's mythic seam and its elite.
- */
-const TR = (id: string, name: string, path: Vec2[], end: Vec2, r: number, rise: number, depth: number): TrailDef => ({ id, name, path, end, r, rise, depth, biome: '', full: [] });
-const TRAILS: Record<string, TrailDef[]> = {
-  ashfall: [
-    TR('slag_terraces', 'Slag Terraces', [{ x: 66, z: 14 }, { x: 72, z: 28 }, { x: 80, z: 36 }], { x: 83, z: 39 }, 7, 5, 1.5),
-    TR('vent_ridge', 'Vent Ridge', [{ x: 100, z: -34 }, { x: 108, z: -46 }, { x: 117, z: -50 }], { x: 121, z: -52 }, 7, 6, 2.5),
-    TR('caldera_rim', 'Caldera Rim', [{ x: 127, z: 28 }, { x: 125, z: 39 }, { x: 118, z: 46 }], { x: 112, z: 49 }, 6.5, 6, 3.4),
-  ],
-  rimeglass: [
-    TR('windscour_ledge', 'Windscour Ledge', [{ x: -66, z: 7 }, { x: -76, z: -5 }, { x: -85, z: -11 }], { x: -89, z: -14 }, 7, 6, 1.5),
-    TR('icefall_shelf', 'Icefall Shelf', [{ x: -105, z: 45 }, { x: -118, z: 40 }, { x: -127, z: 34 }], { x: -131, z: 32 }, 7, 7, 2.5),
-    TR('glacier_crown', 'Glacier Crown', [{ x: -96, z: 109 }, { x: -93, z: 119 }, { x: -87, z: 128 }], { x: -82, z: 134 }, 6.5, 7, 3.4),
-  ],
-  thornveil: [
-    TR('mossy_hollow', 'Mossy Hollow', [{ x: -25, z: -62 }, { x: -39, z: -70 }, { x: -49, z: -74 }], { x: -53, z: -76 }, 7, -3, 1.5),
-    TR('canopy_ruin', 'Canopy Ruin', [{ x: 25, z: -94 }, { x: 39, z: -102 }, { x: 49, z: -110 }], { x: 53, z: -112 }, 7, 5, 2.5),
-    TR('root_terrace', 'Root Terrace', [{ x: -27, z: -146 }, { x: -41, z: -152 }], { x: -46, z: -155 }, 6.5, 4, 3.4),
-  ],
-};
-for (const b of BIOMES) {
-  b.trails = TRAILS[b.id];
-  for (const t of b.trails) {
-    t.biome = b.id;
-    t.full = [...t.path, t.end];
-  }
-}
+] as Array<Life & { id: string }>
+).map(({ id, ...life }) => [id, life]));
+export const BIOMES: BiomeDef[] = FRONTIER_BIOMES.map((g) => ({ id: g.id, name: g.name, gate: g.gate, path: g.path, zones: g.zones, lift: g.lift, trails: g.trails, ...LIFE[g.id] }));
 export const TRAILS_X: TrailDef[] = BIOMES.flatMap((b) => b.trails);
 export const BIOME: Record<string, BiomeDef> = Object.fromEntries(BIOMES.map((b) => [b.id, b]));
 
 // ---------------------------------------------------------------- the walkable area and where a point is
 
-function distToPoly(p: Vec2, path: Vec2[]): { d: number; s: number; len: number } {
-  let d = Infinity;
-  let best = 0;
-  let acc = 0;
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i];
-    const b = path[i + 1];
-    const L = Math.hypot(b.x - a.x, b.z - a.z);
-    const dd = distToSegment(p, a, b);
-    if (dd < d) {
-      d = dd;
-      best = acc + clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (L * L), 0, 1) * L;
-    }
-    acc += L;
-  }
-  return { d, s: best, len: acc };
-}
-/** Signed distance to the new paths, zones and trails (negative inside). */
-export function branchSdf(p: Vec2): number {
-  let d = Infinity;
-  for (const b of BIOMES) {
-    d = Math.min(d, distToPoly(p, b.path).d - 10);
-    for (const z of b.zones) d = Math.min(d, Math.hypot(p.x - z.center.x, p.z - z.center.z) - z.radius);
-    for (const t of b.trails) d = Math.min(d, distToPoly(p, t.full).d - 4.5, Math.hypot(p.x - t.end.x, p.z - t.end.z) - t.r);
-  }
-  return d;
-}
+export { branchSdf, distToPoly };
 /** The game's playable area plus the new paths. */
 export const playableSdfX = (p: Vec2): number => Math.min(playableSdf(p), branchSdf(p));
 
-export function trailAt(x: number, z: number): { trail: TrailDef; d: number; s: number } | null {
-  let best: { trail: TrailDef; d: number; s: number } | null = null;
-  for (const t of TRAILS_X) {
-    const q = distToPoly({ x, z }, t.full);
-    const de = Math.hypot(x - t.end.x, z - t.end.z) - t.r;
-    const d = Math.min(q.d - 4.5, de);
-    if (!best || d < best.d) best = { trail: t, d, s: de <= 0 ? 1 : q.s / q.len };
-  }
-  return best;
-}
+export const trailAt = (x: number, z: number): { trail: TrailDef; d: number; s: number } | null => trailAtGeom(x, z);
 export interface Where {
   biome: BiomeDef;
   zone: ZoneDef | null;

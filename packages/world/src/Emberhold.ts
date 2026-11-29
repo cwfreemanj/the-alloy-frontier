@@ -4,7 +4,8 @@
  * exactly the same colliders as the browser.
  */
 import { ColliderWorld } from './Colliders';
-import { FORGE_ANVIL, PATH, RESOURCE_NODES, type NodeDef } from './Layout';
+import { FORGE_ANVIL, PATH, RESOURCE_NODES, basePlayableSdf, type NodeDef } from './Layout';
+import { FRONTIER_BIOMES, branchSdf } from './frontierGeometry';
 import { FORGE_HALL, FORGE_SHAPES } from './forge';
 import { terrainHeight } from './Terrain';
 import { EMBERHOLD_MODELS, EMBERHOLD_SEAMS, EMBERHOLD_STATIC, type EmberholdModel } from './emberholdData';
@@ -21,19 +22,50 @@ export interface WorldItem {
   scale: number;
 }
 
-let items: WorldItem[] | null = null;
-/** Every static item of the area (buildings, props, scatter), in bake order. */
-export function emberholdItems(): WorldItem[] {
-  if (!items) {
-    items = [];
+/** Compass bearing of a point from the village centre (degrees, 0 = +Z, 90 = +X). */
+const bearing = (x: number, z: number) => (((Math.atan2(x, z) * 180) / Math.PI) % 360 + 360) % 360;
+/** Palisade segments this close (degrees) to a gate's bearing are taken out to open it. */
+const GATE_HALF_WIDTH = 8.5;
+const GATES = FRONTIER_BIOMES.flatMap((b) => (b.gateBearing === null ? [] : [b.gateBearing]));
+
+/**
+ * Whether a baked item makes way for the three new paths (stage 2): the palisade where the east
+ * and west gates open, and the hills' scatter (trees, rocks, ridges) that stood where the new
+ * valleys are now. Nothing inside the first slice's own playable area goes.
+ */
+function makesWay(it: WorldItem): boolean {
+  if (it.model === 'palisade') return GATES.some((g) => Math.abs(((bearing(it.x, it.z) - g + 540) % 360) - 180) < GATE_HALF_WIDTH);
+  return basePlayableSdf(it) > 0 && branchSdf(it) < 6;
+}
+
+let baked: WorldItem[] | null = null;
+/** The baked scene as it was made, in bake order (ids below are counted in it, so they stay stable). */
+function bakedItems(): WorldItem[] {
+  if (!baked) {
+    baked = [];
     for (let i = 0; i < EMBERHOLD_STATIC.length; i += 6) {
       const s = EMBERHOLD_STATIC;
-      items.push({ model: EMBERHOLD_MODELS[s[i]], x: s[i + 1], z: s[i + 2], y: s[i + 3], yaw: s[i + 4], scale: s[i + 5] });
+      baked.push({ model: EMBERHOLD_MODELS[s[i]], x: s[i + 1], z: s[i + 2], y: s[i + 3], yaw: s[i + 4], scale: s[i + 5] });
     }
     // The forge is walk-in now: Orla's anvil stands inside, in front of the hearth (the baked
     // scene still has it outside, where the old shed's front was).
-    const anvil = items.find((it) => it.model === 'forge_anvil');
+    const anvil = baked.find((it) => it.model === 'forge_anvil');
     if (anvil) Object.assign(anvil, { x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, yaw: FORGE_HALL.yaw });
+  }
+  return baked;
+}
+
+let items: WorldItem[] | null = null;
+/** Every static item of the area (buildings, props, scatter), in bake order, with the new gates open. */
+export function emberholdItems(): WorldItem[] {
+  if (!items) {
+    items = bakedItems().filter((it) => !makesWay(it));
+    // Banners either side of each new gate (as in the Model Workshop).
+    for (const g of GATES)
+      for (const side of [-1, 1]) {
+        const a = ((g + side * 9.5) * Math.PI) / 180;
+        items.push({ model: 'order_banner', x: Math.round(Math.sin(a) * 31.5 * 100) / 100, z: Math.round(Math.cos(a) * 31.5 * 100) / 100, y: 0, yaw: g, scale: 1 });
+      }
   }
   return items;
 }
@@ -46,9 +78,12 @@ export const SEAM_NODES: NodeDef[] = EMBERHOLD_SEAMS.map((n) => ({ id: n.id, mat
  * be choppable). Ids follow the bake order; `instanced` marks nodes drawn with the scenery.
  * The scale is relative to the node model's own 1.15.
  */
-export const GROVE_NODES: NodeDef[] = emberholdItems()
+export const GROVE_NODES: NodeDef[] = bakedItems()
   .filter((it) => it.model === 'ironwood_tree')
-  .map((it, i) => ({ id: `wood-g${i}`, material: 'ironwood', pos: { x: it.x, z: it.z }, scale: it.scale / 1.15, yaw: it.yaw, instanced: true }));
+  .map((it, i) => ({ it, node: { id: `wood-g${i}`, material: 'ironwood' as const, pos: { x: it.x, z: it.z }, scale: it.scale / 1.15, yaw: it.yaw, instanced: true } }))
+  // Counted in the baked scene so ids stay the same; trees that made way for the new paths are gone.
+  .filter(({ it }) => !makesWay(it))
+  .map(({ node }) => node);
 
 
 /** Collision shapes in a model's own metres: circles [x, z, r, height] and rectangles [x, z, halfW, halfD, height]. */

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@alloy/crafting": "*",
+    "@alloy/frontier": "*",
     "@alloy/game-rules": "*",
     "@alloy/item-gen": "*",
     "@alloy/protocol": "*",

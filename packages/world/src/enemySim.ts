@@ -40,6 +40,7 @@ export class EnemySim {
     this.home = { ...spawn.pos };
     this.patrol = spawn.patrol ?? [];
     this.yaw = spawn.yaw;
+    if (spawn.level !== undefined) this.brain.setDef(scaledArchetype(def, spawn.level));
     this.reset();
   }
 
@@ -73,6 +74,9 @@ export class EnemySim {
     const b = this.brain;
     if (!b.alive) this.deadFor += dt;
     const d = dist2(this.pos2, target.pos);
+    // Dormant: standing guard at home, unhurt, with nobody anywhere near. Nothing would change this
+    // step, so skip the work (the three new paths keep 69 enemies waiting for visitors).
+    if (b.alive && b.state === 'idle' && this.patrol.length === 0 && this.speedNow < 0.01 && d > this.def.detectRange + 15 && b.health >= this.def.maxHealth && dist2(this.pos2, this.home) < 0.5) return;
     const ang = Math.abs(angleDelta(this.yaw, yawTo(this.pos2, target.pos)));
     const wp = this.patrol.length > 0 ? this.patrol[b.waypointIndex % this.patrol.length] : this.home;
     const intent = b.update(dt, {

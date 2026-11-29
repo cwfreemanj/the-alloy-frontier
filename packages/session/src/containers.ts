@@ -4,8 +4,8 @@
  * The loot roll is seeded by the character, the container and how often it was searched, so
  * the server and a guest's browser roll the same way and a retry can't re-roll.
  */
-import { BLUEPRINT_DROP, Rng, generateBlueprint, type BlueprintArea, type MaterialId } from '@alloy/item-gen';
-import { containerDef, zoneAt, type ContainerKind } from '@alloy/world';
+import { BLUEPRINT_DROP, Rng, generateBlueprint, type MaterialId } from '@alloy/item-gen';
+import { blueprintAreaOf, containerDef, zoneAt, type ContainerKind } from '@alloy/world';
 import type { Session } from './session';
 
 export interface ContainerState {
@@ -76,7 +76,7 @@ export function searchContainer(s: Session, id: string): { ok: true; loot: Loot 
   // Sometimes a blueprint (STAND-IN chances), seeded like the rest of the roll so a retry can't re-roll.
   const r = new Rng(`search-blueprint:${String(s.data.createdAt)}:${id}:${n}`);
   if (r.next() < BLUEPRINT_DROP[def.kind]) {
-    const area = zoneAt(def.pos).id as BlueprintArea;
+    const area = blueprintAreaOf(zoneAt(def.pos).id);
     s.addBlueprint(generateBlueprint(`search:${String(s.data.createdAt)}:${id}:${n}`, { area, source: 'chest', sourceId: id, level: 1 }));
   }
   if (loot.coins > 0) s.addCoins(loot.coins);

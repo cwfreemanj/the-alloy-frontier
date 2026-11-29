@@ -5,7 +5,7 @@
  *
  * Pure placement maths (deterministic), used by EmberholdWorld.
  */
-import { playableSdf, terrainHeight, type WorldItem } from '@alloy/world';
+import { basePlayableSdf, branchSdf, terrainHeight, type WorldItem } from '@alloy/world';
 
 export interface Swap {
   /** Authored variants, picked per instance by position. */
@@ -35,7 +35,7 @@ const slopeAt = (x: number, z: number) => Math.hypot(terrainHeight(x + 1, z) - t
 /** Loose scenery that is no longer drawn: on the steep hill walls outside the playable area. */
 const CLUTTER = new Set(['ironwood_tree', 'broadleaf_tree', 'gilded_birch', 'shrub', 'rock_cluster']);
 export function hiddenScenery(model: string, x: number, z: number): boolean {
-  return CLUTTER.has(model) && playableSdf({ x, z }) > 0 && slopeAt(x, z) > 0.6;
+  return CLUTTER.has(model) && basePlayableSdf({ x, z }) > 0 && slopeAt(x, z) > 0.6;
 }
 
 /** A stable pseudo-random number in [0, 1) for a position. */
@@ -45,7 +45,7 @@ export function hash01(x: number, z: number, salt = 0): number {
 }
 
 export function variantFor(swap: Swap, it: WorldItem): string {
-  const list = swap.outside && playableSdf({ x: it.x, z: it.z }) > 0 ? swap.outside : swap.variants;
+  const list = swap.outside && basePlayableSdf({ x: it.x, z: it.z }) > 0 ? swap.outside : swap.variants;
   return list[Math.floor(hash01(it.x, it.z) * list.length) % list.length];
 }
 
@@ -67,10 +67,12 @@ export interface CliffSpot {
  */
 export function cliffSpots(): CliffSpot[] {
   const cand: Array<{ x: number; z: number; s: number }> = [];
-  for (let x = -120; x <= 160; x += 4)
-    for (let z = -90; z <= 330; z += 4) {
-      const d = playableSdf({ x, z });
-      if (d < 2 || d > 7) continue;
+  for (let x = -175; x <= 195; x += 4)
+    for (let z = -195; z <= 330; z += 4) {
+      // The first slice's valley only: the new paths keep the workshop's own hills (sandstone
+      // cliffs would look wrong in the ash, ice and moss).
+      const d = basePlayableSdf({ x, z });
+      if (d < 2 || d > 7 || branchSdf({ x, z }) < 14) continue;
       const s = slopeAt(x, z);
       if (s > 0.42) cand.push({ x, z, s });
     }
@@ -80,8 +82,8 @@ export function cliffSpots(): CliffSpot[] {
   for (const c of cand) {
     if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 17)) continue;
     const e = 1.5;
-    const gx = playableSdf({ x: c.x + e, z: c.z }) - playableSdf({ x: c.x - e, z: c.z });
-    const gz = playableSdf({ x: c.x, z: c.z + e }) - playableSdf({ x: c.x, z: c.z - e });
+    const gx = basePlayableSdf({ x: c.x + e, z: c.z }) - basePlayableSdf({ x: c.x - e, z: c.z });
+    const gz = basePlayableSdf({ x: c.x, z: c.z + e }) - basePlayableSdf({ x: c.x, z: c.z - e });
     // The model's front is +Z; face down the gradient (back toward the playable area).
     const yaw = Math.atan2(-gx, -gz);
     const width = 15 + hash01(c.x, c.z, 3) * 7;

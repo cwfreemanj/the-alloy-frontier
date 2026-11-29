@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { fbm, smoothstep } from './noise';
-import { ZONES, distToPath, playableSdf } from './Layout';
+import { ZONES, basePlayableSdf, distToPath, playableSdf } from './Layout';
+import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToPoly } from './frontierGeometry';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
 const foundry = ZONES[3];
 
-/** Analytic terrain height. Used by rendering, movement, camera and AI alike. */
-export function terrainHeight(x: number, z: number): number {
+/** The first slice's ground (before the three new paths), exactly as it was. */
+export function baseTerrainHeight(x: number, z: number): number {
   const p = { x, z };
   let h = fbm(x / 55, z / 55, 3, 3) * 2.2 + fbm(x / 14, z / 14, 2, 9) * 0.45;
   // Path is smoother.
@@ -27,12 +28,98 @@ export function terrainHeight(x: number, z: number): number {
   const plateau = 1 - smoothstep(foundry.radius - 10, foundry.radius - 2, df);
   h = h * (1 - plateau) + 4.2 * plateau;
   // Hills rise outside the playable area (natural boundary).
-  const sd = playableSdf(p);
+  const sd = basePlayableSdf(p);
   if (sd > 0) {
     const s = Math.min(sd, 45);
     h += Math.pow(s, 1.35) * 0.55 + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
   }
   return h;
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Height drift along each new path (the Rimeglass pass climbs, the Rift and the Deepwood drop). */
+function liftAt(p: { x: number; z: number }): number {
+  let h = 0;
+  for (const b of FRONTIER_BIOMES) {
+    const q = distToPoly(p, b.path);
+    const w = 1 - smoothstep(16, 46, q.d);
+    if (w > 0) h += w * b.lift * q.s;
+  }
+  return h;
+}
+
+/**
+ * Analytic terrain height. Used by rendering, movement, camera and AI alike.
+ *
+ * The first slice's ground, with the three new paths cut through the hills (Model Workshop
+ * frontier.js `heightX`, unchanged): valleys along each path, a caldera bowl, ice hollows and a
+ * sunken grove, terraces and mounds off the path, and side trails that ramp up (or down) to their
+ * ledges. Inside the old playable area, and well away from the new valleys, it is exactly the old
+ * ground (so nothing already placed moves).
+ */
+export function terrainHeight(x: number, z: number): number {
+  const p = { x, z };
+  const main = basePlayableSdf(p);
+  if (main < -4) return baseTerrainHeight(x, z);
+  const br = branchSdfNear(p, 60);
+  if (br > 60) return baseTerrainHeight(x, z);
+  let h = fbm(x / 55, z / 55, 3, 3) * 2.2 + fbm(x / 14, z / 14, 2, 9) * 0.45;
+  let dp = distToPath(p);
+  for (const b of FRONTIER_BIOMES) {
+    dp = Math.min(dp, distToPoly(p, b.path).d);
+    for (const t of b.trails) dp = Math.min(dp, distToPoly(p, t.full).d);
+  }
+  h *= 0.55 + 0.45 * smoothstep(1, 7, dp);
+  const offPath = smoothstep(2.5, 7, dp);
+  h += smoothstep(120, 230, z) * 3.5;
+  const dv = Math.hypot(x - village.center.x, z - village.center.z);
+  h *= smoothstep(village.radius - 6, village.radius + 4, dv);
+  const dq = Math.hypot(x - quarry.center.x, z - quarry.center.z);
+  h -= 4.5 * (1 - smoothstep(6, quarry.radius - 4, dq));
+  h += 2.2 * (smoothstep(quarry.radius - 6, quarry.radius, dq) - smoothstep(quarry.radius, quarry.radius + 8, dq));
+  const df = Math.hypot(x - foundry.center.x, z - foundry.center.z);
+  const plateau = 1 - smoothstep(foundry.radius - 10, foundry.radius - 2, df);
+  h = h * (1 - plateau) + 4.2 * plateau;
+  // Biome floors: a caldera bowl, ice hollows, a sunken grove.
+  for (const zz of FRONTIER_ZONES) {
+    const d = Math.hypot(x - zz.center.x, z - zz.center.z);
+    if (d > zz.radius + 10) continue;
+    const inner = 1 - smoothstep(zz.radius * 0.2, zz.radius - 2, d);
+    const rim = 1 - smoothstep(zz.radius - 6, zz.radius + 6, d);
+    if (zz.biome === 'ashfall') {
+      h -= inner * (zz.depth === 3 ? 3.2 : 1.2) - Math.max(0, fbm(x / 5, z / 5, 2, 31)) * 0.9 * inner;
+      // Slag terraces: stepped shelves with short steep risers.
+      const tq = fbm(x / 10, z / 10, 2, 61) * 2.6;
+      h += rim * offPath * (Math.round(tq) * 0.85 + (tq - Math.round(tq)) * 0.2);
+    }
+    if (zz.biome === 'rimeglass') {
+      h += inner * fbm(x / 7, z / 7, 2, 33) * 1.2 - inner * (zz.depth >= 2 ? 1.6 : 0);
+      h += rim * offPath * Math.max(0, fbm(x / 6, z / 6, 2, 63)) * 2.4;
+    }
+    if (zz.biome === 'thornveil') {
+      h -= inner * (zz.depth === 3 ? 2.2 : 0.6);
+      h += rim * offPath * Math.abs(fbm(x / 8, z / 8, 2, 65)) * 1.8;
+    }
+  }
+  h += liftAt(p);
+  // Side trails ramp up (or down) to their ledge.
+  for (const t of FRONTIER_TRAILS) {
+    const de = Math.hypot(x - t.end.x, z - t.end.z);
+    if (de > 60) continue;
+    const q = distToPoly(p, t.full);
+    const ramp = smoothstep(0.08, 0.92, q.s / q.len);
+    const w = Math.max((1 - smoothstep(3.5, 9, q.d)) * ramp, 1 - smoothstep(t.r - 1, t.r + 5, de));
+    h += w * t.rise;
+  }
+  const sd = Math.min(main, br);
+  if (sd > 0) {
+    const s = Math.min(sd, 45);
+    h += Math.pow(s, 1.35) * 0.55 + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
+  }
+  // The old ground stays exact inside its playable area and away from the new valleys.
+  const k = Math.max(smoothstep(30, 60, br), 1 - smoothstep(-4, 3, main));
+  return k > 0 ? lerp(h, baseTerrainHeight(x, z), k) : h;
 }
 
 export interface TerrainColors {

@@ -45,6 +45,11 @@ Most important first. When an item is done, remove it here in the same pull requ
 8. **Check the forge's per-item steps:** [forge-processes.md](forge-processes.md). Each family now has its own step
    names and choices (a chest plate is planned, raised and hardened, not sharpened), and armour choices change
    defense, health and stamina. Change any names or numbers. About 10 minutes.
+9. **Enemy models for the new paths:** the nine new enemies borrow the Scavenger's, the Warden's and a construct
+   rig until theirs arrive (see [frontier-stage-2.md](frontier-stage-2.md), section 3): two scavengers, three
+   hounds, a glass wisp and three elites. Each needs a model and moves.
+10. **Walk the three new paths** in the game once stage 2 is merged, and say what to change: zone sizes, enemy levels,
+   how many deposits, the look. About 20 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -55,3 +60,7 @@ Most important first. When an item is done, remove it here in the same pull requ
    `isMaterialId` (inventories and saves); armour Masterwork choices now change stats in `generateItem`; and the forge
    and workbench screens only open in range. The protocol and the server's checks are unchanged. See the stage 1 pull
    request and [forge-processes.md](forge-processes.md). About 15 minutes.
+4. **Review frontier stage 2** (your area: the server). The world room now runs 69 more enemies (spawned from
+   `@alloy/frontier`, each with its own level) and builds the colliders with `buildGameColliders()`; enemies that are
+   idle at home with nobody near skip their step. The protocol is unchanged. See
+   [frontier-stage-2.md](frontier-stage-2.md). About 20 minutes.

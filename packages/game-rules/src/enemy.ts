@@ -5,6 +5,7 @@
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker } from './combat';
+import { FRONTIER_ENEMIES } from './frontierEnemies';
 
 export type EnemyState =
   | 'idle'
@@ -75,6 +76,11 @@ export interface EnemyArchetype {
   attributes: AttributeLevels;
   /** Damage-type multipliers after defense (missing = x1). */
   resist?: Partial<Record<DamageType, number>>;
+  /**
+   * Materials it drops: [material id, chance, min, max]. Frontier enemies (frontierEnemies.ts);
+   * enemies with no list drop Binding Flux as before.
+   */
+  drops?: Array<[material: string, chance: number, min: number, max: number]>;
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
@@ -246,6 +252,8 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
     scale: 1,
     attributes: { strength: 1, dexterity: 1, vitality: 1, endurance: 1 },
   },
+  // The three new paths (stage 2).
+  ...FRONTIER_ENEMIES,
 };
 
 export interface EnemyPerception {
