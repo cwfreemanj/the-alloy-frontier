@@ -3,6 +3,24 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 16:11 — Keep blueprints learned before item branches
+- **PR:** 60
+- **Asked for:** Review #59 (item branches); the owner agreed with the creative director's option that characters keep blueprints learned before branches existed.
+- **Done:** Reviewed #59 (no bugs found; full checks passed, full loop e2e flaked once and passed alone). Added a one-time seed in the Session constructor: a character with no itemBranches starts each branch at the level of the rarest learned found blueprint for it; the written map marks it done. PR targets frontier-stage-4.
+- **Not done / deferred:** Nothing merged; #60 must land in frontier-stage-4 before #59 merges. The recurring full-loop e2e flake under the full suite is not investigated.
+- **Verified:** typecheck passed; npm test 53 files, 399 tests passed (3 new); build passed; test:e2e 26 of 26.
+
+## 2026-11-29 14:13 — Devlog and handoff: PR #59
+- **PR:** 59
+- **Done:** Opened PR #59 (frontier stage 4, item branches) against main; it depends on #55, #56 and #57. Recorded the PR number in the handoff and README.
+- **Not done / deferred:** Not merged: the owner merges, after #55, #56 and #57.
+- **Verified:** The PR opened; the branch is pushed.
+
+## 2026-11-29 14:12 — Frontier stage 4: item branches
+- **Asked for:** Push the next stage of the frontier systems: stage 4, item branches under the three disciplines, branch XP on crafts, and found blueprints gated on both levels; old saves start every branch at 1.
+- **Done:** packages/session/src/branches.ts maps every blueprint to a design branch (BRANCHES in @alloy/frontier) by family, discipline and tool kind, or by a new optional BlueprintDefinition.itemBranch (the lashed tools: toolmaking; validated in validPiece). Branch XP on the design's curve (40 + 22 x level, cap 50): craft XP x 1.5 from the anvil and workbench, 9 per potion from brewing (Potions, Elixirs), with toasts for XP and each level. Session.forge refuses a found blueprint whose branch is below its rarity's level (Uncommon 3, Rare 8, Epic 15, Legendary 25, Mythic 35) with branch_too_low; journal replays are not re-checked; learning is never gated. Save: optional progression.itemBranches, validated by validItemBranches in game-rules (used by @alloy/save). Screens: branches under each discipline on the Proficiencies tab, lock tags and 'Trains ...' lines at the anvil and workbench, both requirements on scrolls; on-screen wording says Disciplines (F1 still open). Tests: session branches.test.ts; server blueprints test checks the gate and XP; e2e found-blueprints checks the lock and then forges. Docs: frontier-stage-4.md, design record, handoff, NEEDED (creative director 12, Neal 6).
+- **Not done / deferred:** The rest of each branch's unlock list (silhouettes, attribute slot, the level 12 branch perk, masterwork variants, signature finish) waits for stage 5's designs. The visual proficiency tree (stage 8). Numbers are first values (F3). Already-learned rarer blueprints are now gated until the branch catches up (a decision for the directors). Not merged: depends on #55, #56 and #57.
+- **Verified:** npm run typecheck passed; npm test: 53 files, 394 tests passed; npm run build passed. npm run test:e2e (this machine was restarted during the pause; software rendering): 13 of 26 passed on the full run. The failures were the set that also failed on stage 3 (accounts x4, movement, combat, full loop, character window, herbs, forge expansion, world, raid) plus found blueprints, which ran past its 2-minute limit with the new steps; with test.setTimeout(240 s) it passed in 2.1 min with the suite's normal settings. The workbench passed in the full run. 'perk choices' repeated 3 times: 1 pass on stage 4, 2 on stage 3; every failure was newGame's 5-second start-up check, not stage 4 code (a CPU profile of start-up is almost all software rendering). Headless check of the Proficiencies tab with branches: no console errors.
 ## 2026-11-29 13:59 — Review fixes for the frontier stack (#55-#57)
 - **PR:** 58
 - **Asked for:** Review the three open frontier PRs (#55, #56, #57) together, then fix what the review found on a branch before merging.

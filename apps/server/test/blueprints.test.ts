@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
 import { FORGE_ANVIL, NPCS } from '@alloy/world';
+import { branchLevelFor, branchOf } from '@alloy/session';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
@@ -66,8 +67,18 @@ describe('found blueprints on the server', () => {
     p.at(NPCS.orla.pos.x, NPCS.orla.pos.z);
     p.act({ k: 'talk', npc: 'orla' });
     p.at(FORGE_ANVIL.x, FORGE_ANVIL.z);
+    // Stage 4: a found blueprint above Common also needs its item branch at the level for its rarity.
+    const branch = branchOf(bp.piece)!;
+    const need = branchLevelFor(bp.rarity);
+    if (need > 1) {
+      expect(p.act({ k: 'forge', req: { txId: 'tx-bp-early', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } })).toMatchObject({ ok: false, error: 'branch_too_low' });
+    }
+    (p.char.session.data.progression.itemBranches ??= {})[branch] = { level: Math.max(1, need), xp: 0 };
     const r = p.act({ k: 'forge', req: { txId: 'tx-bp', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } });
     expect(r).toMatchObject({ ok: true });
+    // Forging it trained that branch.
+    const trained = p.char.session.data.progression.itemBranches![branch];
+    expect(trained.level > Math.max(1, need) || trained.xp > 0).toBe(true);
     expect(r.item?.blueprint?.id).toBe(bp.id);
 
     // Discarding the scroll keeps the blueprint learned.
