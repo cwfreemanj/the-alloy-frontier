@@ -53,6 +53,10 @@ Most important first. When an item is done, remove it here in the same pull requ
 11. **Tune the tool numbers** (stage 3): the risks of gathering with a tool below a node's tier, the gather times, the
    repair costs and the ten tool recipes, in [frontier-stage-3.md](frontier-stage-3.md), section 1. Herbs now need a
    sickle: say if you'd rather keep them hand-picked. About 10 minutes.
+12. **Item branches** (stage 4): confirm the screens' new wording ("Disciplines" for Smithing, Crafting and Alchemy, with
+   item branches under them; decision F1), the branch levels found blueprints need (Uncommon 3 … Mythic 35), and
+   whether characters who already learned a rarer blueprint should keep making it while their branch catches up. See
+   [frontier-stage-4.md](frontier-stage-4.md). About 10 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -72,3 +76,7 @@ Most important first. When an item is done, remove it here in the same pull requ
    new `repair` action, an optional `mishap` on `actResult`, and a per-node gather pace in the world room. The server
    rolls the gather risk with a seeded `Rng`. No protocol bump. See [frontier-stage-3.md](frontier-stage-3.md),
    section 2. About 20 minutes.
+6. **Review frontier stage 4** (saves and authority): an optional `progression.itemBranches` map (validated on load by
+   `validItemBranches`), a `branch_too_low` refusal in `Session.forge` that skips journal replays, and an optional
+   `itemBranch` on blueprint definitions. No protocol change. See [frontier-stage-4.md](frontier-stage-4.md),
+   section 2. About 15 minutes.

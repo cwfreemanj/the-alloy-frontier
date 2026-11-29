@@ -68,6 +68,8 @@ Each stage is its own pull request, keeps old saves loading, and keeps old clien
    `inventory.wear` (the start of stage 7); repairs at the anvil.
 4. **Proficiency branches:** add item branches under the existing three (decision F1 below), award branch XP on crafts,
    and gate found blueprints on both levels. Old saves start every branch at 1. The perk table (D22) carries over.
+   **Done** on `frontier-stage-4`: see [frontier-stage-4.md](frontier-stage-4.md). The per-branch unlocks beyond the
+   rarity gates (silhouettes, the level 12 perk, masterwork variants) wait for stage 5's designs.
 5. **New-path blueprints:** `BlueprintArea` gains the three biomes; `generateBlueprint` delegates to the frontier generator
    there and converts Smithing designs to a `BlueprintDefinition` the forge can use. Crafting and Alchemy blueprints go
    to the workbench and alchemy table.

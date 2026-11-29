@@ -42,6 +42,11 @@ export interface BlueprintDefinition {
   baseBonuses?: GearBonuses;
   /** The proficiency branch that makes it (docs/proficiency-tree.md). Omitted: Smithing, at the anvil. */
   branch?: 'smithing' | 'crafting';
+  /**
+   * The item branch it trains, under that discipline (frontier stage 4, BRANCHES in @alloy/frontier), when it isn't
+   * the one its family and slot give (lashed tools train Lashed tools, not Pickaxes). Omitted: worked out.
+   */
+  itemBranch?: string;
   /** Colours for 2D drawings (forge preview, icons). */
   visual: { blade: string; edge: string; guard: string; grip: string; length: number; glow?: string };
   /**
@@ -259,6 +264,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     family: 'tool',
     equip: { slot: 'tool', tool: { kind: 'mining', power: 1, maxTier: 1 } },
     branch: 'crafting',
+    itemBranch: 'toolmaking',
     tier: 'Lashed',
     description: 'A stone pick lashed to an ironwood haft. Quick to make when a pick breaks far from the forge.',
     baseDamage: 6,
@@ -281,6 +287,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     family: 'tool',
     equip: { slot: 'tool', tool: { kind: 'woodcutting', power: 1, maxTier: 1 } },
     branch: 'crafting',
+    itemBranch: 'toolmaking',
     tier: 'Lashed',
     description: 'A knapped head lashed to a haft. Quick to make when an axe breaks far from the forge.',
     baseDamage: 6,
@@ -303,6 +310,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     family: 'tool',
     equip: { slot: 'tool', tool: { kind: 'herbalism', power: 1, maxTier: 1 } },
     branch: 'crafting',
+    itemBranch: 'toolmaking',
     tier: 'Lashed',
     description: 'A curved flake lashed to a stick. Quick to make when a sickle breaks far from home.',
     baseDamage: 4,

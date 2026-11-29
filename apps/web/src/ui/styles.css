@@ -588,3 +588,12 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .player-label .ttl:empty { display: none; }
 /* Estimated stats on a blueprint scroll */
 .cs-scroll-est { font-size: 12px; color: #ffcf8a; font-weight: 600; }
+
+/* Item branches under each discipline (frontier stage 4). */
+.cs-branches { display: grid; gap: 3px; margin: 4px 0 10px 44px; }
+.cs-branch { display: grid; grid-template-columns: minmax(84px, 120px) 1fr 24px minmax(90px, 140px); align-items: center; gap: 8px; font-size: 12px; }
+.cs-branch-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-branch-bar { height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
+.cs-branch-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); }
+.cs-branch-level { font-family: var(--mono); color: #ffd27a; text-align: right; }
+.cs-branch-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

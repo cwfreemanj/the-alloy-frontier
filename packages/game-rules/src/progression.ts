@@ -24,9 +24,29 @@ export interface ProgressionState {
   perkRespecs?: Partial<Record<CraftBranch, number>>;
   /** The title shown above the name (titles.ts), or null. Optional in older saves. */
   title?: string | null;
+  /**
+   * Item branches under the three disciplines (frontier stage 4): level and XP per branch id (BRANCHES in
+   * @alloy/frontier, e.g. 'long_sword', 'ring', 'potion'). Optional: older saves start every branch at 1.
+   */
+  itemBranches?: Record<string, { level: number; xp: number }>;
 }
 
 export const WEAPON_MASTERY_MAX = 30;
+
+/** Highest item branch level (frontier stage 4; MAX_LEVEL.branch in @alloy/frontier). */
+export const ITEM_BRANCH_MAX = 50;
+/** Item branch levels as saved: a plain object of { level 1-50, xp ≥ 0 } entries. Unknown ids are kept (newer builds). */
+export function validItemBranches(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const entries = Object.entries(v as Record<string, unknown>);
+  if (entries.length > 64) return false;
+  return entries.every(([k, e]) => {
+    if (k.length < 1 || k.length > 32 || !e || typeof e !== 'object') return false;
+    const { level, xp } = e as { level: unknown; xp: unknown };
+    return Number.isInteger(level) && (level as number) >= 1 && (level as number) <= ITEM_BRANCH_MAX && typeof xp === 'number' && Number.isFinite(xp) && xp >= 0 && xp <= 1e6;
+  });
+}
 
 /** Gathering proficiencies: improve by gathering (mining ore and ironglass, cutting ironwood, picking herbs). */
 export const GATHERING_PROFICIENCIES = ['mining', 'woodcutting', 'herbalism'] as const;

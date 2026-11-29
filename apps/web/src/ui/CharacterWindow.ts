@@ -40,8 +40,9 @@ import {
   milestones,
   perkById,
   respecFee, TITLES, shownTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
-import { characterStats, weaponDamageType, type Session } from '../state/Session';
+import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
+import { BRANCHES, xpToNext } from '@alloy/frontier';
+import { BRANCH_MAX, BREW_BRANCH, branchGate, branchLabel, branchOf, characterStats, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
 import { CharacterPreview } from './CharacterPreview';
@@ -472,7 +473,7 @@ export class CharacterWindow {
           est
             ? h('div', { class: 'cs-scroll-est', 'data-testid': `estimate-${id}`, title: `From the worst craft to the best at ${branch} ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)
             : null,
-          h('div', { class: 'cs-note' }, `Needs ${branch} ${bp.requirement.level}${bp.set ? ` · ${bp.set.name} set (1 of ${bp.set.pieces})` : ''}`),
+          h('div', { class: 'cs-note', 'data-testid': `needs-${id}` }, `Needs ${branch} ${bp.requirement.level}${this.branchNeed(p, bp.rarity)}${bp.set ? ` · ${bp.set.name} set (1 of ${bp.set.pieces})` : ''}`),
           h('div', { class: 'cs-note', style: 'font-style:italic' }, bp.lore),
           h(
             'div',
@@ -712,8 +713,57 @@ export class CharacterWindow {
         sub('Titles'),
         this.titles(),
       ),
-      panel('Crafting & gathering', 'smithing', sub('Branches'), h('div', { class: 'cs-list' }, ...crafting), sub('Gathering (the roots)'), h('div', { class: 'cs-list' }, ...gathering)),
+      panel(
+        'Crafting & gathering',
+        'smithing',
+        sub('Disciplines'),
+        h('div', { class: 'cs-list' }, ...crafting.map((row, i) => h('div', null, row, this.itemBranches((['smithing', 'crafting', 'alchemy'] as const)[i])))),
+        sub('Gathering (the roots)'),
+        h('div', { class: 'cs-list' }, ...gathering),
+      ),
     );
+  }
+
+  /** ", and Long sword 8" when a found blueprint of this rarity needs a branch level (frontier stage 4). */
+  private branchNeed(piece: Parameters<typeof branchOf>[0], rarity: Rarity): string {
+    const g = branchGate(this.session.data.progression, piece as never, rarity);
+    if (g.ok) return '';
+    return ` and ${branchLabel(g.branch)} ${g.need} (yours: ${g.have})`;
+  }
+
+  /**
+   * The item branches under a discipline (frontier stage 4): the ones this game can make now, and any trained.
+   * Making an item trains its branch; rarer found blueprints need it (Uncommon 3, Rare 8, Epic 15 …).
+   */
+  private itemBranches(d: 'smithing' | 'crafting' | 'alchemy'): HTMLElement {
+    const p = this.session.data.progression;
+    const makeable = new Set<string>();
+    for (const bp of Object.values(BLUEPRINTS)) {
+      const b = bp.craftable ? branchOf(bp) : null;
+      if (b) makeable.add(b);
+    }
+    for (const b of Object.values(BREW_BRANCH)) makeable.add(b);
+    const ids = Object.keys(BRANCHES).filter((id) => BRANCHES[id].tree === d && (makeable.has(id) || (p.itemBranches?.[id]?.xp ?? 0) > 0 || itemBranchLevel(p, id) > 1));
+    const later = Object.keys(BRANCHES).filter((id) => BRANCHES[id].tree === d && !ids.includes(id)).length;
+    const box = h('div', { class: 'cs-branches', 'data-testid': `item-branches-${d}` });
+    for (const id of ids) {
+      const lv = itemBranchLevel(p, id);
+      const xp = p.itemBranches?.[id]?.xp ?? 0;
+      const max = lv >= BRANCH_MAX;
+      const next = nextBranchMilestone(lv);
+      box.append(
+        h(
+          'div',
+          { class: 'cs-branch', 'data-branch': id, title: `Next: ${next ? `${next.text} at level ${next.level}` : 'every rarity is open'}` },
+          h('span', { class: 'cs-branch-name' }, branchLabel(id)),
+          h('span', { class: 'cs-branch-bar' }, h('span', { style: `width:${max ? 100 : Math.round((100 * xp) / xpToNext.branch(lv))}%` })),
+          h('span', { class: 'cs-branch-level', 'data-testid': `branch-level-${id}` }, `${lv}`),
+          h('span', { class: 'cs-note cs-branch-next' }, next ? `${next.text} at ${next.level}` : 'All designs'),
+        ),
+      );
+    }
+    if (later) box.append(h('div', { class: 'cs-note' }, `${later} more ${later === 1 ? 'branch comes' : 'branches come'} with new blueprints.`));
+    return box;
   }
 
   /** The players close enough to receive a scroll or an item, each a button. */
@@ -731,7 +781,7 @@ export class CharacterWindow {
     const p = this.session.data.progression;
     const shown = shownTitle(p);
     const out = h('div', { class: 'cs-list', 'data-testid': 'titles' });
-    out.append(h('div', { class: 'cs-note' }, shown ? `Shown above your name: ${shown.name}.` : 'No title shown. Earn one by raising a branch to level 25, 50 or 100.'));
+    out.append(h('div', { class: 'cs-note' }, shown ? `Shown above your name: ${shown.name}.` : 'No title shown. Earn one by raising a discipline to level 25, 50 or 100.'));
     for (const t of TITLES) {
       const earned = branchLevel(p, t.branch) >= t.level;
       const on = shown?.id === t.id;

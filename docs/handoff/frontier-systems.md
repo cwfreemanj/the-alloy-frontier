@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-stage-3` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 on this branch, built on stage 2) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-4` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 in PR #57, built on stage 2; stage 4 on this branch, built on stage 3) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -18,13 +18,32 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 1: frontier materials in `MaterialId`/`MATERIALS`, save validation (PR #55, open; Neal to review)
 - [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (PR #56, open; merge #55 first; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
 - [x] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules, repairs) (PR #57, open; merge #55 and #56 first; Neal to review the save and action parts). Details: [../frontier-stage-3.md](../frontier-stage-3.md)
-- [ ] Stage 4: item branches under the three disciplines; XP; gating; save migration
+- [x] Stage 4: item branches under the three disciplines, branch XP on crafts and brews, found blueprints gated on both levels (PR STAGE4PR, open; merge #55, #56 and #57 first). Details: [../frontier-stage-4.md](../frontier-stage-4.md)
 - [ ] Stage 5: new-path blueprints through the frontier generator; workbench and alchemy table recipes
 - [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 4 is done on `frontier-stage-4`, built on stage 3 (`frontier-stage-3`, PR #57).
+- **Stage 4:**
+  - `packages/session/src/branches.ts`: `branchOf` maps a blueprint to a design branch (`BRANCHES` in
+    `@alloy/frontier`) by family, discipline and tool kind, or by `BlueprintDefinition.itemBranch` (the lashed tools:
+    `toolmaking`). `addBranchXp` uses the design's curve (cap 50). `branchGate` needs Uncommon 3, Rare 8, Epic 15,
+    Legendary 25, Mythic 35 for a found blueprint; standard patterns are never gated.
+  - `progression.itemBranches` (optional), validated by `validItemBranches` in `game-rules` (used by `@alloy/save`).
+  - `Session.forge` refuses with `branch_too_low` (journal replays are not re-checked) and gives branch XP = craft XP ×
+    1.5; brewing gives 9 per potion (Potions, Elixirs).
+  - Screens: branches under each discipline on the Proficiencies tab; lock tags and "Trains …" lines at the anvil and
+    workbench; both requirements on scrolls. On-screen wording uses "Disciplines" (F1 still open).
+- Verified on stage 4:
+  - `npm run typecheck` passed; `npm test`: 53 files, 394 tests passed; `npm run build` passed.
+  - E2E (this machine was restarted during the pause; software rendering): "found blueprints" passed twice in a row
+    with the branch lock. "perk choices" passed 1 of 3 on stage 4 and 2 of 3 on stage 3; every failure was the
+    5-second start-up check in `newGame`. Full-suite results are in the devlog entry.
+  - A headless check of the Proficiencies tab with branches; no console errors.
+- Next: stage 5 (new-path blueprints: the frontier generator's designs at the anvil, workbench and alchemy table).
+
 Stage 3 is done on `frontier-stage-3`, built on stage 2 (`frontier-stage-2`, PR #56), which is built on stage 1 (PR #55).
 - **Stage 3:**
   - `ToolKind` gains `herbalism`; ten tool blueprints (iron, ironglass and lashed pickaxes, wood axes and sickles, and

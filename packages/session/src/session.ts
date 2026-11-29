@@ -32,6 +32,7 @@ import {
   materialTotals,
   type ForgeRequest,
   type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+import { BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchMilestones, branchOf, type BranchId } from './branches';
 import {
   QUEST_EDGE_YOU_MAKE,
   ATTRIBUTE_XP,
@@ -353,8 +354,17 @@ export class Session {
   forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>): ReturnType<typeof executeForge> {
     // The maker, perks included, comes from this character, never from the request. A Crafting recipe
     // (workbench) is made at the character's Crafting level, a Smithing one at blacksmithing mastery.
-    const crafting = resolveBlueprint(this.data.inventory, req.blueprintId)?.branch === 'crafting';
+    const def = resolveBlueprint(this.data.inventory, req.blueprintId);
+    const crafting = def?.branch === 'crafting';
     const skill = crafting ? branchLevel(this.data.progression, 'crafting') : this.smithMastery;
+    // A found blueprint also needs its item branch at the level for its rarity (frontier stage 4).
+    const found = this.data.inventory.learned?.[req.blueprintId];
+    const gate = def ? branchGate(this.data.progression, def, found?.rarity) : null;
+    if (gate && !gate.ok && !this.data.inventory.journal.some((j) => j.txId === req.txId)) {
+      const message = `${def!.name} needs ${branchLabel(gate.branch)} ${gate.need} (yours: ${gate.have}). Make more ${branchLabel(gate.branch).toLowerCase()} to raise it.`;
+      this.emit({ type: 'toast', text: message, tone: 'warn' });
+      return { ok: false, error: 'branch_too_low', message };
+    }
     const full: ForgeRequest = { ...req, maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
     const r = executeForge(this.data.inventory, full);
     if (!r.ok) {
@@ -375,7 +385,10 @@ export class Session {
       if (g.levelsGained > 0) this.announcePerkChoices('smithing');
     }
     this.gainAttributes(ATTRIBUTE_XP.forge());
-    this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP`, tone: 'good' });
+    const branch = branchOf(bp);
+    const bxp = branch ? Math.round(xp * BRANCH_XP_SCALE) : 0;
+    this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    if (branch) this.gainBranch(branch, bxp);
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
@@ -669,7 +682,9 @@ export class Session {
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
-    this.emit({ type: 'toast', text: `Brewed ${r.made} ${BREWS[recipe as keyof typeof BREWS].name}${r.made > 1 ? 's' : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP`, tone: 'good' });
+    const branch = BREW_BRANCH[recipe];
+    this.emit({ type: 'toast', text: `Brewed ${r.made} ${BREWS[recipe as keyof typeof BREWS].name}${r.made > 1 ? 's' : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
     return { ok: true };
   }
 
@@ -690,6 +705,14 @@ export class Session {
     const k = hasPerk(p, 'brewer') ? PERK_EFFECTS.brewerStrength : 1;
     this.emit({ type: 'consumed', item: id, heal: Math.round(r.effect.heal * k), stamina: Math.round(r.effect.stamina * k) });
     return { ok: true };
+  }
+
+  /** Item branch XP (frontier stage 4); a toast at each level, naming any rarity of design it opens. */
+  gainBranch(id: BranchId, xp: number): void {
+    for (const level of addBranchXp(this.data.progression, id, xp)) {
+      const opens = branchMilestones().find((m) => m.level === level);
+      this.emit({ type: 'toast', text: `${branchLabel(id)} branch: level ${level}${opens ? ` · ${opens.text} open` : ''}`, tone: 'good' });
+    }
   }
 
   /** Proficiency XP: gathering (mining, woodcutting, herbalism) or a leveled branch (crafting, alchemy). */

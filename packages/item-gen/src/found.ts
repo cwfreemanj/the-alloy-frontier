@@ -70,6 +70,7 @@ export function validPiece(p: unknown): p is BlueprintDefinition {
   if (!str(b.id, 64) || !str(b.name, BLUEPRINT_LIMITS.name) || !str(b.family, 32) || typeof b.tier !== 'string' || typeof b.description !== 'string' || b.description.length > BLUEPRINT_LIMITS.lore) return false;
   if (!num(b.baseDamage, 0, 10_000) || !num(b.baseAttackSpeed, 0.1, 10) || !num(b.baseStagger, 0, 10_000) || !num(b.baseStaminaMultiplier, 0.1, 10)) return false;
   if (b.baseDefense !== undefined && !num(b.baseDefense, 0, 10_000)) return false;
+  if (b.itemBranch !== undefined && !str(b.itemBranch, 32)) return false;
   if (b.equip !== undefined && (!b.equip || !SLOTS.includes(b.equip.slot))) return false;
   if (!Array.isArray(b.materials) || b.materials.length === 0 || b.materials.length > BLUEPRINT_LIMITS.materials) return false;
   for (const m of b.materials) if (!m || !isMaterialId(m.materialId) || !Number.isInteger(m.quantity) || m.quantity < 1 || m.quantity > BLUEPRINT_LIMITS.quantity) return false;

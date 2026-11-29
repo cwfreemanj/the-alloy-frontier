@@ -7,7 +7,7 @@ import { learnedBlueprints, materialTotal, minBufferFor, planForge, slotOf, type
 import { BRANCH_INFO, branchLevel, chosenPerks, proficiencyXpToNext } from '@alloy/game-rules';
 import { CRAFTABLE_BLUEPRINTS, RARITY_LABEL, materialName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import type { Session } from '../state/Session';
+import { branchGate, branchLabel, branchOf, itemBranchLevel, type Session } from '../state/Session';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { statTable } from './ItemView';
@@ -92,7 +92,11 @@ export class WorkbenchPanel {
       );
     }
     for (const bp of this.recipes()) {
-      const locked = this.level < bp.masteryRequirement;
+      // Both levels (frontier stage 4): Crafting, and for a found blueprint its item branch for its rarity.
+      const gate = branchGate(p, bp, inv.learned?.[bp.id]?.rarity);
+      const lockText = this.level < bp.masteryRequirement ? `Crafting ${bp.masteryRequirement}` : gate.ok ? null : `${branchLabel(gate.branch)} ${gate.need}`;
+      const locked = lockText !== null;
+      const trains = branchOf(bp);
       const perks = chosenPerks(p);
       const flux = minBufferFor(bp.buffer.min, perks);
       const reqs = bp.materials.map((m) => {
@@ -118,10 +122,11 @@ export class WorkbenchPanel {
             h('b', { style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name),
             found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null,
             h('span', { class: 'spacer' }),
-            h('span', { class: `tag ${locked ? 'bad' : afford ? 'good' : 'dim'}` }, locked ? `Crafting ${bp.masteryRequirement}` : afford ? 'Ready' : 'Missing'),
+            h('span', { class: `tag ${locked ? 'bad' : afford ? 'good' : 'dim'}` }, locked ? lockText : afford ? 'Ready' : 'Missing'),
           ),
           h('div', { class: 'small muted' }, `${bp.tier} · ${SLOT_NAMES[bp.equip?.slot ?? ''] ?? ''} · ${bp.description}`),
           h('div', { class: 'small reqs', style: 'display:flex;flex-wrap:wrap;gap:2px 10px' }, ...reqs),
+          trains ? h('div', { class: 'small muted', 'data-testid': `trains-${bp.id}` }, `Trains ${branchLabel(trains)} (level ${itemBranchLevel(p, trains)})`) : null,
           preview ? statTable(preview, compare, compare ? 'vs worn' : '') : null,
           h(
             'div',

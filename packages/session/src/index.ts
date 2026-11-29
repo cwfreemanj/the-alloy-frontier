@@ -4,3 +4,4 @@ export * from './nodes';
 export * from './actions';
 export * from './containers';
 export * from './names';
+export * from './branches';

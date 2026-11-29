@@ -53,7 +53,7 @@ import {
   type TemperStrategy,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import { repairCost, type Session } from '../state/Session';
+import { branchGate, branchLabel, branchOf, itemBranchLevel, repairCost, type Session } from '../state/Session';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
@@ -237,6 +237,23 @@ export class ForgePanel {
     return scoreState(this.board, this.heat, this.hammer);
   }
 
+  /**
+   * Why a blueprint can't be forged yet, or null: the discipline's mastery, or (frontier stage 4) a found
+   * blueprint's item branch below the level for its rarity. Both are checked again on the server.
+   */
+  private lockOf(bp: BlueprintDefinition): string | null {
+    if (this.mastery < bp.masteryRequirement) return `Mastery ${bp.masteryRequirement}`;
+    const g = branchGate(this.session.data.progression, bp, this.session.inventory.learned?.[bp.id]?.rarity);
+    return g.ok ? null : `${branchLabel(g.branch)} ${g.need}`;
+  }
+
+  /** The item branch this blueprint trains, and its level. */
+  private branchLine(bp: BlueprintDefinition): HTMLElement | null {
+    const b = branchOf(bp);
+    if (!b) return null;
+    return h('div', { class: 'sub dim', 'data-testid': `trains-${bp.id}` }, `Trains ${branchLabel(b)} (level ${itemBranchLevel(this.session.data.progression, b)})`);
+  }
+
   /** Stage 3: a tool's projected tier (its rarity + 1) against the tool in that slot now. */
   private toolLine(item: ItemInstance): HTMLElement | null {
     const kind = equipInfo(item).tool?.kind;
@@ -348,7 +365,7 @@ export class ForgePanel {
               onclick: () => {
                 if (this.busy || c.id === this.category) return;
                 const options = this.allBlueprints().filter((b) => categoryOf(b).id === c.id);
-                const pick = options.find((b) => this.mastery >= b.masteryRequirement && this.canAfford(b.id)) ?? options.find((b) => this.mastery >= b.masteryRequirement) ?? options[0];
+                const pick = options.find((b) => !this.lockOf(b) && this.canAfford(b.id)) ?? options.find((b) => !this.lockOf(b)) ?? options[0];
                 if (!pick) return;
                 this.selectBlueprint(pick.id);
                 this.txId = this.session.nextTxId('forge');
@@ -363,7 +380,8 @@ export class ForgePanel {
     );
     const list = h('div', { class: 'list' });
     for (const bp of this.allBlueprints().filter((b) => categoryOf(b).id === this.category)) {
-      const locked = this.mastery < bp.masteryRequirement;
+      const lock = this.lockOf(bp);
+      const locked = lock !== null;
       const afford = this.canAfford(bp.id);
       const reqs = bp.materials.map((m) => {
         const have = materialTotal(inv, m.materialId);
@@ -390,9 +408,10 @@ export class ForgePanel {
           h(
             'div',
             { class: 'bp-body' },
-            h('div', { class: 'row' }, h('span', { class: 'ttl', style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name), found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null, h('span', { class: 'spacer' }), locked ? h('span', { class: 'tag bad' }, `Mastery ${bp.masteryRequirement}`) : afford ? h('span', { class: 'tag good' }, 'Ready') : h('span', { class: 'tag dim' }, 'Missing')),
+            h('div', { class: 'row' }, h('span', { class: 'ttl', style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name), found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null, h('span', { class: 'spacer' }), locked ? h('span', { class: 'tag bad', 'data-testid': `lock-${bp.id}` }, lock) : afford ? h('span', { class: 'tag good' }, 'Ready') : h('span', { class: 'tag dim' }, 'Missing')),
             h('div', { class: 'sub' }, bp.equip?.tool ? `${bp.tier} · ${bp.equip.tool.kind === 'mining' ? 'pickaxe' : bp.equip.tool.kind === 'woodcutting' ? 'wood axe' : 'sickle'} · tier ≥${bp.equip.tool.power} (rarity + 1)` : bp.baseDefense !== undefined ? `${bp.tier} · base ${bp.baseDefense} defense · ${SLOT_NAMES[bp.equip?.slot ?? 'weapon'] ?? ''}` : `${bp.tier} · base ${bp.baseDamage} dmg · ${bp.baseAttackSpeed.toFixed(2)}× speed`),
             h('div', { class: 'sub reqs' }, ...reqs),
+            this.branchLine(bp),
             bp.potentialImbuements.length ? h('div', { class: 'sub cyan' }, icon('storm'), ` Potential: ${bp.potentialImbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}`) : null,
           ),
         ),

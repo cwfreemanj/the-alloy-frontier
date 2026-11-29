@@ -546,6 +546,8 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
 });
 
 test('found blueprints: learn a scroll in the inventory (it stays), then forge it at the anvil', async ({ page }) => {
+  // Stage 4 adds the branch lock and a tab round-trip: more than the default 2 minutes on slow software rendering.
+  test.setTimeout(240_000);
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
   const scroll = (await page.evaluate(() => {
@@ -569,7 +571,7 @@ test('found blueprints: learn a scroll in the inventory (it stays), then forge i
   // Forge it: it is listed under its category, marked Found.
   const bp = await page.evaluate(() => {
     const a = (window as unknown as { __alloy: A }).__alloy;
-    const inv = (a.session() as { data: { inventory: { learned: Record<string, { id: string; piece: { family: string } }> } } }).data.inventory;
+    const inv = (a.session() as { data: { inventory: { learned: Record<string, { id: string; rarity: string; piece: { family: string } }> } } }).data.inventory;
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
     return Object.values(inv.learned)[0];
@@ -578,6 +580,21 @@ test('found blueprints: learn a scroll in the inventory (it stays), then forge i
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
   await expect(card).toContainText('Found');
+  // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).
+  const branch = ({ longsword: 'long_sword', mace: 'mace', shield: 'shield', helmet: 'helm', chest: 'plate', legs: 'platelegs' } as Record<string, string>)[bp.piece.family];
+  const need = ({ common: 0, uncommon: 3, rare: 8, epic: 15, legendary: 25, mythic: 35 } as Record<string, number>)[bp.rarity];
+  if (need > 1) {
+    await expect(page.getByTestId(`lock-${bp.id}`)).toContainText(String(need));
+    await page.evaluate(([b, n]) => {
+      const s = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { progression: { itemBranches?: Record<string, { level: number; xp: number }> } } }).data;
+      (s.progression.itemBranches ??= {})[b as string] = { level: n as number, xp: 0 };
+    }, [branch, need] as const);
+    // Re-render: another tab, then back (clicking the open tab does nothing).
+    await page.locator(`[data-category="${tab === 'tools' ? 'swords' : 'tools'}"]`).click();
+    await page.locator(`[data-category="${tab}"]`).click();
+    await expect(page.getByTestId(`lock-${bp.id}`)).toHaveCount(0);
+  }
+  await expect(page.getByTestId(`trains-${bp.id}`)).toContainText('Trains');
   await card.click();
   await page.getByTestId('quick-forge-confirm').click();
   await expect(page.getByTestId('equip-result')).toBeVisible();
