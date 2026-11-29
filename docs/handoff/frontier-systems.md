@@ -19,7 +19,7 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (PR #56, open; merge #55 first; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
 - [x] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules, repairs) (PR #57, open; merge #55 and #56 first; Neal to review the save and action parts). Details: [../frontier-stage-3.md](../frontier-stage-3.md)
 - [x] Stage 4: item branches under the three disciplines, branch XP on crafts and brews, found blueprints gated on both levels (PR #59, open; merge #55, #56 and #57 first). Details: [../frontier-stage-4.md](../frontier-stage-4.md)
-- [x] Stage 5: new-path blueprints from the frontier generator: Smithing at the anvil, Crafting at the workbench, Alchemy as brewing recipes (PR STAGE5PR, open; merge #59 first). Details: [../frontier-stage-5.md](../frontier-stage-5.md)
+- [x] Stage 5: new-path blueprints from the frontier generator: Smithing at the anvil, Crafting at the workbench, Alchemy as brewing recipes (PR #61, open; merge #59 first). Details: [../frontier-stage-5.md](../frontier-stage-5.md)
 - [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check

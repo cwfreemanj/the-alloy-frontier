@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 16:14 — Devlog and handoff: PR #61
+- **PR:** 61
+- **Done:** Opened PR #61 (frontier stage 5, blueprints from the new paths) against main; it depends on #59. Recorded the PR number in the handoff and README.
+- **Not done / deferred:** Not merged: the owner merges, after #59.
+- **Verified:** The PR opened; the branch is pushed.
+
 ## 2026-11-29 16:13 — Frontier stage 5: blueprints from the new paths
 - **Asked for:** Push the next stage of the frontier systems: stage 5, new-path blueprints. BlueprintArea gains the three biomes; the frontier generator makes their blueprints and its Smithing designs become forge blueprints; Crafting and Alchemy blueprints go to the workbench and alchemy table.
 - **Done:** First merged main (#55-#58, including the review fixes in #58) into frontier-stage-4 (devlog conflict only, both sides kept) so PR #59 is current; 396 tests passed after the merge. Then on frontier-stage-5: packages/frontier/src/found.ts adds foundBlueprint (old areas to item-gen's generator unchanged; the paths to the frontier generator), designFor (deterministic re-rolls for designs the game can't make), and convertDesign (the game's pattern for the branch, iron or ironglass by depth, with the design's name, rarity, lore, set, path materials and item branch, a path blend, names like 'Thornveil Mace'). Alchemy designs become sealed brew recipes (better Healing Salve or Stamina Tonic from the path's herbs) with an Alchemy piece. item-gen: BlueprintArea adds ashfall/rimeglass/thornveil; optional context.depth and brew; branch may be 'alchemy' (validPiece checks branch; planForge refuses to forge an Alchemy piece). world: blueprintAreaOf returns the path; blueprintWhereOf adds the depth; the server and guest kills, containers and the debug hook use foundBlueprint. Session.brew accepts a learned recipe id (Alchemy level and item branch checked); brewRecipe in crafting. Screens: learned recipes under Potions, recipe text on Alchemy scrolls, sickle wording for Emberleaf. Docs: frontier-stage-5.md, design record, handoff, NEEDED (creative director 13, Neal 7).
