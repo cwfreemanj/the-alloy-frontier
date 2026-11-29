@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 16:11 — Keep blueprints learned before item branches
+- **PR:** 60
+- **Asked for:** Review #59 (item branches); the owner agreed with the creative director's option that characters keep blueprints learned before branches existed.
+- **Done:** Reviewed #59 (no bugs found; full checks passed, full loop e2e flaked once and passed alone). Added a one-time seed in the Session constructor: a character with no itemBranches starts each branch at the level of the rarest learned found blueprint for it; the written map marks it done. PR targets frontier-stage-4.
+- **Not done / deferred:** Nothing merged; #60 must land in frontier-stage-4 before #59 merges. The recurring full-loop e2e flake under the full suite is not investigated.
+- **Verified:** typecheck passed; npm test 53 files, 399 tests passed (3 new); build passed; test:e2e 26 of 26.
+
 ## 2026-11-29 14:13 — Devlog and handoff: PR #59
 - **PR:** 59
 - **Done:** Opened PR #59 (frontier stage 4, item branches) against main; it depends on #55, #56 and #57. Recorded the PR number in the handoff and README.
