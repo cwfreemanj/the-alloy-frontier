@@ -6,7 +6,7 @@
  * - Skills: combat abilities (attacks and weapon abilities).
  * Everything shown comes from the session and the shared rules (no numbers of its own).
  */
-import { BREWS, averageQuality, consumableEffect, equipInfo, materialTotal, slotOf, slotsFor, type EquipSlot } from '@alloy/crafting';
+import { BREWS, averageQuality, consumableEffect, equipInfo, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot } from '@alloy/crafting';
 import {
   ADVENTURER_RANK_MAX,
   ALLOCATED_MAX,
@@ -40,7 +40,7 @@ import {
   milestones,
   perkById,
   respecFee, TITLES, shownTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type WeaponFamily } from '@alloy/item-gen';
+import { RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import { characterStats, weaponDamageType, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
@@ -58,6 +58,8 @@ const TABS: Array<{ id: CharacterTab; label: string }> = [
 ];
 type SortKey = 'rating' | 'recent' | 'name' | 'rarity';
 
+const TOOL_KIND: Partial<Record<EquipSlot, ToolKind>> = { tool: 'mining', tool_wood: 'woodcutting', tool_herb: 'herbalism' };
+
 const SLOT_DEFS: Record<EquipSlot, { label: string; icon: string }> = {
   head: { label: 'Head', icon: 'head' },
   shoulders: { label: 'Shoulders', icon: 'shoulders' },
@@ -70,14 +72,18 @@ const SLOT_DEFS: Record<EquipSlot, { label: string; icon: string }> = {
   feet: { label: 'Feet', icon: 'feet' },
   ring1: { label: 'Ring', icon: 'ring' },
   ring2: { label: 'Ring', icon: 'ring' },
-  tool: { label: 'Tool', icon: 'tool' },
+  tool: { label: 'Pickaxe', icon: 'tool' },
+  tool_wood: { label: 'Axe', icon: 'tool' },
+  tool_herb: { label: 'Sickle', icon: 'tool' },
   weapon: { label: 'Main hand', icon: 'weapon' },
   offhand: { label: 'Off-hand', icon: 'offhand' },
 };
 export const SLOT_LABEL: Record<EquipSlot, string> = Object.fromEntries(Object.entries(SLOT_DEFS).map(([k, v]) => [k, v.label])) as Record<EquipSlot, string>;
 /** The paper doll: a column each side of the model, hands below. */
 const LEFT_SLOTS: EquipSlot[] = ['head', 'cape', 'chest', 'hands', 'ring1', 'ring2'];
-const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet', 'tool'];
+const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet'];
+/** The tool belt (stage 3): one slot per kind of gathering. */
+const TOOL_SLOTS: EquipSlot[] = ['tool', 'tool_wood', 'tool_herb'];
 
 const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G' };
 const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
@@ -121,7 +127,7 @@ function gearLine(item: ItemInstance): HTMLElement | null {
   if (r.bonuses?.maxStamina) parts.push(`+${r.bonuses.maxStamina} max stamina`);
   for (const [k, v] of Object.entries(r.bonuses?.attributes ?? {})) if (v) parts.push(`+${v} ${k}`);
   const tool = equipInfo(item).tool;
-  if (tool) parts.push(`${tool.kind === 'mining' ? 'Mining' : 'Woodcutting'} tool, power ${tool.power}`);
+  if (tool) parts.push(`${tool.kind === 'mining' ? 'Mining' : tool.kind === 'woodcutting' ? 'Woodcutting' : 'Herbalism'} tool${tool.maxTier === 1 ? ', tier 1' : ', tier = rarity + 1'}`);
   return parts.length ? h('div', { class: 'cs-gear-line', 'data-testid': 'gear-line' }, parts.join(' · ')) : null;
 }
 
@@ -277,6 +283,12 @@ export class CharacterWindow {
         requestAnimationFrame(() => drawSword(c, item));
       } else cell.append(icon(d.icon, 'cs-slot-ico'), h('span', { class: 'cs-slot-empty' }, blocked ? 'Two-handed' : 'Empty'));
       cell.append(h('span', { class: 'cs-slot-label' }, d.label));
+      // Tools show their tier (what rarity they gather cleanly) or that they're broken.
+      const kind = TOOL_KIND[id];
+      if (item && kind) {
+        const broken = isBroken(inv, item.itemId);
+        cell.append(h('span', { class: `cs-slot-tier ${broken ? 'bad' : ''}`, 'data-testid': `tier-${id}` }, broken ? 'Broken' : `Tier ${toolTier(item, kind)}`));
+      }
       return cell;
     };
     const rank = p.adventurer.rank;
@@ -300,6 +312,7 @@ export class CharacterWindow {
       h('div', { class: 'cs-doll-model' }, this.preview.canvas, h('div', { class: 'cs-doll-hint' }, 'Drag to turn')),
       h('div', { class: 'cs-doll-col' }, ...RIGHT_SLOTS.map((x) => slot(x))),
       h('div', { class: 'cs-doll-hands' }, slot('weapon', true), slot('offhand', true)),
+      h('div', { class: 'cs-doll-tools', 'data-testid': 'tool-belt' }, ...TOOL_SLOTS.map((x) => slot(x))),
     );
 
     // Attributes

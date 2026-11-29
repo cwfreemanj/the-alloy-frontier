@@ -249,6 +249,9 @@ button.btn.small { padding: 4px 9px; font-size: 12px; }
 .cs-preview:active { cursor: grabbing; }
 .cs-doll-hint { position: absolute; bottom: 6px; width: 100%; text-align: center; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
 .cs-doll-hands { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cs-doll-tools { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cs-slot-tier { position: absolute; top: 4px; right: 6px; font-size: 9px; letter-spacing: 0.08em; color: #ffd27a; text-transform: uppercase; }
+.cs-slot-tier.bad { color: var(--bad); }
 .cs-slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 14px 4px 4px; font: inherit; color: var(--muted); cursor: pointer; background: linear-gradient(180deg, #1b1815, #121010); border: 1px solid rgba(201, 151, 79, 0.28); box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.6); }
 .cs-slot:hover:not(.locked) { border-color: var(--ember); color: var(--text); }
 .cs-slot.filled { border-color: var(--rarity, var(--gold)); box-shadow: inset 0 0 18px color-mix(in srgb, var(--rarity, #c9974f) 30%, transparent), 0 0 10px color-mix(in srgb, var(--rarity, #c9974f) 25%, transparent); }

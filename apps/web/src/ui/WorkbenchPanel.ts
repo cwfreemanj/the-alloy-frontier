@@ -14,7 +14,7 @@ import { statTable } from './ItemView';
 import { panelHead } from './Panels';
 
 const SLOT_NAMES: Record<string, string> = { ring: 'Ring', neck: 'Neck', cape: 'Cape' };
-const FAMILY_ICON: Record<string, string> = { ring: 'ring', necklace: 'neck', cape: 'cape' };
+const FAMILY_ICON: Record<string, string> = { ring: 'ring', necklace: 'neck', cape: 'cape', tool: 'tool' };
 
 export class WorkbenchPanel {
   readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Workbench' });

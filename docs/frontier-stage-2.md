@@ -22,7 +22,7 @@ What's out there:
     rises with depth.
   - Each path's rarest vein, a mythic seam, sits on the ledge at the end of its deepest trail.
   - Everything goes into the inventory as the stage 1 materials. The right tool is still needed: a pickaxe for ore,
-    a hatchet for timber, and your hands for herbs.
+    a hatchet for timber, and your hands for herbs (from stage 3, a sickle: [frontier-stage-3.md](frontier-stage-3.md)).
 - **Enemies.** There are 69 in all: scavengers, hounds and glass wisps, guards beside the rare veins, and one elite
   per path (the Magma Warden, the Frost Colossus and the Grove Matriarch) guarding the mythic seam.
   - Each enemy has its own level. The adaptive world can still raise an area by up to 3.

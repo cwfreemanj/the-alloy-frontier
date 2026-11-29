@@ -28,7 +28,7 @@ import {
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleById } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { toolPower } from '@alloy/crafting';
+import { TOOL_SLOT, isBroken, toolPower } from '@alloy/crafting';
 import { IMBUEMENTS, type ItemInstance, generateBlueprint } from '@alloy/item-gen';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
@@ -39,7 +39,7 @@ import { lookToNet, wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { SaveSystem } from '../state/Save';
-import { RANGE, Session, containerCooldown, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
+import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
@@ -424,7 +424,7 @@ export class Game {
     const r = applyAction(this.session, a, { pos: this.player.pos2, y: this.player.position.y });
     // Refusals from the rules themselves were already shown as toasts by the session.
     if (!r.ok && !r.events.some((e) => e.type === 'toast' && e.tone === 'warn')) this.hud.toast(r.message, 'warn');
-    return r.ok ? { ok: true, item: r.item } : { ok: false, error: r.error, message: r.message };
+    return r.ok ? { ok: true, item: r.item, ...(r.mishap ? { mishap: r.mishap } : {}) } : { ok: false, error: r.error, message: r.message };
   }
 
   /** The server's copy of our character (signed in): adopt it and show what happened. */
@@ -918,12 +918,17 @@ export class Game {
           return r;
         }),
       (f) => (f === 'strike' ? this.audio.sfx('anvil', 0.45) : f === 'overwork' ? this.audio.sfx('guarded', 0.8) : this.audio.sfx('click')),
+      (item) =>
+        this.act({ k: 'repair', item }).then((r) => {
+          if (r.ok) this.audio.sfx('anvil');
+          return r;
+        }),
     );
     this.setModal('forge', p.el);
     this.forgePanel = p;
   }
 
-  /** The workbench: rings, necklaces and capes (the Crafting branch). */
+  /** The workbench: rings, necklaces, capes, sickles and lashed tools (the Crafting branch). */
   openWorkbench(): void {
     if (!this.session.passed('commission')) {
       this.hud.toast('Speak with Master Smith Orla first.', 'warn');
@@ -1499,7 +1504,7 @@ export class Game {
       const d = dist2(n.pos2, p);
       if (d < 2.6) {
         const rt = nodeState(this.session.data, n.def.id);
-        const label = rt.charges > 0 ? `Gather · ${n.traits.label}` : `Depleted · regrows in ${Math.max(0, Math.ceil(rt.respawnAt - this.session.data.playTime))}s`;
+        const label = rt.charges > 0 ? `Gather · ${n.traits.label}${this.toolNote(n)}` : `Depleted · regrows in ${Math.max(0, Math.ceil(rt.respawnAt - this.session.data.playTime))}s`;
         consider('node', n.def.id, label, d, n);
       }
     }
@@ -1533,9 +1538,20 @@ export class Game {
         this.hud.toast('This deposit is depleted. It will replenish.', 'info');
         return;
       }
-      this.player.gathering = 1.0;
-      this.gatherTarget = it.node;
-      this.player.yaw = yawTo(this.player.pos2, it.node.pos2);
+      const node = it.node;
+      // Put the right tool in its slot first, then check its tier against the node (stage 3).
+      void this.readyTool(node.def.material).then((ready) => {
+        if (!ready || this.gatherTarget || this.player.gathering > 0) return;
+        const plan = gatherPlan(this.session, node.def);
+        if (plan.rules && !plan.rules.can) {
+          this.hud.toast(plan.rules.reason, 'warn');
+          return;
+        }
+        this.player.gatherTotal = plan.seconds;
+        this.player.gathering = plan.seconds;
+        this.gatherTarget = node;
+        this.player.yaw = yawTo(this.player.pos2, node.pos2);
+      });
     }
   }
 
@@ -1545,7 +1561,7 @@ export class Game {
       return;
     }
     if (this.player.gathering > 0) {
-      this.hud.setGather(1 - this.player.gathering / 1.0);
+      this.hud.setGather(1 - this.player.gathering / this.player.gatherTotal);
       return;
     }
     const n = this.gatherTarget;
@@ -1557,7 +1573,8 @@ export class Game {
       .then((ready) => (ready ? this.act({ k: 'gather', node: n.def.id }) : null))
       .then((r) => {
       if (!r?.ok) return;
-      this.gatherFx(n);
+      if (r.mishap) this.mishapFx(n, r.mishap);
+      else this.gatherFx(n);
     });
   }
 
@@ -1586,6 +1603,33 @@ export class Game {
   private usePotion(item: string): Promise<unknown> {
     if (!this.player.combat.alive) return Promise.resolve();
     return this.act({ k: 'consume', item });
+  }
+
+  /** A risky stroke went wrong: a snapped tool, or a vein that crumbled (stage 3). */
+  private mishapFx(n: ResourceNode, what: 'tool_broke' | 'node_lost'): void {
+    const p = new THREE.Vector3(n.def.pos.x, terrainHeight(n.def.pos.x, n.def.pos.z) + 0.9, n.def.pos.z);
+    this.audio.sfx('mine');
+    if (what === 'tool_broke') {
+      this.effects.sparks(p, '#ffd0a0', 18, 3.5);
+      this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.1);
+    } else {
+      this.effects.sparks(p, '#8a8076', 26, 2.5);
+      this.effects.ring(p, '#8a8076', 1.8, 0.5);
+    }
+  }
+
+  /**
+   * The prompt's note on the tool for a node (stage 3): the tier it needs when yours won't do,
+   * or that the stroke is risky when yours is a tier or two short. Nothing when it's clean.
+   */
+  private toolNote(n: ResourceNode): string {
+    const plan = gatherPlan(this.session, n.def);
+    if (!plan.kind) return '';
+    if (plan.tier <= 0) return plan.broken ? ` · your ${TOOL_NAME[plan.kind]} is broken` : ` · needs a ${TOOL_NAME[plan.kind]}`;
+    if (!plan.rules) return '';
+    if (!plan.rules.can) return ` · needs a tier ${plan.rules.need} ${TOOL_NAME[plan.kind]} (yours: ${plan.tier})`;
+    if (plan.rules.gap > 0) return ` · risky with a tier ${plan.tier} ${TOOL_NAME[plan.kind]} (needs ${plan.rules.need})`;
+    return '';
   }
 
   /** Sound and particles of a successful gather; a felled tree crashes down a moment later. */
@@ -1625,15 +1669,18 @@ export class Game {
    */
   private async readyTool(material: string): Promise<boolean> {
     const kind = toolFor(material);
-    if (!kind || this.session.toolPower(kind) > 0) return true; // herbs: by hand
-    const best = Object.values(this.session.inventory.items)
-      .filter((i) => toolPower(i, kind) > 0)
+    if (!kind || this.session.toolPower(kind) > 0) return true; // a working tool is already in its slot
+    // The best unbroken tool of the kind in the bag goes into that kind's slot.
+    const inv = this.session.inventory;
+    const best = Object.values(inv.items)
+      .filter((i) => toolPower(i, kind) > 0 && !isBroken(inv, i.itemId))
       .sort((a, b) => toolPower(b, kind) - toolPower(a, kind))[0];
     if (!best) {
-      this.hud.toast(kind === 'mining' ? 'You need a pickaxe to mine this.' : 'You need a hatchet to cut this.', 'warn');
+      const broken = Object.values(inv.items).some((i) => toolPower(i, kind) > 0);
+      this.hud.toast(broken ? `Your ${TOOL_NAME[kind]} is broken. Repair it at the anvil, or make a lashed one at the workbench.` : `You need a ${TOOL_NAME[kind]} for this.`, 'warn');
       return false;
     }
-    return (await this.act({ k: 'equip', item: best.itemId, slot: 'tool' })).ok;
+    return (await this.act({ k: 'equip', item: best.itemId, slot: TOOL_SLOT[kind] })).ok;
   }
 
   // ---------------- Presentation helpers ----------------

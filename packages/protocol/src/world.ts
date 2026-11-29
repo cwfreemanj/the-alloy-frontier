@@ -134,7 +134,7 @@ export type WorldServerMsg =
   | ({ t: 'hitResult' } & HitVerdict)
   | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean }
   | { t: 'kill'; enemyId: string; type: string; contributors: string[] }
-  | { t: 'actResult'; id: number; ok: boolean; error?: string; message?: string; item?: ItemInstance }
+  | { t: 'actResult'; id: number; ok: boolean; error?: string; message?: string; item?: ItemInstance; mishap?: 'tool_broke' | 'node_lost' }
   /** The authoritative character (signed-in players), with the events its last changes produced. */
   | { t: 'char'; data: SessionData; events: SessionEvent[] }
   /** The server refused a reported position (too fast): move back to this point. */
@@ -174,6 +174,9 @@ function charAction(v: unknown): CharAction | null {
       return (EQUIP_SLOTS as readonly unknown[]).includes(v.slot) ? { k: 'unequip', slot: v.slot as (typeof EQUIP_SLOTS)[number] } : null;
     case 'discard':
       return str(v.item, 128) ? { k: 'discard', item: v.item } : null;
+    // Stage 3: repair a broken tool at the anvil (older servers reject it as malformed; the browser shows why).
+    case 'repair':
+      return str(v.item, 128) ? { k: 'repair', item: v.item } : null;
     case 'learn':
     case 'scrap':
     case 'sellScroll':

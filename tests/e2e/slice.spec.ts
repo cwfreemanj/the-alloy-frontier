@@ -322,31 +322,37 @@ test('character window: tabs, attributes that grow by use, derived stats', async
   expect(a.strength.xp).toBeGreaterThan(0);
   expect(a.endurance.xp).toBeGreaterThan(0);
 
-  // Ironwood needs a hatchet: with the pickaxe in the tool slot, gathering swaps the hatchet in.
-  const toolOf = () => page.evaluate(() => {
-    const s = (window as unknown as { __alloy: { session: () => { inventory: { equipped: { tool: string | null }; items: Record<string, { blueprintId: string }> } } } }).__alloy.session();
-    return s.inventory.equipped.tool ? s.inventory.items[s.inventory.equipped.tool].blueprintId : null;
-  });
-  expect(await toolOf()).toBe('worn_pickaxe');
-  // Retry if a scavenger interrupts the gather or knocks the player out of reach.
+  // Stage 3: each kind of tool has its own slot in the tool belt, and shows its tier.
+  const toolOf = (slot: string) => page.evaluate((sl) => {
+    const s = (window as unknown as { __alloy: { session: () => { inventory: { equipped: Record<string, string | null>; items: Record<string, { blueprintId: string }> } } } }).__alloy.session();
+    const id = s.inventory.equipped[sl];
+    return id ? s.inventory.items[id].blueprintId : null;
+  }, slot);
+  expect(await toolOf('tool')).toBe('worn_pickaxe');
+  expect(await toolOf('tool_wood')).toBe('worn_hatchet');
+  expect(await toolOf('tool_herb')).toBe('worn_sickle');
+  // Ironwood is cut with the axe in its own slot; the pickaxe stays where it is. (The gather
+  // action itself, like the ore above: the full loop covers the E key.)
   await expect(async () => {
     await call(page, 'teleport', 10, 34);
-    await call(page, 'face', 0);
-    await page.waitForTimeout(300);
-    await expect(page.getByTestId('prompt')).toContainText('Gather');
-    await page.keyboard.press('KeyE');
-    await expect.poll(async () => (await state(page)).totals.ironwood, { timeout: 4000 }).toBeGreaterThan(0);
-  }).toPass({ timeout: 25_000 });
-  expect(await toolOf()).toBe('worn_hatchet');
+    expect(await call(page, 'act', { k: 'gather', node: 'wood-t1' })).toMatchObject({ ok: true });
+  }).toPass({ timeout: 15_000 });
+  await expect.poll(async () => (await state(page)).totals.ironwood).toBeGreaterThan(0);
+  expect(await toolOf('tool')).toBe('worn_pickaxe');
+  expect(await toolOf('tool_wood')).toBe('worn_hatchet');
 
-  // The tool slot on the sheet: Unequip and Equip again from the item details.
+  // The tool belt on the sheet: Unequip and Equip again from the item details.
   await page.keyboard.press('KeyI');
-  await expect(page.getByTestId('character-window').locator('[data-slot="tool"]')).toContainText('Worn Hatchet');
-  await page.getByTestId('character-window').locator('[data-slot="tool"]').click();
+  const belt = page.getByTestId('tool-belt');
+  await expect(belt.locator('[data-slot="tool"]')).toContainText('Worn Pickaxe');
+  await expect(belt.locator('[data-slot="tool_wood"]')).toContainText('Worn Hatchet');
+  await expect(belt.locator('[data-slot="tool_herb"]')).toContainText('Worn Sickle');
+  await expect(page.getByTestId('tier-tool_wood')).toHaveText('Tier 1');
+  await belt.locator('[data-slot="tool_wood"]').click();
   await page.getByTestId('inv-unequip').click();
-  await expect.poll(toolOf).toBeNull();
+  await expect.poll(() => toolOf('tool_wood')).toBeNull();
   await page.getByTestId('inv-equip').click();
-  await expect.poll(toolOf).toBe('worn_hatchet');
+  await expect.poll(() => toolOf('tool_wood')).toBe('worn_hatchet');
   await page.keyboard.press('KeyI');
   await expect.poll(async () => (await state(page)).modal).toBeNull();
 
@@ -515,7 +521,7 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
   });
-  await expect(page.locator('[data-category]')).toHaveCount(5);
+  await expect(page.locator('[data-category]')).toHaveCount(6); // swords, maces, shields, helmets, body, tools
   for (const [tab, bp] of [['shields', 'iron_shield'], ['helmets', 'iron_helmet'], ['maces', 'iron_mace']] as const) {
     await page.locator(`[data-category="${tab}"]`).click();
     await page.locator(`[data-blueprint="${bp}"]`).click();
@@ -622,7 +628,7 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   await expect(page.getByTestId('prompt')).toContainText('Use the workbench');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
-  await expect(page.locator('[data-recipe]')).toHaveCount(4);
+  await expect(page.locator('[data-recipe]')).toHaveCount(9); // 4 accessories + 5 tools (stage 3)
   await expect(page.locator('[data-recipe="ironglass_ring"]')).toContainText('Crafting 5'); // locked at level 1
   await page.getByTestId('craft-iron_band').click();
   await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');

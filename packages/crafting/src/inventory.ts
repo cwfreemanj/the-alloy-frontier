@@ -46,15 +46,31 @@ export interface InventoryState {
   scrolls?: Record<string, GeneratedBlueprint>;
   /** Found blueprints the character has learned (can forge), by blueprint id. Optional like scrolls. */
   learned?: Record<string, GeneratedBlueprint>;
+  /**
+   * Wear kept beside the items (items are sealed, so wear can't live inside them). Stage 3: a tool
+   * that breaks on a risky stroke is marked broken here (kept, unusable until repaired at the anvil).
+   * Durability (stage 7) adds current/max wear to the same entries. Optional: older saves have none.
+   */
+  wear?: Record<string, ItemWear>;
+}
+
+export interface ItemWear {
+  broken: boolean;
 }
 
 /** Most scrolls a character can carry. */
 export const MAX_SCROLLS = 200;
 
 /** Character equipment slots (see docs/equipment-contract.md). */
-export const EQUIP_SLOTS = ['head', 'shoulders', 'neck', 'cape', 'chest', 'belt', 'hands', 'legs', 'feet', 'ring1', 'ring2', 'weapon', 'offhand', 'tool'] as const;
+export const EQUIP_SLOTS = ['head', 'shoulders', 'neck', 'cape', 'chest', 'belt', 'hands', 'legs', 'feet', 'ring1', 'ring2', 'weapon', 'offhand', 'tool', 'tool_wood', 'tool_herb'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 export type Equipped = { weapon: string | null } & Partial<Record<Exclude<EquipSlot, 'weapon'>, string | null>>;
+
+/**
+ * One tool slot per kind of gathering (stage 3): the pickaxe keeps the old `tool` slot, so saves
+ * and older browsers that name it keep working; the axe and the sickle have their own.
+ */
+export const TOOL_SLOT: Record<ToolKind, EquipSlot> = { mining: 'tool', woodcutting: 'tool_wood', herbalism: 'tool_herb' };
 
 export type Fail = { ok: false; error: string; message: string };
 export const fail = (error: string, message: string): Fail => ({ ok: false, error, message });
@@ -235,7 +251,9 @@ export function slotOf(inv: InventoryState, itemId: string): EquipSlot | null {
 
 /** The slots an item may go in. */
 export function slotsFor(item: ItemInstance): EquipSlot[] {
-  const k = equipInfo(item).slot;
+  const e = equipInfo(item);
+  const k = e.slot;
+  if (k === 'tool' && e.tool) return [TOOL_SLOT[e.tool.kind]];
   return k === 'ring' ? ['ring1', 'ring2'] : [k];
 }
 
@@ -250,6 +268,8 @@ export function equipItem(inv: InventoryState, itemId: string, at: number, slot?
   const item = inv.items[itemId];
   if (!item) return fail('not_owned', 'Item is not in this inventory');
   const allowed = slotsFor(item);
+  // Older browsers send every tool to `tool`: put it in its own kind's slot.
+  if (slot === 'tool' && equipInfo(item).tool) slot = allowed[0];
   if (slot && !allowed.includes(slot)) return fail('wrong_slot', 'That item does not go in that slot');
   const target = slot ?? allowed.find((x) => !inv.equipped[x]) ?? allowed[0];
   if (inv.equipped[target] === itemId) return { ok: true, inventory: inv, slot: target };
@@ -290,17 +310,49 @@ export function equippedItems(inv: InventoryState): Array<{ slot: EquipSlot; ite
   return out;
 }
 
-/** Tool power of an item for a kind of gathering (0 = not that tool). */
-export function toolPower(item: ItemInstance | null | undefined, kind: ToolKind): number {
+const RARITY_RANK: Record<string, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+
+/**
+ * A tool's tier for a kind of gathering (0 = not that tool). Tier n cleanly gathers rarity n
+ * (common = 1 .. mythic = 6): it's the tool's rarity + 1, and at least its blueprint's own tier;
+ * starter and lashed tools are capped at tier 1 (their blueprint's maxTier).
+ */
+export function toolTier(item: ItemInstance | null | undefined, kind: ToolKind): number {
   if (!item) return 0;
   const t = equipInfo(item).tool;
-  return t && t.kind === kind ? Math.max(1, t.power) : 0;
+  if (!t || t.kind !== kind) return 0;
+  return Math.min(t.maxTier ?? 6, Math.max(1, t.power, (RARITY_RANK[item.result.rarity] ?? 0) + 1));
 }
 
-/** Fill in missing slots of older saves (they only had a main hand). */
+/** Tool power: the same as its tier (the name the first slice used). */
+export const toolPower = toolTier;
+
+/** Whether an item is broken (kept, but gives nothing until repaired). */
+export const isBroken = (inv: InventoryState, itemId: string | null | undefined): boolean => !!itemId && !!inv.wear?.[itemId]?.broken;
+
+/** The tool in a kind's slot, and its tier (0 if none, or if it's broken). */
+export function equippedTool(inv: InventoryState, kind: ToolKind): { item: ItemInstance | null; tier: number; broken: boolean } {
+  const id = inv.equipped[TOOL_SLOT[kind]];
+  const item = id ? (inv.items[id] ?? null) : null;
+  const broken = isBroken(inv, id);
+  return { item, tier: broken ? 0 : toolTier(item, kind), broken };
+}
+
+/**
+ * Bring older saves up to date: fill in missing slots (they only had a main hand), move an axe or
+ * a sickle out of the old single tool slot into its own, and drop wear for items no longer owned.
+ */
 export function normalizeEquipped(inv: InventoryState): void {
   const e = (inv.equipped ??= { weapon: null }) as Record<string, string | null | undefined>;
   for (const x of EQUIP_SLOTS) if (e[x] === undefined) e[x] = null;
+  const t = e.tool ? inv.items[e.tool] : undefined;
+  const kind = t ? equipInfo(t).tool?.kind : undefined;
+  if (t && kind && kind !== 'mining') {
+    const to = TOOL_SLOT[kind];
+    if (!e[to]) e[to] = t.itemId;
+    e.tool = null;
+  }
+  if (inv.wear) for (const id of Object.keys(inv.wear)) if (!inv.items[id]) delete inv.wear[id];
 }
 
 /** Safe discard: refuses equipped items, and the last tool of a kind (gathering needs it). */
@@ -314,6 +366,7 @@ export function discardItem(inv: InventoryState, itemId: string): { ok: true; in
   }
   const draft = cloneInventory(inv);
   delete draft.items[itemId];
+  if (draft.wear) delete draft.wear[itemId];
   draft.itemOrder = draft.itemOrder.filter((id) => id !== itemId);
   return { ok: true, inventory: draft };
 }
@@ -346,7 +399,9 @@ export function validateInventory(inv: unknown): { ok: true } | Fail {
     if (!id) continue;
     const item = s.items[id];
     if (!item) return fail('equipped', 'Equipped item missing');
-    if (!slotsFor(item).includes(slot)) return fail('equipped', `Item ${id} cannot be in ${slot}`);
+    // An older save may hold an axe in the single tool slot (normalizeEquipped moves it).
+    const legacyTool = slot === 'tool' && !!equipInfo(item).tool;
+    if (!legacyTool && !slotsFor(item).includes(slot)) return fail('equipped', `Item ${id} cannot be in ${slot}`);
     if (seen.has(id)) return fail('equipped', `Item ${id} is equipped twice`);
     seen.add(id);
   }
@@ -354,6 +409,10 @@ export function validateInventory(inv: unknown): { ok: true } | Fail {
   if (s.scrolls !== undefined) {
     if (!s.scrolls || typeof s.scrolls !== 'object' || Object.keys(s.scrolls).length > MAX_SCROLLS) return fail('scrolls', 'Invalid blueprints');
     for (const [id, bp] of Object.entries(s.scrolls)) if (!validateBlueprint(bp)) return fail('scroll', `Invalid or tampered blueprint ${id}`);
+  }
+  if (s.wear !== undefined) {
+    if (!s.wear || typeof s.wear !== 'object' || Array.isArray(s.wear)) return fail('wear', 'Invalid wear');
+    for (const [id, w] of Object.entries(s.wear)) if (!w || typeof w !== 'object' || typeof w.broken !== 'boolean' || id.length > 64) return fail('wear', `Invalid wear for ${id}`);
   }
   if (s.learned !== undefined) {
     if (!s.learned || typeof s.learned !== 'object') return fail('learned', 'Invalid learned blueprints');

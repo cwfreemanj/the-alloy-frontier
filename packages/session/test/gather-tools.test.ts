@@ -1,0 +1,177 @@
+/** Stage 3: gathering with tools — tier against rarity, risky strokes, repairs, tool recipes. */
+import { describe, expect, it } from 'vitest';
+import { FRONTIER_NODES } from '@alloy/frontier';
+import { FORGE_ANVIL, HERB_NODES, WORKBENCH } from '@alloy/world';
+import { NODE_MAX_CHARGES, Session, applyAction, newSessionData, repairCost } from '../src';
+
+const fresh = () => {
+  const s = new Session(newSessionData(1000));
+  s.talk('orla'); // the commission (forging is gated on it)
+  return s;
+};
+const at = (p: { x: number; z: number }) => ({ pos: { x: p.x, z: p.z } });
+const node = (kind: string, rarity: string, material?: string) => {
+  const n = FRONTIER_NODES.find((x) => x.kind === kind && x.rarity === rarity && (!material || x.material === material));
+  if (!n) throw new Error(`no ${rarity} ${kind}`);
+  return n;
+};
+const pickId = (s: Session) => s.data.inventory.equipped.tool!;
+
+describe('starter tools', () => {
+  it('gives every character a pickaxe, an axe and a sickle, each in its own slot', () => {
+    const s = fresh();
+    const eq = s.data.inventory.equipped;
+    expect(s.data.inventory.items[eq.tool!].blueprintId).toBe('worn_pickaxe');
+    expect(s.data.inventory.items[eq.tool_wood!].blueprintId).toBe('worn_hatchet');
+    expect(s.data.inventory.items[eq.tool_herb!].blueprintId).toBe('worn_sickle');
+    expect(s.toolPower('mining')).toBe(1);
+  });
+
+  it('does not put a tool back after the player takes it off', () => {
+    const s = fresh();
+    expect(applyAction(s, { k: 'unequip', slot: 'tool_herb' }, { pos: null }).ok).toBe(true);
+    const again = new Session(s.data);
+    expect(again.data.inventory.equipped.tool_herb).toBeNull();
+  });
+});
+
+describe('gathering against rarity', () => {
+  it('refuses a node far above the tool\'s tier', () => {
+    const s = fresh();
+    const myth = node('rock', 'mythic');
+    expect(applyAction(s, { k: 'gather', node: myth.id }, at(myth.pos))).toMatchObject({ ok: false, error: 'tool_tier' });
+    expect(s.data.world.nodes[myth.id]?.charges ?? NODE_MAX_CHARGES).toBe(NODE_MAX_CHARGES);
+  });
+
+  it('gathers a common node cleanly with a tier 1 tool', () => {
+    const s = fresh();
+    const rock = node('rock', 'common');
+    const r = applyAction(s, { k: 'gather', node: rock.id }, at(rock.pos));
+    expect(r).toMatchObject({ ok: true });
+    expect(r.ok && r.mishap).toBeFalsy();
+    expect(r.ok && r.gathered?.qty).toBeGreaterThan(0);
+  });
+
+  it('needs a sickle for herbs', () => {
+    const s = fresh();
+    const herb = HERB_NODES[0];
+    applyAction(s, { k: 'unequip', slot: 'tool_herb' }, { pos: null });
+    expect(applyAction(s, { k: 'gather', node: herb.id }, at(herb.pos))).toMatchObject({ ok: false, error: 'no_tool' });
+    applyAction(s, { k: 'equip', item: Object.values(s.data.inventory.items).find((i) => i.blueprintId === 'worn_sickle')!.itemId }, { pos: null });
+    expect(applyAction(s, { k: 'gather', node: herb.id }, at(herb.pos)).ok).toBe(true);
+  });
+
+  it('a stroke two tiers short can break the tool or crumble the vein, decided by the server', () => {
+    const rare = node('rock', 'rare');
+    const seen = { gathered: 0, tool_broke: 0, node_lost: 0 };
+    for (let i = 0; i < 40; i++) {
+      const s = fresh();
+      s.data.playTime = i; // a different roll each time
+      const r = applyAction(s, { k: 'gather', node: rare.id }, at(rare.pos));
+      expect(r.ok).toBe(true);
+      if (!r.ok) continue;
+      if (r.mishap === 'tool_broke') {
+        seen.tool_broke++;
+        expect(s.data.inventory.wear?.[pickId(s)]?.broken).toBe(true);
+        expect(s.toolPower('mining')).toBe(0);
+        // Nothing gathered, and the next stroke is refused until it's repaired.
+        expect(s.totals()[rare.material] ?? 0).toBe(0);
+        expect(applyAction(s, { k: 'gather', node: rare.id }, at(rare.pos))).toMatchObject({ ok: false, error: 'tool_broken' });
+      } else if (r.mishap === 'node_lost') {
+        seen.node_lost++;
+        expect(s.data.world.nodes[rare.id].charges).toBe(0);
+        expect(s.totals()[rare.material] ?? 0).toBe(0);
+        expect(applyAction(s, { k: 'gather', node: rare.id }, at(rare.pos))).toMatchObject({ ok: false, error: 'depleted' });
+      } else {
+        seen.gathered++;
+        expect(r.gathered?.qty).toBeGreaterThan(0);
+      }
+    }
+    // Rare (needs tier 3) with tier 1: 35% break, then 55% crumble — both happen, and some get through.
+    expect(seen.tool_broke).toBeGreaterThan(0);
+    expect(seen.node_lost).toBeGreaterThan(0);
+    expect(seen.gathered).toBeGreaterThan(0);
+  });
+
+  it('the same stroke rolls the same way (it is seeded, not random)', () => {
+    const rare = node('rock', 'rare');
+    const run = () => {
+      const s = fresh();
+      s.data.playTime = 7;
+      const r = applyAction(s, { k: 'gather', node: rare.id }, at(rare.pos));
+      return r.ok ? (r.mishap ?? 'gathered') : r.error;
+    };
+    expect(run()).toBe(run());
+  });
+});
+
+describe('repairs', () => {
+  const broken = () => {
+    const s = fresh();
+    const id = pickId(s);
+    (s.data.inventory.wear ??= {})[id] = { broken: true };
+    return { s, id };
+  };
+
+  it('repairs a broken tool at the anvil for coins', () => {
+    const { s, id } = broken();
+    s.data.inventory.coins = 100;
+    const cost = repairCost(1);
+    expect(applyAction(s, { k: 'repair', item: id }, at({ x: 0, z: 0 }))).toMatchObject({ ok: false, error: 'out_of_range' });
+    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: true });
+    expect(s.data.inventory.coins).toBe(100 - cost);
+    expect(s.data.inventory.wear?.[id]).toBeUndefined();
+    expect(s.toolPower('mining')).toBe(1);
+    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_broken' });
+  });
+
+  it('refuses without enough coins, and for items not owned', () => {
+    const { s, id } = broken();
+    s.data.inventory.coins = repairCost(1) - 1;
+    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'coins' });
+    expect(s.data.inventory.wear?.[id]?.broken).toBe(true);
+    expect(applyAction(s, { k: 'repair', item: 'itm-nope' }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_owned' });
+  });
+
+  it('costs more for a higher tier', () => {
+    expect(repairCost(1)).toBeLessThan(repairCost(2));
+    expect(repairCost(3)).toBeLessThan(repairCost(4));
+  });
+});
+
+describe('tool recipes', () => {
+  const stock = (s: Session) => {
+    s.gather('test', 'iron_ore', 10, 0.7, {});
+    s.gather('test', 'ironwood', 10, 0.7, {});
+    s.gather('test', 'binding_flux', 5, 0.7, {});
+  };
+
+  it('forges an iron pickaxe at the anvil; its tier is its rarity + 1', () => {
+    const s = fresh();
+    stock(s);
+    s.data.progression.professions.blacksmithing.mastery = 5;
+    const r = applyAction(s, { k: 'forge', req: { txId: 'pick-1', blueprintId: 'iron_pickaxe', mode: 'quick', bufferQuantity: 1 } }, at(FORGE_ANVIL));
+    expect(r).toMatchObject({ ok: true });
+    if (!r.ok || !r.item) return;
+    expect(r.item.blueprintId).toBe('iron_pickaxe');
+    const rank = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(r.item.result.rarity);
+    expect(rank).toBeGreaterThanOrEqual(0);
+    expect(applyAction(s, { k: 'equip', item: r.item.itemId }, { pos: null }).ok).toBe(true);
+    expect(s.data.inventory.equipped.tool).toBe(r.item.itemId);
+    expect(s.toolPower('mining')).toBe(rank + 1);
+  });
+
+  it('makes sickles and lashed tools at the workbench, not the anvil', () => {
+    const s = fresh();
+    stock(s);
+    const lashed = { txId: 'lash-1', blueprintId: 'lashed_pickaxe', mode: 'quick' as const, bufferQuantity: 0 };
+    expect(applyAction(s, { k: 'forge', req: lashed }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'out_of_range' });
+    const a = applyAction(s, { k: 'forge', req: lashed }, at(WORKBENCH));
+    expect(a).toMatchObject({ ok: true });
+    expect(a.ok && a.item?.blueprintId).toBe('lashed_pickaxe');
+    s.data.progression.professions.crafting = { ...(s.data.progression.professions.crafting ?? {}), level: 5 } as never;
+    const b = applyAction(s, { k: 'forge', req: { txId: 'sickle-1', blueprintId: 'iron_sickle', mode: 'quick', bufferQuantity: 1 } }, at(WORKBENCH));
+    if (!b.ok) throw new Error(`${b.error}: ${b.message}`);
+    expect(b.item?.blueprintId).toBe('iron_sickle');
+  });
+});

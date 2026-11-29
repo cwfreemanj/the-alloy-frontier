@@ -46,6 +46,8 @@ export interface ActReply {
   error?: string;
   message?: string;
   item?: ItemInstance;
+  /** A risky gather went wrong (stage 3): the tool broke or the node crumbled. */
+  mishap?: 'tool_broke' | 'node_lost';
 }
 
 const ACT_TIMEOUT_MS = 8000;
@@ -242,7 +244,7 @@ export class Online {
       case 'actResult': {
         const r = this.waiting.get(m.id);
         this.waiting.delete(m.id);
-        r?.({ ok: m.ok, error: m.error, message: m.message, item: m.item });
+        r?.({ ok: m.ok, error: m.error, message: m.message, item: m.item, ...(m.mishap ? { mishap: m.mishap } : {}) });
         break;
       }
       case 'char':

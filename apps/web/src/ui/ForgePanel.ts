@@ -25,6 +25,10 @@ import {
   type HammerState,
   type StrikeKind,
   slotOf,
+  equipInfo,
+  equippedTool,
+  isBroken,
+  toolTier,
   resolveBlueprint,
   learnedBlueprints,
   minBufferFor,
@@ -40,6 +44,7 @@ import {
   processFor,
   type ForgeProcess,
   bufferFactor,
+  itemDisplayName,
   materialName,
   smithFactor,
   type HeatLevel,
@@ -48,7 +53,7 @@ import {
   type TemperStrategy,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import type { Session } from '../state/Session';
+import { repairCost, type Session } from '../state/Session';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
@@ -79,9 +84,12 @@ const CATEGORIES = [
   { id: 'shields', label: 'Shields', icon: 'offhand', families: ['shield'] },
   { id: 'helmets', label: 'Helmets', icon: 'head', families: ['helmet'] },
   { id: 'body', label: 'Body', icon: 'chest', families: ['chest', 'legs'] },
+  // Stage 3: pickaxes and wood axes (sickles and lashed tools are made at the workbench).
+  { id: 'tools', label: 'Tools', icon: 'tool', families: ['tool'] },
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]['id'];
 const categoryOf = (bp: BlueprintDefinition | undefined): (typeof CATEGORIES)[number] => CATEGORIES.find((c) => (c.families as readonly string[]).includes(bp?.family ?? '')) ?? CATEGORIES[0];
+const RARITY_BY_TIER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const;
 const SLOT_NAMES: Record<string, string> = { weapon: 'Main hand', offhand: 'Off hand', head: 'Head', chest: 'Chest', legs: 'Legs' };
 /** Armor and shields have defense; weapons have damage. */
 const isArmorBp = (bp: BlueprintDefinition | undefined): boolean => bp?.baseDefense !== undefined;
@@ -120,6 +128,8 @@ export class ForgePanel {
     /** Asks the authority to forge (server for accounts, this browser for guests). */
     private onForge: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance; message?: string }>,
     private fx: (f: ForgeFx) => void = () => {},
+    /** Repair a broken tool (stage 3; the authority charges the coins). */
+    private onRepair: (itemId: string) => Promise<unknown> = async () => undefined,
   ) {
     this.el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Forge' });
     // Re-fit when the window changes size (stops with the overlay when it is removed).
@@ -227,6 +237,23 @@ export class ForgePanel {
     return scoreState(this.board, this.heat, this.hammer);
   }
 
+  /** Stage 3: a tool's projected tier (its rarity + 1) against the tool in that slot now. */
+  private toolLine(item: ItemInstance): HTMLElement | null {
+    const kind = equipInfo(item).tool?.kind;
+    if (!kind) return null;
+    const tier = toolTier(item, kind);
+    const cur = equippedTool(this.session.inventory, kind);
+    const now = cur.tier;
+    const diff = tier - now;
+    return h(
+      'div',
+      { class: 'small', 'data-testid': 'tool-tier-projection', style: 'margin:6px 0' },
+      h('b', null, `Tool tier ${tier}`),
+      ` · gathers ${RARITY_LABEL[RARITY_BY_TIER[tier - 1] ?? 'mythic']} cleanly`,
+      h('span', { class: diff > 0 ? 'good' : 'dim' }, cur.broken ? ' (yours is broken)' : now ? ` (yours: tier ${now}${diff > 0 ? `, +${diff}` : ''})` : ' (none in that slot)'),
+    );
+  }
+
   private preview(mastery = this.mastery, scoreOverride?: number, bufferOverride?: number) {
     const req: ForgeRequest = { ...this.request(), maker: { id: 'preview', name: 'You', mastery, perks: chosenPerks(this.session.data.progression) }, createdAt: Date.now() };
     if (bufferOverride !== undefined) req.bufferQuantity = bufferOverride;
@@ -270,6 +297,39 @@ export class ForgePanel {
     const inv = this.session.inventory;
     const b = this.session.data.progression.professions.blacksmithing;
     const col = h('div', { class: 'forge-col' });
+    // Broken tools (stage 3): Orla's anvil mends them for coins.
+    const broken = Object.values(inv.items).filter((i) => isBroken(inv, i.itemId));
+    if (broken.length) {
+      col.append(section('tool', 'Repairs'));
+      for (const it of broken) {
+        const kind = equipInfo(it).tool?.kind;
+        const cost = repairCost(kind ? toolTier(it, kind) : 1);
+        col.append(
+          h(
+            'div',
+            { class: 'row fx-repair', 'data-repair': it.itemId },
+            h('span', { class: 'small' }, `${itemDisplayName(it)} `, h('span', { class: 'bad' }, 'broken')),
+            h('span', { class: 'spacer' }),
+            h(
+              'button',
+              {
+                class: 'btn small',
+                disabled: inv.coins < cost || this.busy,
+                title: inv.coins < cost ? `You need ${cost} coins` : '',
+                onclick: () => {
+                  this.busy = true;
+                  void this.onRepair(it.itemId).then(() => {
+                    this.busy = false;
+                    this.render();
+                  });
+                },
+              },
+              `Repair · ${cost} coins`,
+            ),
+          ),
+        );
+      }
+    }
     col.append(section('scroll', 'Blueprints'));
     // Category tabs: swords, maces, shields, helmets, body armor.
     col.append(
@@ -331,7 +391,7 @@ export class ForgePanel {
             'div',
             { class: 'bp-body' },
             h('div', { class: 'row' }, h('span', { class: 'ttl', style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name), found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null, h('span', { class: 'spacer' }), locked ? h('span', { class: 'tag bad' }, `Mastery ${bp.masteryRequirement}`) : afford ? h('span', { class: 'tag good' }, 'Ready') : h('span', { class: 'tag dim' }, 'Missing')),
-            h('div', { class: 'sub' }, bp.baseDefense !== undefined ? `${bp.tier} · base ${bp.baseDefense} defense · ${SLOT_NAMES[bp.equip?.slot ?? 'weapon'] ?? ''}` : `${bp.tier} · base ${bp.baseDamage} dmg · ${bp.baseAttackSpeed.toFixed(2)}× speed`),
+            h('div', { class: 'sub' }, bp.equip?.tool ? `${bp.tier} · ${bp.equip.tool.kind === 'mining' ? 'pickaxe' : bp.equip.tool.kind === 'woodcutting' ? 'wood axe' : 'sickle'} · tier ≥${bp.equip.tool.power} (rarity + 1)` : bp.baseDefense !== undefined ? `${bp.tier} · base ${bp.baseDefense} defense · ${SLOT_NAMES[bp.equip?.slot ?? 'weapon'] ?? ''}` : `${bp.tier} · base ${bp.baseDamage} dmg · ${bp.baseAttackSpeed.toFixed(2)}× speed`),
             h('div', { class: 'sub reqs' }, ...reqs),
             bp.potentialImbuements.length ? h('div', { class: 'sub cyan' }, icon('storm'), ` Potential: ${bp.potentialImbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}`) : null,
           ),
@@ -846,6 +906,7 @@ export class ForgePanel {
         h('div', { class: 'bp-thumb' }, icon(categoryOf(this.bp(this.blueprintId)).icon)),
         h('div', null, h('b', null, item.displayName), h('div', { class: 'small', style: `color:${RARITY_COLORS[item.result.rarity]}` }, `${RARITY_LABEL[item.result.rarity]} (projected)`)),
       ),
+      this.toolLine(item) ?? '',
       statTable(item, eq),
     );
     if (this.mode === 'masterwork') {
