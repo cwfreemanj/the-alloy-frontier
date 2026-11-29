@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-29 13:59 — Review fixes for the frontier stack (#55-#57)
+- **PR:** 58
+- **Asked for:** Review the three open frontier PRs (#55, #56, #57) together, then fix what the review found on a branch before merging.
+- **Done:** Ran full checks on each PR and two independent reviews. Fixed: giving a broken tool is refused (its broken state lives on the character, so it arrived mended); online risky strokes are rolled with the server's rng (the seeded roll was predictable from client-visible data); restored docs/perf-latest.json to the real-GPU baseline; recorded ore.js, frontierResources.js and the fx.js presets in ASSET_PROVENANCE.md. PR targets frontier-stage-3.
+- **Not done / deferred:** Minor review findings left for later and listed in the PR: last-tool rule counts broken tools, small terrain shift at the village rim, guest frontier kill rewards and area-notice levels, the e2e ironwood step no longer presses E. Nothing merged; merging deploys and needs the owner.
+- **Verified:** typecheck passed; npm test 52 files, 387 tests passed; build passed; test:e2e 25 of 26, full loop timed out at the elite quest step and passed when re-run alone. Before the fixes #55, #56 and #57 each passed typecheck, unit tests, build and 26 of 26 e2e here.
+
 ## 2026-11-29 11:29 — Devlog and handoff: PR #57
 - **PR:** 57
 - **Done:** Opened PR #57 (frontier stage 3, tools as items) against main; it depends on #55 and #56. Recorded the PR number in the handoff and README.
