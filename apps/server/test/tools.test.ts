@@ -9,10 +9,10 @@ import { WorldRoom } from '../src/worldRoom';
 
 const avatar = (x: number, z: number): AvatarState => ({ x, y: 0, z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null });
 
-async function setup(acct: string) {
+async function setup(acct: string, rng: () => number = () => 0.99) {
   const clock = { t: 1_000_000 };
   const host = new CharacterHost(new MemoryCharacterStore(), () => clock.t);
-  const room = new WorldRoom(() => clock.t, host, () => 0.99, true);
+  const room = new WorldRoom(() => clock.t, host, rng, true);
   const inbox: WorldServerMsg[] = [];
   const char = await host.open(acct);
   const id = room.join(acct, (m) => inbox.push(m), acct, () => {}, char)!;
@@ -48,11 +48,11 @@ describe('tools on the server', () => {
   });
 
   it('refuses a tier the tool can\'t touch, and reports a broken tool as a mishap', async () => {
-    const { clock, act, at, s } = await setup('acct-tools-mishap');
+    const { clock, act, at, s } = await setup('acct-tools-mishap', () => 0);
     const myth = FRONTIER_NODES.find((n) => n.kind === 'rock' && n.rarity === 'mythic')!;
     at(myth.pos);
     expect(act({ k: 'gather', node: myth.id })).toMatchObject({ ok: false, error: 'tool_tier' });
-    // Rare with the starter pick: keep striking until the server breaks it (seeded per stroke).
+    // Rare with the starter pick: the server's own roll (0 here) breaks it on the first risky stroke.
     const rare = FRONTIER_NODES.filter((n) => n.kind === 'rock' && n.rarity === 'rare');
     let broke = false;
     for (let i = 0; i < 60 && !broke; i++) {
