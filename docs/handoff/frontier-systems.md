@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-systems` · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-systems` (PR #54) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -14,7 +14,7 @@ stage by stage, without breaking saves, items, looks or old clients.
 - Decisions F1–F3 in the design record are open for the directors.
 
 ## Checklist
-- [x] Stage 0: real blueprint generator in `found.ts`; `@alloy/frontier` with tests (this pull request)
+- [x] Stage 0: real blueprint generator in `found.ts`; `@alloy/frontier` with tests (PR #54, open, not merged)
 - [ ] Stage 1: frontier materials in `MaterialId`/`MATERIALS`, save validation (needs Neal)
 - [ ] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (needs Neal)
 - [ ] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules)
