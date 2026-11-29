@@ -3,7 +3,7 @@
  * Consumables are stacked like materials (lots with a quality): a potion's quality is the
  * average quality of the herbs that went into it, and better potions work better.
  */
-import type { MaterialId } from '@alloy/item-gen';
+import { materialName, type MaterialId } from '@alloy/item-gen';
 import { addMaterial, applyConsumption, cloneInventory, fail, planConsumption, type Fail, type InventoryState } from './inventory';
 
 export interface BrewRecipe {
@@ -35,13 +35,22 @@ export function consumableEffect(id: ConsumableId, quality: number): { heal: num
 export function brew(inv: InventoryState, recipeId: string, qty: number, qualityBonus = 0, extra = 0): { ok: true; inventory: InventoryState; quality: number; made: number } | Fail {
   const r = (BREWS as Record<string, BrewRecipe | undefined>)[recipeId];
   if (!r) return fail('unknown_recipe', 'Unknown recipe.');
+  return brewRecipe(inv, r, qty, qualityBonus, extra);
+}
+
+/**
+ * Brew from a recipe object: one of BREWS, or one a found Alchemy blueprint teaches (frontier stage 5), whose
+ * output is still a Healing Salve or a Stamina Tonic. The caller checks the character may use the recipe.
+ */
+export function brewRecipe(inv: InventoryState, r: Pick<BrewRecipe, 'inputs' | 'output'>, qty: number, qualityBonus = 0, extra = 0): { ok: true; inventory: InventoryState; quality: number; made: number } | Fail {
+  if (!(CONSUMABLES as readonly string[]).includes(r.output)) return fail('unknown_recipe', 'Unknown recipe.');
   if (!Number.isInteger(qty) || qty < 1 || qty > 20) return fail('invalid_quantity', 'Invalid quantity.');
   const draft = cloneInventory(inv);
   let q = 0;
   let n = 0;
   for (const [mat, per] of Object.entries(r.inputs) as Array<[MaterialId, number]>) {
     const plan = planConsumption(draft, mat, per * qty);
-    if (!plan) return fail('missing_materials', `Not enough ${mat === 'emberleaf' ? 'Emberleaf' : mat} (need ${per * qty}).`);
+    if (!plan) return fail('missing_materials', `Not enough ${materialName(mat)} (need ${per * qty}).`);
     for (const c of plan) {
       q += c.quality * c.quantity;
       n += c.quantity;

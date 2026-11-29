@@ -13,7 +13,7 @@ import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAg
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
-import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintAreaOf, terrainHeight, type ColliderWorld } from '@alloy/world';
+import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -490,7 +490,7 @@ export class WorldRoom {
     for (const id of list) {
       const m = this.members.get(id);
       if (!m?.char) continue;
-      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, { area: blueprintAreaOf(this.areaOf(e)) });
+      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, blueprintWhereOf(this.areaOf(e)));
       this.host?.changed(m.char);
       // The Raider Captain always drops Binding Flux for everyone who helped.
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];

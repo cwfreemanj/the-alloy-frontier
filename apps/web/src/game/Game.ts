@@ -29,7 +29,8 @@ import {
   PROFICIENCY_NAMES, shownTitle, titleById } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, isBroken, toolPower } from '@alloy/crafting';
-import { IMBUEMENTS, type ItemInstance, generateBlueprint } from '@alloy/item-gen';
+import { IMBUEMENTS, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
+import { foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
@@ -47,7 +48,7 @@ import { Hud } from '../ui/Hud';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintAreaOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { terrainHeight } from '@alloy/world';
 import { FRONTIER_SPAWNS, RARITY } from '@alloy/frontier';
 
@@ -1373,7 +1374,7 @@ export class Game {
     window.setTimeout(() => this.audio.sfx('coin', 0.8), 250);
     // Signed in, the server rolls the rewards and sends them with the character.
     if (this.mode !== 'account') {
-      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, { area: blueprintAreaOf(zoneAt(e.home).id) });
+      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, blueprintWhereOf(zoneAt(e.home).id));
       if (r.flux) this.hud.toast('Scavenger dropped Binding Flux', 'info');
       this.hud.toast(`${d.name} defeated · +${r.coins} coins`, 'good');
     }
@@ -1871,8 +1872,8 @@ export class Game {
       give: (material: 'iron_ore' | 'ironwood' | 'ironglass' | 'binding_flux', qty: number, quality = 0.6) => this.mode !== 'account' && this.session.gather('debug', material, qty, quality, {}),
       coins: (n: number) => (this.mode !== 'account' ? (this.session.addCoins(n), true) : false),
       // A found blueprint (guests only, like the other grants): returns its scroll id.
-      blueprint: (area: 'village' | 'trail' | 'quarry' | 'foundry' = 'trail', seed = `debug-${Date.now()}`, level = 5) =>
-        this.mode !== 'account' ? this.session.addBlueprint(generateBlueprint(seed, { area, source: 'chest', sourceId: 'debug', level })) : null,
+      blueprint: (area: BlueprintArea = 'trail', seed = `debug-${Date.now()}`, level = 5, depth?: number) =>
+        this.mode !== 'account' ? this.session.addBlueprint(foundBlueprint(seed, { area, source: 'chest', sourceId: 'debug', level, ...(depth ? { depth } : {}) })) : null,
       act: (a: CharAction) => this.act(a),
       heal: () => this.player.combat.revive(),
       // Start a raid now, with a short warning (local test servers only).

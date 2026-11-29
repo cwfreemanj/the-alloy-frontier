@@ -7,11 +7,11 @@
  */
 import { EQUIP_SLOTS, equipInfo, isBroken, toolTier, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, generateBlueprint, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
-import { gatherRules, type GatherResult, type RarityId } from '@alloy/frontier';
+import { foundBlueprint, gatherRules, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
@@ -297,7 +297,7 @@ export function rewardKill(
   rng: () => number,
   level?: number,
   /** Where it fell (found blueprints are made from the area). */
-  where: { area: BlueprintArea } = { area: 'trail' },
+  where: { area: BlueprintArea; depth?: number } = { area: 'trail' },
 ): { coins: number; flux: number; events: SessionEvent[]; blueprint?: GeneratedBlueprint } {
   const base = ENEMIES[enemyType];
   if (!base) return { coins: 0, flux: 0, events: [] };
@@ -327,7 +327,7 @@ export function rewardKill(
     s.recordKill(enemyType);
     // Sometimes a blueprint (STAND-IN chances; elites drop them far more often).
     if (def.kind !== 'dummy' && rng() < (def.kind === 'elite' ? BLUEPRINT_DROP.elite : BLUEPRINT_DROP.enemy)) {
-      const bp = generateBlueprint(`kill:${enemyId}:${Math.floor(rng() * 2 ** 31)}`, { area: where.area, source: 'enemy', sourceId: enemyType, level: def.level });
+      const bp = foundBlueprint(`kill:${enemyId}:${Math.floor(rng() * 2 ** 31)}`, { area: where.area, source: 'enemy', sourceId: enemyType, level: def.level, ...(where.depth ? { depth: where.depth } : {}) });
       if (s.addBlueprint(bp)) blueprint = bp;
     }
   });
