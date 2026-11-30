@@ -12,6 +12,7 @@ import {
   validateItem,
   type BlueprintDefinition,
   type GeneratedBlueprint,
+  type Rarity,
   type ConsumedMaterial,
   type EquipInfo,
   type ToolKind,
@@ -46,6 +47,11 @@ export interface InventoryState {
   scrolls?: Record<string, GeneratedBlueprint>;
   /** Found blueprints the character has learned (can forge), by blueprint id. Optional like scrolls. */
   learned?: Record<string, GeneratedBlueprint>;
+  /**
+   * Found blueprints being learned: how many times each (by blueprint id) has been made from its scroll. At
+   * LEARN_FORGES for its rarity it is learned and the scroll is used up. Kept if the scroll leaves the bag.
+   */
+  learning?: Record<string, number>;
   /**
    * Wear kept beside the items (items are sealed, so wear can't live inside them). Stage 3: a tool
    * that breaks on a risky stroke is marked broken here (kept, unusable until repaired at the anvil).
@@ -191,10 +197,58 @@ export function equipInfo(item: ItemInstance): EquipInfo {
 
 // ---------------- Found blueprints: scrolls and learning ----------------
 
-/** A blueprint this character can forge from: a learned found blueprint, or a standard pattern. */
+/**
+ * How many times a found blueprint must be made from its scroll before it is learned, by rarity. Until then the
+ * scroll is needed to make it; once learned the scroll is used up and no longer needed.
+ */
+export const LEARN_FORGES: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 };
+
+/** A found blueprint this character can make from: learned, or carried as a scroll (being learned). */
+export function knownBlueprint(inv: InventoryState, id: string): GeneratedBlueprint | undefined {
+  if (typeof id !== 'string') return undefined;
+  if (inv.learned && Object.prototype.hasOwnProperty.call(inv.learned, id)) return inv.learned[id];
+  return Object.values(inv.scrolls ?? {}).find((bp) => bp.id === id);
+}
+
+/** A blueprint this character can forge from: a learned found blueprint, one carried as a scroll, or a standard pattern. */
 export function resolveBlueprint(inv: InventoryState, id: string): BlueprintDefinition | undefined {
-  const found = typeof id === 'string' && inv.learned && Object.prototype.hasOwnProperty.call(inv.learned, id) ? inv.learned[id] : undefined;
-  return found?.piece ?? getBlueprint(id);
+  return knownBlueprint(inv, id)?.piece ?? getBlueprint(id);
+}
+
+/** Found blueprints this character can make from: learned ones, then carried scrolls not yet learned (one each). */
+export function forgeableFound(inv: InventoryState): GeneratedBlueprint[] {
+  const out = new Map<string, GeneratedBlueprint>(Object.entries(inv.learned ?? {}));
+  for (const bp of Object.values(inv.scrolls ?? {})) if (!out.has(bp.id)) out.set(bp.id, bp);
+  return [...out.values()];
+}
+
+/** Learning progress on a found blueprint: times made, times needed, and whether it is learned. */
+export function learningProgress(inv: InventoryState, bp: GeneratedBlueprint): { made: number; need: number; learned: boolean } {
+  const need = LEARN_FORGES[bp.rarity] ?? 1;
+  if (inv.learned?.[bp.id]) return { made: need, need, learned: true };
+  return { made: Math.min(need, inv.learning?.[bp.id] ?? 0), need, learned: false };
+}
+
+/**
+ * Count one making of a found blueprint from its scroll (after a forge or brew succeeds). At the rarity's count
+ * it is learned, one scroll of it is used up and its progress cleared. Learned or standard blueprints: unchanged.
+ */
+export function recordLearning(inv: InventoryState, id: string): { inventory: InventoryState; bp: GeneratedBlueprint; made: number; need: number; learned: boolean } | null {
+  if (inv.learned?.[id]) return null;
+  const scroll = Object.entries(inv.scrolls ?? {}).find(([, bp]) => bp.id === id);
+  if (!scroll) return null;
+  const [scrollId, bp] = scroll;
+  const draft = cloneInventory(inv);
+  const need = LEARN_FORGES[bp.rarity] ?? 1;
+  const made = (draft.learning?.[id] ?? 0) + 1;
+  if (made < need) {
+    (draft.learning ??= {})[id] = made;
+    return { inventory: draft, bp, made, need, learned: false };
+  }
+  (draft.learned ??= {})[id] = bp;
+  delete draft.scrolls![scrollId];
+  if (draft.learning) delete draft.learning[id];
+  return { inventory: draft, bp, made: need, need, learned: true };
 }
 
 /** Learned found blueprints, in the order they were learned. */
@@ -214,7 +268,10 @@ export function addScroll(inv: InventoryState, bp: GeneratedBlueprint): { ok: tr
   return { ok: true, inventory: draft, scrollId };
 }
 
-/** Learn a scroll's blueprint. The scroll stays (to sell, trade or give away). */
+/**
+ * Learn a scroll's blueprint at once. Players learn by making it (recordLearning); this is for tests and grants.
+ * The scroll stays.
+ */
 export function learnScroll(inv: InventoryState, scrollId: string): { ok: true; inventory: InventoryState; blueprint: GeneratedBlueprint } | Fail {
   const bp = typeof scrollId === 'string' && inv.scrolls && Object.prototype.hasOwnProperty.call(inv.scrolls, scrollId) ? inv.scrolls[scrollId] : undefined;
   if (!bp) return fail('unknown_scroll', 'You don’t have that blueprint.');
@@ -417,6 +474,12 @@ export function validateInventory(inv: unknown): { ok: true } | Fail {
   if (s.learned !== undefined) {
     if (!s.learned || typeof s.learned !== 'object') return fail('learned', 'Invalid learned blueprints');
     for (const [id, bp] of Object.entries(s.learned)) if (!validateBlueprint(bp) || bp.id !== id) return fail('learned', `Invalid or tampered blueprint ${id}`);
+  }
+  if (s.learning !== undefined) {
+    if (!s.learning || typeof s.learning !== 'object' || Array.isArray(s.learning)) return fail('learning', 'Invalid learning progress');
+    const entries = Object.entries(s.learning);
+    if (entries.length > 500) return fail('learning', 'Too many blueprints being learned');
+    for (const [id, n] of entries) if (id.length > 64 || !Number.isInteger(n) || n < 0 || n > 100) return fail('learning', `Invalid learning progress for ${id}`);
   }
   return { ok: true };
 }

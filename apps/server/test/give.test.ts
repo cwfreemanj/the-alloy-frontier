@@ -52,7 +52,7 @@ describe('giving scrolls', () => {
     const sa = a.char!.session;
     const sb = b.char!.session;
     const scroll = sa.addBlueprint(bp('give-1'))!;
-    expect(applyAction(sa, { k: 'learn', scroll }, { pos: null }).ok).toBe(true);
+    expect(sa.learnScroll(scroll)).toBe(true);
     const id = sa.data.inventory.scrolls![scroll].id;
     a.send({ t: 'state', s: avatar(0, 0) });
     b.send({ t: 'state', s: avatar(20, 0) });

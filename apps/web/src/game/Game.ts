@@ -878,7 +878,6 @@ export class Game {
       (slot, skill) => this.act({ k: 'skillbar', slot, skill }),
       (recipe, qty) => this.act({ k: 'brew', recipe, qty }),
       (item) => this.usePotion(item),
-      (scroll) => this.act({ k: 'learn', scroll }),
       (scroll) => this.act({ k: 'scrap', scroll }),
       (perk) => this.act({ k: 'perk', perk }),
       (branch) => this.act({ k: 'perkRespec', branch }),

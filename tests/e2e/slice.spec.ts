@@ -545,7 +545,7 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
   expect(errors).toEqual([]);
 });
 
-test('found blueprints: learn a scroll in the inventory (it stays), then forge it at the anvil', async ({ page }) => {
+test('found blueprints: forge from the scroll at the anvil, and each forge counts toward learning it', async ({ page }) => {
   // Stage 4 adds the branch lock and a tab round-trip: more than the default 2 minutes on slow software rendering.
   test.setTimeout(240_000);
   const errors = await newGame(page);
@@ -559,27 +559,28 @@ test('found blueprints: learn a scroll in the inventory (it stays), then forge i
     return a.blueprint('trail', 'e2e-blueprint', 5);
   })) as string;
   expect(scroll).toMatch(/^scr-/);
-  // Learn it on the Inventory screen; the scroll stays, and learning again isn't offered.
+  // The Inventory screen shows how far it is learned: it is learned by making it, not by reading it.
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Inventory' }).click();
-  await page.getByTestId(`learn-${scroll}`).click();
-  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText('Learned');
   await expect(page.locator(`[data-scroll="${scroll}"]`)).toBeVisible();
+  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText(/^Learning 0\/\d+: forge it at the anvil$/);
   // The scroll shows the range of stats it makes (the creative director's yes, 28 Nov).
   await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
   await page.keyboard.press('Escape');
   // Forge it: it is listed under its category, marked Found.
   const bp = await page.evaluate(() => {
     const a = (window as unknown as { __alloy: A }).__alloy;
-    const inv = (a.session() as { data: { inventory: { learned: Record<string, { id: string; rarity: string; piece: { family: string } }> } } }).data.inventory;
+    const inv = (a.session() as { data: { inventory: { scrolls: Record<string, { id: string; rarity: string; piece: { family: string } }> } } }).data.inventory;
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
-    return Object.values(inv.learned)[0];
+    return Object.values(inv.scrolls)[0];
   });
   const tab = ({ longsword: 'swords', mace: 'maces', shield: 'shields', helmet: 'helmets', chest: 'body', legs: 'body' } as Record<string, string>)[bp.piece.family];
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
   await expect(card).toContainText('Found');
+  const learnNeed = ({ common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 } as Record<string, number>)[bp.rarity];
+  await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`Learning 0/${learnNeed}`);
   // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).
   const branch = ({ longsword: 'long_sword', mace: 'mace', shield: 'shield', helmet: 'helm', chest: 'plate', legs: 'platelegs' } as Record<string, string>)[bp.piece.family];
   const need = ({ common: 0, uncommon: 3, rare: 8, epic: 15, legendary: 25, mythic: 35 } as Record<string, number>)[bp.rarity];
@@ -603,6 +604,12 @@ test('found blueprints: learn a scroll in the inventory (it stays), then forge i
     return Object.values(inv.items).find((i) => i.blueprintId === id)?.blueprint?.id ?? null;
   }, bp.id);
   expect(made).toBe(bp.id);
+  // That forge counted toward learning it; a Common one is learned at once and its scroll used up.
+  const learnt = await page.evaluate(([id, sc]) => {
+    const inv = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { learned?: Record<string, unknown>; learning?: Record<string, number>; scrolls?: Record<string, unknown> } } }).data.inventory;
+    return { learned: !!inv.learned?.[id as string], made: inv.learning?.[id as string] ?? 0, scroll: !!inv.scrolls?.[sc as string] };
+  }, [bp.id, scroll] as const);
+  expect(learnt).toEqual(learnNeed === 1 ? { learned: true, made: 0, scroll: false } : { learned: false, made: 1, scroll: true });
   expect(errors).toEqual([]);
 });
 
