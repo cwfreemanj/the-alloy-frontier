@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 14:39 — Last-tool rule: broken tools don't count
+- **Asked for:** Owner: continue developing. A follow-up noted earlier: the keep-the-last-tool rule counted broken tools.
+- **Done:** discardItem (used by discarding, gifts and trades) now keeps the last working tool of a kind: a broken spare doesn't count, so a player can't end up with only a broken pickaxe. A broken tool can be thrown away if there is another of its kind; the only one stays, to be repaired.
+- **Not done / deferred:** Not merged.
+- **Verified:** typecheck passed; npm test 60 files, 461 tests passed (1 new); build passed; test:e2e 30 of 30.
+
 ## 2026-11-30 13:21 — Fix shared item ids on gifts and trades; deleted characters leave their guild
 - **PR:** 68
 - **Asked for:** Owner: continue developing (after I offered to fix the two bugs found while building trading and guilds).
