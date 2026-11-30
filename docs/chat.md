@@ -17,7 +17,13 @@ Built 2026-11-30, the first of the social features (then parties, the trade wind
   - `/help`: the list of commands
   - A command on its own (like `/world`) switches the channel.
 - **Emotes:** `/wave /bow /cheer /laugh /dance /salute /point /shrug /sit /look`, or the ☺ button.
-- Clicking a name in the log starts a whisper to that player.
+- **People list:** the 👥 button lists the players in the world, nearest first, with their distance and buttons
+  to Whisper, invite to your Party, Trade and invite to your Guild. A button you can't use is greyed out and
+  says why ("Sign in to trade.", "Stand within 8 m to trade.", "Only your party's leader can invite.").
+  The Guild button shows only for guild leaders and officers.
+- **Clicking a name** in the log opens the people list on that player.
+- The buttons run the same commands as typing them, and the server decides as usual.
+- **Layout:** the chat box sits above the skill bar, or beside it on screens 1800 px or wider.
 
 ## Channels
 
