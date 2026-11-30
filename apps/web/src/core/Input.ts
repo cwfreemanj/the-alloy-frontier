@@ -91,6 +91,8 @@ export class Input {
   pointerLocked = false;
   /** True between requestPointerLock and exitPointerLock: whether a granted lock is still wanted. */
   private wantLock = false;
+  /** The browser has granted a lock at least once: pointer lock works here, so a refusal is only momentary. */
+  lockWorked = false;
 
   constructor(private canvas: HTMLCanvasElement, bindings = DEFAULT_BINDINGS) {
     this.bindings = structuredClone(bindings);
@@ -131,7 +133,10 @@ export class Input {
     );
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === this.canvas;
-      if (this.pointerLocked) this.mouseFilter.locked();
+      if (this.pointerLocked) {
+        this.mouseFilter.locked();
+        this.lockWorked = true;
+      }
       // The browser grants a lock asynchronously. If a menu opened (exitPointerLock) before the
       // grant arrived, the late lock would capture the mouse over that menu: every click would
       // go to the game canvas instead. Release it.
