@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 16:32 — Tab title without the em dash
+- **Asked for:** Owner: take the em dash out of the browser tab title.
+- **Done:** The tab title is now 'Alloy: The First Forge' (apps/web/index.html).
+- **Not done / deferred:** Not merged.
+- **Verified:** typecheck passed; npm test 471 passed; build passed (dist title checked); test:e2e 32 of 32.
+
 ## 2026-11-30 15:46 — Trading post
 - **PR:** 72
 - **Asked for:** Owner: raise every score; I started roadmap item 1, the trading post (economy, and what New World players will look for).
