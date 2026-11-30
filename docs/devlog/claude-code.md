@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 15:46 — Trading post
+- **PR:** 72
+- **Asked for:** Owner: raise every score; I started roadmap item 1, the trading post (economy, and what New World players will look for).
+- **Done:** Added a player-run trading post as a tab in Bram's window: find (search, category, sort, pages), sell items, blueprints and materials for a price (2% fee, at least 1), my listings with take down, and a collection box for sale coins and unsold goods (listings last 3 days). Server-held escrow (apps/server/src/market.ts) with rules in packages/session/src/market.ts; every change saved with the character in one all-or-nothing write (saveTogether and serverPutSaves now take extra rows), market writes serialized, failed saves undone. Rows market:index, market:l:<id>, market:mail:<key> in the existing key-value storage, loaded at start. Sellers are told of sales online or when they next come in. docs/trading-post.md.
+- **Not done / deferred:** Not merged. No buy orders, price history or crafting orders. The roadmap status line waits for #71 (roadmap.md isn't on main yet).
+- **Verified:** typecheck passed; npm test 61 files, 470 tests passed (10 new trading post tests incl. a failed save undone and a restart); build passed; test:e2e 31 of 31 (new two-account trading post test); looked at a screenshot.
+
 ## 2026-11-30 15:04 — Rename to Alloy; roadmap to raise every score
 - **PR:** 71
 - **Asked for:** Owner: rename the game to just Alloy; and, after the comparison with WoW, Guild Wars 2 and New World, raise every score.

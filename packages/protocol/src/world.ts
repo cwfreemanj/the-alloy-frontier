@@ -14,6 +14,8 @@ import type { CharAction, SessionEvent } from '@alloy/session';
 import type { ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
+import { MARKET_CATEGORIES, MARKET_LIMITS } from '@alloy/session';
+import type { MarketQuery, MarketReply } from './market';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 import type { PartyInfo, PartyOp } from './party';
 import type { TradeOp, TradeView } from './trade';
@@ -121,6 +123,8 @@ export type WorldClientMsg =
   | { t: 'act'; id: number; a: CharAction }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
+  /** The trading post at Bram's stall (docs/trading-post.md). Older servers answer 'malformed'. */
+  | { t: 'market'; id: number; q: MarketQuery }
   /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
   | { t: 'chat'; ch: ChatChannel; text: string; to?: string }
   /** Play an emote (an id from EMOTES). */
@@ -154,6 +158,8 @@ export type WorldServerMsg =
   | { t: 'char'; data: SessionData; events: SessionEvent[] }
   /** The server refused a reported position (too fast): move back to this point. */
   | { t: 'correct'; x: number; z: number }
+  /** The answer to a trading post request. Older clients ignore it. */
+  | ({ t: 'marketResult' } & MarketReply)
   /**
    * A chat line. from/name: who said it (absent for 'system' lines, the server's answers such as "no one
    * by that name"). to: for a whisper, the name it was sent to. Older clients ignore it.
@@ -313,6 +319,32 @@ function look(v: unknown): boolean {
   return str(v, 80) && /^[a-z0-9_]+(:[a-z0-9_]*){0,2}$/.test(v as string);
 }
 
+/** Shape check of a trading post request. What it names is checked against the character by the server. */
+function marketQuery(v: unknown): MarketQuery | null {
+  if (!obj(v)) return null;
+  switch (v.op) {
+    case 'browse':
+      return typeof v.text === 'string' && v.text.length <= 60 && MARKET_CATEGORIES.some((c) => c.id === v.category) && (v.sort === 'price' || v.sort === 'new') && int(v.page, 0, 10_000)
+        ? { op: 'browse', text: v.text, category: v.category as Extract<MarketQuery, { op: 'browse' }>['category'], sort: v.sort, page: v.page }
+        : null;
+    case 'list': {
+      const p = v.pick;
+      if (!obj(p) || !int(v.price, MARKET_LIMITS.minPrice, MARKET_LIMITS.maxPrice)) return null;
+      if ((p.kind === 'item' && str(p.id, 128)) || (p.kind === 'scroll' && str(p.id, 64))) return { op: 'list', pick: { kind: p.kind, id: p.id as string }, price: v.price };
+      if (p.kind === 'material' && str(p.lotId, 64) && int(p.quantity, 1, 100_000)) return { op: 'list', pick: { kind: 'material', lotId: p.lotId as string, quantity: p.quantity }, price: v.price };
+      return null;
+    }
+    case 'buy':
+      return str(v.listing, 32) && int(v.price, MARKET_LIMITS.minPrice, MARKET_LIMITS.maxPrice) ? { op: 'buy', listing: v.listing, price: v.price } : null;
+    case 'cancel':
+      return str(v.listing, 32) ? { op: 'cancel', listing: v.listing } : null;
+    case 'collect':
+      return { op: 'collect' };
+    default:
+      return null;
+  }
+}
+
 /** Player-chosen display names: letters, digits, spaces, - _ ' only. */
 export function cleanName(raw: string): string {
   const n = raw
@@ -354,6 +386,10 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     }
     case 'debugRaid':
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
+    case 'market': {
+      const q = marketQuery(o.q);
+      return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;
+    }
     case 'chat': {
       if (!(CHAT_CHANNELS as readonly unknown[]).includes(o.ch) || typeof o.text !== 'string' || o.text.length > 1000) return null;
       const text = cleanChatText(o.text);

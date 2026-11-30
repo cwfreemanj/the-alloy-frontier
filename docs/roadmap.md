@@ -33,6 +33,8 @@ player-run economy. The "next" column is what we'd want ready for them.
 These are ordered by how much each item moves the scores for the work. One PR per item.
 
 ### 1. Economy: a trading post (Economy 3 → 6, Crafting +1, Future +1). Agents, TD reviews.
+
+**Status (2026-11-30): built, see [trading-post.md](trading-post.md).**
 - **What players get:**
   - list items, blueprints and materials for coins;
   - buy from anyone, even while they're offline;

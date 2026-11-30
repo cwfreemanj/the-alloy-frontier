@@ -128,6 +128,7 @@ export interface AuthorityResult<T = undefined> {
   value?: T;
 }
 export * from './world';
+export * from './market';
 export * from './chat';
 export * from './party';
 export * from './trade';

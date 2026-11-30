@@ -18,8 +18,11 @@ import type { AccountService } from './accounts/service';
 export interface CharacterStore {
   load(key: string): Promise<SessionData | null>;
   save(key: string, data: SessionData): Promise<void>;
-  /** Save several characters at once: all or none. */
-  saveMany(entries: { key: string; data: SessionData }[]): Promise<void>;
+  /**
+   * Save several characters at once: all or none. `extra` rows (key, value; null clears one) are written in the
+   * same all-or-nothing write: the trading post's listings and collection box change with the characters.
+   */
+  saveMany(entries: { key: string; data: SessionData }[], extra?: [string, unknown][]): Promise<void>;
 }
 
 export function accountCharacterStore(svc: AccountService, now: () => number = Date.now): CharacterStore {
@@ -35,9 +38,9 @@ export function accountCharacterStore(svc: AccountService, now: () => number = D
       const t = now();
       await svc.serverPutSave(key, serialize(data, t), t);
     },
-    async saveMany(entries) {
+    async saveMany(entries, extra) {
       const t = now();
-      await svc.serverPutSaves(entries.map((e) => ({ key: e.key, raw: serialize(e.data, t), savedAt: t })));
+      await svc.serverPutSaves(entries.map((e) => ({ key: e.key, raw: serialize(e.data, t), savedAt: t })), extra);
     },
   };
 }
@@ -45,7 +48,11 @@ export function accountCharacterStore(svc: AccountService, now: () => number = D
 /** In-memory store for tests. */
 export class MemoryCharacterStore implements CharacterStore {
   readonly saved = new Map<string, SessionData>();
+  /** Extra rows written with characters (the trading post), for tests to read. */
+  readonly rows = new Map<string, unknown>();
   writes = 0;
+  /** Tests: make the next joint save fail. */
+  failNext = false;
   async load(id: string) {
     const d = this.saved.get(id);
     return d ? (JSON.parse(JSON.stringify(d)) as SessionData) : null;
@@ -54,9 +61,14 @@ export class MemoryCharacterStore implements CharacterStore {
     this.writes++;
     this.saved.set(id, JSON.parse(JSON.stringify(data)) as SessionData);
   }
-  async saveMany(entries: { key: string; data: SessionData }[]) {
+  async saveMany(entries: { key: string; data: SessionData }[], extra: [string, unknown][] = []) {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('test: save failed');
+    }
     const copies = entries.map((e) => [e.key, JSON.parse(JSON.stringify(e.data)) as SessionData] as const);
     for (const [k, d] of copies) this.saved.set(k, d);
+    for (const [k, v] of extra) this.rows.set(k, JSON.parse(JSON.stringify(v ?? null)));
   }
 }
 
@@ -165,7 +177,7 @@ export class CharacterHost {
    * are marked `saving` and aren't written on their own, so a separate save can't land one side of the change.
    * On false the caller must undo the change on both characters (they are then saved again normally).
    */
-  saveTogether(cs: LiveCharacter[]): Promise<boolean> {
+  saveTogether(cs: LiveCharacter[], extra: [string, unknown][] = []): Promise<boolean> {
     const prev = Promise.all(cs.map((c) => this.writing.get(c.accountId) ?? Promise.resolve()));
     for (const c of cs) {
       c.dirty = false;
@@ -173,7 +185,7 @@ export class CharacterHost {
     }
     const snapshot = cs.map((c) => ({ key: c.accountId, data: JSON.parse(JSON.stringify(c.session.data)) as SessionData }));
     const done: Promise<boolean> = prev
-      .then(() => this.store.saveMany(snapshot))
+      .then(() => this.store.saveMany(snapshot, extra))
       .then(
         () => true,
         (e: unknown) => {

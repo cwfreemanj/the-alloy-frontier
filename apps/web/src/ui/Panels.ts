@@ -25,13 +25,26 @@ export class MerchantPanel {
     private onSellScroll: (scrollId: string) => Promise<unknown> = async () => {},
     /** Buy one of today's found blueprints (AF-025). */
     private onBuyBlueprint: (offer: number) => Promise<unknown> = async () => {},
+    /** The trading post (docs/trading-post.md): a second tab, when there is a world server. */
+    private post: { el: HTMLElement; render(): void } | null = null,
   ) {
     this.render();
   }
+  private tab: 'goods' | 'post' = 'goods';
   render(): void {
     clear(this.el);
     const eq = this.session.equipped();
     const body = h('div', { class: 'panel-body', style: 'display:grid;gap:12px' });
+    if (this.post) {
+      const t = (id: 'goods' | 'post', label: string) => h('button', { class: `post-tab${this.tab === id ? ' on' : ''}`, 'data-testid': `merchant-tab-${id}`, onclick: () => ((this.tab = id), this.render()) }, label);
+      body.append(h('div', { class: 'post-tabs' }, t('goods', 'Bram’s goods'), t('post', 'Trading post')));
+      if (this.tab === 'post') {
+        this.post.render();
+        body.append(this.post.el);
+        this.el.append(h('div', { class: 'panel dialog', style: 'width:min(720px,96vw);max-height:90vh;overflow:auto' }, panelHead("Bram's Frontier Goods", this.onClose), body));
+        return;
+      }
+    }
     body.append(h('div', { class: 'small muted' }, `"Honest steel at an honest price. Same every time — no surprises, no flourishes." · You have `, h('b', { class: 'ember' }, `${this.session.inventory.coins} coins`)));
     for (const s of MERCHANT_STOCK) {
       const preview = merchantPreview(s);

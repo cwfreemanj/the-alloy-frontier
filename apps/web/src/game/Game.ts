@@ -50,6 +50,7 @@ import { PartyFrame } from '../ui/Party';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
 import { GuildUI } from '../ui/Guild';
+import { TradingPost } from '../ui/TradingPost';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
@@ -1031,7 +1032,9 @@ export class Game {
   }
 
   openMerchant(): void {
-    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }));
+    // The trading post needs the world server (docs/trading-post.md); offline, Bram's own goods only.
+    const post = this.online.online ? new TradingPost({ request: (q) => this.online.market(q), inventory: () => this.session.data.inventory, signedIn: () => !!this.accounts?.username }) : null;
+    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }), post);
     this.setModal('merchant', p.el);
     this.panel = p;
     void this.act({ k: 'event', ev: 'open_merchant' });

@@ -15,6 +15,7 @@ import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
+import { Market } from './market';
 import { GuildBook } from './guilds';
 import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
@@ -71,6 +72,8 @@ export interface WorldStats {
   kills: number;
   acts: number;
   rejectedActs: number;
+  /** Trading post requests. */
+  marketRequests: number;
   /** Completed trades between players. */
   trades: number;
   /** Reported positions refused by the speed check. */
@@ -108,9 +111,12 @@ export class WorldRoom {
   readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
   /** Trades between signed-in players (docs/trading.md). */
   readonly trades: TradeDesk;
+  /** The trading post at Bram's stall (docs/trading-post.md); saved by the world server when there is storage. */
+  readonly market: Market;
+  private marketTimer = 0;
   /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
   readonly guilds = new GuildBook();
-  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
+  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
     private now: () => number = () => Date.now(),
@@ -120,6 +126,12 @@ export class WorldRoom {
     readonly allowTeleport = false,
   ) {
     this.observer = new WorldObserver(now);
+    this.market = new Market({
+      now: () => this.now(),
+      host: this.host,
+      pushChar: (c, events) => this.pushChar(c as Member, events, true),
+      byKey: (key) => [...this.members.values()].find((m) => m.char?.accountId === key),
+    });
     this.trades = new TradeDesk({
       member: (id) => this.members.get(id),
       inWorld: () => [...this.members.values()].filter((m) => m.state),
@@ -227,6 +239,10 @@ export class WorldRoom {
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
     else if (msg.t === 'guild') this.guild(me, msg, t);
+    else if (msg.t === 'market') {
+      this.stats.marketRequests++;
+      this.market.handle(me, msg.id, msg.q);
+    }
     else if (msg.t === 'trade') {
       // Requests count toward the chat flood limit.
       if (msg.op === 'request' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
@@ -440,6 +456,8 @@ export class WorldRoom {
       this.guilds.touch(char.accountId, name);
       const g = this.guilds.guildOf(char.accountId);
       if (g) this.sendGuild(g.id);
+      const mail = this.market.waiting(char.accountId);
+      if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} unsold item${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
     }
     return id;
   }
@@ -563,6 +581,11 @@ export class WorldRoom {
       this.observeWorld();
     }
     this.raids.step(dt);
+    this.marketTimer += dt;
+    if (this.marketTimer >= 60) {
+      this.marketTimer = 0;
+      this.market.expire();
+    }
     const players = this.livingPlayers();
     for (const e of this.enemies) {
       // Target: the nearest living player.
