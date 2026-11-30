@@ -14,6 +14,7 @@ import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
+import { TradeDesk } from './trades';
 import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
@@ -69,6 +70,8 @@ export interface WorldStats {
   kills: number;
   acts: number;
   rejectedActs: number;
+  /** Completed trades between players. */
+  trades: number;
   /** Reported positions refused by the speed check. */
   speedRejected: number;
   /** Reported positions refused for an impossible height (flying, sinking). */
@@ -102,7 +105,9 @@ export class WorldRoom {
   private nextId = 1;
   /** Parties (docs/parties.md). */
   readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
-  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
+  /** Trades between signed-in players (docs/trading.md). */
+  readonly trades: TradeDesk;
+  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
     private now: () => number = () => Date.now(),
@@ -112,6 +117,13 @@ export class WorldRoom {
     readonly allowTeleport = false,
   ) {
     this.observer = new WorldObserver(now);
+    this.trades = new TradeDesk({
+      member: (id) => this.members.get(id),
+      inWorld: () => [...this.members.values()].filter((m) => m.state),
+      host: this.host,
+      pushChar: (t, events) => this.pushChar(t as Member, events, true),
+      done: () => this.stats.trades++,
+    });
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
     this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
@@ -211,6 +223,11 @@ export class WorldRoom {
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
+    else if (msg.t === 'trade') {
+      // Requests count toward the chat flood limit.
+      if (msg.op === 'request' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
+      else this.trades.handle(me, msg, t);
+    }
     return me.id;
   }
 
@@ -421,6 +438,7 @@ export class WorldRoom {
     const m = id ? this.members.get(id) : undefined;
     if (!m) return;
     this.applyParty(this.parties.leave(m.id));
+    this.trades.leave(m.id);
     this.members.delete(m.id);
     if (m.char) this.host?.release(m.char);
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });

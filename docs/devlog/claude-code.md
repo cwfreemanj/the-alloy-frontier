@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 12:38 — Trade window
+- **Asked for:** Owner: trading needs to be implemented (after chat and parties, one PR each); owner said keep going.
+- **Done:** Added trading between signed-in players: checkOffer/executeTrade in packages/session/src/trade.ts (all-or-nothing swap of items, blueprint scrolls and coins; equipped, broken and last tools stay); server TradeDesk (apps/server/src/trades.ts: request within 8 m, Y/N accept, offers checked against the character, versioned accepts so a change un-accepts both, swap re-checked at the end, both saved in one write or undone, leaving cancels). Browser: trade window (bag with Add, offer with Remove and coins, the other side's offer with rarity and rating, accept states), /trade Name, a shared Y/N prompt stack now used by party invites too. docs/trading.md.
+- **Not done / deferred:** Not merged; stacked on #65. No material trading, no trade from name tags, no trade log. Found that every new character's starter tools share item ids, so a starter tool can't be traded to someone holding theirs; noted in docs/trading.md, not fixed.
+- **Verified:** typecheck passed; npm test 59 files, 448 tests passed (8 new trade tests); build passed; test:e2e 29 of 29 (new two-account trade test); looked at a screenshot of the trade window.
+
 ## 2026-11-30 12:22 — Parties
 - **PR:** 65
 - **Asked for:** Owner: parties, after chat (one PR each); owner said keep going.

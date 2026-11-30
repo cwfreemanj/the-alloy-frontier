@@ -1,17 +1,18 @@
 /**
  * The party (docs/parties.md): the list of members with their health under the player's own bars, the
- * invite prompt (Y to join, N to decline), and the party commands typed in chat.
+ * invite question (Y to join, N to decline), and the party commands typed in chat.
  */
 import { PARTY_LIMITS, type PartyInfo, type PartyOp, type WorldServerMsg } from '@alloy/protocol';
 import { clear, h } from './dom';
+import type { Prompts } from './Prompts';
 
 export interface PartyHooks {
   send(op: PartyOp): boolean;
   myId(): string | null;
   /** Health of a player in the world (null: not seen, e.g. too far or just joined). */
   healthOf(id: string): { hp: number; mhp: number } | null;
-  /** Whether Y/N may answer an invite now (playing, not typing, no menu open). */
-  canKey(): boolean;
+  /** Where invites are asked (Y/N). */
+  prompts: Prompts;
   /** A line in the chat log, only for this player. */
   system(text: string): void;
 }
@@ -19,22 +20,14 @@ export interface PartyHooks {
 export class PartyFrame {
   readonly el = h('div', { class: 'party', 'data-testid': 'party' });
   private list = h('div', { class: 'party-list' });
-  private prompt = h('div', { class: 'party-invite', 'data-testid': 'party-invite' });
   party: PartyInfo | null = null;
-  private invite: { from: string; name: string; until: number } | null = null;
 
   constructor(private hooks: PartyHooks) {
-    this.el.append(this.prompt, this.list);
+    this.el.append(hooks.prompts.el, this.list);
     // The buttons are used with the mouse free (chat open): don't take the focus from the chat box.
     this.el.addEventListener('mousedown', (e) => e.preventDefault());
     this.render();
     setInterval(() => this.tick(), 250);
-    window.addEventListener('keydown', (e) => {
-      if (!this.invite || e.repeat || (e.code !== 'KeyY' && e.code !== 'KeyN')) return;
-      const t = e.target;
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || !this.hooks.canKey()) return;
-      this.answer(e.code === 'KeyY');
-    });
   }
 
   /** Is this player in my party? */
@@ -44,20 +37,21 @@ export class PartyFrame {
 
   receive(m: Extract<WorldServerMsg, { t: 'party' | 'partyInvite' }>): void {
     if (m.t === 'partyInvite') {
-      this.invite = { from: m.from, name: m.name, until: performance.now() + PARTY_LIMITS.inviteMs };
+      this.hooks.prompts.ask({
+        key: 'party',
+        text: h('span', null, h('b', null, m.name), ' invites you to a party.'),
+        yesLabel: 'Join',
+        noLabel: 'Decline',
+        until: performance.now() + PARTY_LIMITS.inviteMs,
+        testid: 'party-invite',
+        yes: () => this.hooks.send({ op: 'accept', from: m.from }),
+        no: () => (this.hooks.send({ op: 'decline', from: m.from }), this.hooks.system(`You declined ${m.name}'s invite.`)),
+      });
       this.hooks.system(`${m.name} invited you to a party. Press Y to join or N to decline (or /accept, /decline).`);
     } else {
       this.party = m.party;
-      if (m.party?.members.some((x) => x.id === this.invite?.from)) this.invite = null;
+      if (m.party) this.hooks.prompts.drop('party');
     }
-    this.render();
-  }
-
-  private answer(join: boolean): void {
-    if (!this.invite) return;
-    this.hooks.send({ op: join ? 'accept' : 'decline', from: this.invite.from });
-    if (!join) this.hooks.system(`You declined ${this.invite.name}'s invite.`);
-    this.invite = null;
     this.render();
   }
 
@@ -83,8 +77,7 @@ export class PartyFrame {
         return true;
       case 'accept':
       case 'decline':
-        if (!this.invite) this.hooks.system('You have no party invite.');
-        else this.answer(cmd === 'accept');
+        if (!this.hooks.prompts.answerKey('party', cmd === 'accept')) this.hooks.system('You have no party invite.');
         return true;
       case 'leave':
         send({ op: 'leave' });
@@ -102,10 +95,6 @@ export class PartyFrame {
   }
 
   private tick(): void {
-    if (this.invite && performance.now() > this.invite.until) {
-      this.invite = null;
-      this.render();
-    }
     for (const row of this.list.querySelectorAll<HTMLElement>('[data-member]')) {
       const id = row.dataset.member!;
       const s = this.hooks.healthOf(id);
@@ -117,19 +106,6 @@ export class PartyFrame {
   }
 
   private render(): void {
-    clear(this.prompt);
-    if (this.invite) {
-      this.prompt.append(
-        h('div', null, h('b', null, this.invite.name), ' invites you to a party.'),
-        h(
-          'div',
-          { class: 'row' },
-          h('button', { class: 'btn primary', 'data-testid': 'party-accept', onclick: () => this.answer(true) }, 'Join (Y)'),
-          h('button', { class: 'btn', 'data-testid': 'party-decline', onclick: () => this.answer(false) }, 'Decline (N)'),
-        ),
-      );
-    }
-    this.prompt.style.display = this.invite ? '' : 'none';
     clear(this.list);
     const p = this.party;
     if (!p) return;

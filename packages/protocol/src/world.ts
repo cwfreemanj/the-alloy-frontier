@@ -16,6 +16,8 @@ import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 import type { PartyInfo, PartyOp } from './party';
+import type { TradeOp, TradeView } from './trade';
+import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction } from '@alloy/session';
 
@@ -123,7 +125,9 @@ export type WorldClientMsg =
   /** Play an emote (an id from EMOTES). */
   | { t: 'emote'; e: string }
   /** Party actions (docs/parties.md). Older servers answer 'malformed'. */
-  | ({ t: 'party' } & PartyOp);
+  | ({ t: 'party' } & PartyOp)
+  /** Trade actions (docs/trading.md). Older servers answer 'malformed'. */
+  | ({ t: 'trade' } & TradeOp);
 
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
@@ -158,6 +162,10 @@ export type WorldServerMsg =
   | { t: 'party'; party: PartyInfo | null }
   /** Someone invited this player to their party. */
   | { t: 'partyInvite'; from: string; name: string }
+  /** This player's trade window (null: closed). Older clients ignore it. */
+  | { t: 'trade'; trade: TradeView | null }
+  /** Someone asked this player to trade. */
+  | { t: 'tradeRequest'; from: string; name: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -360,6 +368,26 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
         case 'kick':
         case 'lead':
           return str(o.id, 32) ? { t: 'party', op: o.op, id: o.id as string } : null;
+        default:
+          return null;
+      }
+    case 'trade':
+      switch (o.op) {
+        case 'request':
+          return str(o.name, 64) ? { t: 'trade', op: 'request', name: o.name as string } : null;
+        case 'accept':
+        case 'decline':
+          return str(o.from, 32) ? { t: 'trade', op: o.op, from: o.from as string } : null;
+        case 'offer': {
+          const ids = (v: unknown, max: number, len: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((x) => str(x, len));
+          return ids(o.items, TRADE_LIMITS.maxItems, 128) && ids(o.scrolls, TRADE_LIMITS.maxScrolls, 64) && int(o.coins, 0, TRADE_LIMITS.maxCoins)
+            ? { t: 'trade', op: 'offer', items: o.items, scrolls: o.scrolls, coins: o.coins }
+            : null;
+        }
+        case 'confirm':
+          return int(o.v, 0, 2 ** 31) ? { t: 'trade', op: 'confirm', v: o.v } : null;
+        case 'cancel':
+          return { t: 'trade', op: 'cancel' };
         default:
           return null;
       }

@@ -313,6 +313,12 @@ export class Session {
     return currentStep(QUEST_EDGE_YOU_MAKE, this.data.quest);
   }
 
+  /** The inventory after a trade, or put back when a trade couldn't be saved (only the world server calls this). */
+  applyTrade(inv: InventoryState, text: string, tone: 'good' | 'warn' = 'good'): void {
+    this.setInventory(inv);
+    this.emit({ type: 'toast', text, tone });
+  }
+
   private setInventory(inv: InventoryState): void {
     this.data.inventory = inv;
     this.emit({ type: 'inventory' });

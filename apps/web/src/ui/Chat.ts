@@ -36,6 +36,7 @@ const HELP = [
   '/s message: players nearby (speech bubble)   /world message: everyone',
   '/p party   /g guild   /w Name message: whisper   /r message: reply',
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
+  'Trade: stand near someone and type /trade Name',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 

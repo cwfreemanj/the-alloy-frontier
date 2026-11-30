@@ -194,5 +194,6 @@ the creative director can drop in the real one without touching the rest.
 **Built since:** selling scrolls to Bram (#45); a quest-reward blueprint from Orla and two blueprints a day for
 sale at Bram's (#48; `shopBlueprints`, `questBlueprint` in `found.ts`, sources `quest` and `trade`).
 
-**Not built yet:** trading and giving scrolls between players; blueprints found in the open world; Crafting and
-Alchemy blueprints; set bonuses.
+**Built since:** giving scrolls to a nearby player (AF-023) and trading them ([trading.md](trading.md)).
+
+**Not built yet:** blueprints found in the open world; Crafting and Alchemy blueprints; set bonuses.

@@ -284,3 +284,79 @@ test('give a blueprint scroll and an item to another signed-in player standing n
   await a.context().close();
   await b.context().close();
 });
+
+test('trade with another signed-in player: request, Y to accept, offers, a change un-accepts, both accept (docs/trading.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type W = { world: { id: string; others: { id: string; name: string }[] } };
+  type Inv = { data: { inventory: { coins: number; items: Record<string, { blueprintId: string; itemId: string }>; scrolls?: object } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const swords = async (p: Page) => Object.values((await inv(p)).items).filter((i) => i.blueprintId === 'worn_longsword').map((i) => i.itemId);
+  // Trader A: a guest with a found blueprint and a spare longsword, brought into a new account.
+  const a = await freshBrowser(browser);
+  await expect(a.getByTestId('acct-username')).toBeVisible({ timeout: 15_000 });
+  await a.getByTestId('new-game').click();
+  await a.evaluate(() => {
+    const x = (window as unknown as { __alloy: { blueprint: (area: string, seed: string, level: number) => string; save: () => string } }).__alloy;
+    x.blueprint('trail', 'e2e-trade', 3);
+    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean } }).session();
+    s.grantStarterWeapon();
+    s.unequip('weapon');
+    x.save();
+  });
+  await a.reload();
+  await signIn(a, uniq(), 'trade-a-sword', true);
+  await a.getByTestId('slot-1-name').fill(charName());
+  await a.getByTestId('slot-1-import').click();
+  await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
+  const [scroll] = Object.keys((await inv(a)).scrolls ?? {});
+  const [sword] = await swords(a);
+  expect(scroll && sword).toBeTruthy();
+  // Trader B: another account, next to A.
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'trade-for-coins', true);
+  const bName = await createIn(b, 1);
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  const bId = ((await state(b)) as unknown as W).world.id;
+  await a.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(4, -4));
+  await b.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(5.5, -4));
+  await expect.poll(async () => ((await state(a)) as unknown as W).world.others.some((o) => o.id === bId), { timeout: 15_000 }).toBe(true);
+  await a.waitForTimeout(1500); // the server learns both positions
+  const coinsA = (await inv(a)).coins;
+  const coinsB = (await inv(b)).coins;
+
+  await a.evaluate((n) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(`/trade ${n}`), bName);
+  await expect(b.getByTestId('trade-request')).toContainText('wants to trade.');
+  await b.keyboard.press('y');
+  for (const p of [a, b]) await expect(p.getByTestId('trade')).toBeVisible();
+
+  // A puts in the sword and the blueprint; B sees them, and puts in coins.
+  await a.getByTestId(`trade-add-${sword}`).click();
+  await expect(a.getByTestId('trade-mine')).toContainText('Longsword');
+  await a.getByTestId(`trade-add-${scroll}`).click();
+  await expect(b.getByTestId('trade-theirs')).toContainText('Blueprint:');
+  await expect(b.getByTestId('trade-theirs')).toContainText('Longsword');
+  await b.getByTestId('trade-coins').fill('15');
+  await b.getByTestId('trade-coins').press('Enter');
+  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 15');
+
+  // A accepts; B changing the offer takes it back.
+  await a.getByTestId('trade-accept').click();
+  await expect(b.getByTestId('trade-them-status')).toContainText('accepted');
+  await b.getByTestId('trade-coins').fill('12');
+  await b.getByTestId('trade-coins').press('Enter');
+  await expect(a.getByTestId('trade-me-status')).toContainText('not yet');
+  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 12');
+
+  // Both accept: the window closes and the things change hands.
+  await a.getByTestId('trade-accept').click();
+  await b.getByTestId('trade-accept').click();
+  for (const p of [a, b]) await expect(p.getByTestId('trade')).toBeHidden({ timeout: 15_000 });
+  await expect.poll(async () => await swords(b), { timeout: 15_000 }).toEqual([sword]);
+  expect(await swords(a)).toEqual([]);
+  expect(Object.keys((await inv(a)).scrolls ?? {})).toHaveLength(0);
+  expect(Object.keys((await inv(b)).scrolls ?? {})).toHaveLength(1);
+  expect((await inv(a)).coins).toBe(coinsA + 12);
+  expect((await inv(b)).coins).toBe(coinsB - 12);
+  await a.context().close();
+  await b.context().close();
+});
