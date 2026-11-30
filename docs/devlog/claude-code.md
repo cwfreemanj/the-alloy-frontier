@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-11-30 15:04 — Rename to Alloy; roadmap to raise every score
+- **PR:** 71
 - **Asked for:** Owner: rename the game to just Alloy; and, after the comparison with WoW, Guild Wars 2 and New World, raise every score.
 - **Done:** Renamed what players see to Alloy: tab title, title-screen logo (subtitle now The First Forge), character-screen brand, performance report, server log lines, AGENTS.md and README headings. Internal ids keep alloy-frontier on purpose (browser save/auth/settings keys, the world handshake, package and Render service names, the URL, the repo); AGENTS.md says why. Wrote docs/roadmap.md: scores now and targets, nine workstreams in order (trading post first, then contracts and a second quest chain, weapon disciplines, the first dungeon, social, servers and scale, combat feel, world and art, crafting), owners and what needs approval. Made the chat browser test wait until both players are in the world (it failed once under the full suite).
 - **Not done / deferred:** Not merged. Renaming the Render service, the address or the repository needs the owner's approval and wasn't done. The always-on server (about $7 a month) is in the roadmap pending approval.
