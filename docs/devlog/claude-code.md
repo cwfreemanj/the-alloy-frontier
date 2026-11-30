@@ -10,6 +10,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Not merged. Armour still has no look in the game itself (Gear.ts phase 2); girth fitting isn't done; plates still bend slightly with the spine.
 - **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 33 of 33 (new Armour Lab test); compared rigid, free and bone-limited fits in screenshots (walk, heavy attack, run) and fixed a sleeve bug they showed.
 
+## 2026-11-30 16:32 — Tab title without the em dash
+- **Asked for:** Owner: take the em dash out of the browser tab title.
+- **Done:** The tab title is now 'Alloy: The First Forge' (apps/web/index.html).
+- **Not done / deferred:** Not merged.
+- **Verified:** typecheck passed; npm test 471 passed; build passed (dist title checked); test:e2e 32 of 32.
+
 ## 2026-11-30 15:46 — Trading post
 - **PR:** 72
 - **Asked for:** Owner: raise every score; I started roadmap item 1, the trading post (economy, and what New World players will look for).
