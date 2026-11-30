@@ -46,7 +46,7 @@ const raids = process.env.RAIDS === '1';
 if (raids) console.log('RAIDS=1: raids on Emberhold are on.');
 
 startWorldServer({ port, host: cloud || lan ? '0.0.0.0' : '127.0.0.1', staticDir, allowedOrigins, accounts, trustProxy, allowTeleport, raids }).then((s) => {
-  console.log(`Alloy Frontier world server listening on port ${s.port} (serving the game too). Account storage: ${kv.kind}.`);
+  console.log(`Alloy world server listening on port ${s.port} (serving the game too). Account storage: ${kv.kind}.`);
   if (!cloud) console.log(`Play: http://localhost:${s.port}`);
   // Hosts stop the old server on every deploy (SIGTERM): write characters before exiting.
   let stopping = false;

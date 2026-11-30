@@ -79,7 +79,7 @@ export class PerfMonitor {
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
     const memGB = typeof navigator !== 'undefined' ? (navigator as unknown as { deviceMemory?: number }).deviceMemory : undefined;
     return [
-      'Alloy Frontier performance report',
+      'Alloy performance report',
       `Build: ${ctx.build}`,
       `Taken: ${new Date().toISOString()}`,
       `Browser: ${browser}${/Windows/.test(ua) ? ' · Windows' : /Mac OS/.test(ua) ? ' · macOS' : /Linux/.test(ua) ? ' · Linux' : ''}`,

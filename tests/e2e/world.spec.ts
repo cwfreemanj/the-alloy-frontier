@@ -151,6 +151,8 @@ test('chat: typing opens with Enter, nearby players see the line and a speech bu
   await call(a, 'teleport', 2, -2);
   await call(b, 'teleport', 3, -2);
   await expect.poll(async () => (await state(b)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Chatty (guest)');
+  // Both are in the world as far as the server knows (a player who hasn't sent a position yet hears no "say").
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Listener (guest)');
 
   // Typed for real: Enter opens the box (no pause menu), Enter sends and closes it.
   await a.keyboard.press('Enter');
