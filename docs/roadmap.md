@@ -1,0 +1,104 @@
+# Roadmap: raising every score
+
+Written 2026-11-30, after a comparison with World of Warcraft, Guild Wars 2 and New World: Aeternum. The goal from
+the owner is to raise **every** score. Each workstream below names its target, what moves it, who owns it, and what
+needs the owner's approval (hard rule 3: no paid services, infrastructure or deploys without it).
+
+Owners:
+- **TD** is the technical director (Neal): server, accounts, persistence, protocol.
+- **CD** is the creative director (cwfreemanj, they/them): models, animation, world art.
+- **Agents** are the coding agents, working on branches and PRs as usual.
+
+## Where we start
+
+| Area | Now | Target (next) | Target (later) |
+|---|---|---|---|
+| Content | 1 | 3 | 5 |
+| World size and art | 3 | 4 | 6 |
+| Combat feel | 5 | 6 | 7 |
+| Builds and classes | 3 | 5 | 6 |
+| Crafting | 7 | 8 | 9 |
+| Economy and trading | 3 | 6 | 7 |
+| Social and guilds | 4 | 6 | 7 |
+| Group endgame | 1 | 3 | 5 |
+| Getting in | 9 | 9 | 10 |
+| Servers and scale | 3 | 5 | 6 |
+| Future | 6 | 7 | 8 |
+
+**Timing:** New World: Aeternum's servers close on 2027-01-31. Its players valued crafting, gathering and a
+player-run economy. The "next" column is what we'd want ready for them.
+
+## Order of work
+
+These are ordered by how much each item moves the scores for the work. One PR per item.
+
+### 1. Economy: a trading post (Economy 3 → 6, Crafting +1, Future +1). Agents, TD reviews.
+
+**Status (2026-11-30): built, see [trading-post.md](trading-post.md).**
+- **What players get:**
+  - list items, blueprints and materials for coins;
+  - buy from anyone, even while they're offline;
+  - take what sold (or what didn't) from Bram's stall.
+- **How the server keeps it:**
+  - It holds the goods in escrow, saved in the key-value storage like guilds.
+  - Buying is one transaction: the coins go to the seller's mailbox and the goods to the buyer's.
+  - A small listing fee takes coins out of the game.
+- **Also unlocks** trading materials, which the trade window can't do.
+
+### 2. Content: contracts and a second quest chain (Content 1 → 3). Agents; CD for any new NPC.
+- **A contract board in Emberhold** with daily and weekly contracts made from the areas' enemies, nodes and
+  recipes: hunt, gather, forge-to-order and escort. They pay coins, XP, materials and sometimes a blueprint.
+  - Contracts are generated from the content we have, so they multiply hours without new art.
+- **A second quest chain** after "The Edge You Make" that leads players through the three frontier paths, ending
+  at a boss.
+
+### 3. Builds: weapon disciplines (Builds 3 → 5, Combat +1). Agents; CD for new animations.
+- Each weapon family (sword, mace, spear, axe, shield) gets a discipline tree, levelled by using it. Each tree has
+  2-3 active skills on the skill bar and passives.
+- Weapon XP and the skill bar already exist, so this builds on them.
+- New skills reuse existing clips at first. The CD replaces them with real animations over time.
+
+### 4. Group endgame: the first dungeon (Group endgame 1 → 3, Content +1). Agents; CD for the boss model.
+- **The Foundry Depths:** a server-run instance for 1-5 players (one per party), with three rooms and a boss with
+  mechanics that need a group.
+  - It uses the existing EnemySim on a separate collider set.
+  - It drops unique blueprints.
+- Then a looking-for-group list in the people list, so solo players can find a party.
+
+### 5. Social (Social 4 → 6). Agents.
+- Guild tags over heads.
+- Mute and ignore.
+- A friends list with online status.
+- Chat history kept for the session across reconnects.
+- A guild bank: shared storage, using the trading post's escrow code.
+
+### 6. Servers and scale (Servers 3 → 5, Getting in +1). TD; one step needs approval.
+- **Interest management:** send each player only the players and enemies near them. This cuts bandwidth and raises
+  the 64-player cap.
+- **No cold start:** the free server sleeps after 15 minutes, so a new player waits about a minute.
+  - **Needs the owner's approval:** an always-on Render instance (about $7 a month), or another way to keep it awake
+    that the owner chooses.
+- A clear "waking the world" screen while it starts, so the wait doesn't look broken.
+
+### 7. Combat feel (Combat 5 → 6). Agents; CD for effects and animations.
+- Hit-stop and camera shake tuning.
+- Enemy telegraphs (ground markers before heavy attacks).
+- Two new enemy types per frontier path.
+- PvP duels: both players agree, there's no loot, and the server decides hits as it does for enemies.
+
+### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.
+- **Player models:** more of them, with hair, armour and colour choices.
+- **Emote animations:** the clip list is in `docs/chat.md`.
+- **A second hub:** a frontier camp town past the quarry, with its own vendor.
+- **Agents' part:** the procedural world dressing (the workshop kit) and loading the CD's assets.
+
+### 9. Crafting (Crafting 7 → 9). Agents.
+- Set bonuses for blueprint sets.
+- Masterwork signatures: the maker's mark shows on the item and in the trading post.
+- Crafting orders: players post "make me X" with payment held in escrow.
+
+## Rules for all of this
+
+- Server authority, shared rules in `packages/`, tests with every PR, and a dev log entry. Nothing changes here.
+- The protocol stays backward-tolerant; bump `WORLD_PROTOCOL` only when a change can't be.
+- Anything that costs money, or changes Render or Neon, waits for the owner's approval.

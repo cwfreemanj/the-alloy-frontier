@@ -1,6 +1,6 @@
-# the-alloy-frontier
+# Alloy
 
-the alloy frontier open game jam entrant
+Formerly "The Alloy Frontier", an open game jam entrant.
 
 A browser-first 3D action MMORPG prototype: one shared world where everyone who opens the
 game is online together, with crafting at the heart of it (gather, forge your own weapon,

@@ -151,6 +151,8 @@ test('chat: typing opens with Enter, nearby players see the line and a speech bu
   await call(a, 'teleport', 2, -2);
   await call(b, 'teleport', 3, -2);
   await expect.poll(async () => (await state(b)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Chatty (guest)');
+  // Both are in the world as far as the server knows (a player who hasn't sent a position yet hears no "say").
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Listener (guest)');
 
   // Typed for real: Enter opens the box (no pause menu), Enter sends and closes it.
   await a.keyboard.press('Enter');
@@ -214,6 +216,45 @@ test('parties: invite by name, join with Y, party list with health, party chat, 
   await expect(b.getByTestId('party')).not.toContainText('Party');
   await expect(a.getByTestId('party')).not.toContainText('Party');
   await expect(b.getByTestId('chat-log').locator('.chat-line').last()).toHaveText('Follower (guest) was removed from the party. The party disbanded.');
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('the people list: players nearest first with actions, and a name in the chat log opens that player', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const a = await ctxA.newPage();
+  const b = await ctxB.newPage();
+  await enter(a, 'Asker');
+  await enter(b, 'Answerer');
+  await call(a, 'teleport', 2, -2);
+  await call(b, 'teleport', 4, -2);
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Answerer (guest)');
+
+  await a.keyboard.press('Enter');
+  await a.getByTestId('chat-people-btn').click();
+  const row = a.getByTestId('person-Answerer');
+  await expect(row).toContainText('Answerer (guest)');
+  await expect(row).toContainText(/\d+ m/);
+  // Guests can't trade: the button says why.
+  await expect(a.getByTestId('trade-Answerer')).toBeDisabled();
+  await expect(a.getByTestId('trade-Answerer')).toHaveAttribute('title', 'Sign in to trade.');
+  // Whisper fills the chat box; Party sends the invite.
+  await a.getByTestId('whisper-Answerer').click();
+  await expect(a.getByTestId('chat-input')).toHaveValue('/w Answerer ');
+  await a.getByTestId('party-invite-Answerer').click();
+  await expect(b.getByTestId('party-invite')).toContainText('Asker (guest) invites you to a party.');
+  await b.keyboard.press('y');
+  // In the party now: a Party tag instead of the invite button.
+  await expect(a.getByTestId('party-invite-Answerer')).toHaveCount(0);
+  await expect(row.locator('.tag')).toHaveText('Party');
+
+  // A name clicked in the chat log opens that player alone.
+  await call(b, 'chat', 'hi there');
+  await a.getByTestId('chat-log').locator('.chat-name', { hasText: 'Answerer (guest):' }).last().click();
+  await expect(a.getByTestId('people')).toContainText('Answerer (guest)');
+  await expect(a.getByTestId('people').locator('.chat-person')).toHaveCount(1);
   await ctxA.close();
   await ctxB.close();
 });

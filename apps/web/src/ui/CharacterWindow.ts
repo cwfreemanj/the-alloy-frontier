@@ -223,7 +223,7 @@ export class CharacterWindow {
     const top = h(
       'div',
       { class: 'cs-top' },
-      h('div', { class: 'cs-brand' }, icon('emblem', 'cs-brand-ico'), h('div', null, h('div', { class: 'cs-brand-name' }, 'Alloy Frontier'), h('div', { class: 'cs-brand-sub' }, 'Fantasy · Tech MMORPG'))),
+      h('div', { class: 'cs-brand' }, icon('emblem', 'cs-brand-ico'), h('div', null, h('div', { class: 'cs-brand-name' }, 'Alloy'), h('div', { class: 'cs-brand-sub' }, 'Fantasy · Tech MMORPG'))),
       tabs,
       h(
         'div',

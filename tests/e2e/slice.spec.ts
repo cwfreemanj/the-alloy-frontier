@@ -416,7 +416,7 @@ test('versioned build and performance report (M4 evidence)', async ({ page }) =>
   const report = page.getByTestId('perf-report');
   await expect(report).toBeVisible();
   const text = await report.inputValue();
-  expect(text).toContain('Alloy Frontier performance report');
+  expect(text).toContain('Alloy performance report');
   expect(text).toMatch(/Build: v\d+\.\d+\.\d+/);
   expect(text).toMatch(/Frame rate \(last \d+ frames\): average \d+ FPS/);
   expect(text).toContain('graphics preset:');

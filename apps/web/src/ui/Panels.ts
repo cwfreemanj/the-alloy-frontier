@@ -506,8 +506,8 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
     h(
       'div',
       { class: 'title-card' },
-      h('div', { class: 'logo' }, 'ALLOY ', h('span', null, 'FRONTIER')),
-      h('div', { class: 'sub' }, 'The First Forge · vertical slice'),
+      h('div', { class: 'logo' }, h('span', null, 'ALLOY')),
+      h('div', { class: 'sub' }, 'The First Forge'),
       h('div', { class: 'rule' }),
       chars.length ? h('div', { class: 'char-row' }, h('span', { class: 'small muted' }, 'Choose your character'), h('div', { class: 'char-cards', role: 'radiogroup', 'aria-label': 'Character' }, ...cards)) : null,
       accountBlock,

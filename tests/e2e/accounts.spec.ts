@@ -71,6 +71,8 @@ test('the same character on a different browser; one device at a time', async ({
   await signIn(b, user, pw, false);
   await b.getByTestId('slot-1-play').click();
   await expect.poll(async () => (await state(b)).started).toBe(true);
+  // The browser shows the saved copy first; the world server's own copy follows a moment later.
+  await expect.poll(async () => (await state(b)).quest.step, { timeout: 15_000 }).toBe(before.quest.step);
   const after = await state(b);
   expect(after.quest.step).toBe(before.quest.step);
   expect(after.coins).toBe(before.coins);
