@@ -10,7 +10,13 @@ import { FRONTIER_MATERIALS, type FrontierMaterialId } from './frontierMaterials
 import { Rng, hashHex, stableStringify } from './rng';
 import { RARITY_ORDER, type MaterialId, type Rarity } from './types';
 
-export type BlueprintArea = 'village' | 'trail' | 'quarry' | 'foundry';
+/** The first slice's areas, which this file's generator designs for. */
+export type LegacyArea = 'village' | 'trail' | 'quarry' | 'foundry';
+/** The three new paths (frontier stage 5): their blueprints come from the frontier generator (`foundBlueprint` in @alloy/frontier). */
+export type FrontierArea = 'ashfall' | 'rimeglass' | 'thornveil';
+export type BlueprintArea = LegacyArea | FrontierArea;
+export const FRONTIER_AREAS: readonly FrontierArea[] = ['ashfall', 'rimeglass', 'thornveil'];
+export const isFrontierArea = (a: string): a is FrontierArea => (FRONTIER_AREAS as readonly string[]).includes(a);
 export type BlueprintSource = 'enemy' | 'chest' | 'environment' | 'quest' | 'trade';
 
 /** Where and why a blueprint is being made. The server fills this in. */
@@ -19,8 +25,21 @@ export interface BlueprintContext {
   source: BlueprintSource;
   /** The enemy type, container id or quest step. */
   sourceId: string;
-  /** The area's current enemy level (adaptive world), 1-10. */
+  /** The area's current enemy level (adaptive world), 1-10; on the new paths the enemy's level, 1-60. */
   level: number;
+  /** On the new paths: the zone's depth along its path, 1-3 (deeper zones roll rarer designs). */
+  depth?: number;
+}
+
+/** A brewing recipe a found Alchemy blueprint teaches (frontier stage 5): a better potion from the path's herbs. */
+export interface BrewSpec {
+  output: 'healing_salve' | 'stamina_tonic';
+  /** Per potion. */
+  inputs: { materialId: MaterialId; quantity: number }[];
+  /** Added to the brew's quality (0-0.3). */
+  quality: number;
+  /** Extra potions per batch (0-2). */
+  extra: number;
 }
 
 /** One found blueprint: it teaches one item (a set piece is its own blueprint). */
@@ -36,6 +55,8 @@ export interface GeneratedBlueprint {
   /** What it makes, in the standard blueprint format; `piece.id` is the blueprint's id. */
   piece: BlueprintDefinition;
   set?: { id: string; name: string; pieces: number };
+  /** Alchemy blueprints only: the recipe it teaches (its `piece` describes it and has branch 'alchemy'). */
+  brew?: BrewSpec;
   requirement: { branch: 'smithing' | 'crafting' | 'alchemy'; level: number };
   worth: number;
   /** Hash of everything above (tampering check). */
@@ -44,7 +65,7 @@ export interface GeneratedBlueprint {
 
 export const BLUEPRINT_LIMITS = { name: 48, lore: 600, setPieces: 8, materials: 6, quantity: 99, worth: 1_000_000, level: 1000 } as const;
 
-const AREAS: readonly BlueprintArea[] = ['village', 'trail', 'quarry', 'foundry'];
+const AREAS: readonly BlueprintArea[] = ['village', 'trail', 'quarry', 'foundry', ...FRONTIER_AREAS];
 const SOURCES: readonly BlueprintSource[] = ['enemy', 'chest', 'environment', 'quest', 'trade'];
 const SLOTS = ['weapon', 'offhand', 'head', 'shoulders', 'neck', 'cape', 'chest', 'belt', 'hands', 'legs', 'feet', 'ring', 'tool'];
 
@@ -71,6 +92,7 @@ export function validPiece(p: unknown): p is BlueprintDefinition {
   if (!num(b.baseDamage, 0, 10_000) || !num(b.baseAttackSpeed, 0.1, 10) || !num(b.baseStagger, 0, 10_000) || !num(b.baseStaminaMultiplier, 0.1, 10)) return false;
   if (b.baseDefense !== undefined && !num(b.baseDefense, 0, 10_000)) return false;
   if (b.itemBranch !== undefined && !str(b.itemBranch, 32)) return false;
+  if (b.branch !== undefined && b.branch !== 'smithing' && b.branch !== 'crafting' && b.branch !== 'alchemy') return false;
   if (b.equip !== undefined && (!b.equip || !SLOTS.includes(b.equip.slot))) return false;
   if (!Array.isArray(b.materials) || b.materials.length === 0 || b.materials.length > BLUEPRINT_LIMITS.materials) return false;
   for (const m of b.materials) if (!m || !isMaterialId(m.materialId) || !Number.isInteger(m.quantity) || m.quantity < 1 || m.quantity > BLUEPRINT_LIMITS.quantity) return false;
@@ -83,6 +105,15 @@ export function validPiece(p: unknown): p is BlueprintDefinition {
   return true;
 }
 
+function validBrew(w: unknown): w is BrewSpec {
+  if (!w || typeof w !== 'object') return false;
+  const r = w as BrewSpec;
+  if (r.output !== 'healing_salve' && r.output !== 'stamina_tonic') return false;
+  if (!Array.isArray(r.inputs) || r.inputs.length === 0 || r.inputs.length > BLUEPRINT_LIMITS.materials) return false;
+  for (const m of r.inputs) if (!m || !isMaterialId(m.materialId) || !Number.isInteger(m.quantity) || m.quantity < 1 || m.quantity > 20) return false;
+  return num(r.quality, 0, 0.3) && Number.isInteger(r.extra) && r.extra >= 0 && r.extra <= 2;
+}
+
 /** Whether something is an intact generated blueprint (shape, bounds and seal). */
 export function validateBlueprint(raw: unknown): raw is GeneratedBlueprint {
   if (!raw || typeof raw !== 'object') return false;
@@ -90,6 +121,10 @@ export function validateBlueprint(raw: unknown): raw is GeneratedBlueprint {
   if (!str(b.id, 64) || !b.id.startsWith('gbp_') || !str(b.seed, 128) || !b.generator || !str(b.generator.name, 32) || !num(b.generator.version, 0, 1e6)) return false;
   const c = b.context;
   if (!c || !AREAS.includes(c.area) || !SOURCES.includes(c.source) || !str(c.sourceId, 64) || !num(c.level, 0, 100)) return false;
+  if (c.depth !== undefined && !(Number.isInteger(c.depth) && c.depth >= 0 && c.depth <= 3)) return false;
+  if (b.brew !== undefined && !validBrew(b.brew)) return false;
+  // An Alchemy piece only ever comes with its recipe, and a recipe only with an Alchemy piece.
+  if ((b.piece?.branch === 'alchemy') !== (b.brew !== undefined)) return false;
   if (!RARITY_ORDER.includes(b.rarity) || !str(b.name, BLUEPRINT_LIMITS.name) || typeof b.lore !== 'string' || b.lore.length > BLUEPRINT_LIMITS.lore) return false;
   if (!validPiece(b.piece) || b.piece.id !== b.id) return false;
   if (b.set !== undefined && (!b.set || !str(b.set.id, 64) || !str(b.set.name, BLUEPRINT_LIMITS.name) || !Number.isInteger(b.set.pieces) || b.set.pieces < 1 || b.set.pieces > BLUEPRINT_LIMITS.setPieces)) return false;
@@ -134,7 +169,7 @@ export function blueprintWorth(rarity: Rarity, level: number): number {
 }
 
 /** The standard patterns a found blueprint is drawn from, by area (what the forge already knows how to make). */
-const BASES: Record<BlueprintArea, string[]> = {
+const BASES: Record<LegacyArea, string[]> = {
   village: ['iron_longsword', 'iron_mace', 'iron_shield', 'iron_helmet'],
   trail: ['iron_longsword', 'tempered_longsword', 'iron_mace', 'iron_shield', 'iron_helmet', 'iron_chestplate', 'iron_platelegs'],
   quarry: ['ironglass_longsword', 'ironglass_mace', 'ironglass_shield', 'ironglass_helmet', 'ironglass_chestplate', 'ironglass_platelegs'],
@@ -149,13 +184,13 @@ const SHAPES: Record<string, string[]> = {
   legs: ['platelegs', 'lamellar', 'splint', 'breeches'],
 };
 /** Each area's resources set its look: the workshop blends that match what is gathered there. */
-const AREA_BLENDS: Record<BlueprintArea, string[]> = {
+const AREA_BLENDS: Record<LegacyArea, string[]> = {
   village: ['emberhold_smithy'],
   trail: ['emberhold_smithy', 'ironwood_ranger', 'briarheart'],
   quarry: ['quarry_glass', 'prism_ember', 'frostglass'],
   foundry: ['foundry_core', 'coalward', 'ion_assembly'],
 };
-const AREA: Record<BlueprintArea, { name: string; words: string[]; materials: string }> = {
+const AREA: Record<LegacyArea, { name: string; words: string[]; materials: string }> = {
   village: { name: 'Emberhold', words: ['Hearth', 'Watch', 'Ember'], materials: 'red Emberhold iron and flux' },
   trail: { name: 'the Ironwood Trail', words: ['Ironwood', 'Trailwarden', 'Briar'], materials: 'iron-hard timber and trail iron' },
   quarry: { name: 'the Ironglass Quarry', words: ['Quarry', 'Glasswright', 'Prism'], materials: 'cyan ironglass grown through iron' },
@@ -181,7 +216,7 @@ const VOICES = ['never quench it in still water', 'the flux must go in hot or no
 /** How often a found armour blueprint is a set piece. The creative director asked for sets to be rare (2026-11-28). */
 export const SET_CHANCE = 0.05;
 /** One set per area. Every piece of a set shares one design: the set's blend and a silhouette fixed per type. */
-const SETS: Record<BlueprintArea, { id: string; name: string; pieces: number; blend: string }> = {
+const SETS: Record<LegacyArea, { id: string; name: string; pieces: number; blend: string }> = {
   village: { id: 'set_emberhold_watch', name: 'Emberhold Watch', pieces: 4, blend: 'emberhold_smithy' },
   trail: { id: 'set_ironwood_ranger', name: 'Ironwood Ranger', pieces: 4, blend: 'ironwood_ranger' },
   quarry: { id: 'set_quarry_warden', name: 'Quarry Warden', pieces: 4, blend: 'quarry_glass' },
@@ -201,11 +236,14 @@ const GENERATOR = { name: 'frontier', version: 1 };
  * The look comes from the area's resources; set pieces share their set's design. Pure: same inputs, same blueprint.
  */
 export function generateBlueprint(seed: string, ctx: BlueprintContext): GeneratedBlueprint {
+  // The new paths are the frontier generator's (`foundBlueprint` in @alloy/frontier); called here with one, this
+  // generator draws on the first slice's area of the same depth, as it did before stage 5.
+  const area: LegacyArea = isFrontierArea(ctx.area) ? ((ctx.depth ?? 1) >= 3 ? 'foundry' : ctx.depth === 2 ? 'quarry' : 'trail') : ctx.area;
   const r = new Rng(`blueprint:${GENERATOR.name}:${GENERATOR.version}:${seed}:${stableStringify(ctx)}`);
   const level = Math.max(1, Math.min(10, Math.floor(ctx.level) || 1));
-  const base = getBlueprint(pickOf(r, BASES[ctx.area])) ?? BLUEPRINTS.iron_longsword;
+  const base = getBlueprint(pickOf(r, BASES[area])) ?? BLUEPRINTS.iron_longsword;
   const armor = base.baseDefense !== undefined;
-  const set = armor && r.next() < SET_CHANCE ? SETS[ctx.area] : undefined;
+  const set = armor && r.next() < SET_CHANCE ? SETS[area] : undefined;
   // Rarity: resources, item level and potential.
   const tierOf = (m: { materialId: MaterialId; quantity: number }) => RARITY_ORDER.indexOf(RESOURCE_RARITY[m.materialId] ?? 'common');
   const qty = base.materials.reduce((a, m) => a + m.quantity, 0) || 1;
@@ -223,10 +261,10 @@ export function generateBlueprint(seed: string, ctx: BlueprintContext): Generate
     ? {
         ...base.look,
         ...(shapes ? { shape: set ? hashPick(`${set.id}:${base.look.type}`, shapes) : pickOf(r, shapes) } : {}),
-        blend: set ? set.blend : pickOf(r, AREA_BLENDS[ctx.area]),
+        blend: set ? set.blend : pickOf(r, AREA_BLENDS[area]),
       }
     : undefined;
-  const word = set ? set.name : `${pickOf(r, RARITY_WORDS[rarity])}${tier >= 3 ? ` ${pickOf(r, AREA[ctx.area].words)}` : ''}`;
+  const word = set ? set.name : `${pickOf(r, RARITY_WORDS[rarity])}${tier >= 3 ? ` ${pickOf(r, AREA[area].words)}` : ''}`;
   const name = `${word} ${base.name}`.slice(0, BLUEPRINT_LIMITS.name);
   const up = 1 + 0.05 * tier;
   const piece: BlueprintDefinition = {
@@ -234,7 +272,7 @@ export function generateBlueprint(seed: string, ctx: BlueprintContext): Generate
     id,
     name,
     tier: `${rarity[0].toUpperCase()}${rarity.slice(1)} pattern`,
-    description: `A ${rarity} ${base.name.toLowerCase()} pattern from ${AREA[ctx.area].name}, worked in ${AREA[ctx.area].materials}.`.slice(0, BLUEPRINT_LIMITS.lore),
+    description: `A ${rarity} ${base.name.toLowerCase()} pattern from ${AREA[area].name}, worked in ${AREA[area].materials}.`.slice(0, BLUEPRINT_LIMITS.lore),
     baseDamage: armor ? base.baseDamage : Math.round(base.baseDamage * up),
     baseStagger: armor ? base.baseStagger : Math.round(base.baseStagger * up),
     ...(armor ? { baseDefense: Math.round((base.baseDefense ?? 0) * (1 + 0.06 * tier)) } : {}),

@@ -110,6 +110,8 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   const bp = resolveBlueprint(inv, req.blueprintId);
   if (!bp) return fail('unknown_blueprint', `Unknown blueprint "${String(req.blueprintId)}"`);
   if (!bp.craftable) return fail('not_craftable', `${bp.name} cannot be forged`);
+  // A found Alchemy blueprint teaches a brew (frontier stage 5): it's brewed from the inventory, never forged.
+  if (bp.branch === 'alchemy') return fail('not_craftable', `${bp.name} is brewed, not forged`);
   if (req.mode !== 'quick' && req.mode !== 'masterwork') return fail('invalid_mode', 'Unknown forge mode');
   if (!bp.modes.includes(req.mode)) return fail('mode_not_allowed', `${bp.name} cannot be made with this mode`);
   const mastery = req.maker?.mastery;

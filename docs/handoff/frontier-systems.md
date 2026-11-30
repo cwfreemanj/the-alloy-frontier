@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-stage-4` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 in PR #57, built on stage 2; stage 4 on this branch, built on stage 3) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-5` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 in PR #57, built on stage 2; #55–#58 merged; stage 4 in PR #59; stage 5 on this branch, built on stage 4) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -19,12 +19,33 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 2: paths, zones and trails in `packages/world`; gates; client biomes; server nodes and enemies (PR #56, open; merge #55 first; Neal to review the server part). Details: [../frontier-stage-2.md](../frontier-stage-2.md)
 - [x] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules, repairs) (PR #57, open; merge #55 and #56 first; Neal to review the save and action parts). Details: [../frontier-stage-3.md](../frontier-stage-3.md)
 - [x] Stage 4: item branches under the three disciplines, branch XP on crafts and brews, found blueprints gated on both levels (PR #59, open; merge #55, #56 and #57 first). Details: [../frontier-stage-4.md](../frontier-stage-4.md)
-- [ ] Stage 5: new-path blueprints through the frontier generator; workbench and alchemy table recipes
+- [x] Stage 5: new-path blueprints from the frontier generator: Smithing at the anvil, Crafting at the workbench, Alchemy as brewing recipes (PR #61, open; merge #59 first). Details: [../frontier-stage-5.md](../frontier-stage-5.md)
 - [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 5 is done on `frontier-stage-5`, built on stage 4 (`frontier-stage-4`, PR #59, which has main merged in).
+- **Stage 5:**
+  - `packages/frontier/src/found.ts`: `foundBlueprint(seed, ctx)` sends the old areas to item-gen's generator
+    (unchanged) and the paths to the frontier generator.
+    - `designFor` re-rolls designs the game can't make.
+    - `convertDesign` builds the piece on the game's pattern for that branch (`BASE_FOR`, iron or ironglass by depth)
+      with the design's name, rarity, lore, set, materials and item branch, and a path blend (`PATH_BLENDS`).
+    - Alchemy designs become a `brew` recipe with an Alchemy piece.
+  - item-gen: `BlueprintArea` adds the paths; optional `context.depth` and `brew`; `branch` may be `'alchemy'`
+    (`validPiece` checks it; `planForge` refuses to forge it).
+  - world: `blueprintAreaOf` returns the path; `blueprintWhereOf` adds depth. The server and guest kills pass it.
+  - Session: `brew` accepts a learned recipe's id (checks the Alchemy level and the item branch); `brewRecipe` in
+    crafting.
+  - Screens: learned recipes under Potions; recipe text on Alchemy scrolls.
+- Verified on stage 5:
+  - `npm run typecheck` passed; `npm test`: 55 files, 412 tests passed; `npm run build` passed.
+  - Headless check: a Thornveil recipe under Potions and on its scroll; the Thornveil Mace at the anvil with its path
+    materials and its Mace 8 lock; no console errors.
+  - Full e2e results are in the devlog entry.
+- Next: stage 6 (puzzles: the Cut and Brew steps as evidence the server replays).
+
 Stage 4 is done on `frontier-stage-4`, built on stage 3 (`frontier-stage-3`, PR #57).
 - **Stage 4:**
   - `packages/session/src/branches.ts`: `branchOf` maps a blueprint to a design branch (`BRANCHES` in

@@ -41,7 +41,8 @@ export interface BlueprintDefinition {
    */
   baseBonuses?: GearBonuses;
   /** The proficiency branch that makes it (docs/proficiency-tree.md). Omitted: Smithing, at the anvil. */
-  branch?: 'smithing' | 'crafting';
+  /** Which discipline makes it: the anvil (default), the workbench, or (found Alchemy blueprints, stage 5) brewing. */
+  branch?: 'smithing' | 'crafting' | 'alchemy';
   /**
    * The item branch it trains, under that discipline (frontier stage 4, BRANCHES in @alloy/frontier), when it isn't
    * the one its family and slot give (lashed tools train Lashed tools, not Pickaxes). Omitted: worked out.

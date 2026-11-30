@@ -463,7 +463,11 @@ export class CharacterWindow {
       const known = !!inv.learned?.[bp.id];
       const p = bp.piece;
       // The range this blueprint makes at the level it needs, from the worst craft to the best.
-      const est = estimateStats(p, bp.requirement.level);
+      const est = bp.brew ? null : estimateStats(p, bp.requirement.level);
+      // An Alchemy blueprint (frontier stage 5) teaches a recipe: what it makes instead of a stat range.
+      const recipe = bp.brew
+        ? h('div', { class: 'cs-scroll-est', 'data-testid': `recipe-${id}` }, `Brews ${BREWS[bp.brew.output].name} from ${bp.brew.inputs.map((m) => `${m.quantity} ${materialName(m.materialId)}`).join(', ')} · +${Math.round(bp.brew.quality * 100)}% quality${bp.brew.extra ? `, +${bp.brew.extra} a batch` : ''}`)
+        : null;
       const branch = BRANCH_INFO[bp.requirement.branch]?.name ?? 'Smithing';
       rows.append(
         h(
@@ -472,7 +476,7 @@ export class CharacterWindow {
           h('div', { class: 'row' }, h('b', { style: `color:${RARITY_COLORS[bp.rarity]}` }, bp.name), h('span', { class: 'spacer' }), h('span', { class: 'cs-note' }, `${RARITY_LABEL[bp.rarity]} · worth ${bp.worth} c`)),
           est
             ? h('div', { class: 'cs-scroll-est', 'data-testid': `estimate-${id}`, title: `From the worst craft to the best at ${branch} ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)
-            : null,
+            : recipe,
           h('div', { class: 'cs-note', 'data-testid': `needs-${id}` }, `Needs ${branch} ${bp.requirement.level}${this.branchNeed(p, bp.rarity)}${bp.set ? ` · ${bp.set.name} set (1 of ${bp.set.pieces})` : ''}`),
           h('div', { class: 'cs-note', style: 'font-style:italic' }, bp.lore),
           h(
@@ -490,7 +494,7 @@ export class CharacterWindow {
       );
     }
     const note = scrolls.length
-      ? `${scrolls.length} carried · ${learned} learned. Learned blueprints appear in the forge.`
+      ? `${scrolls.length} carried · ${learned} learned. Learned blueprints appear at the anvil or the workbench; Alchemy recipes under Potions.`
       : `None carried${learned ? ` · ${learned} learned` : ''}. Enemies sometimes drop blueprints; chests and trail caches hide them more often.`;
     return h('div', null, h('div', { class: 'cs-note', style: 'margin-bottom:6px' }, note), rows);
   }
@@ -523,7 +527,35 @@ export class CharacterWindow {
         ),
       );
     }
-    return h('div', null, h('div', { class: 'cs-note', style: 'margin-bottom:6px' }, `Emberleaf grows along the trail; pick it by hand. You have ${herbs}. Better leaves make stronger potions.`), rows);
+    // Recipes from found Alchemy blueprints (frontier stage 5): the same potions, better, from the paths' herbs.
+    const learnedBrews = Object.values(inv.learned ?? {}).filter((bp) => bp.brew);
+    for (const bp of learnedBrews) {
+      const w = bp.brew!;
+      const afford = (n: number) => w.inputs.every((m) => materialTotal(inv, m.materialId) >= m.quantity * n);
+      const alch = this.session.data.progression.professions.alchemy?.level ?? 1;
+      const lock = alch < bp.requirement.level ? `Needs Alchemy ${bp.requirement.level}` : this.branchNeed(bp.piece, bp.rarity).replace(/^ and /, 'Needs ');
+      rows.append(
+        h(
+          'div',
+          { class: 'cs-brew', 'data-brew': bp.id, 'data-testid': `brew-recipe-${bp.id}` },
+          h('div', { class: 'row' }, h('b', { style: `color:${RARITY_COLORS[bp.rarity]}` }, bp.name), h('span', { class: 'cs-note' }, ` · makes ${BREWS[w.output].name}`), h('span', { class: 'spacer' }), h('span', { class: 'cs-note' }, `+${Math.round(w.quality * 100)}% quality${w.extra ? ` · +${w.extra} a batch` : ''}`)),
+          h('div', { class: 'cs-note' }, `${w.inputs.map((m) => `${m.quantity} ${materialName(m.materialId)} (${materialTotal(inv, m.materialId)})`).join(', ')} each`),
+          h(
+            'div',
+            { class: 'row', style: 'gap:6px;margin-top:4px' },
+            h('button', { class: 'cs-btn small', 'data-testid': `brew-${bp.id}-1`, disabled: !!lock || !afford(1), onclick: () => void this.onBrew(bp.id, 1).then(() => this.render()) }, 'Brew 1'),
+            h('button', { class: 'cs-btn small', disabled: !!lock || !afford(5), onclick: () => void this.onBrew(bp.id, 5).then(() => this.render()) }, 'Brew 5'),
+            lock ? h('span', { class: 'cs-note bad' }, lock) : null,
+          ),
+        ),
+      );
+    }
+    return h(
+      'div',
+      null,
+      h('div', { class: 'cs-note', style: 'margin-bottom:6px' }, `Emberleaf grows along the trail; cut it with a sickle. You have ${herbs}. Better leaves make stronger potions.${learnedBrews.length ? '' : ' Alchemy blueprints found on the new paths teach better recipes.'}`),
+      rows,
+    );
   }
 
   private tile(it: ItemInstance): HTMLElement {

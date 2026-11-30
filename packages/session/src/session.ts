@@ -6,6 +6,7 @@ import {
   BREWS,
   POTION_COOLDOWN,
   brew as brewInventory,
+  brewRecipe,
   consume as consumeInventory,
   addMaterial,
   buy,
@@ -693,17 +694,40 @@ export class Session {
     return { ok: true };
   }
 
-  /** Brew herbs into potions (trains Herbalism). */
+  /**
+   * Brew herbs into potions (trains Alchemy). `recipe` is one of BREWS, or the id of a learned Alchemy blueprint
+   * (frontier stage 5): a better Healing Salve or Stamina Tonic from the path's herbs, which needs the Alchemy level
+   * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint.
+   */
   brew(recipe: string, qty: number): { ok: true } | { ok: false; error: string; message: string } {
     // Alchemy (docs/proficiency-tree.md): each level above 1 makes stronger potions; brewing trains it.
     const level = branchLevel(this.data.progression, 'alchemy');
-    const extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
-    const r = brewInventory(this.data.inventory, recipe, qty, ALCHEMY_QUALITY_PER_LEVEL * (level - 1), extra);
+    let extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
+    let bonus = ALCHEMY_QUALITY_PER_LEVEL * (level - 1);
+    const found = Object.prototype.hasOwnProperty.call(this.data.inventory.learned ?? {}, recipe) ? this.data.inventory.learned![recipe] : undefined;
+    let r: ReturnType<typeof brewInventory>;
+    let name: string;
+    let branch: BranchId | undefined;
+    if (found) {
+      if (!found.brew) return { ok: false, error: 'not_a_recipe', message: `${found.name} isn't brewed.` };
+      if (level < found.requirement.level) return { ok: false, error: 'mastery_too_low', message: `${found.name} needs Alchemy ${found.requirement.level} (yours: ${level}).` };
+      const gate = branchGate(this.data.progression, found.piece, found.rarity);
+      if (!gate.ok) return { ok: false, error: 'branch_too_low', message: `${found.name} needs ${branchLabel(gate.branch)} ${gate.need} (yours: ${gate.have}).` };
+      bonus += found.brew.quality;
+      extra += found.brew.extra;
+      const inputs = Object.fromEntries(found.brew.inputs.map((m) => [m.materialId, m.quantity]));
+      r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra);
+      name = BREWS[found.brew.output].name;
+      branch = (branchOf(found.piece) ?? undefined) as BranchId | undefined;
+    } else {
+      r = brewInventory(this.data.inventory, recipe, qty, bonus, extra);
+      name = BREWS[recipe as keyof typeof BREWS]?.name ?? recipe;
+      branch = BREW_BRANCH[recipe];
+    }
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
-    const branch = BREW_BRANCH[recipe];
-    this.emit({ type: 'toast', text: `Brewed ${r.made} ${BREWS[recipe as keyof typeof BREWS].name}${r.made > 1 ? 's' : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
     return { ok: true };
   }

@@ -204,11 +204,16 @@ export function zoneAt(p: Vec2): Zone {
 }
 
 /**
- * Which blueprint area an area's finds are made from. The new paths get their own blueprints in
- * stage 5; until then a frontier zone draws on the first slice's area of the same depth.
+ * Which blueprint area an area's finds are made from: the first slice's areas are their own; a zone on one of the
+ * new paths is its path's (frontier stage 5: those blueprints come from the frontier generator).
  */
 export function blueprintAreaOf(id: Zone['id']): BlueprintArea {
   if (id === 'village' || id === 'trail' || id === 'quarry' || id === 'foundry') return id;
-  const depth = FRONTIER_ZONES.find((z) => z.id === id)?.depth ?? 1;
-  return depth >= 3 ? 'foundry' : depth === 2 ? 'quarry' : 'trail';
+  return (FRONTIER_ZONES.find((z) => z.id === id)?.biome ?? 'ashfall') as BlueprintArea;
+}
+
+/** Where a find is made, for `foundBlueprint`: the area, and on the new paths the zone's depth (1-3). */
+export function blueprintWhereOf(id: Zone['id']): { area: BlueprintArea; depth?: number } {
+  const z = FRONTIER_ZONES.find((q) => q.id === id);
+  return z ? { area: blueprintAreaOf(id), depth: z.depth } : { area: blueprintAreaOf(id) };
 }

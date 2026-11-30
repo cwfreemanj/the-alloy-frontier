@@ -57,6 +57,10 @@ Most important first. When an item is done, remove it here in the same pull requ
    item branches under them; decision F1), the branch levels found blueprints need (Uncommon 3 … Mythic 35), and
    whether characters who already learned a rarer blueprint should keep making it while their branch catches up. See
    [frontier-stage-4.md](frontier-stage-4.md). About 10 minutes.
+13. **Path blueprints** (stage 5): finds on the new paths are mostly Uncommon to Epic (the design's curve), so with
+   stage 4 the deep zones' patterns need high item branches. Say whether that's right, and check the names
+   ("Thornveil Mace", "Sunken Wood Axe") and the recipe bonuses. See [frontier-stage-5.md](frontier-stage-5.md).
+   About 10 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -80,3 +84,7 @@ Most important first. When an item is done, remove it here in the same pull requ
    `validItemBranches`), a `branch_too_low` refusal in `Session.forge` that skips journal replays, and an optional
    `itemBranch` on blueprint definitions. No protocol change. See [frontier-stage-4.md](frontier-stage-4.md),
    section 2. About 15 minutes.
+7. **Review frontier stage 5** (the blueprint format and authority): `BlueprintArea` gains the three paths, with
+   optional `context.depth` and `brew` (a sealed recipe) on found blueprints; a piece's `branch` may be `'alchemy'`,
+   now checked by `validPiece` and refused by `planForge`; `Session.brew` accepts a learned recipe's id. Old blueprints
+   still validate. See [frontier-stage-5.md](frontier-stage-5.md), section 2. About 20 minutes.
