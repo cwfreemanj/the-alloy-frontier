@@ -2,7 +2,7 @@
  * Trading between two players (docs/trading.md). The server keeps the offers; this checks them against the
  * characters and makes the swap, all at once or not at all.
  */
-import { MAX_SCROLLS, addScroll, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState } from '@alloy/crafting';
+import { MAX_SCROLLS, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState } from '@alloy/crafting';
 import type { GeneratedBlueprint, ItemInstance } from '@alloy/item-gen';
 
 export const TRADE_LIMITS = {
@@ -79,10 +79,8 @@ export function executeTrade(a: InventoryState, b: InventoryState, oa: TradeOffe
   const give = (inv: InventoryState, g: TradeGoods, side: 'a' | 'b'): InventoryState | { ok: false; side: 'a' | 'b'; message: string } => {
     if (Object.keys(inv.scrolls ?? {}).length + g.scrolls.length > MAX_SCROLLS) return { ok: false, side, message: `can carry at most ${MAX_SCROLLS} blueprints` };
     let d = inv;
-    for (const it of g.items) {
-      if (d.items[it.itemId]) return { ok: false, side, message: 'already has one of those items' };
-      insertItem(d, it);
-    }
+    // An item whose id is taken here (starter tools share ids across characters) arrives under a new one.
+    for (const it of g.items) insertItem(d, arrivingItem(d, it));
     for (const bp of g.scrolls) {
       const r = addScroll(d, bp);
       if (!r.ok) return { ok: false, side, message: r.message };

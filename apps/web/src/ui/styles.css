@@ -661,3 +661,15 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .trade-row .spacer { flex: 1; }
 .trade-coins { width: 90px; background: var(--panel-3); border: 1px solid var(--steel); color: var(--text); padding: 2px 6px; font: inherit; border-radius: 3px; }
 .trade-col h4 .small, .trade-bag h4 .small { text-transform: none; letter-spacing: 0; font-family: inherit; color: var(--dim); }
+
+/* Guilds (docs/guilds.md) */
+.guild-list { display: grid; gap: 3px; max-height: 340px; overflow-y: auto; }
+.guild-member { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--panel-2); border: 1px solid var(--steel); border-radius: 3px; font-size: 13px; }
+.guild-member .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
+.guild-member.on .dot { background: #8ad67a; box-shadow: 0 0 4px #8ad67a; }
+.guild-member:not(.on) .nm { color: var(--dim); }
+.guild-member .spacer { flex: 1; }
+.rank-leader { color: #ffd98a; }
+.rank-officer { color: #7ab8ff; }
+.rank-member { color: var(--dim); }
+.guild-motd { background: var(--panel-2); border-left: 2px solid #8ad67a; padding: 6px 10px; font-style: italic; }

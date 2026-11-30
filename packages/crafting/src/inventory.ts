@@ -6,6 +6,7 @@
 import {
   MATERIALS,
   blueprintOf,
+  computeIntegrity,
   getBlueprint,
   isMaterialId,
   validateBlueprint,
@@ -181,6 +182,22 @@ export function applyConsumption(draft: InventoryState, consumed: ConsumedMateri
 
 export function nextItemId(inv: InventoryState, seed: string): string {
   return `itm-${inv.ownerId}-${inv.seq.item + 1}-${seed.slice(0, 6)}`;
+}
+
+/**
+ * An item arriving from another character (a gift or a trade): the same item, under a new id if this inventory
+ * already has an item with its id. Item ids are only unique within one character (every character's starter
+ * tools share theirs), so without this a starter tool couldn't go to anyone who still had their own.
+ * The item is resealed under the new id; everything else about it (maker, provenance, stats) is kept.
+ */
+export function arrivingItem(inv: InventoryState, item: ItemInstance): ItemInstance {
+  if (!Object.prototype.hasOwnProperty.call(inv.items, item.itemId)) return item;
+  let n = inv.seq.item;
+  let id: string;
+  do id = `itm-${inv.ownerId}-${++n}-${item.integrity.slice(0, 6)}`;
+  while (Object.prototype.hasOwnProperty.call(inv.items, id));
+  const moved = { ...item, itemId: id };
+  return { ...moved, integrity: computeIntegrity(moved) };
 }
 
 export function insertItem(draft: InventoryState, item: ItemInstance): void {

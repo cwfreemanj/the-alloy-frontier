@@ -14,6 +14,7 @@ import { handleApi } from './accounts/http';
 import type { AccountService } from './accounts/service';
 import { CharacterHost, accountCharacterStore, type CharacterStore } from './characters';
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
+import { GUILDS_KEY } from './guilds';
 
 export interface WorldServerOptions {
   port?: number;
@@ -100,6 +101,17 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
   // The world remembers how hard players pushed each area across restarts (AF-013).
   const worldState = accounts ? new WorldStateStore(accounts.kv, room) : null;
   if (await worldState?.load()) console.log('World state restored (area levels and tallies).');
+  // Guilds (docs/guilds.md): one row, loaded now and written whenever a guild changes.
+  if (accounts) {
+    try {
+      const saved = await accounts.kv.get<unknown>(GUILDS_KEY);
+      if (saved !== null && !room.guilds.restore(saved)) console.warn('Saved guilds were unreadable; starting without guilds.');
+    } catch (e) {
+      console.error(`Could not load the guilds: ${String((e as Error).message).split(/\r?\n/)[0]}`);
+    }
+    room.guilds.persist = (data) => accounts.kv.put(GUILDS_KEY, data);
+    accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
+  }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
   const allowed = new Set(opts.allowedOrigins ?? []);
   const http = createServer((req, res) => {
@@ -231,7 +243,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(saves);
             clearInterval(worldSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save()]).then(() => r())));
+            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush()]).then(() => r())));
           }),
       });
     });

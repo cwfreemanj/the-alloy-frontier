@@ -360,3 +360,48 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await a.context().close();
   await b.context().close();
 });
+
+test('guilds: found one, invite with Y to join, guild chat, the guild window, ranks and leaving (docs/guilds.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'guild-founder', true);
+  const aName = await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'guild-joiner', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => ((await state(a)) as unknown as { world: { others: { name: string }[] } }).world.others.map((o) => o.name), { timeout: 15_000 }).toContain(bName);
+
+  const guildName = `Forge ${uniq().slice(-6)}`;
+  await chat(a, `/gcreate ${guildName}`);
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`You founded ${guildName}`);
+  await chat(a, `/ginvite ${bName}`);
+  await expect(b.getByTestId('guild-invite')).toContainText(guildName);
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('chat-log')).toContainText(`${bName} joined ${guildName}.`);
+
+  await chat(b, '/g hello guild');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`${bName}: hello guild`);
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toHaveAttribute('data-ch', 'guild');
+
+  // The leader's window: both online, set the message of the day, promote the new member.
+  await chat(a, '/guild');
+  await expect(a.getByTestId('guild')).toBeVisible();
+  await expect(a.getByTestId(`guild-member-${bName}`)).toContainText('Member');
+  await expect(a.getByTestId(`guild-member-${aName}`)).toContainText('Leader');
+  await a.getByTestId('guild-motd-input').fill('Meet at the forge');
+  await a.getByTestId('guild-motd-save').click();
+  await expect(b.getByTestId('chat-log')).toContainText('Message of the day: Meet at the forge');
+  await a.getByTestId(`guild-promote-${bName}`).click();
+  await expect(a.getByTestId(`guild-member-${bName}`)).toContainText('Officer');
+
+  // The officer sees the guild too, then leaves it.
+  await chat(b, '/guild');
+  await expect(b.getByTestId('guild-motd-input')).toHaveValue('Meet at the forge');
+  await b.getByTestId('guild-leave').click();
+  await expect(a.getByTestId('chat-log')).toContainText(`${bName} left the guild.`);
+  await expect(a.getByTestId(`guild-member-${bName}`)).toHaveCount(0);
+  await a.context().close();
+  await b.context().close();
+});
