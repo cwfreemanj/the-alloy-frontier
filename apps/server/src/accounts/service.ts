@@ -354,15 +354,16 @@ export class AccountService {
    * Server-side save of several characters in one write: all or none. For changes that span two characters
    * (a scroll given from one to another), so a crash can't keep one side and lose the other.
    */
-  async serverPutSaves(saves: { key: string; raw: string; savedAt: number }[]): Promise<void> {
+  /** Write characters (and any `extra` rows, such as the trading post's) in one all-or-nothing write. */
+  async serverPutSaves(saves: { key: string; raw: string; savedAt: number }[], extra: [string, unknown][] = []): Promise<void> {
     const accounts = [...new Set(saves.map((s) => s.key.split('~')[0]))].sort(); // a fixed order: no deadlock
     const run = async (): Promise<void> => {
-      const recs: [string, SaveRec][] = [];
+      const recs: [string, unknown][] = [];
       for (const s of saves) {
         const cur = await this.kv.get<SaveRec>(`save:${s.key}`);
         recs.push([`save:${s.key}`, { raw: s.raw, revision: (cur?.revision ?? 0) + 1, savedAt: s.savedAt, updatedAt: this.now() }]);
       }
-      await this.kv.putMany(recs);
+      await this.kv.putMany([...recs, ...extra]);
     };
     const locked = accounts.reduceRight<() => Promise<void>>((inner, acct) => () => this.withLock(acct, inner), run);
     await locked();

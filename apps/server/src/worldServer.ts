@@ -15,6 +15,7 @@ import type { AccountService } from './accounts/service';
 import { CharacterHost, accountCharacterStore, type CharacterStore } from './characters';
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
+import { MARKET_INDEX } from './market';
 
 export interface WorldServerOptions {
   port?: number;
@@ -111,6 +112,13 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
     }
     room.guilds.persist = (data) => accounts.kv.put(GUILDS_KEY, data);
     accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
+    // The trading post (docs/trading-post.md): listings and collection boxes.
+    try {
+      if (!(await room.market.restore((k) => accounts.kv.get<unknown>(k)))) console.warn(`The saved trading post (${MARKET_INDEX}) was unreadable; starting it empty.`);
+    } catch (e) {
+      console.error(`Could not load the trading post: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
+    }
+    room.market.persist = (rows) => accounts.kv.putMany(rows);
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
   const allowed = new Set(opts.allowedOrigins ?? []);
@@ -243,7 +251,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(saves);
             clearInterval(worldSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush()]).then(() => r())));
+            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.market.flush()]).then(() => r())));
           }),
       });
     });

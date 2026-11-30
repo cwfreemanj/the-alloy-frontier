@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, RaidInfo, WorldServerMsg } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, WorldServerMsg } from '@alloy/protocol';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
 import { WorldClient, type WorldStatus } from '../net/WorldClient';
@@ -69,6 +69,8 @@ export class Online {
   private announced = false;
   private actSeq = 0;
   private waiting = new Map<number, (r: ActReply) => void>();
+  private marketSeq = 0;
+  private marketWaiting = new Map<number, (r: MarketReply) => void>();
   /** Enemies the server added (raiders); they exist only while online. */
   private spawned = new Set<string>();
 
@@ -109,9 +111,25 @@ export class Online {
     });
   }
 
+  /** A trading post request (docs/trading-post.md); resolves with the server's answer. */
+  market(q: MarketQuery): Promise<MarketReply> {
+    const fail = (message: string): MarketReply => ({ id: 0, ok: false, message, mine: [], mail: { coins: 0, goods: 0 }, now: Date.now() });
+    if (!this.client || !this.online) return Promise.resolve(fail('The trading post needs the world server, and you are playing offline.'));
+    const id = ++this.marketSeq;
+    this.client.send({ t: 'market', id, q });
+    return new Promise((resolve) => {
+      this.marketWaiting.set(id, resolve);
+      setTimeout(() => {
+        if (this.marketWaiting.delete(id)) resolve(fail('The server did not answer. Try again.'));
+      }, ACT_TIMEOUT_MS);
+    });
+  }
+
   private failWaiting(): void {
     for (const r of this.waiting.values()) r({ ok: false, error: 'offline', message: 'Lost connection to the world.' });
     this.waiting.clear();
+    for (const r of this.marketWaiting.values()) r({ id: 0, ok: false, message: 'Lost connection to the world.', mine: [], mail: { coins: 0, goods: 0 }, now: Date.now() });
+    this.marketWaiting.clear();
   }
 
   disconnect(): void {
@@ -281,6 +299,12 @@ export class Online {
       case 'char':
         this.g.character(m.data, m.events);
         break;
+      case 'marketResult': {
+        const r = this.marketWaiting.get(m.id);
+        this.marketWaiting.delete(m.id);
+        r?.(m);
+        break;
+      }
       case 'correct':
         // The server refused our position (moved too fast): go back to the last accepted one.
         this.g.correctPosition(m.x, m.z);

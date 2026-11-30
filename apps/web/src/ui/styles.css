@@ -673,3 +673,17 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .rank-officer { color: #7ab8ff; }
 .rank-member { color: var(--dim); }
 .guild-motd { background: var(--panel-2); border-left: 2px solid #8ad67a; padding: 6px 10px; font-style: italic; }
+
+/* Trading post (docs/trading-post.md) */
+.post { display: grid; gap: 8px; }
+.post-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--steel); }
+.post-tab { background: transparent; border: 1px solid transparent; border-bottom: none; color: var(--muted); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; border-radius: 3px 3px 0 0; }
+.post-tab.on { color: var(--ember); border-color: var(--steel); background: var(--panel-2); }
+.post-note { font-size: 13px; color: #8ad67a; }
+.post-note.bad { color: #ffc9a8; }
+.post-list { display: grid; gap: 4px; max-height: 46vh; overflow-y: auto; }
+.post-row { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--steel); border-radius: 3px; padding: 6px 8px; font-size: 13px; }
+.post-name { flex: 1; min-width: 0; }
+.post-price { white-space: nowrap; }
+.post-num { width: 80px; background: var(--panel-3); border: 1px solid var(--steel); color: var(--text); padding: 3px 6px; font: inherit; border-radius: 3px; }
+.post-select { background: var(--panel-3); border: 1px solid var(--steel); color: var(--text); font: inherit; padding: 4px; border-radius: 3px; }

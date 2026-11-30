@@ -49,7 +49,7 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 
 ## Not built yet
 
-- Trading materials (ore, wood and the rest are kept in quality lots; that needs its own picker).
+- Trading materials face to face (they can be bought and sold at the [trading post](trading-post.md)).
 - Starting a trade from a player's name tag or the give menu.
 - A trade log or history.
 

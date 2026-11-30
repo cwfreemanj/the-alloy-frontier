@@ -405,3 +405,62 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await a.context().close();
   await b.context().close();
 });
+
+test('the trading post: list binding flux at Bram’s stall, another player finds and buys it, the seller collects (docs/trading-post.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type Inv = { data: { inventory: { coins: number; lots: { materialId: string; quantity: number; origin: string }[] } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const openPost = async (p: Page) => {
+    await p.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(9.5, 4));
+    await p.waitForTimeout(1200); // the server learns the position
+    await p.keyboard.press('KeyE');
+    await expect(p.getByText("Bram's Frontier Goods")).toBeVisible();
+    await p.getByTestId('merchant-tab-post').click();
+    await expect(p.getByTestId('trading-post')).toBeVisible();
+  };
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'post-seller', true);
+  await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'post-buyer', true);
+  await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+
+  // A lists 5 of their 12 binding flux for 10 coins (fee 1).
+  await openPost(a);
+  const coinsA = (await inv(a)).coins;
+  await a.getByTestId('post-tab-sell').click();
+  const priceBox = a.locator('[data-testid^="post-price-lot-"]').first();
+  const lot = ((await priceBox.getAttribute('data-testid')) ?? '').replace('post-price-', '');
+  await a.getByTestId(`post-qty-${lot}`).fill('5');
+  await priceBox.fill('10');
+  await a.getByTestId(`post-list-${lot}`).click();
+  await expect(a.getByTestId('post-note')).toHaveText('Listed Binding Flux ×5.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA - 1);
+
+  // B finds it and buys it.
+  await openPost(b);
+  await b.getByTestId('post-search').fill('flux');
+  await b.getByTestId('post-go').click();
+  const row = b.getByTestId('post-results').locator('.post-row').first();
+  await expect(row).toContainText('Binding Flux ×5');
+  await expect(row).toContainText('10 c');
+  const coinsB = (await inv(b)).coins;
+  await row.getByRole('button', { name: 'Buy' }).click();
+  await expect(b.getByTestId('post-note')).toHaveText('Bought Binding Flux ×5.');
+  await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 10);
+  expect((await inv(b)).lots.some((l) => l.origin === 'trading-post' && l.quantity === 5)).toBe(true);
+
+  // A is told, and collects the coins.
+  await expect(a.getByTestId('chat-log')).toContainText('sold for 10 coins');
+  await a.getByTestId('post-tab-mine').click();
+  await a.getByTestId('post-tab-browse').click(); // refresh what the box holds
+  await a.getByTestId('post-go').click();
+  await a.getByTestId('post-tab-mine').click();
+  await expect(a.getByTestId('post-mail')).toContainText('10 coins');
+  await a.getByTestId('post-collect').click();
+  await expect(a.getByTestId('post-note')).toHaveText('Collected 10 coins.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA - 1 + 10);
+  await a.context().close();
+  await b.context().close();
+});
