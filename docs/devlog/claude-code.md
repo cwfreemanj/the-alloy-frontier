@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-11-30 12:56 — Guilds
+- **PR:** 67
 - **Asked for:** Owner: guilds, the last of chat, parties, trading and guilds (one PR each); owner said keep going.
 - **Done:** Added guilds: GuildBook on the server (apps/server/src/guilds.ts; found, invite with Y/N, leave, remove, promote, demote, hand over, disband, message of the day; ranks leader/officer/member; members are character keys; a leaving leader hands over to the longest-serving officer or member). Saved as one row guilds:v1 in the existing key-value storage, loaded at start, written on change; no new table or service. Guild chat to online members; online status updates on join/leave. Browser: guild window (/guild), commands /gcreate /ginvite /gleave /gmotd /gkick /gpromote /gdemote /glead, invites on the shared Y/N prompts. docs/guilds.md.
 - **Not done / deferred:** Not merged; stacked on #66. Deleting a character doesn't remove it from its guild (it stays listed offline); no guild tags over heads, bank, halls, founding cost or rename.
