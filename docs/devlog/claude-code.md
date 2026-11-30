@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 09:03 — Fix the camera getting stuck after the mouse is released
+- **Asked for:** Players reported the mouse pointer sometimes comes back and the camera can no longer rotate until a refresh.
+- **Done:** Found that any pointerlockerror set Game.lockUnavailable permanently, which stops every later click from asking for the mouse. Chrome refuses a re-lock for about a second after Esc (closing a menu), so this happened in normal play. Now it only gives up if a lock was never granted; otherwise the next click retries.
+- **Not done / deferred:** Could not reproduce in the in-app browser (it never grants pointer lock to automated clicks), so the fix is verified by reasoning and the existing tests, not by reproducing the bug.
+- **Verified:** typecheck passed; npm test 55 files, 415 tests passed; build passed; test:e2e 26 of 26.
+
 ## 2026-11-29 16:14 — Devlog and handoff: PR #61
 - **PR:** 61
 - **Done:** Opened PR #61 (frontier stage 5, blueprints from the new paths) against main; it depends on #59. Recorded the PR number in the handoff and README.
