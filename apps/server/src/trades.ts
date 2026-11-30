@@ -172,7 +172,7 @@ export class TradeDesk {
     if (!r.ok) {
       const who = r.side === 'a' ? a : b;
       // A failure on the giving side is about their own offer; on the receiving side, about their bag.
-      return unaccept(r.message.startsWith('can carry') || r.message.startsWith('already has') ? `${who.name} ${r.message}: the trade can’t finish.` : `${who.name}: ${r.message}`);
+      return unaccept(r.message.startsWith('can carry') ? `${who.name} ${r.message}: the trade can’t finish.` : `${who.name}: ${r.message}`);
     }
     const before: [InventoryState, InventoryState] = [ca.session.data.inventory, cb.session.data.inventory];
     t.closing = true;

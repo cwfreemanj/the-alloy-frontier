@@ -215,6 +215,19 @@ describe('guilds on the server', () => {
     expect(new GuildBook().restore({ v: 2 })).toBe(false);
   });
 
+  it('a deleted character leaves its guild, handing the lead on', async () => {
+    const ctx = setup();
+    const a = await player(ctx, 'Neal');
+    const b = await player(ctx, 'Freeman');
+    a.guild({ op: 'create', name: 'Forgeborn' });
+    join(a, b);
+    ctx.room.leave(a.id);
+    ctx.room.characterDeleted(a.key);
+    expect(b.current()).toMatchObject({ rank: 'leader', members: [{ name: 'Freeman' }] });
+    expect(b.system().at(-1)).toBe("Neal's character was deleted, so it left the guild. Freeman leads it now.");
+    ctx.room.characterDeleted('acct-nobody'); // not in a guild: nothing happens
+  });
+
   it('refuses malformed guild messages', async () => {
     const ctx = setup();
     const a = await player(ctx, 'Neal');

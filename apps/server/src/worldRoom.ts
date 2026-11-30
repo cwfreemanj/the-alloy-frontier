@@ -780,6 +780,15 @@ export class WorldRoom {
     for (const m of new Set([...this.guildMembers(guildId), ...also])) m.send({ t: 'chat', ch: 'system', text });
   }
 
+  /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving). */
+  characterDeleted(key: string): void {
+    const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
+    const r = this.guilds.leave(key);
+    if ('error' in r || r.ended) return;
+    this.sendGuild(r.guild.id);
+    this.tellGuild(r.guild.id, `${name}'s character was deleted, so it left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
+  }
+
   /** Connected members with these character keys. */
   private byKeys(keys: string[]): Member[] {
     const ks = new Set(keys);

@@ -110,6 +110,9 @@ export class RateLimiter {
 }
 
 export class AccountService {
+  /** Called after a character is deleted, with its character key (the world server drops it from its guild). */
+  onCharacterDeleted: ((key: string) => void) | null = null;
+
   private authLimiter: RateLimiter;
   /** Serialise writes per account so revision checks are race-free. */
   private locks = new Map<string, Promise<unknown>>();
@@ -312,6 +315,7 @@ export class AccountService {
       // The name is free again (the trash copy keeps it, for a restore by hand).
       const r = deserialize(rec.raw);
       await this.releaseName(r.ok ? r.data.name : undefined, accountId, slot);
+      this.onCharacterDeleted?.(key);
       return { ok: true as const, value: { trashKey } };
     });
   }
