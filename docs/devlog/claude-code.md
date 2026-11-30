@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 12:56 — Guilds
+- **Asked for:** Owner: guilds, the last of chat, parties, trading and guilds (one PR each); owner said keep going.
+- **Done:** Added guilds: GuildBook on the server (apps/server/src/guilds.ts; found, invite with Y/N, leave, remove, promote, demote, hand over, disband, message of the day; ranks leader/officer/member; members are character keys; a leaving leader hands over to the longest-serving officer or member). Saved as one row guilds:v1 in the existing key-value storage, loaded at start, written on change; no new table or service. Guild chat to online members; online status updates on join/leave. Browser: guild window (/guild), commands /gcreate /ginvite /gleave /gmotd /gkick /gpromote /gdemote /glead, invites on the shared Y/N prompts. docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #66. Deleting a character doesn't remove it from its guild (it stays listed offline); no guild tags over heads, bank, halls, founding cost or rename.
+- **Verified:** typecheck passed; npm test 60 files, 457 tests passed (9 new guild tests incl. save and restart); build passed; test:e2e full run 29 of 30: 'the same character on a different browser' failed once, then passed alone and in a rerun of accounts.spec (9 of 9); error not captured. New guild browser test passes; looked at a screenshot of the guild window.
+
 ## 2026-11-30 12:38 — Trade window
 - **PR:** 66
 - **Asked for:** Owner: trading needs to be implemented (after chat and parties, one PR each); owner said keep going.

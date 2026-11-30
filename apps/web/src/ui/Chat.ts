@@ -37,6 +37,7 @@ const HELP = [
   '/p party   /g guild   /w Name message: whisper   /r message: reply',
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
   'Trade: stand near someone and type /trade Name',
+  'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 
@@ -145,8 +146,8 @@ export class ChatBox {
       case 'p':
       case 'party':
         return switchTo('party');
+      // (/guild on its own opens the guild window: see the guild commands.)
       case 'g':
-      case 'guild':
         return switchTo('guild');
       case 'w':
       case 'whisper':

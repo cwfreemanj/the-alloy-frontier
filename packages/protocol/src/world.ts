@@ -17,6 +17,7 @@ import { EQUIP_SLOTS } from '@alloy/crafting';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 import type { PartyInfo, PartyOp } from './party';
 import type { TradeOp, TradeView } from './trade';
+import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction } from '@alloy/session';
@@ -127,7 +128,9 @@ export type WorldClientMsg =
   /** Party actions (docs/parties.md). Older servers answer 'malformed'. */
   | ({ t: 'party' } & PartyOp)
   /** Trade actions (docs/trading.md). Older servers answer 'malformed'. */
-  | ({ t: 'trade' } & TradeOp);
+  | ({ t: 'trade' } & TradeOp)
+  /** Guild actions (docs/guilds.md). Older servers answer 'malformed'. */
+  | ({ t: 'guild' } & GuildOp);
 
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
@@ -166,6 +169,10 @@ export type WorldServerMsg =
   | { t: 'trade'; trade: TradeView | null }
   /** Someone asked this player to trade. */
   | { t: 'tradeRequest'; from: string; name: string }
+  /** This player's guild (null: not in one). Older clients ignore it. */
+  | { t: 'guild'; guild: GuildView | null }
+  /** Someone invited this player to their guild. */
+  | { t: 'guildInvite'; from: string; name: string; guild: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -388,6 +395,27 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
           return int(o.v, 0, 2 ** 31) ? { t: 'trade', op: 'confirm', v: o.v } : null;
         case 'cancel':
           return { t: 'trade', op: 'cancel' };
+        default:
+          return null;
+      }
+    case 'guild':
+      switch (o.op) {
+        case 'create':
+        case 'invite':
+          return str(o.name, 64) ? { t: 'guild', op: o.op, name: o.name as string } : null;
+        case 'accept':
+        case 'decline':
+          return str(o.from, 32) ? { t: 'guild', op: o.op, from: o.from as string } : null;
+        case 'kick':
+        case 'promote':
+        case 'demote':
+        case 'lead':
+          return str(o.key, 128) ? { t: 'guild', op: o.op, key: o.key as string } : null;
+        case 'motd':
+          return typeof o.text === 'string' && o.text.length <= GUILD_LIMITS.motdMax * 2 ? { t: 'guild', op: 'motd', text: cleanChatText(o.text).slice(0, GUILD_LIMITS.motdMax) } : null;
+        case 'leave':
+        case 'disband':
+          return { t: 'guild', op: o.op };
         default:
           return null;
       }
