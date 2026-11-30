@@ -6,7 +6,7 @@
  * - Skills: combat abilities (attacks and weapon abilities).
  * Everything shown comes from the session and the shared rules (no numbers of its own).
  */
-import { BREWS, averageQuality, consumableEffect, equipInfo, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot } from '@alloy/crafting';
+import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot } from '@alloy/crafting';
 import {
   ADVENTURER_RANK_MAX,
   ALLOCATED_MAX,
@@ -166,8 +166,7 @@ export class CharacterWindow {
     private onSkillBar: (slot: number, skill: string | null) => Promise<unknown>,
     private onBrew: (recipe: string, qty: number) => Promise<unknown>,
     private onConsume: (item: string) => Promise<unknown>,
-    /** Found blueprints: learn a scroll (it stays), or throw it away. */
-    private onLearn: (scroll: string) => Promise<unknown> = async () => {},
+    /** Found blueprints: throw a scroll away (they are learned by making them, at the anvil, bench or Potions). */
     private onScrap: (scroll: string) => Promise<unknown> = async () => {},
     /** Proficiency tree: choose a perk; re-pick a branch's perks (at Orla's). */
     private onPerk: (perk: string) => Promise<unknown> = async () => {},
@@ -451,8 +450,8 @@ export class CharacterWindow {
   }
 
   /**
-   * Found blueprints (docs/blueprint-contract.md): the scrolls carried, with Learn and Discard. Learning keeps
-   * the scroll, so it can still be sold, traded or given away later.
+   * Found blueprints (docs/blueprint-contract.md): the scrolls carried, with how far each is learned. A blueprint
+   * is learned by making it from its scroll (LEARN_FORGES by rarity); then the scroll is used up.
    */
   private blueprints(): HTMLElement {
     const inv = this.session.inventory;
@@ -460,7 +459,8 @@ export class CharacterWindow {
     const learned = Object.keys(inv.learned ?? {}).length;
     const rows = h('div', { class: 'cs-list' });
     for (const [id, bp] of scrolls) {
-      const known = !!inv.learned?.[bp.id];
+      const learn = learningProgress(inv, bp);
+      const where = bp.brew ? 'brew it under Potions' : bp.piece.branch === 'crafting' ? 'make it at the workbench' : 'forge it at the anvil';
       const p = bp.piece;
       // The range this blueprint makes at the level it needs, from the worst craft to the best.
       const est = bp.brew ? null : estimateStats(p, bp.requirement.level);
@@ -482,7 +482,11 @@ export class CharacterWindow {
           h(
             'div',
             { class: 'row', style: 'gap:6px;margin-top:4px' },
-            h('button', { class: 'cs-btn small primary', 'data-testid': `learn-${id}`, disabled: known, title: known ? "You've already learned this blueprint." : '', onclick: () => void this.onLearn(id).then(() => this.render()) }, known ? 'Learned' : 'Learn'),
+            h(
+              'span',
+              { class: `cs-note ${learn.learned ? 'good' : ''}`, 'data-testid': `learn-${id}`, title: 'Make it from this scroll to learn it. Once learned, the scroll is used up and no longer needed.' },
+              learn.learned ? 'Already learned (a spare copy)' : `Learning ${learn.made}/${learn.need}: ${where}`,
+            ),
             h('span', { class: 'spacer' }),
             this.giving
               ? h('button', { class: 'cs-btn small', 'data-testid': `give-${id}`, onclick: () => ((this.givingScroll = this.givingScroll === id ? null : id), this.render()) }, 'Give')
@@ -494,7 +498,7 @@ export class CharacterWindow {
       );
     }
     const note = scrolls.length
-      ? `${scrolls.length} carried · ${learned} learned. Learned blueprints appear at the anvil or the workbench; Alchemy recipes under Potions.`
+      ? `${scrolls.length} carried · ${learned} learned. Make a blueprint from its scroll to learn it (1 time for Common, up to 12 for Mythic); then the scroll is used up.`
       : `None carried${learned ? ` · ${learned} learned` : ''}. Enemies sometimes drop blueprints; chests and trail caches hide them more often.`;
     return h('div', null, h('div', { class: 'cs-note', style: 'margin-bottom:6px' }, note), rows);
   }
@@ -528,7 +532,7 @@ export class CharacterWindow {
       );
     }
     // Recipes from found Alchemy blueprints (frontier stage 5): the same potions, better, from the paths' herbs.
-    const learnedBrews = Object.values(inv.learned ?? {}).filter((bp) => bp.brew);
+    const learnedBrews = forgeableFound(inv).filter((bp) => bp.brew);
     for (const bp of learnedBrews) {
       const w = bp.brew!;
       const afford = (n: number) => w.inputs.every((m) => materialTotal(inv, m.materialId) >= m.quantity * n);

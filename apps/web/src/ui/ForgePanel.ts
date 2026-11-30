@@ -30,7 +30,9 @@ import {
   isBroken,
   toolTier,
   resolveBlueprint,
-  learnedBlueprints,
+  forgeableFound,
+  knownBlueprint,
+  learningProgress,
   minBufferFor,
 } from '@alloy/crafting';
 import { PERK_EFFECTS, chosenPerks, smithXpToNext } from '@alloy/game-rules';
@@ -183,10 +185,10 @@ export class ForgePanel {
     return mastery === bp.masteryRequirement && min === bp.buffer.min ? bp : { ...bp, masteryRequirement: mastery, buffer: { ...bp.buffer, min } };
   }
 
-  /** Everything the forge lists: the standard patterns, then the found blueprints the smith has learned. */
+  /** Everything the forge lists: the standard patterns, then found blueprints learned or carried as scrolls (being learned). */
   private allBlueprints(): BlueprintDefinition[] {
     // The anvil makes Smithing recipes; Crafting ones are made at the workbench.
-    return [...CRAFTABLE_BLUEPRINTS, ...learnedBlueprints(this.session.inventory).map((b) => b.piece)].filter((b) => (b.branch ?? 'smithing') === 'smithing').map((b) => this.withPerks(b));
+    return [...CRAFTABLE_BLUEPRINTS, ...forgeableFound(this.session.inventory).map((b) => b.piece)].filter((b) => (b.branch ?? 'smithing') === 'smithing').map((b) => this.withPerks(b));
   }
 
   /** What is in the slot this blueprint's item would go in (the comparison for the projection). */
@@ -243,7 +245,7 @@ export class ForgePanel {
    */
   private lockOf(bp: BlueprintDefinition): string | null {
     if (this.mastery < bp.masteryRequirement) return `Mastery ${bp.masteryRequirement}`;
-    const g = branchGate(this.session.data.progression, bp, this.session.inventory.learned?.[bp.id]?.rarity);
+    const g = branchGate(this.session.data.progression, bp, knownBlueprint(this.session.inventory, bp.id)?.rarity);
     return g.ok ? null : `${branchLabel(g.branch)} ${g.need}`;
   }
 
@@ -390,7 +392,8 @@ export class ForgePanel {
       const bufHave = materialTotal(inv, bp.buffer.materialId);
       reqs.push(h('span', { class: `req ${bufHave >= bp.buffer.min ? 'ok' : 'no'}` }, `Flux ≥${bp.buffer.min} (${bufHave})`));
       const glass = bp.materials.some((m) => m.materialId === 'ironglass');
-      const found = this.session.inventory.learned?.[bp.id];
+      const found = knownBlueprint(this.session.inventory, bp.id);
+      const learning = found ? learningProgress(this.session.inventory, found) : null;
       list.append(
         h(
           'button',
@@ -408,7 +411,7 @@ export class ForgePanel {
           h(
             'div',
             { class: 'bp-body' },
-            h('div', { class: 'row' }, h('span', { class: 'ttl', style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name), found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null, h('span', { class: 'spacer' }), locked ? h('span', { class: 'tag bad', 'data-testid': `lock-${bp.id}` }, lock) : afford ? h('span', { class: 'tag good' }, 'Ready') : h('span', { class: 'tag dim' }, 'Missing')),
+            h('div', { class: 'row' }, h('span', { class: 'ttl', style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name), found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null, learning && !learning.learned ? h('span', { class: 'tag dim', 'data-testid': `learning-${bp.id}`, title: 'Make it from the scroll this many times to learn it; then the scroll is used up.' }, `Learning ${learning.made}/${learning.need}`) : null, h('span', { class: 'spacer' }), locked ? h('span', { class: 'tag bad', 'data-testid': `lock-${bp.id}` }, lock) : afford ? h('span', { class: 'tag good' }, 'Ready') : h('span', { class: 'tag dim' }, 'Missing')),
             h('div', { class: 'sub' }, bp.equip?.tool ? `${bp.tier} · ${bp.equip.tool.kind === 'mining' ? 'pickaxe' : bp.equip.tool.kind === 'woodcutting' ? 'wood axe' : 'sickle'} · tier ≥${bp.equip.tool.power} (rarity + 1)` : bp.baseDefense !== undefined ? `${bp.tier} · base ${bp.baseDefense} defense · ${SLOT_NAMES[bp.equip?.slot ?? 'weapon'] ?? ''}` : `${bp.tier} · base ${bp.baseDamage} dmg · ${bp.baseAttackSpeed.toFixed(2)}× speed`),
             h('div', { class: 'sub reqs' }, ...reqs),
             this.branchLine(bp),

@@ -3,7 +3,7 @@
  * Quick craft; the authority (the server for accounts, this browser for guests) makes the item, at the
  * character's Crafting level, with their Crafting perks.
  */
-import { learnedBlueprints, materialTotal, minBufferFor, planForge, slotOf, type ForgeRequest } from '@alloy/crafting';
+import { forgeableFound, knownBlueprint, learningProgress, materialTotal, minBufferFor, planForge, slotOf, type ForgeRequest } from '@alloy/crafting';
 import { BRANCH_INFO, branchLevel, chosenPerks, proficiencyXpToNext } from '@alloy/game-rules';
 import { CRAFTABLE_BLUEPRINTS, RARITY_LABEL, materialName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -33,10 +33,10 @@ export class WorkbenchPanel {
     this.render();
   }
 
-  /** Crafting recipes: the standard ones, then found ones the character has learned. */
+  /** Crafting recipes: the standard ones, then found ones learned or carried as scrolls (being learned). */
   private recipes(): BlueprintDefinition[] {
     const inv = this.session.inventory;
-    return [...CRAFTABLE_BLUEPRINTS, ...learnedBlueprints(inv).map((b) => b.piece)].filter((b) => b.branch === 'crafting');
+    return [...CRAFTABLE_BLUEPRINTS, ...forgeableFound(inv).map((b) => b.piece)].filter((b) => b.branch === 'crafting');
   }
 
   private get level(): number {
@@ -93,7 +93,7 @@ export class WorkbenchPanel {
     }
     for (const bp of this.recipes()) {
       // Both levels (frontier stage 4): Crafting, and for a found blueprint its item branch for its rarity.
-      const gate = branchGate(p, bp, inv.learned?.[bp.id]?.rarity);
+      const gate = branchGate(p, bp, knownBlueprint(inv, bp.id)?.rarity);
       const lockText = this.level < bp.masteryRequirement ? `Crafting ${bp.masteryRequirement}` : gate.ok ? null : `${branchLabel(gate.branch)} ${gate.need}`;
       const locked = lockText !== null;
       const trains = branchOf(bp);
@@ -106,7 +106,8 @@ export class WorkbenchPanel {
       const fluxHave = materialTotal(inv, bp.buffer.materialId);
       if (flux > 0) reqs.push(h('span', { class: `req ${fluxHave >= flux ? 'ok' : 'no'}` }, `Flux ${fluxHave}/${flux}`));
       const afford = bp.materials.every((m) => materialTotal(inv, m.materialId) >= m.quantity) && fluxHave >= flux;
-      const found = inv.learned?.[bp.id];
+      const found = knownBlueprint(inv, bp.id);
+      const learning = found ? learningProgress(inv, found) : null;
       const preview = locked ? null : this.preview(bp);
       const slot = bp.equip?.slot === 'ring' ? 'ring1' : (bp.equip?.slot ?? 'ring1');
       const current = inv.equipped[slot as keyof typeof inv.equipped];
@@ -121,6 +122,7 @@ export class WorkbenchPanel {
             h('span', { class: 'stat-ico' }, icon(FAMILY_ICON[bp.family] ?? 'ring')),
             h('b', { style: found ? `color:${RARITY_COLORS[found.rarity]}` : '' }, bp.name),
             found ? h('span', { class: 'tag', title: found.lore }, 'Found') : null,
+            learning && !learning.learned ? h('span', { class: 'tag dim', 'data-testid': `learning-${bp.id}`, title: 'Make it from the scroll this many times to learn it; then the scroll is used up.' }, `Learning ${learning.made}/${learning.need}`) : null,
             h('span', { class: 'spacer' }),
             h('span', { class: `tag ${locked ? 'bad' : afford ? 'good' : 'dim'}` }, locked ? lockText : afford ? 'Ready' : 'Missing'),
           ),

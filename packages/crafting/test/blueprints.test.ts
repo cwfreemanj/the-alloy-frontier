@@ -107,11 +107,12 @@ describe('found blueprints: forging', () => {
   const forge = (inv: InventoryState, blueprintId: string, mastery = 60) =>
     executeForge(inv, { txId: `tx-${blueprintId}`, blueprintId, mode: 'quick', bufferQuantity: resolveBlueprint(inv, blueprintId)?.buffer.standardBatch ?? 2, maker: { id: 'p1', name: 'Smith', mastery }, createdAt: 5 });
 
-  it('forges only once learned; the item keeps a copy, equips by it, and survives validation', () => {
+  it('forges from its scroll or once learned, never without either; the item keeps a copy, equips by it, and survives validation', () => {
     const bp = generateBlueprint('seed-forge', { ...ctx, area: 'trail' });
-    const notYet = addScroll(stocked(), bp);
-    if (!notYet.ok) throw new Error(notYet.message);
-    expect(forge(notYet.inventory, bp.id)).toMatchObject({ ok: false, error: 'unknown_blueprint' });
+    expect(forge(stocked(), bp.id)).toMatchObject({ ok: false, error: 'unknown_blueprint' });
+    const withScroll = addScroll(stocked(), bp);
+    if (!withScroll.ok) throw new Error(withScroll.message);
+    expect(forge(withScroll.inventory, bp.id)).toMatchObject({ ok: true });
 
     const { inv } = learned('seed-forge');
     const r = forge(inv, bp.id);

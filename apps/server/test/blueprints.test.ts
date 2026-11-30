@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
 import { FORGE_ANVIL, NPCS } from '@alloy/world';
 import { branchLevelFor, branchOf } from '@alloy/session';
+import { LEARN_FORGES } from '@alloy/crafting';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
@@ -41,7 +42,7 @@ async function signedIn(ctx: ReturnType<typeof setup>, accountId: string) {
 }
 
 describe('found blueprints on the server', () => {
-  it('drops a blueprint from a kill, then learns it, refuses a second learn, and forges from it', async () => {
+  it('drops a blueprint from a kill, forges from the scroll until it is learned, then without it', async () => {
     const ctx = setup(() => 0.01);
     const p = await signedIn(ctx, 'acct-bp');
     const scav = ctx.room.enemies.find((e) => e.spawn.type === 'scavenger')!;
@@ -56,35 +57,43 @@ describe('found blueprints on the server', () => {
     expect(bp.context).toMatchObject({ area: 'trail', source: 'enemy', sourceId: 'scavenger' });
     expect(p.toasts().some((t) => t.startsWith('Found a blueprint:'))).toBe(true);
 
-    expect(p.act({ k: 'learn', scroll: scrollId })).toMatchObject({ ok: true });
-    expect(inv().learned?.[bp.id]).toBeTruthy();
-    expect(inv().scrolls?.[scrollId]).toBeTruthy(); // the scroll stays
-    expect(p.act({ k: 'learn', scroll: scrollId })).toMatchObject({ ok: false, message: "You've already learned this blueprint." });
+    // Reading the scroll doesn't teach it: it is learned by making it (LEARN_FORGES for its rarity).
+    const need = LEARN_FORGES[bp.rarity];
+    expect(p.act({ k: 'learn', scroll: scrollId })).toMatchObject({ ok: false, error: 'learn_by_making' });
+    expect(inv().learned?.[bp.id]).toBeUndefined();
 
     // Forge it at the anvil (quest past the forge introduction, enough mastery and materials).
-    for (const m of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux'] as const) p.char.session.gather('test', m, 40, 0.6, {});
+    for (const m of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux'] as const) p.char.session.gather('test', m, 400, 0.6, {});
     p.char.session.data.progression.professions.blacksmithing.mastery = 60;
     p.at(NPCS.orla.pos.x, NPCS.orla.pos.z);
     p.act({ k: 'talk', npc: 'orla' });
     p.at(FORGE_ANVIL.x, FORGE_ANVIL.z);
     // Stage 4: a found blueprint above Common also needs its item branch at the level for its rarity.
     const branch = branchOf(bp.piece)!;
-    const need = branchLevelFor(bp.rarity);
-    if (need > 1) {
-      expect(p.act({ k: 'forge', req: { txId: 'tx-bp-early', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } })).toMatchObject({ ok: false, error: 'branch_too_low' });
-    }
-    (p.char.session.data.progression.itemBranches ??= {})[branch] = { level: Math.max(1, need), xp: 0 };
-    const r = p.act({ k: 'forge', req: { txId: 'tx-bp', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } });
+    const branchNeed = branchLevelFor(bp.rarity);
+    const forge = (txId: string) => p.act({ k: 'forge', req: { txId, blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } });
+    if (branchNeed > 1) expect(forge('tx-bp-early')).toMatchObject({ ok: false, error: 'branch_too_low' });
+    (p.char.session.data.progression.itemBranches ??= {})[branch] = { level: Math.max(1, branchNeed), xp: 0 };
+    const r = forge('tx-bp-0');
     expect(r).toMatchObject({ ok: true });
+    expect(r.item?.blueprint?.id).toBe(bp.id);
     // Forging it trained that branch.
     const trained = p.char.session.data.progression.itemBranches![branch];
-    expect(trained.level > Math.max(1, need) || trained.xp > 0).toBe(true);
-    expect(r.item?.blueprint?.id).toBe(bp.id);
+    expect(trained.level > Math.max(1, branchNeed) || trained.xp > 0).toBe(true);
+    // A retried forge (same transaction) doesn't count twice.
+    if (need > 1) {
+      expect(inv().learning?.[bp.id]).toBe(1);
+      forge('tx-bp-0');
+      expect(inv().learning?.[bp.id]).toBe(1);
+    }
+    for (let i = 1; i < need; i++) expect(forge(`tx-bp-${i}`)).toMatchObject({ ok: true });
 
-    // Discarding the scroll keeps the blueprint learned.
-    expect(p.act({ k: 'scrap', scroll: scrollId })).toMatchObject({ ok: true });
-    expect(inv().scrolls?.[scrollId]).toBeUndefined();
+    // Learned: the scroll is used up, and it forges without it.
     expect(inv().learned?.[bp.id]).toBeTruthy();
+    expect(inv().scrolls?.[scrollId]).toBeUndefined();
+    expect(inv().learning?.[bp.id]).toBeUndefined();
+    expect(p.toasts().some((t) => t.startsWith(`Learned ${bp.name}`))).toBe(true);
+    expect(forge('tx-bp-after')).toMatchObject({ ok: true });
   });
 
   it("won't forge a blueprint the character hasn't learned, and refuses malformed blueprint actions", async () => {

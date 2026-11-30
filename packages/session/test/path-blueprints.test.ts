@@ -23,7 +23,7 @@ function first(pred: (b: GeneratedBlueprint) => boolean): GeneratedBlueprint {
 function ready(s: Session, bp: GeneratedBlueprint, qty = 1) {
   s.addBlueprint(bp);
   const scroll = Object.entries(s.data.inventory.scrolls ?? {}).find(([, b]) => b.id === bp.id)![0];
-  expect(applyAction(s, { k: 'learn', scroll }, { pos: null }).ok).toBe(true);
+  expect(s.learnScroll(scroll)).toBe(true);
   const mats = bp.brew ? bp.brew.inputs : bp.piece.materials;
   for (const m of mats) s.gather('test', m.materialId, m.quantity * qty + 5, 0.7, {});
   s.gather('test', bp.piece.buffer.materialId as MaterialId, 20, 0.7, {});

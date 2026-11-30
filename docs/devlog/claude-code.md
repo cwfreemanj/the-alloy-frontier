@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 09:13 — Learn found blueprints by making them
+- **PR:** 63
+- **Asked for:** Owner: blueprints have a learning efficacy; forge an item a number of times to learn it; can't make it without the blueprint unless learned; once learned the blueprint isn't needed. Owner chose counts by rarity and that the scroll is used up.
+- **Done:** Added LEARN_FORGES (Common 1 to Mythic 12), inventory.learning progress (validated), making from a carried scroll, and learning on the last make with the scroll used up. Forges and found-recipe brews count, not retried transactions. Learn action now explains the rule. Inventory, anvil and workbench show Learning n/N. Updated tests and docs/blueprint-contract.md.
+- **Not done / deferred:** Not merged. Chat, emotes, parties, trade window and guilds are next, one PR each.
+- **Verified:** typecheck passed; npm test 56 files, 420 tests passed (5 new); build passed; test:e2e 26 of 26.
+
 ## 2026-11-30 09:03 — Fix the camera getting stuck after the mouse is released
 - **Asked for:** Players reported the mouse pointer sometimes comes back and the camera can no longer rotate until a refresh.
 - **Done:** Found that any pointerlockerror set Game.lockUnavailable permanently, which stops every later click from asking for the mouse. Chrome refuses a re-lock for about a second after Esc (closing a menu), so this happened in normal play. Now it only gives up if a lock was never granted; otherwise the next click retries.

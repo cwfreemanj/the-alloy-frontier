@@ -123,6 +123,14 @@ Rules for the generator:
 
 ## 3. Decisions (technical director, 2026-11-27)
 
+> **Changed 2026-11-30 (both directors): learning by making.** A found blueprint is no longer learned by reading the
+> scroll. The player makes the item from the scroll (forge, workbench or brew), and each make counts. At
+> `LEARN_FORGES` for its rarity (Common 1, Uncommon 2, Rare 3, Epic 5, Legendary 8, Mythic 12) it is learned for
+> good, and **the scroll is used up**. Until then the scroll is needed to make it; without it, or without having
+> learned it, the item can't be made. Progress (`inventory.learning`, by blueprint id) is kept if the scroll is
+> sold, given or discarded, and picks up again with another copy. Blueprints learned before this change stay
+> learned. This replaces decision 1 below and the Learn button.
+
 1. **Learned, and the scroll stays.** A found blueprint is learned for good. Learning doesn't use the scroll up:
    the player can still sell it, trade it or give it to another player.
 2. **Set pieces are forged one at a time.** Each piece is its own blueprint. A player can forge the pieces whose

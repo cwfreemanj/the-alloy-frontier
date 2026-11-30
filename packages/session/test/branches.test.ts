@@ -123,7 +123,7 @@ describe('found blueprints need both levels', () => {
     const bp = found('rare');
     expect(s.addBlueprint(bp)).toBeTruthy();
     const scroll = Object.keys(s.data.inventory.scrolls ?? {})[0];
-    expect(applyAction(s, { k: 'learn', scroll }, { pos: null }).ok).toBe(true); // learning is never gated
+    expect(s.learnScroll(scroll)).toBe(true); // learning is never gated
     s.data.progression.professions.blacksmithing.mastery = 200;
     const req = (txId: string) => ({ k: 'forge' as const, req: { txId, blueprintId: bp.id, mode: 'quick' as const, bufferQuantity: bp.piece.buffer.standardBatch } });
     const branch = branchOf(bp.piece)!;
@@ -142,7 +142,7 @@ describe('found blueprints need both levels', () => {
     stock(s);
     const bp = found('common');
     s.addBlueprint(bp);
-    applyAction(s, { k: 'learn', scroll: Object.keys(s.data.inventory.scrolls ?? {})[0] }, { pos: null });
+    s.learnScroll(Object.keys(s.data.inventory.scrolls ?? {})[0]);
     s.data.progression.professions.blacksmithing.mastery = 200;
     expect(applyAction(s, { k: 'forge', req: { txId: 'c1', blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.standardBatch } }, at(FORGE_ANVIL))).toMatchObject({ ok: true });
   });
@@ -177,7 +177,7 @@ describe('characters from before item branches keep what they could make', () =>
     stock(s);
     const bp = found('rare');
     s.addBlueprint(bp);
-    applyAction(s, { k: 'learn', scroll: Object.keys(s.data.inventory.scrolls ?? {})[0] }, { pos: null });
+    s.learnScroll(Object.keys(s.data.inventory.scrolls ?? {})[0]);
     s.data.progression.professions.blacksmithing.mastery = 200;
     delete s.data.progression.itemBranches;
     return { data: s.data, bp };
@@ -199,7 +199,7 @@ describe('characters from before item branches keep what they could make', () =>
     const later = found('uncommon');
     s.addBlueprint(later);
     const scroll = Object.entries(s.data.inventory.scrolls ?? {}).find(([, b]) => b.id === later.id)![0];
-    expect(applyAction(s, { k: 'learn', scroll }, { pos: null }).ok).toBe(true);
+    expect(s.learnScroll(scroll)).toBe(true);
     // Loading the character again doesn't seed again.
     const again = new Session(s.data);
     expect(JSON.stringify(again.data.progression.itemBranches)).toBe(before);

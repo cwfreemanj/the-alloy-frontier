@@ -17,6 +17,9 @@ import {
   addScroll,
   discardScroll,
   learnScroll,
+  knownBlueprint,
+  learningProgress,
+  recordLearning,
   resolveBlueprint,
   equipItem,
   equipWeapon,
@@ -248,6 +251,27 @@ export class Session {
     p.itemBranches = seeded;
   }
 
+  /**
+   * A found blueprint made from its scroll counts toward learning it (LEARN_FORGES by rarity). On the last one it
+   * is learned and the scroll is used up. Learned and standard blueprints: nothing to do.
+   */
+  private learnByMaking(blueprintId: string): void {
+    const r = recordLearning(this.data.inventory, blueprintId);
+    if (!r) return;
+    this.setInventory(r.inventory);
+    this.emit({
+      type: 'toast',
+      text: r.learned ? `Learned ${r.bp.name}! You no longer need the scroll (it's used up).` : `Learning ${r.bp.name}: made ${r.made} of ${r.need}. Keep the scroll until it's learned.`,
+      tone: 'good',
+    });
+  }
+
+  /** How far along learning a scroll's blueprint is (for the Learn action's reply). */
+  learningOf(scrollId: string): { name: string; made: number; need: number; learned: boolean } | null {
+    const bp = typeof scrollId === 'string' && this.data.inventory.scrolls && Object.prototype.hasOwnProperty.call(this.data.inventory.scrolls, scrollId) ? this.data.inventory.scrolls[scrollId] : undefined;
+    return bp ? { name: bp.name, ...learningProgress(this.data.inventory, bp) } : null;
+  }
+
   /** Stat points earned (3 per adventurer rank) and not yet spent. */
   get unspentPoints(): number {
     return Math.max(0, earnedStatPoints(this.data.progression.adventurer.rank) - spentStatPoints(this.allocated));
@@ -377,7 +401,7 @@ export class Session {
     const crafting = def?.branch === 'crafting';
     const skill = crafting ? branchLevel(this.data.progression, 'crafting') : this.smithMastery;
     // A found blueprint also needs its item branch at the level for its rarity (frontier stage 4).
-    const found = this.data.inventory.learned?.[req.blueprintId];
+    const found = knownBlueprint(this.data.inventory, req.blueprintId);
     const gate = def ? branchGate(this.data.progression, def, found?.rarity) : null;
     if (gate && !gate.ok && !this.data.inventory.journal.some((j) => j.txId === req.txId)) {
       const message = `${def!.name} needs ${branchLabel(gate.branch)} ${gate.need} (yours: ${gate.have}). Make more ${branchLabel(gate.branch).toLowerCase()} to raise it.`;
@@ -408,6 +432,7 @@ export class Session {
     const bxp = branch ? Math.round(xp * BRANCH_XP_SCALE) : 0;
     this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, bxp);
+    this.learnByMaking(req.blueprintId);
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
@@ -704,7 +729,7 @@ export class Session {
     const level = branchLevel(this.data.progression, 'alchemy');
     let extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
     let bonus = ALCHEMY_QUALITY_PER_LEVEL * (level - 1);
-    const found = Object.prototype.hasOwnProperty.call(this.data.inventory.learned ?? {}, recipe) ? this.data.inventory.learned![recipe] : undefined;
+    const found = knownBlueprint(this.data.inventory, recipe);
     let r: ReturnType<typeof brewInventory>;
     let name: string;
     let branch: BranchId | undefined;
@@ -729,6 +754,8 @@ export class Session {
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
     this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
+    // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
+    if (found) this.learnByMaking(recipe);
     return { ok: true };
   }
 

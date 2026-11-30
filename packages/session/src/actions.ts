@@ -203,10 +203,12 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return ok ? { ok: true, events } : no('discard', warnText(events, 'Could not discard that.'), events);
     }
     case 'learn': {
-      const { value: ok, events } = captureEvents(s, () => s.learnScroll(a.scroll));
-      // "You've already learned this blueprint." is an info toast, not a warning: pass on the last toast.
-      const said = [...events].reverse().find((e) => e.type === 'toast') as { text?: string } | undefined;
-      return ok ? { ok: true, events } : no('learn', said?.text ?? 'Could not learn that.', events);
+      // Blueprints are learned by making them from the scroll (LEARN_FORGES), not by reading it. Kept so an
+      // older client's Learn button gets an answer.
+      const p = s.learningOf(a.scroll);
+      if (!p) return no('unknown_scroll', 'You don’t have that blueprint.');
+      if (p.learned) return no('already_learned', "You've already learned this blueprint.");
+      return no('learn_by_making', `Make ${p.name} ${p.need - p.made} more time${p.need - p.made === 1 ? '' : 's'} from its scroll to learn it (${p.made} of ${p.need}).`);
     }
     case 'giveItem':
       return no('online_only', 'Sign in and play in the shared world to give items to other players.');
