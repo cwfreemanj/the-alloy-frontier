@@ -47,6 +47,9 @@ import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
 import { PartyFrame } from '../ui/Party';
+import { Prompts } from '../ui/Prompts';
+import { TradeUI } from '../ui/Trade';
+import { GuildUI } from '../ui/Guild';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
@@ -99,7 +102,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -126,6 +129,10 @@ export class Game {
   readonly chat: ChatBox;
   /** The party list and invites (docs/parties.md). */
   readonly party: PartyFrame;
+  /** Trades with other players (docs/trading.md). */
+  readonly trade: TradeUI;
+  /** The guild window and invites (docs/guilds.md). */
+  readonly guild: GuildUI;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
   session!: Session;
@@ -244,6 +251,8 @@ export class Game {
       raid: (r) => this.hud.raid(r),
       chat: (m) => this.chat.receive(m),
       party: (m) => this.party.receive(m),
+      trade: (m) => this.trade.receive(m),
+      guild: (m) => this.guild.receive(m),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -268,9 +277,11 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg),
     });
+    const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
     this.party = new PartyFrame({
+      prompts,
       send: (op) => (this.online.online ? (this.online.client!.send({ t: 'party', ...op }), true) : false),
       myId: () => this.online.myId,
       healthOf: (id) => {
@@ -278,7 +289,22 @@ export class Game {
         const s = this.online.remotes.get(id)?.state;
         return s ? { hp: s.hp, mhp: s.mhp } : null;
       },
-      canKey: () => this.modal === null && this.started && !this.chat.typing,
+      system: (text) => this.chat.system(text),
+    });
+    this.trade = new TradeUI({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'trade', ...op }), true) : false),
+      prompts,
+      inventory: () => this.session.data.inventory,
+      show: (el) => this.setModal('trade', el),
+      hide: () => this.modal === 'trade' && this.closeModal(),
+      system: (text) => this.chat.system(text),
+    });
+    this.guild = new GuildUI({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'guild', ...op }), true) : false),
+      prompts,
+      show: (el) => this.setModal('guild', el),
+      hide: () => this.modal === 'guild' && this.closeModal(),
+      isOpen: () => this.modal === 'guild',
       system: (text) => this.chat.system(text),
     });
     uiRoot.append(this.chat.el, this.party.el);
@@ -758,6 +784,8 @@ export class Game {
     this.modalEl?.remove();
     if (m !== null && m !== 'title' && m !== this.modal) this.audio.sfx('uiOpen');
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
+    // Leaving the trade window (Esc, another menu) cancels the trade.
+    if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();

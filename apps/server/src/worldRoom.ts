@@ -14,6 +14,8 @@ import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
+import { TradeDesk } from './trades';
+import { GuildBook } from './guilds';
 import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
@@ -69,6 +71,8 @@ export interface WorldStats {
   kills: number;
   acts: number;
   rejectedActs: number;
+  /** Completed trades between players. */
+  trades: number;
   /** Reported positions refused by the speed check. */
   speedRejected: number;
   /** Reported positions refused for an impossible height (flying, sinking). */
@@ -102,7 +106,11 @@ export class WorldRoom {
   private nextId = 1;
   /** Parties (docs/parties.md). */
   readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
-  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
+  /** Trades between signed-in players (docs/trading.md). */
+  readonly trades: TradeDesk;
+  /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
+  readonly guilds = new GuildBook();
+  stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
     private now: () => number = () => Date.now(),
@@ -112,6 +120,13 @@ export class WorldRoom {
     readonly allowTeleport = false,
   ) {
     this.observer = new WorldObserver(now);
+    this.trades = new TradeDesk({
+      member: (id) => this.members.get(id),
+      inWorld: () => [...this.members.values()].filter((m) => m.state),
+      host: this.host,
+      pushChar: (t, events) => this.pushChar(t as Member, events, true),
+      done: () => this.stats.trades++,
+    });
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
     this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
@@ -211,6 +226,12 @@ export class WorldRoom {
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
+    else if (msg.t === 'guild') this.guild(me, msg, t);
+    else if (msg.t === 'trade') {
+      // Requests count toward the chat flood limit.
+      if (msg.op === 'request' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
+      else this.trades.handle(me, msg, t);
+    }
     return me.id;
   }
 
@@ -413,7 +434,13 @@ export class WorldRoom {
     const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), chat: newChatBucket(this.now()) };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info() });
-    if (char) this.sendChar(m);
+    if (char) {
+      this.sendChar(m);
+      // Guild members see this character come online; the guild remembers its current name.
+      this.guilds.touch(char.accountId, name);
+      const g = this.guilds.guildOf(char.accountId);
+      if (g) this.sendGuild(g.id);
+    }
     return id;
   }
 
@@ -421,8 +448,11 @@ export class WorldRoom {
     const m = id ? this.members.get(id) : undefined;
     if (!m) return;
     this.applyParty(this.parties.leave(m.id));
+    this.trades.leave(m.id);
     this.members.delete(m.id);
     if (m.char) this.host?.release(m.char);
+    const g = m.char ? this.guilds.guildOf(m.char.accountId) : null;
+    if (g) this.sendGuild(g.id);
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
   }
 
@@ -651,11 +681,14 @@ export class WorldRoom {
     if (!me.state) return system('Enter the world to chat.');
     if (!me.accountId && (msg.ch === 'world' || msg.ch === 'whisper')) return system('Sign in to use world chat and whispers. Guests can talk to players nearby.');
     if (msg.ch === 'party' && !this.parties.partyOf(me.id)) return system('You are not in a party. Invite someone with /invite Name.');
-    if (msg.ch === 'guild') return system('You are not in a guild.');
+    const guild = me.char ? this.guilds.guildOf(me.char.accountId) : null;
+    if (msg.ch === 'guild' && !guild) return system('You are not in a guild.');
     if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
     const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
     if (msg.ch === 'world') {
       for (const m of this.members.values()) if (m.state) m.send(line);
+    } else if (msg.ch === 'guild') {
+      for (const m of this.guildMembers(guild!.id)) m.send(line);
     } else if (msg.ch === 'party') {
       for (const id of this.parties.partyOf(me.id)!.members) this.members.get(id)?.send(line);
     } else if (msg.ch === 'say') {
@@ -728,6 +761,119 @@ export class WorldRoom {
       told.add(id);
     }
     if (c.say) for (const id of told) this.members.get(id)?.send({ t: 'chat', ch: 'system', text: c.say });
+  }
+
+  // ---------------- Guilds (docs/guilds.md) ----------------
+  /** Members of a guild who are connected. */
+  private guildMembers(guildId: string): Member[] {
+    const keys = new Set(this.guilds.keys(guildId));
+    return [...this.members.values()].filter((m) => m.char && keys.has(m.char.accountId));
+  }
+
+  /** Send a guild to its connected members (each sees their own rank). */
+  private sendGuild(guildId: string): void {
+    const online = new Set([...this.members.values()].map((m) => m.char?.accountId).filter((k): k is string => !!k));
+    for (const m of this.guildMembers(guildId)) m.send({ t: 'guild', guild: this.guilds.view(guildId, m.char!.accountId, (k) => online.has(k)) });
+  }
+
+  private tellGuild(guildId: string, text: string, also: Member[] = []): void {
+    for (const m of new Set([...this.guildMembers(guildId), ...also])) m.send({ t: 'chat', ch: 'system', text });
+  }
+
+  /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving). */
+  characterDeleted(key: string): void {
+    const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
+    const r = this.guilds.leave(key);
+    if ('error' in r || r.ended) return;
+    this.sendGuild(r.guild.id);
+    this.tellGuild(r.guild.id, `${name}'s character was deleted, so it left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
+  }
+
+  /** Connected members with these character keys. */
+  private byKeys(keys: string[]): Member[] {
+    const ks = new Set(keys);
+    return [...this.members.values()].filter((m) => m.char && ks.has(m.char.accountId));
+  }
+
+  private guild(me: Member, msg: Extract<WorldClientMsg, { t: 'guild' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world first.');
+    if (!me.char) return system('Sign in to join a guild: guilds are kept with your character.');
+    const key = me.char.accountId;
+    if ((msg.op === 'create' || msg.op === 'invite' || msg.op === 'motd') && !takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    switch (msg.op) {
+      case 'create': {
+        const r = this.guilds.create(key, me.name, msg.name, t);
+        if ('error' in r) return system(r.error);
+        this.sendGuild(r.id);
+        return system(`You founded ${r.name}. Invite players with /ginvite Name.`);
+      }
+      case 'invite': {
+        const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
+        if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
+        if (!to) return system(`No one called ${msg.name} is in the world.`);
+        if (!to.char) return system(`${to.name} is playing as a guest and can’t join a guild.`);
+        const err = this.guilds.invite(key, to.char.accountId, t);
+        if (err) return system(err === 'They are already in a guild.' ? `${to.name} is already in a guild.` : err);
+        to.send({ t: 'guildInvite', from: me.id, name: me.name, guild: this.guilds.guildOf(key)!.name });
+        return system(`You invited ${to.name} to ${this.guilds.guildOf(key)!.name}.`);
+      }
+      case 'accept': {
+        const from = this.members.get(msg.from);
+        if (!from?.char) return system('That invite has expired.');
+        const r = this.guilds.accept(key, me.name, from.char.accountId, t);
+        if ('error' in r) return system(r.error);
+        this.sendGuild(r.id);
+        return this.tellGuild(r.id, `${me.name} joined ${r.name}.`);
+      }
+      case 'decline': {
+        const from = this.members.get(msg.from);
+        if (from?.char && this.guilds.decline(key, from.char.accountId)) from.send({ t: 'chat', ch: 'system', text: `${me.name} declined your guild invite.` });
+        return;
+      }
+      case 'leave': {
+        const r = this.guilds.leave(key);
+        if ('error' in r) return system(r.error);
+        me.send({ t: 'guild', guild: null });
+        system(`You left ${r.guild.name}.`);
+        if (r.ended) return;
+        this.sendGuild(r.guild.id);
+        return this.tellGuild(r.guild.id, `${me.name} left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
+      }
+      case 'kick': {
+        const r = this.guilds.kick(key, msg.key);
+        if ('error' in r) return system(r.error);
+        for (const m of this.byKeys([msg.key])) {
+          m.send({ t: 'guild', guild: null });
+          m.send({ t: 'chat', ch: 'system', text: `You were removed from ${r.guild.name}.` });
+        }
+        this.sendGuild(r.guild.id);
+        return this.tellGuild(r.guild.id, `${r.name} was removed from the guild.`);
+      }
+      case 'promote':
+      case 'demote':
+      case 'lead': {
+        const r = this.guilds.setRank(key, msg.key, msg.op);
+        if ('error' in r) return system(r.error);
+        this.sendGuild(r.guild.id);
+        return this.tellGuild(r.guild.id, r.text);
+      }
+      case 'motd': {
+        const r = this.guilds.setMotd(key, msg.text);
+        if ('error' in r) return system(r.error);
+        this.sendGuild(r.id);
+        return this.tellGuild(r.id, msg.text ? `Message of the day: ${msg.text}` : 'The message of the day was cleared.');
+      }
+      case 'disband': {
+        const r = this.guilds.disband(key);
+        if ('error' in r) return system(r.error);
+        for (const m of this.byKeys(r.keys)) {
+          m.send({ t: 'guild', guild: null });
+          m.send({ t: 'chat', ch: 'system', text: `${r.guild.name} was disbanded.` });
+        }
+        return;
+      }
+    }
   }
 
   /** Players in the world within range of this one (themselves included). */

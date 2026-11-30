@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 13:21 — Fix shared item ids on gifts and trades; deleted characters leave their guild
+- **PR:** 68
+- **Asked for:** Owner: continue developing (after I offered to fix the two bugs found while building trading and guilds).
+- **Done:** Item ids are only unique per character (every character's starter tools share ids), so a starter tool couldn't be given or traded to someone holding theirs. Added arrivingItem (packages/crafting): an arriving item whose id the receiver already has gets a new id and is resealed, keeping seed, maker, provenance and stats; used by gifts (Session.receiveItem) and trades (executeTrade). Deleting a character now takes it out of its guild: AccountService.onCharacterDeleted, wired by the world server to WorldRoom.characterDeleted (a leader hands the guild on). Updated docs/trading.md and docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #67. New characters still all use owner id player-01 (the fix works at the receiving end, which also covers existing characters).
+- **Verified:** typecheck passed; npm test 60 files, 460 tests passed (3 new: starter tool by trade, by gift, deleted character leaves guild; the account deletion test now checks the notice); build passed; test:e2e 30 of 30.
+
+## 2026-11-30 12:56 — Guilds
+- **PR:** 67
+- **Asked for:** Owner: guilds, the last of chat, parties, trading and guilds (one PR each); owner said keep going.
+- **Done:** Added guilds: GuildBook on the server (apps/server/src/guilds.ts; found, invite with Y/N, leave, remove, promote, demote, hand over, disband, message of the day; ranks leader/officer/member; members are character keys; a leaving leader hands over to the longest-serving officer or member). Saved as one row guilds:v1 in the existing key-value storage, loaded at start, written on change; no new table or service. Guild chat to online members; online status updates on join/leave. Browser: guild window (/guild), commands /gcreate /ginvite /gleave /gmotd /gkick /gpromote /gdemote /glead, invites on the shared Y/N prompts. docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #66. Deleting a character doesn't remove it from its guild (it stays listed offline); no guild tags over heads, bank, halls, founding cost or rename.
+- **Verified:** typecheck passed; npm test 60 files, 457 tests passed (9 new guild tests incl. save and restart); build passed; test:e2e full run 29 of 30: 'the same character on a different browser' failed once, then passed alone and in a rerun of accounts.spec (9 of 9); error not captured. New guild browser test passes; looked at a screenshot of the guild window.
+
+## 2026-11-30 12:38 — Trade window
+- **PR:** 66
+- **Asked for:** Owner: trading needs to be implemented (after chat and parties, one PR each); owner said keep going.
+- **Done:** Added trading between signed-in players: checkOffer/executeTrade in packages/session/src/trade.ts (all-or-nothing swap of items, blueprint scrolls and coins; equipped, broken and last tools stay); server TradeDesk (apps/server/src/trades.ts: request within 8 m, Y/N accept, offers checked against the character, versioned accepts so a change un-accepts both, swap re-checked at the end, both saved in one write or undone, leaving cancels). Browser: trade window (bag with Add, offer with Remove and coins, the other side's offer with rarity and rating, accept states), /trade Name, a shared Y/N prompt stack now used by party invites too. docs/trading.md.
+- **Not done / deferred:** Not merged; stacked on #65. No material trading, no trade from name tags, no trade log. Found that every new character's starter tools share item ids, so a starter tool can't be traded to someone holding theirs; noted in docs/trading.md, not fixed.
+- **Verified:** typecheck passed; npm test 59 files, 448 tests passed (8 new trade tests); build passed; test:e2e 29 of 29 (new two-account trade test); looked at a screenshot of the trade window.
+
 ## 2026-11-30 12:22 — Parties
 - **PR:** 65
 - **Asked for:** Owner: parties, after chat (one PR each); owner said keep going.
