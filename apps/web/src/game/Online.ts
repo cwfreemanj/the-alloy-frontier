@@ -38,6 +38,8 @@ export interface OnlineGameHooks {
   despawnEnemy(id: string): void;
   /** A raid started, changed or ended (null: none, e.g. offline). */
   raid(info: RaidInfo | null): void;
+  /** A chat line or an emote (docs/chat.md). */
+  chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
 }
 
 /** The server's answer to a character action. */
@@ -221,6 +223,10 @@ export class Online {
         break;
       case 'notice':
         this.g.toast(m.text, 'info');
+        break;
+      case 'chat':
+      case 'emote':
+        this.g.chat(m);
         break;
       case 'spawn':
         this.spawn(m.list);

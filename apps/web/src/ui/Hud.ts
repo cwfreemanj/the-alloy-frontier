@@ -364,6 +364,15 @@ export class Hud {
     return el;
   }
 
+  /** Remove the labels with this prefix whose owner is gone (a player who left the world). */
+  pruneLabels(prefix: string, keep: (id: string) => boolean): void {
+    for (const [id, el] of this.labelPool) {
+      if (!id.startsWith(prefix) || keep(id.slice(prefix.length))) continue;
+      el.remove();
+      this.labelPool.delete(id);
+    }
+  }
+
   hideLabel(id: string): void {
     const el = this.labelPool.get(id);
     if (el) el.style.display = 'none';

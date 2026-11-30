@@ -45,6 +45,7 @@ import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
+import { ChatBox } from '../ui/Chat';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
@@ -120,6 +121,8 @@ export class Game {
   readonly perf: PerfMonitor;
   readonly effects: Effects;
   readonly hud: Hud;
+  /** Chat and emotes (docs/chat.md). */
+  readonly chat: ChatBox;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
   session!: Session;
@@ -236,12 +239,33 @@ export class Game {
         this.enemies.splice(i, 1)[0].dispose(this.scene);
       },
       raid: (r) => this.hud.raid(r),
+      chat: (m) => this.chat.receive(m),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
         this.player.gathering = 0;
       },
     });
+    this.chat = new ChatBox({
+      send: (m) => (this.online.online ? (this.online.client!.send(m), true) : false),
+      canOpen: () => this.modal === null && this.started,
+      // Typing: the character stands still and the mouse is free; closing takes the mouse back.
+      opened: () => {
+        this.input.clear();
+        this.input.enabled = false;
+        this.input.exitPointerLock();
+      },
+      closed: () => {
+        this.input.enabled = this.modal === null;
+        if (this.modal === null && !this.lockUnavailable) {
+          this.lockRequestedAt = performance.now();
+          this.input.requestPointerLock();
+        }
+      },
+      myId: () => this.online.myId,
+      names: () => [...this.online.remotes.values()].map((r) => r.name),
+    });
+    uiRoot.append(this.chat.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -269,7 +293,7 @@ export class Game {
       // Losing the mouse while playing means the player pressed Esc: pause. But right after the
       // game grabs the mouse (e.g. closing a menu with Esc), the browser's own Esc handling can
       // release it again: that isn't a pause request.
-      if (!document.pointerLockElement && this.modal === null && this.started && performance.now() - this.lockRequestedAt > 600) this.openPause();
+      if (!document.pointerLockElement && this.modal === null && this.started && !this.chat.typing && performance.now() - this.lockRequestedAt > 600) this.openPause();
     });
     window.addEventListener('beforeunload', () => {
       if (this.started && this.session) this.save('exit');
@@ -720,6 +744,7 @@ export class Game {
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
     this.modal = m;
     this.modalEl = el;
+    if (m !== null) this.chat?.close();
     if (m !== 'forge') this.forgePanel = null;
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
@@ -733,6 +758,7 @@ export class Game {
     this.hud.setVisible(m !== 'title');
     // The character screens have their own top bar; the world-status pill would sit on it.
     if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' ? 'none' : '';
+    if (this.chat) this.chat.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
   }
 
   closeModal(): void {
@@ -1818,7 +1844,34 @@ export class Game {
       (el.querySelector('.fill') as HTMLElement).style.width = `${Math.max(0, (r.state.hp / Math.max(1, r.state.mhp)) * 100)}%`;
       el.classList.toggle('down', !r.alive);
     }
+    this.updateBubbles(show, w, hgt);
+    // Players who left: drop their name tags and bubbles.
+    this.hud.pruneLabels('p:', (id) => this.online.remotes.has(id));
+    this.hud.pruneLabels('b:', (id) => id === 'me' || this.online.remotes.has(id));
     this.hud.setReticle(show && this.lockTarget ? this.hud.project(this.camera, this.lockTarget.position, 1.2 * this.lockTarget.def.scale, w, hgt) : null);
+  }
+
+  /** Speech bubbles over players who spoke nearby, and the emotes they are playing (docs/chat.md). */
+  private updateBubbles(show: boolean, w: number, hgt: number): void {
+    const people: Array<{ id: string | null; key: string; pos: THREE.Vector3; moving: boolean; set: (e: string | null) => void }> = [
+      { id: this.online.myId, key: 'b:me', pos: this.player.position, moving: this.player.speedNow > 0.3 || this.player.combat.phase !== 'idle', set: (e) => (this.player.emote = e) },
+      ...[...this.online.remotes.values()].map((r) => ({ id: r.id, key: `b:${r.id}`, pos: r.position, moving: !r.state || r.state.spd > 0.3 || r.state.ph !== 'idle', set: (e: string | null) => (r.emote = e) })),
+    ];
+    for (const p of people) {
+      if (p.moving) this.chat.stopEmote(p.id);
+      p.set(this.chat.emoteOf(p.id));
+      const text = show ? this.chat.bubbleFor(p.id) : null;
+      if (!text || dist2({ x: p.pos.x, z: p.pos.z }, this.player.pos2) > 40) {
+        this.hud.hideLabel(p.key);
+        continue;
+      }
+      const el = this.hud.label(p.key, () => h('div', { class: 'bubble', 'data-testid': `bubble-${p.key === 'b:me' ? 'me' : p.id}` }));
+      if (el.textContent !== text) el.textContent = text;
+      const sp = this.hud.project(this.camera, p.pos, 2.75, w, hgt);
+      el.style.display = sp.visible ? '' : 'none';
+      el.style.left = `${sp.x}px`;
+      el.style.top = `${sp.y}px`;
+    }
   }
 
   // ---------------- Debug / automation hooks ----------------
@@ -1868,6 +1921,8 @@ export class Game {
       },
     };
     const dev = {
+      /** Type a line into the chat, as if typed and sent (docs/chat.md). */
+      chat: (text: string) => this.chat.submit(text),
       teleport: (x: number, z: number) => {
         this.player.spawn(x, z, this.player.yaw);
         return terrainHeight(x, z);

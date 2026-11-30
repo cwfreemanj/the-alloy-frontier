@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
-import { WORLD_LIMITS, WORLD_PROTOCOL, parseWorldClientMsg, type AvatarState, type CharAction, type EnemyNetState, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { CHAT_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
@@ -50,6 +50,8 @@ interface Member {
   lastCorrectAt: number;
   /** When each cooldown attack was last used (server time, ms). */
   lastUse: Map<string, number>;
+  /** Chat flood control. */
+  chat: ChatBucket;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -203,6 +205,8 @@ export class WorldRoom {
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
+    else if (msg.t === 'chat') this.chat(me, msg, t);
+    else if (msg.t === 'emote') this.emote(me, msg.e, t);
     return me.id;
   }
 
@@ -402,7 +406,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map() };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), chat: newChatBucket(this.now()) };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info() });
     if (char) this.sendChar(m);
@@ -625,6 +629,43 @@ export class WorldRoom {
       }
     }
     if (changed.length) this.broadcast({ t: 'enemies', list: changed });
+  }
+
+  // ---------------- Chat (docs/chat.md) ----------------
+  /** The server decides who hears a message; the text was cleaned when the message was parsed. */
+  private chat(me: Member, msg: Extract<WorldClientMsg, { t: 'chat' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world to chat.');
+    if (!me.accountId && (msg.ch === 'world' || msg.ch === 'whisper')) return system('Sign in to use world chat and whispers. Guests can talk to players nearby.');
+    if (msg.ch === 'party') return system('You are not in a party.');
+    if (msg.ch === 'guild') return system('You are not in a guild.');
+    if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
+    if (msg.ch === 'world') {
+      for (const m of this.members.values()) if (m.state) m.send(line);
+    } else if (msg.ch === 'say') {
+      for (const m of this.near(me, CHAT_LIMITS.sayRange)) m.send(line);
+    } else {
+      const to = findByName([...this.members.values()].filter((m) => m.state), msg.to!);
+      if (to === 'ambiguous') return system(`More than one player is called ${msg.to}.`);
+      if (!to) return system(`No one called ${msg.to} is in the world.`);
+      if (to === me) return system('You can’t whisper to yourself.');
+      const w: WorldServerMsg = { ...line, to: to.name };
+      to.send(w);
+      me.send(w);
+    }
+  }
+
+  private emote(me: Member, e: string, t: number): void {
+    if (!me.state || !emoteDef(e)) return;
+    if (!takeChatToken(me.chat, t)) return me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
+    for (const m of this.near(me, CHAT_LIMITS.emoteRange)) m.send({ t: 'emote', from: me.id, name: me.name, e });
+  }
+
+  /** Players in the world within range of this one (themselves included). */
+  private near(me: Member, range: number): Member[] {
+    const p = me.state!;
+    return [...this.members.values()].filter((m) => m.state && Math.hypot(m.state.x - p.x, m.state.z - p.z) <= range);
   }
 
   private infos(): WorldPlayerInfo[] {

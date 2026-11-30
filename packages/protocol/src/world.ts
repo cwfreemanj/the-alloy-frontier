@@ -14,6 +14,7 @@ import type { CharAction, SessionEvent } from '@alloy/session';
 import type { ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
+import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 
 export type { CharAction } from '@alloy/session';
 
@@ -115,7 +116,11 @@ export type WorldClientMsg =
   | { t: 'hit'; enemyId: string; attackId: string; damage: number; stagger: number; guardBreak: boolean; crit: boolean }
   | { t: 'act'; id: number; a: CharAction }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
-  | { t: 'debugRaid'; warn: number };
+  | { t: 'debugRaid'; warn: number }
+  /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
+  | { t: 'chat'; ch: ChatChannel; text: string; to?: string }
+  /** Play an emote (an id from EMOTES). */
+  | { t: 'emote'; e: string };
 
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
@@ -139,6 +144,13 @@ export type WorldServerMsg =
   | { t: 'char'; data: SessionData; events: SessionEvent[] }
   /** The server refused a reported position (too fast): move back to this point. */
   | { t: 'correct'; x: number; z: number }
+  /**
+   * A chat line. from/name: who said it (absent for 'system' lines, the server's answers such as "no one
+   * by that name"). to: for a whisper, the name it was sent to. Older clients ignore it.
+   */
+  | { t: 'chat'; ch: ChatChannel | 'system'; text: string; from?: string; name?: string; to?: string }
+  /** A player played an emote (sent to players near them, and to them). */
+  | { t: 'emote'; from: string; name: string; e: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -320,6 +332,15 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     }
     case 'debugRaid':
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
+    case 'chat': {
+      if (!(CHAT_CHANNELS as readonly unknown[]).includes(o.ch) || typeof o.text !== 'string' || o.text.length > 1000) return null;
+      const text = cleanChatText(o.text);
+      if (!text) return null;
+      if (o.ch === 'whisper') return str(o.to, 64) ? { t: 'chat', ch: 'whisper', text, to: o.to as string } : null;
+      return o.to === undefined ? { t: 'chat', ch: o.ch as ChatChannel, text } : null;
+    }
+    case 'emote':
+      return emoteDef(o.e) ? { t: 'emote', e: o.e as string } : null;
     default:
       return null;
   }
