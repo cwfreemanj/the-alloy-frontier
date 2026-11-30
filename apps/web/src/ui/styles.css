@@ -628,3 +628,24 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 220px; background: rgba(250, 246, 236, 0.95); color: #1b1a18; padding: 4px 9px; border-radius: 10px; font-size: 12px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); border: 5px solid transparent; border-bottom: 0; border-top-color: rgba(250, 246, 236, 0.95); }
 @media (max-width: 1180px) { .chat { bottom: 112px; width: min(380px, 70vw); } .chat-log { max-height: 140px; } }
+
+/* Party (docs/parties.md) */
+.party { position: absolute; top: 112px; left: 20px; width: 210px; display: grid; gap: 6px; font-size: 12px; z-index: 5; }
+.party-invite { background: rgba(14, 15, 18, 0.9); border: 1px solid #4a7a52; border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
+.party-invite .row { display: flex; gap: 6px; }
+.party-invite .btn { padding: 3px 8px; font-size: 12px; }
+.party-list { display: grid; gap: 4px; }
+.party-list:empty { display: none; }
+.party-head { display: flex; align-items: center; color: #8ad67a; font-family: var(--display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; text-shadow: 0 1px 2px #000; }
+.party-head .spacer, .party-member .spacer { flex: 1; }
+.party-member { background: rgba(14, 15, 18, 0.7); border-left: 2px solid #8ad67a; padding: 3px 6px 4px; border-radius: 2px; }
+.party-member .row { display: flex; align-items: center; gap: 4px; }
+.party-member .nm { text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-member.me .nm { color: #e9dcc8; font-weight: 700; }
+.party-member .bar { height: 4px; background: rgba(255, 255, 255, 0.08); margin-top: 3px; border-radius: 2px; overflow: hidden; }
+.party-member .fill { height: 100%; background: linear-gradient(90deg, #8e2a1e, #d24a3a); width: 0; transition: width 0.2s; }
+.party-member.away { opacity: 0.55; }
+.party-member.down .nm { color: #d24a3a; text-decoration: line-through; }
+.party-lead { color: #ffd98a; }
+.party-btn { background: transparent; border: 1px solid var(--steel); color: var(--text); font: inherit; font-size: 11px; padding: 0 5px; border-radius: 3px; cursor: pointer; }
+.party-btn:hover { border-color: var(--ember); }

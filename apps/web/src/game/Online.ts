@@ -40,6 +40,8 @@ export interface OnlineGameHooks {
   raid(info: RaidInfo | null): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
+  /** Our party changed, or someone invited us (docs/parties.md). */
+  party(m: Extract<WorldServerMsg, { t: 'party' | 'partyInvite' }>): void;
 }
 
 /** The server's answer to a character action. */
@@ -115,6 +117,7 @@ export class Online {
     this.failWaiting();
     this.clearRemotes();
     this.clearSpawned();
+    this.g.party({ t: 'party', party: null });
     if (this.status === 'online') this.g.authorityChanged(false);
     this.status = 'offline';
     this.message = 'Offline';
@@ -133,6 +136,8 @@ export class Online {
       this.message = was === 'online' ? 'Reconnecting…' : 'Connecting…';
     } else {
       this.message = reason ?? 'Offline';
+      // Parties live on the server while connected: a new connection starts without one.
+      this.g.party({ t: 'party', party: null });
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
@@ -227,6 +232,10 @@ export class Online {
       case 'chat':
       case 'emote':
         this.g.chat(m);
+        break;
+      case 'party':
+      case 'partyInvite':
+        this.g.party(m);
         break;
       case 'spawn':
         this.spawn(m.list);

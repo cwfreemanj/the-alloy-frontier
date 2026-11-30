@@ -104,7 +104,7 @@ describe('chat on the server', () => {
 
     a.say('party', 'ready?');
     a.say('guild', 'ready?');
-    expect(a.system()).toEqual(['You are not in a party.', 'You are not in a guild.']);
+    expect(a.system()).toEqual(['You are not in a party. Invite someone with /invite Name.', 'You are not in a guild.']);
   });
 
   it('players still on the title screen cannot chat', async () => {

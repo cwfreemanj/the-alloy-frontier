@@ -46,6 +46,7 @@ import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
+import { PartyFrame } from '../ui/Party';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
@@ -123,6 +124,8 @@ export class Game {
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
+  /** The party list and invites (docs/parties.md). */
+  readonly party: PartyFrame;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
   session!: Session;
@@ -240,6 +243,7 @@ export class Game {
       },
       raid: (r) => this.hud.raid(r),
       chat: (m) => this.chat.receive(m),
+      party: (m) => this.party.receive(m),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -264,8 +268,20 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
+      command: (cmd, arg) => this.party.command(cmd, arg),
     });
-    uiRoot.append(this.chat.el);
+    this.party = new PartyFrame({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'party', ...op }), true) : false),
+      myId: () => this.online.myId,
+      healthOf: (id) => {
+        if (id === this.online.myId) return { hp: this.player.combat.health, mhp: this.player.combat.maxHealth };
+        const s = this.online.remotes.get(id)?.state;
+        return s ? { hp: s.hp, mhp: s.mhp } : null;
+      },
+      canKey: () => this.modal === null && this.started && !this.chat.typing,
+      system: (text) => this.chat.system(text),
+    });
+    uiRoot.append(this.chat.el, this.party.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -759,6 +775,7 @@ export class Game {
     // The character screens have their own top bar; the world-status pill would sit on it.
     if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' ? 'none' : '';
     if (this.chat) this.chat.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
+    if (this.party) this.party.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
   }
 
   closeModal(): void {
@@ -1758,7 +1775,8 @@ export class Game {
     // Only nearby nodes (the world has hundreds of trees): what the minimap actually shows.
     for (const n of this.nodes) if (dist2(n.pos2, this.player.pos2) < 60 && nodeState(this.session.data, n.def.id).charges > 0) markers.push({ x: n.pos2.x, z: n.pos2.z, color: n.def.rarity ? (RARITY.find((r) => r.id === n.def.rarity)?.color ?? '#b9b4aa') : n.def.material === 'ironglass' ? '#4fe3ff' : n.def.material === 'iron_ore' ? '#b0702e' : n.def.material === 'emberleaf' ? '#ffb347' : '#8a5a2a', r: 1.6 });
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
-    for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: '#5ad1ff', r: 3 });
+    // Other players in blue, party members in green.
+    for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: this.party.has(r.id) ? '#8ad67a' : '#5ad1ff', r: 3 });
     this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.objectivePos());
   }
 

@@ -15,6 +15,7 @@ import type { ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
+import type { PartyInfo, PartyOp } from './party';
 
 export type { CharAction } from '@alloy/session';
 
@@ -120,7 +121,9 @@ export type WorldClientMsg =
   /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
   | { t: 'chat'; ch: ChatChannel; text: string; to?: string }
   /** Play an emote (an id from EMOTES). */
-  | { t: 'emote'; e: string };
+  | { t: 'emote'; e: string }
+  /** Party actions (docs/parties.md). Older servers answer 'malformed'. */
+  | ({ t: 'party' } & PartyOp);
 
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
@@ -151,6 +154,10 @@ export type WorldServerMsg =
   | { t: 'chat'; ch: ChatChannel | 'system'; text: string; from?: string; name?: string; to?: string }
   /** A player played an emote (sent to players near them, and to them). */
   | { t: 'emote'; from: string; name: string; e: string }
+  /** This player's party changed (null: not in one). Older clients ignore it. */
+  | { t: 'party'; party: PartyInfo | null }
+  /** Someone invited this player to their party. */
+  | { t: 'partyInvite'; from: string; name: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -341,6 +348,21 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     }
     case 'emote':
       return emoteDef(o.e) ? { t: 'emote', e: o.e as string } : null;
+    case 'party':
+      switch (o.op) {
+        case 'invite':
+          return str(o.name, 64) ? { t: 'party', op: 'invite', name: o.name as string } : null;
+        case 'accept':
+        case 'decline':
+          return str(o.from, 32) ? { t: 'party', op: o.op, from: o.from as string } : null;
+        case 'leave':
+          return { t: 'party', op: 'leave' };
+        case 'kick':
+        case 'lead':
+          return str(o.id, 32) ? { t: 'party', op: o.op, id: o.id as string } : null;
+        default:
+          return null;
+      }
     default:
       return null;
   }

@@ -19,6 +19,8 @@ export interface ChatHooks {
   myId(): string | null;
   /** Names of the players in the world (to read "/w Some Name message"). */
   names(): string[];
+  /** Other commands (parties: /invite, /leave...). True if it was one. */
+  command(cmd: string, arg: string): boolean;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -33,6 +35,7 @@ const HELP = [
   'Enter to chat, Esc to close. The button left of the box changes channel.',
   '/s message: players nearby (speech bubble)   /world message: everyone',
   '/p party   /g guild   /w Name message: whisper   /r message: reply',
+  'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 
@@ -170,6 +173,7 @@ export class ChatBox {
         return 'keep';
       default:
         if (emoteDef(c)) return this.emote(c);
+        if (this.hooks.command(c, body)) return 'sent';
         this.system(`Unknown command /${cmd}. Type /help.`);
         return 'keep';
     }

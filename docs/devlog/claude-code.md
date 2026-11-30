@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 12:22 — Parties
+- **Asked for:** Owner: parties, after chat (one PR each); owner said keep going.
+- **Done:** Added parties: server party book (apps/server/src/parties.ts; at most 5, leader invites by name, 60 s invites, leave, kick, pass the lead, the lead passes on when the leader leaves, a party of one disbands, leaving the world leaves the party). Party chat reaches all members anywhere. Party members within 50 m of a kill share the credit (quest progress and server-rolled rewards). Browser: party list under the health bars with health, leader star, leave/kick/lead buttons; invite prompt answered with Y/N or /accept, /decline; /invite /leave /kick /lead; party members green on the minimap. docs/parties.md. Branched from chat-emotes (PR #64).
+- **Not done / deferred:** Not merged; stacked on #64. Parties aren't saved (a reconnect or restart ends them); no inviting from name tags; no loot rules or XP split; party buttons need the mouse freed (Enter) like the chat.
+- **Verified:** typecheck passed; npm test 58 files, 440 tests passed (10 new party tests); build passed; test:e2e 28 of 28 (new party test); tried invite, Y to join, party list, party chat and leave with two players in the browser.
+
 ## 2026-11-30 11:56 — Chat and emotes
 - **PR:** 64
 - **Asked for:** Owner: chat feature, then parties, trading and guilds; emotes. Owner chose one PR each, chat with emotes first, with world, nearby say (speech bubble), party and guild channels, and whispers.

@@ -8,11 +8,12 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
-import { CHAT_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
+import { PartyBook, type PartyChange } from './parties';
 import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
@@ -99,6 +100,8 @@ export class WorldRoom {
   readonly raids: RaidDirector;
   private enemyArea = new Map<string, AreaId>();
   private nextId = 1;
+  /** Parties (docs/parties.md). */
+  readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -207,6 +210,7 @@ export class WorldRoom {
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
+    else if (msg.t === 'party') this.party(me, msg, t);
     return me.id;
   }
 
@@ -416,6 +420,7 @@ export class WorldRoom {
   leave(id: string | null): void {
     const m = id ? this.members.get(id) : undefined;
     if (!m) return;
+    this.applyParty(this.parties.leave(m.id));
     this.members.delete(m.id);
     if (m.char) this.host?.release(m.char);
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
@@ -483,7 +488,9 @@ export class WorldRoom {
 
   private kill(e: EnemySim): void {
     const t = this.now();
-    const list = [...(this.contributors.get(e.id) ?? new Map<string, number>()).entries()].filter(([id, at]) => t - at < CREDIT_WINDOW_MS && this.members.has(id)).map(([id]) => id);
+    const hitters = [...(this.contributors.get(e.id) ?? new Map<string, number>()).entries()].filter(([id, at]) => t - at < CREDIT_WINDOW_MS && this.members.has(id)).map(([id]) => id);
+    // Party members close to the kill share the credit (docs/parties.md).
+    const list = [...new Set([...hitters, ...hitters.flatMap((id) => this.parties.mates(id)).filter((id) => this.nearKill(id, e))])];
     this.contributors.delete(e.id);
     this.stats.kills++;
     this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
@@ -502,6 +509,12 @@ export class WorldRoom {
       const loot = `${e.def.name} defeated · +${r.coins} coins${flux ? ` · +${flux} Binding Flux` : ''}`;
       this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra], true);
     }
+  }
+
+  /** A player in the world within the party share range of an enemy. */
+  private nearKill(id: string, e: EnemySim): boolean {
+    const s = this.members.get(id)?.state;
+    return !!s && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
   }
 
   private livingPlayers(): Array<{ m: Member; pos: Vec2; y: number }> {
@@ -637,12 +650,14 @@ export class WorldRoom {
     const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
     if (!me.state) return system('Enter the world to chat.');
     if (!me.accountId && (msg.ch === 'world' || msg.ch === 'whisper')) return system('Sign in to use world chat and whispers. Guests can talk to players nearby.');
-    if (msg.ch === 'party') return system('You are not in a party.');
+    if (msg.ch === 'party' && !this.parties.partyOf(me.id)) return system('You are not in a party. Invite someone with /invite Name.');
     if (msg.ch === 'guild') return system('You are not in a guild.');
     if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
     const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
     if (msg.ch === 'world') {
       for (const m of this.members.values()) if (m.state) m.send(line);
+    } else if (msg.ch === 'party') {
+      for (const id of this.parties.partyOf(me.id)!.members) this.members.get(id)?.send(line);
     } else if (msg.ch === 'say') {
       for (const m of this.near(me, CHAT_LIMITS.sayRange)) m.send(line);
     } else {
@@ -660,6 +675,59 @@ export class WorldRoom {
     if (!me.state || !emoteDef(e)) return;
     if (!takeChatToken(me.chat, t)) return me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
     for (const m of this.near(me, CHAT_LIMITS.emoteRange)) m.send({ t: 'emote', from: me.id, name: me.name, e });
+  }
+
+  // ---------------- Parties (docs/parties.md) ----------------
+  private party(me: Member, msg: Extract<WorldClientMsg, { t: 'party' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world first.');
+    switch (msg.op) {
+      case 'invite': {
+        if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+        const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
+        if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
+        if (!to) return system(`No one called ${msg.name} is in the world.`);
+        const err = this.parties.invite(me.id, to.id, t);
+        if (err) return system(err);
+        to.send({ t: 'partyInvite', from: me.id, name: me.name });
+        return system(`You invited ${to.name} to your party.`);
+      }
+      case 'accept': {
+        if (!this.members.has(msg.from)) return system('That invite has expired.');
+        const r = this.parties.accept(me.id, msg.from, t);
+        return 'error' in r ? system(r.error) : this.applyParty(r);
+      }
+      case 'decline':
+        if (this.parties.decline(me.id, msg.from)) this.members.get(msg.from)?.send({ t: 'chat', ch: 'system', text: `${me.name} declined your party invite.` });
+        return;
+      case 'leave': {
+        const r = this.parties.leave(me.id);
+        return r ? this.applyParty(r) : system('You are not in a party.');
+      }
+      case 'kick':
+      case 'lead': {
+        const r = msg.op === 'kick' ? this.parties.kick(me.id, msg.id) : this.parties.lead(me.id, msg.id);
+        return 'error' in r ? system(r.error) : this.applyParty(r);
+      }
+    }
+  }
+
+  /** Send changed parties to their members, tell removed players they're out, and announce it. */
+  private applyParty(c: PartyChange | null): void {
+    if (!c) return;
+    const told = new Set<string>();
+    for (const pid of c.parties) {
+      const info = this.parties.info(pid);
+      for (const m of info?.members ?? []) {
+        this.members.get(m.id)?.send({ t: 'party', party: info });
+        told.add(m.id);
+      }
+    }
+    for (const id of c.removed) {
+      this.members.get(id)?.send({ t: 'party', party: null });
+      told.add(id);
+    }
+    if (c.say) for (const id of told) this.members.get(id)?.send({ t: 'chat', ch: 'system', text: c.say });
   }
 
   /** Players in the world within range of this one (themselves included). */
