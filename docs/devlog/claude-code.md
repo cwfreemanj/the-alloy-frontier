@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 17:19 — Armour Lab, skin-weight transfer and per-piece bone limits
+- **Asked for:** Owner: see what body armour looks like on our characters, explain how the characters are rigged (for RigForge), then build skin-weight transfer for armour, then per-piece bone limits.
+- **Done:** Added the Armour Lab (?armorlab, apps/web/src/dev/ArmourLab.ts): Maria and Exo in a full workshop armour set, poses from T-pose to attacks, seed/rarity/slot controls, and a Fit menu. Rigid fit: each part on its own bone (mannequin bone to the character's, scaled by height). Skin-weight transfer (apps/web/src/entities/ArmourSkin.ts): armour vertices blend the weights of the 6 nearest body vertices and become SkinnedMeshes on the character's skeleton. Per-piece bone limits: each part follows only its own bones (chest the spine, sleeves their arm, pauldrons shoulder and upper arm, gloves and boots the hand or foot, cape free; helmets stay rigid). Wrote docs/armour-lab.md (how the rig works, what each fit shows, next steps).
+- **Not done / deferred:** Not merged. Armour still has no look in the game itself (Gear.ts phase 2); girth fitting isn't done; plates still bend slightly with the spine.
+- **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 33 of 33 (new Armour Lab test); compared rigid, free and bone-limited fits in screenshots (walk, heavy attack, run) and fixed a sleeve bug they showed.
+
 ## 2026-11-30 15:46 — Trading post
 - **PR:** 72
 - **Asked for:** Owner: raise every score; I started roadmap item 1, the trading post (economy, and what New World players will look for).

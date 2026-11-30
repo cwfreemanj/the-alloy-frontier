@@ -709,3 +709,28 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await expect(page.getByTestId('title-forgewright')).toHaveCount(0); // not earned yet
   expect(errors).toEqual([]);
 });
+
+test('the Armour Lab (?armorlab) dresses Maria and Exo in workshop armour, skinned and rigid, without errors', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?armorlab&noaudio');
+  await expect(page.getByTestId('armour-lab')).toBeVisible({ timeout: 60_000 });
+  type Lab = { figures: () => Array<{ id: string; pieces: number }>; set: (o: Record<string, unknown>) => void };
+  const figures = () => page.evaluate(() => (window as unknown as { __armourLab: Lab }).__armourLab.figures());
+  // Skinned and bone-limited by default (the helmet stays rigid): every slot on both characters.
+  await expect(page.getByTestId('lab-status')).toContainText('skinned (bone-limited) pieces on 2 characters');
+  for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
+  await page.getByTestId('lab-fit').selectOption('skinned');
+  await expect(page.getByTestId('lab-status')).toContainText('skinned pieces on 2 characters');
+  for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
+  await page.getByTestId('lab-fit').selectOption('rigid');
+  await expect(page.getByTestId('lab-status')).toContainText('bone-attached pieces on 2 characters');
+  for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
+  // Take everything off but the cape: only its pieces remain.
+  for (const s of ['helmet', 'chest', 'pauldrons', 'bracers', 'gloves', 'legs', 'greaves', 'boots']) await page.getByTestId(`lab-slot-${s}`).uncheck();
+  const caped = await figures();
+  for (const f of caped) expect(f.pieces).toBeGreaterThan(0);
+  for (const f of caped) expect(f.pieces).toBeLessThan(6);
+  expect(errors).toEqual([]);
+});

@@ -14,6 +14,13 @@ async function boot(): Promise<void> {
   await loadCharacters((f) => {
     if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
   });
+  // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
+  if (new URLSearchParams(location.search).has('armorlab')) {
+    const { startArmourLab } = await import('./dev/ArmourLab');
+    startArmourLab(canvas, ui);
+    loading?.remove();
+    return;
+  }
   try {
     const game = new Game(canvas, ui);
     game.perf.loadMs = performance.now() - bootStart;

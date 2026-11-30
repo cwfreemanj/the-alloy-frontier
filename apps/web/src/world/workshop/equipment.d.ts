@@ -17,3 +17,6 @@ export interface EquipmentRecipe extends Recipe {
 }
 export const GENERATOR_VERSION: number;
 export function generateEquipment(type: string, spec?: { seed?: string; rarity?: string; blend?: string; shape?: string; size?: number; profile?: number }): EquipmentRecipe;
+/** The workshop's Ch36 mannequin: height (m) and T-pose bone positions (m, facing +Z, its left on +X). */
+export const MANNEQUIN: { height: number; bones: Record<string, [number, number, number]> };
+export const RARITIES: Array<{ id: string; label: string }>;

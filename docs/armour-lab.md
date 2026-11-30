@@ -1,0 +1,174 @@
+# Armour Lab, and how our characters are rigged
+
+Written 2026-11-30, after the owner asked:
+- how the characters stay in one piece when they move (to reuse it in RigForge);
+- what worn armour looks like on them.
+
+## The Armour Lab
+
+Open the game with `?armorlab` (for example `http://localhost:4178/?armorlab` after `npm run build && npm run preview`,
+or `/?armorlab` on the live site once merged).
+
+It shows **Maria and Exo Gray side by side, wearing a full set of the Model Workshop's body armour**:
+- the pieces: helmet, chest, pauldrons, bracers, gloves, legs, greaves, boots and cape;
+- the poses: T-pose, idle, walk, run, light and heavy attack, block and dodge.
+
+You can change the seed (a new set), the rarity and which pieces are worn, and drag to orbit.
+
+The code is in `apps/web/src/dev/ArmourLab.ts`. It's loaded only for `?armorlab`, so the game doesn't download it.
+
+## How the characters are rigged (why nothing "breaks" when they move)
+
+### 1. One skeleton standard
+Maria, Exo Gray and the NPC and enemy models (Eve, Demon T, Heraklios, Maw) are **Mixamo-rigged**. They all use the
+same named skeleton of about 65 bones:
+- Hips → Spine → Spine1 → Spine2 → Neck → Head;
+- Shoulder → Arm → ForeArm → Hand → fingers;
+- UpLeg → Leg → Foot → Toe.
+
+Same names, same parent-child chain, same meaning.
+
+### 2. Skinning
+- **Weights:** each body mesh is a *skinned mesh*. Every vertex is bound to up to 4 bones, with weights that add up
+  to 1.
+- **Bending:** when the bones turn, each vertex moves by the weighted blend of its bones. Near a joint (an elbow),
+  vertices are shared between the upper arm and the forearm, so the skin stretches smoothly instead of tearing.
+- **"Cohesive":** this is why the body looks like one piece. Nothing is glued on; it's one surface pulled by
+  several bones at once.
+
+### 3. A bind pose
+- **The rest pose:** every model was bound in a **T-pose**. Its skeleton in that pose is stored with the mesh (the
+  inverse bind matrices).
+- **What animation does:** it only rotates bones away from that rest pose.
+
+### 4. One animation library for every body
+- **Rest-relative clips:** clips in `anims.glb` are stored as rotations *relative to the rest pose* of the
+  skeleton they were made on. The hips' offset is in hip-heights, and forward travel is removed.
+- **Retargeting:** at load, `retargetClip` (`apps/web/src/entities/models/Characters.ts`) rebuilds each clip for
+  each character's own rest pose.
+- **The result:** one walk drives Maria (1.75 m), Exo (1.80 m) and Maw (2.38 m) without feet sliding or limbs
+  twisting.
+
+### 5. The game decides timing; animation only follows
+- **Rules decide phases:** combat rules decide the windup, active and recovery phases.
+- **Animation matches them:** the animation layer maps each phase onto the clip and puts the clip's strike frame
+  inside the hit window. A swing always looks in step with what it does.
+
+**For RigForge:** the recipe is a shared bone naming and hierarchy, a T-pose bind, smooth skin weights (at most 4
+bones a vertex, normalised, blended across joints), and clips stored relative to the rest pose so they can be
+retargeted. Get those right and any body can wear any animation.
+
+## How gear is put on today
+
+| Gear | How | Status |
+|---|---|---|
+| Weapons, tools | Parented to the right hand, grip at the origin | In the game |
+| Shield | Parented to the left forearm bone, placed from the character's T-pose skeleton | In the game |
+| Helmet | Parented to the head bone, scaled to the head *as modelled* (measured from the skin's own vertices) | In the game |
+| Chest, legs, pauldrons, bracers, gloves, greaves, boots, cape | No look on the character | **The Armour Lab is the first try** |
+
+## What the lab does, and what it shows
+
+**How it fits a piece:**
+- **Built on the mannequin:** the workshop builds each piece on its Ch36 mannequin in T-pose, and every part names
+  the bone it rides on.
+- **Moved to the character:** the lab moves each part from the mannequin's bone to the same bone of Maria's or
+  Exo's own T-pose skeleton.
+- **Sized by height:** it scales the part by the height difference.
+- **Rigid:** it parents the part to that bone, so it follows the animation rigidly. Torso armour is already cut
+  into bands, one per spine bone, so it bends with the spine.
+
+**What works:**
+- Every piece stays on its bone through every animation, on both characters.
+- Nothing flies off.
+- The chest bends with the spine, and the bracers, greaves and boots follow the limbs.
+
+**What doesn't, yet (what the lab is for finding):**
+1. **Gaps and overlaps at joints.** Rigid plates don't bend. At elbows, knees and hips the body shows between
+   plates, or plates cross each other.
+   - Plate armour in real games hides this with overlapping lames and joint pieces (couters at the elbow, poleyns
+     at the knee) on their own bones.
+2. **Girth isn't fitted.** Pieces are sized by height only. Maria's chest plate is a box that doesn't follow her
+   shape, and Exo's bulkier suit can poke through.
+   - **The fix:** measure the body's cross-section per bone from its own skin, as the helmet already does for the
+     head, and scale each part to it.
+3. **Cloth is stiff.** The cape (and trousers and robes) are rigid boards: they swing as one piece and can cut
+   through the legs.
+   - **The fix:** *skin* these pieces. Copy the body's bone weights onto the armour mesh from the nearest body
+     vertex, so cloth bends like the body under it. This is what MMOs do for most armour. The cape may also want a
+     little secondary motion.
+4. **Size and style.** Some generated shapes (very wide shoulder mantles, broad hat brims) are large for our
+   characters. That's a creative choice for the workshop.
+
+## Skin-weight transfer (built 2026-11-30)
+
+`apps/web/src/entities/ArmourSkin.ts` is reusable, and is the same idea RigForge would need for clothing.
+
+**How it works:**
+1. **Read the body:** every vertex of the character's skinned meshes, taken to the rest (T-pose) in metres, with
+   its up to 4 bones (by name) and weights. A 3 cm grid makes the nearest vertices quick to find.
+2. **Place the armour:** each part is placed on the character as in the rigid fit (mannequin bone → the
+   character's bone, scaled by height), then the piece is merged.
+3. **Transfer the weights:** each armour vertex blends the weights of the **6 nearest body vertices** (closer ones
+   count more), keeps the 4 strongest bones and normalises them. Blending a few rather than copying one keeps the
+   weights smooth, so nothing creases where the body's weights change.
+4. **Bind it:** the piece becomes a `SkinnedMesh` on the character's own skeleton with the body's bind matrix, so
+   the animation that moves the body moves it the same way.
+
+**In the lab:** the **Fit** menu switches between *Skinned (bends with the body)*, the default, and *Rigid (each
+part on one bone)*.
+
+**What it showed:**
+- **Better when skinned:** soft pieces. The cape drapes and moves with the legs instead of being a stiff board.
+  Chest pieces, sleeves and legs wrap around the body as it twists and bends.
+- **Worse when skinned:** hard pieces. A hat's brim picked up shoulder weights and folded as the arms moved.
+  - **So helmets stay rigid on the head bone** (`RIGID` in `ArmourLab.ts`). This mix is what MMOs do: soft armour
+    skinned, hard bits rigid.
+- **Still visible:**
+  - Shoulder pieces stretch a little at the armpit when the arms swing forward. Their vertices sit between the
+    shoulder, arm and chest weights.
+  - Large plates (a breastplate) bend slightly with the spine instead of staying flat.
+  - Girth isn't fitted yet: pieces are still sized by height only.
+
+## Per-piece bone limits (built 2026-11-30)
+
+- **Why:** with free skinning, an armour vertex took weights from whatever skin was nearest. A shoulder mantle
+  pulled from the chest, so it stretched at the armpit. A chest plate stretched towards the arms.
+- **What changed:** each bone's parts are now skinned separately, limited to the bones that piece may follow
+  (`boneLimit` in `ArmourLab.ts`; `BodySkin.neighbourhood`, `mask` and `sample(…, allow, fallback)` in
+  `ArmourSkin.ts`).
+
+| Piece | May follow |
+|---|---|
+| Helmet | nothing: rigid on the head |
+| Chest | the spine chain (Hips, Spine, Spine1, Spine2, Neck). Its sleeves follow their arm bone and the joints at each end |
+| Pauldrons | the shoulder and the upper arm |
+| Bracers, greaves, legs | their limb bone and the joints at each end |
+| Gloves, boots | the hand or foot, every finger or toe, and the wrist or ankle |
+| Cape | any bone (it hangs over the legs and should follow them) |
+
+- **Fallback:** if no nearby skin uses the allowed bones, the vertex rides the part's own bone alone.
+- **The lab's Fit menu:** *Skinned, bone-limited* is the default. The others are *Skinned, free* and *Rigid*.
+
+**What it showed:**
+- **Better:**
+  - Shoulder mantles sit cleaner and stretch less at the armpit.
+  - The chest follows the spine only.
+  - Gloves and boots follow the fingers and toes.
+  - The cape still drapes.
+- **A bug found and fixed:** the first rule kept every chest part to the spine. But a chest piece's chain-mail
+  sleeves name the arm bones, so they stayed stuck out in T-pose. Now torso parts follow the spine and sleeves
+  follow their arm.
+
+## Suggested next steps
+
+1. ~~**Skin-weight transfer for worn pieces**~~ and ~~**per-piece bone limits**~~ Built (above). **Next:** girth
+   fitting.
+   - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
+   - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
+     weights. The piece then becomes a skinned mesh on the character's own skeleton.
+   - **Where it helps:** the same tool would work in RigForge for any clothing.
+2. **Girth fitting per bone** (agents), using the same skin-measuring code as the helmet.
+3. **Joint pieces in the workshop** (CD): couters, poleyns and a skirt of lames, so rigid plate covers joints.
+4. **Then** turn chest, legs and the rest on in the game (Gear.ts phase 2), and send their looks to other players
+   the way the shield and helmet are sent.
