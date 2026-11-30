@@ -259,7 +259,12 @@ export class Game {
         this.input.requestPointerLock();
       }
     });
-    document.addEventListener('pointerlockerror', () => (this.lockUnavailable = true));
+    // A refusal only means "no mouse lock here" (automation, some iframes) if a lock was never granted. Once one
+    // was, refusals are momentary (Chrome refuses a re-lock for about a second after Esc, e.g. closing a menu): giving
+    // up for good left the mouse free and the camera stuck until a refresh. The next click asks again.
+    document.addEventListener('pointerlockerror', () => {
+      if (!this.input.lockWorked) this.lockUnavailable = true;
+    });
     document.addEventListener('pointerlockchange', () => {
       // Losing the mouse while playing means the player pressed Esc: pause. But right after the
       // game grabs the mouse (e.g. closing a menu with Esc), the browser's own Esc handling can
