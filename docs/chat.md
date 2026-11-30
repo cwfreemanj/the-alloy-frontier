@@ -26,7 +26,8 @@ Built 2026-11-30, the first of the social features (then parties, the trade wind
 | Say | Players within 30 m, and the speaker | Shows a speech bubble over the speaker for 6 s |
 | World | Everyone in the world | Signed-in players only |
 | Whisper | The named player, and an echo to the sender | Signed-in players only. Names match in any case; a guest can be found without "(guest)" |
-| Party, Guild | Not built yet | The server answers "You are not in a party/guild." until those features land |
+| Party | Every member of the speaker's party, anywhere | See [parties.md](parties.md). Not in a party: "You are not in a party. Invite someone with /invite Name." |
+| Guild | Every online member of the speaker's guild, anywhere | See [guilds.md](guilds.md). `/guild` on its own opens the guild window |
 | Emote | Players within 40 m, and the player | A chat line ("Neal waves."), a bubble (`*waves*`), and an animation where one exists |
 
 Guests can use Say and emotes, so a friend trying the game can still talk to people next to them. World chat and
@@ -72,7 +73,6 @@ An emote plays for up to 8 s, or until the player moves or attacks.
 
 ## Not built yet
 
-- Party and guild channels: they need parties and guilds.
 - Chat history: the log is per session and is not saved.
 - Mute or ignore a player, a profanity filter, and moderation.
 - Emote targets (e.g. "/wave Bram").

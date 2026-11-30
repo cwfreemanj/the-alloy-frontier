@@ -225,8 +225,11 @@ describe('HTTP API and signed-in world', () => {
       ).ok,
     ).toBe(true);
     t = 9_000;
+    const deleted: string[] = [];
+    svc.onCharacterDeleted = (k) => deleted.push(k); // the world server drops it from its guild
     const del = await svc.deleteCharacter(id, 2);
     if (!del.ok) throw new Error('delete');
+    expect(deleted).toEqual([`${id}~2`]);
     expect(del.value.trashKey).toBe(`trash:${id}~2:9000`);
     const kept = await kv.get<{ raw: string; deletedAt: number }>(del.value.trashKey);
     expect(kept?.deletedAt).toBe(9000);

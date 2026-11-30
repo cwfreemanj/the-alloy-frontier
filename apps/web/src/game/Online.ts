@@ -40,6 +40,12 @@ export interface OnlineGameHooks {
   raid(info: RaidInfo | null): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
+  /** Our party changed, or someone invited us (docs/parties.md). */
+  party(m: Extract<WorldServerMsg, { t: 'party' | 'partyInvite' }>): void;
+  /** Our trade window changed, or someone asked to trade (docs/trading.md). */
+  trade(m: Extract<WorldServerMsg, { t: 'trade' | 'tradeRequest' }>): void;
+  /** Our guild changed, or someone invited us (docs/guilds.md). */
+  guild(m: Extract<WorldServerMsg, { t: 'guild' | 'guildInvite' }>): void;
 }
 
 /** The server's answer to a character action. */
@@ -115,6 +121,9 @@ export class Online {
     this.failWaiting();
     this.clearRemotes();
     this.clearSpawned();
+    this.g.party({ t: 'party', party: null });
+    this.g.trade({ t: 'trade', trade: null });
+    this.g.guild({ t: 'guild', guild: null });
     if (this.status === 'online') this.g.authorityChanged(false);
     this.status = 'offline';
     this.message = 'Offline';
@@ -133,6 +142,10 @@ export class Online {
       this.message = was === 'online' ? 'Reconnecting…' : 'Connecting…';
     } else {
       this.message = reason ?? 'Offline';
+      // Parties and trades live on the server while connected: a new connection starts without them.
+      this.g.party({ t: 'party', party: null });
+      this.g.trade({ t: 'trade', trade: null });
+      this.g.guild({ t: 'guild', guild: null });
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
@@ -227,6 +240,18 @@ export class Online {
       case 'chat':
       case 'emote':
         this.g.chat(m);
+        break;
+      case 'party':
+      case 'partyInvite':
+        this.g.party(m);
+        break;
+      case 'trade':
+      case 'tradeRequest':
+        this.g.trade(m);
+        break;
+      case 'guild':
+      case 'guildInvite':
+        this.g.guild(m);
         break;
       case 'spawn':
         this.spawn(m.list);
