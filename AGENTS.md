@@ -1,4 +1,4 @@
-# AGENTS.md — Alloy Frontier
+# AGENTS.md — Alloy
 
 Instructions for AI coding agents (Codex, Claude Code, others) working in this repo.
 Read this file first, then `docs/NEEDED.md` and `docs/handoff/README.md`.
@@ -17,6 +17,17 @@ own computer. They're listed in [`docs/NEEDED.md`](docs/NEEDED.md). At the start
    session.
 
 ## What this is
+
+**The game is called Alloy** (renamed from Alloy Frontier on 2026-11-30). Use "Alloy" in everything players see and
+in new documents. Internal ids keep the old name on purpose, because changing them would sign everyone out, lose
+browser saves or break the connection:
+- browser storage keys `alloy-frontier.*`;
+- the world server's `game: 'alloy-frontier'` handshake;
+- the `alloy-frontier` package and Render service names;
+- the address https://alloy-frontier.onrender.com;
+- the GitHub repository.
+
+Renaming the service, address or repository is an infrastructure change and needs the owner's approval.
 
 A browser 3D action RPG / small MMO prototype ("The First Forge" vertical slice).
 

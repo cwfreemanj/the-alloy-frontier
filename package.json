@@ -2,7 +2,7 @@
   "name": "alloy-frontier",
   "private": true,
   "version": "0.1.0",
-  "description": "Alloy Frontier - First Forge vertical slice (GDD v0.4, browser-first prototype)",
+  "description": "Alloy - The First Forge (browser 3D action RPG / small MMO)",
   "type": "module",
   "workspaces": [
     "apps/*",
