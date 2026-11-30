@@ -120,7 +120,7 @@ const pos = (m: THREE.Matrix4) => new THREE.Vector3().setFromMatrixPosition(m);
  * Put a worn or strapped piece on a character: `placeMetres` gives the piece's transform in the
  * character's rest pose, in metres (model space × unit). Returns the object added (to remove later).
  */
-function attachAtRest(body: CharacterBody, boneName: string, piece: THREE.Object3D, placeMetres: (restM: (name: string) => THREE.Vector3 | null) => THREE.Matrix4 | null): THREE.Object3D | null {
+export function attachAtRest(body: CharacterBody, boneName: string, piece: THREE.Object3D, placeMetres: (restM: (name: string) => THREE.Vector3 | null) => THREE.Matrix4 | null): THREE.Object3D | null {
   const rb = restBones(body);
   const target = rb?.bones.get(boneName);
   if (!rb || !target) return null;

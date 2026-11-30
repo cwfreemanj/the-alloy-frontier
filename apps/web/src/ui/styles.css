@@ -700,3 +700,9 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .chat-person .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .chat-person .party-btn[disabled] { opacity: 0.4; cursor: default; }
 .chat:has(.chat-people.open) .chat-log { max-height: 90px; }
+
+/* Armour Lab (?armorlab) */
+.lab-panel { position: absolute; top: 12px; left: 12px; padding: 12px 14px; display: grid; gap: 8px; width: min(360px, 92vw); pointer-events: auto; }
+.lab-title { font-family: var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember); }
+.lab-slots { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.lab-slot { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
