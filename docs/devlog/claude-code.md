@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-11-30 11:56 — Chat and emotes
+- **PR:** 64
 - **Asked for:** Owner: chat feature, then parties, trading and guilds; emotes. Owner chose one PR each, chat with emotes first, with world, nearby say (speech bubble), party and guild channels, and whispers.
 - **Done:** Added shared chat rules (packages/protocol/src/chat.ts: channels, cleaning, 200-char cap, flood control 5 then 1 per 2 s, name lookup, 10 emotes), chat and emote messages, and server routing in worldRoom (world to all, say within 30 m, whisper to a named player with an echo, emotes within 40 m). Guests can say and emote; world and whispers need an account. Party and guild answer not in a party/guild until those exist. Chat box (Enter or / opens, Esc closes, channel button, slash commands, click a name to whisper, emote menu), speech bubbles over players, emote animations where a clip exists (cheer, laugh: npc_happy; look: npc_look). Name tags and bubbles of players who left are now removed. docs/chat.md.
 - **Not done / deferred:** Not merged. Party and guild channels wait for parties and guilds. No chat history, mute/ignore, profanity filter or emote targets. Most emotes have no animation yet: clips are the creative director's area.
