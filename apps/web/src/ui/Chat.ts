@@ -4,6 +4,7 @@
  */
 import { CHAT_LIMITS, EMOTES, emoteDef, type ChatChannel, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
 import { h } from './dom';
+import { PeopleList, type PeopleHooks } from './People';
 
 type Line = Extract<WorldServerMsg, { t: 'chat' }> | Extract<WorldServerMsg, { t: 'emote' }>;
 
@@ -21,6 +22,8 @@ export interface ChatHooks {
   names(): string[];
   /** Other commands (parties: /invite, /leave...). True if it was one. */
   command(cmd: string, arg: string): boolean;
+  /** The people list: who is in the world, and what this player may do with them. */
+  people: Pick<PeopleHooks, 'list' | 'can'>;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -47,6 +50,8 @@ export class ChatBox {
   private input: HTMLInputElement;
   private chanBtn: HTMLButtonElement;
   private emoteMenu: HTMLElement;
+  /** Players in the world, with actions (the 👥 button, or a name clicked in the log). */
+  readonly people: PeopleList;
   private channel: ChatChannel = 'say';
   private lastWhisper: string | null = null;
   private bubbles = new Map<string, { text: string; until: number }>();
@@ -64,7 +69,18 @@ export class ChatBox {
       ...EMOTES.map((e) => h('button', { type: 'button', class: 'btn', 'data-testid': `emote-${e.id}`, onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => (this.emote(e.id), this.close()) }, e.label)),
     );
     const emoteBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Emotes', 'data-testid': 'chat-emote-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.emoteMenu.classList.toggle('open') }, '☺');
-    this.el = h('div', { class: 'chat', 'data-testid': 'chat' }, this.log, this.emoteMenu, h('div', { class: 'chat-row' }, this.chanBtn, this.input, emoteBtn));
+    this.people = new PeopleList({
+      ...hooks.people,
+      whisper: (name) => {
+        this.input.value = `/w ${name} `;
+        this.input.focus();
+      },
+      party: (name) => this.hooks.command('invite', name),
+      trade: (name) => this.hooks.command('trade', name),
+      guild: (name) => this.hooks.command('ginvite', name),
+    });
+    const peopleBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Players in the world', 'data-testid': 'chat-people-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.people.toggle() }, '👥');
+    this.el = h('div', { class: 'chat', 'data-testid': 'chat' }, this.log, this.emoteMenu, this.people.el, h('div', { class: 'chat-row' }, this.chanBtn, this.input, emoteBtn, peopleBtn));
 
     this.input.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -107,6 +123,7 @@ export class ChatBox {
     this.typing = false;
     this.el.classList.remove('open');
     this.emoteMenu.classList.remove('open');
+    this.people.close();
     if (document.activeElement === this.input) this.input.blur();
     this.hooks.closed();
   }
@@ -272,14 +289,14 @@ export class ChatBox {
           {
             type: 'button',
             class: 'chat-name',
-            title: 'Whisper',
+            title: 'Whisper, invite or trade',
             onclick: () => {
-              // Whisper back: to the sender, or (on a whisper this player sent) to whoever it went to.
+              // That player's actions (whisper, party, trade, guild): the sender, or whoever a whisper of mine went to.
               const mine = m?.t === 'chat' && m.from === this.hooks.myId();
               const target = mine ? (m.ch === 'whisper' ? m.to : null) : m?.name;
               if (!target) return;
-              if (this.typing) this.input.value = `/w ${target.replace(/ \(guest\)$/, '')} `;
-              else this.open(`/w ${target.replace(/ \(guest\)$/, '')} `);
+              if (!this.typing) this.open();
+              this.people.open(target);
               this.input.focus();
             },
           },
