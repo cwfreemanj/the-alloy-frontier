@@ -109,6 +109,21 @@ describe('broken tools', () => {
     expect(validateInventory({ ...inv, wear: { ['x'.repeat(65)]: { broken: true } } }).ok).toBe(false);
   });
 
+  it('keeps the last working tool of a kind: a broken spare doesn’t count, and a broken one can go', () => {
+    const a = give(createInventory('p1'), 'worn_pickaxe');
+    const b = give(a.inv, 'iron_pickaxe');
+    const inv = b.inv;
+    inv.wear = { [a.id]: { broken: true } };
+    // The iron pickaxe is the only one that works: it stays.
+    expect(discardItem(inv, b.id)).toMatchObject({ ok: false, error: 'last_tool' });
+    // The broken one may be thrown away.
+    expect(discardItem(inv, a.id).ok).toBe(true);
+    // But not the only pickaxe, even broken: it can be repaired.
+    const only = give(createInventory('p1'), 'worn_pickaxe');
+    only.inv.wear = { [only.id]: { broken: true } };
+    expect(discardItem(only.inv, only.id)).toMatchObject({ ok: false, error: 'last_tool' });
+  });
+
   it('drops the wear entry with the item, and on load for items no longer owned', () => {
     const a = give(createInventory('p1'), 'worn_pickaxe');
     const b = give(a.inv, 'iron_pickaxe');

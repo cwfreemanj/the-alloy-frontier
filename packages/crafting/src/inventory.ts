@@ -429,13 +429,18 @@ export function normalizeEquipped(inv: InventoryState): void {
   if (inv.wear) for (const id of Object.keys(inv.wear)) if (!inv.items[id]) delete inv.wear[id];
 }
 
-/** Safe discard: refuses equipped items, and the last tool of a kind (gathering needs it). */
+/**
+ * Safe discard: refuses equipped items, and the last working tool of a kind (gathering needs it; a broken spare
+ * doesn't count). A broken tool can go if there is another of its kind; the only one stays, to be repaired.
+ */
 export function discardItem(inv: InventoryState, itemId: string): { ok: true; inventory: InventoryState } | Fail {
   const item = inv.items[itemId];
   if (!item) return fail('not_owned', 'Item is not in this inventory');
   if (slotOf(inv, itemId)) return fail('equipped', 'Unequip the item before discarding it');
   const kind = equipInfo(item).tool?.kind;
-  if (kind && !Object.values(inv.items).some((o) => o.itemId !== itemId && toolPower(o, kind) > 0)) {
+  const others = kind ? Object.values(inv.items).filter((o) => o.itemId !== itemId && toolPower(o, kind) > 0) : [];
+  const keep = inv.wear?.[itemId]?.broken ? others.length === 0 : !others.some((o) => !inv.wear?.[o.itemId]?.broken);
+  if (kind && keep) {
     return fail('last_tool', 'You need at least one tool of this kind for gathering');
   }
   const draft = cloneInventory(inv);
