@@ -160,15 +160,90 @@ part on one bone)*.
   sleeves name the arm bones, so they stayed stuck out in T-pose. Now torso parts follow the spine and sleeves
   follow their arm.
 
+## Girth fitting (built 2026-11-30)
+
+- **Why:** pieces were sized by height only, but our characters aren't built like the workshop's mannequin.
+- **What it does:** `apps/web/src/entities/ArmourFit.ts` measures each body's cross-section **rings** from its own
+  skin: the torso and legs slice by slice by height, the arms along the T-pose arm. It compares them with the
+  mannequin's measured rings at the same place on the body, and moves each armour vertex across the limb (never
+  along it) so the piece follows this body's width and depth.
+
+**How it's measured:**
+- **Which skin counts:** a region uses the skin vertices whose strongest bone is in it.
+  - Torso: Hips to Neck, and the shoulders.
+  - Each arm: the upper arm and forearm.
+  - Each leg: the thigh and shin.
+- **Slices:** 2 cm.
+- **The ring:** taken at the 92nd percentile, not the extreme, so a stray vertex or a suit's plating doesn't size
+  it. Rings are smoothed with their neighbours.
+- **The ratio:** this body's ring over the mannequin's (scaled to height), **clamped to 0.8–1.3**.
+- **Where pieces are mapped:** each vertex is mapped back to where it was on the mannequin, to read the
+  mannequin's ring at the same place. The characters' model space starts at the hips and the mannequin's at the
+  feet, so heights can't be compared directly.
+
+**What's fitted:** chest, pauldrons, bracers, legs and greaves.
+- **Not fitted:** capes (they hang), gloves and boots (they follow height), and helmets (they have their own skull
+  fit).
+- **The Armour Lab:** the *Fit to body width and depth* box (on by default) switches it.
+
+**Measured** (half width × half depth, cm; the mannequin's is scaled to each character's height):
+
+| | Chest | Waist | Upper arm | Thigh |
+|---|---|---|---|---|
+| Maria | 15.6 × 13.3 (mannequin 17.3 × 12) | 11.9 × 9.1 (11.9 × 9) | 6.2 × 6 (4.1 × 5.1) | 5.5 × 6.9 (7.3 × 8) |
+| Exo Gray | 15.7 × 13.2 (17.8 × 12.3) | 13.9 × 10.6 (12.3 × 9.3) | 14 × 6 (4.2 × 5.2) | 6 × 8.3 (7.5 × 8.2) |
+
+- **The upper arm reads large** because it takes in the deltoid, and on Exo the suit's shoulder plating. The clamp
+  keeps that from ballooning his bracers.
+
+**What it showed, and what was fixed on the way:**
+- **Better:** chest pieces now follow each body, narrowing at Maria's waist and following Exo's broader torso.
+  Without girth they're the same straight box on both.
+- **Flare below the hips (fixed):** at first, skirt plates and the cape flared out sideways. Below the hips the
+  mannequin has no torso ring, so they read the body's lower slices.
+  - **The fix:** the torso is now fitted from the base of the spine up. At hip height a body's ring takes in the
+    pelvis and the tops of the thighs. Anything lower uses that ring, and capes aren't fitted.
+- **Exo's bracers (fixed):** they grew too big while the cap was 1.5×. With 1.3× and the 92nd percentile they're
+  only a little bulky.
+- **Still open:** Exo's bracers are a little bulky. Plates still bend slightly with the spine.
+
+**In the lab:** `window.__armourLab.rings()` and `summary()` print the measurements.
+
+## Why armour on Maria and Exo can't look right: they're already dressed (2026-11-30)
+
+The owner asked whether our characters are base bodies with gear on them, or finished models. The files answer it:
+
+| Character | Inside the file |
+|---|---|
+| Maria | **One skinned mesh, one material:** her white-and-gold plate, hip plates and shoulder guards are part of the same mesh as her body |
+| Exo Gray | **8 meshes:** a body, a separate full **suit** (the largest, about 9,400 vertices), head mask, eyes, teeth and brows. The suit is a whole outfit, not separate pieces |
+| Eve, Heraklios (NPCs) | One mesh each, outfit included |
+
+**What that means:**
+- **Finished characters:** they are finished Mixamo characters, and their outfit is the model.
+- **The conflict:** armour put on them sits over armour that's already there. Wherever the two overlap, one pokes
+  through the other, and our pieces look stuck on instead of worn.
+- **What the fitting work is for:** skinning, bone limits and girth fitting are the right way to attach worn gear,
+  but they can only look right on an undressed body.
+
+**How MMOs do it:**
+- **A base body:** skin or a thin undersuit, on the standard skeleton, with every armour slot authored to fit it.
+- **Hiding:** equipping a piece hides the body under it, so nothing can bleed through.
+- **Customisation:** face, hair, skin and build live on the base body; the look comes from the gear.
+
+**Decision (the owner, 2026-11-30): option A.** Use the Model Workshop's mannequin, which the generated armour is
+built around, as our base body now. RigForge base bodies can replace it over time.
+- **Not in the repo:** the mannequin's model (Mixamo "Ch36") isn't here. Only its measurements are (`body.js`).
+- **Next step:** the model file has to be added first (see the PR for this work).
+
 ## Suggested next steps
 
-1. ~~**Skin-weight transfer for worn pieces**~~ and ~~**per-piece bone limits**~~ Built (above). **Next:** girth
-   fitting.
+1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~ and ~~**girth fitting**~~ Built (above). **Next:** put
+   armour on the characters in the game (Gear.ts phase 2), using all three.
    - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
    - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
      weights. The piece then becomes a skinned mesh on the character's own skeleton.
    - **Where it helps:** the same tool would work in RigForge for any clothing.
-2. **Girth fitting per bone** (agents), using the same skin-measuring code as the helmet.
 3. **Joint pieces in the workshop** (CD): couters, poleyns and a skirt of lames, so rigid plate covers joints.
 4. **Then** turn chest, legs and the rest on in the game (Gear.ts phase 2), and send their looks to other players
    the way the shield and helmet are sent.

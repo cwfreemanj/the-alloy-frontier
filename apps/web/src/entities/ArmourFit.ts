@@ -1,0 +1,183 @@
+/**
+ * Girth fitting for worn armour (docs/armour-lab.md): the Model Workshop builds armour around its mannequin's body,
+ * measured as cross-section rings (torso and legs by height, arms by distance along the T-pose arm). Our characters
+ * are differently built: Exo Gray's suit is bulkier than the mannequin, Maria's waist narrower. This measures the
+ * same rings on a character's own skin and scales each armour vertex around the ring's centre, across the limb
+ * (never along it), so a piece follows the body under it instead of only its height.
+ *
+ * - Rings are measured from the skin vertices that mostly follow a region's bones, in 2 cm slices, using a high
+ *   percentile rather than the extreme (a stray vertex shouldn't size the whole ring), then smoothed.
+ * - Each ratio is clamped, so a bad measurement can't balloon or crush a piece.
+ * - Heads, hands and feet aren't fitted here (helmets have their own skull fit; gloves and boots follow height).
+ */
+import * as THREE from 'three';
+import type { BodySkin } from './ArmourSkin';
+
+/** A cross-section table: rows of [position along the region, a0, a1, b0, b1] (mins and maxes on its two axes). */
+export type RingTable = Array<[number, number, number, number, number]>;
+
+export interface MannequinTables {
+  torso: RingTable;
+  leg: RingTable;
+  arm: RingTable;
+  /** Bone positions (metres): the torso is fitted from the base of the spine up. */
+  bones: Record<string, [number, number, number]>;
+}
+
+type Region = 'torso' | 'armL' | 'armR' | 'legL' | 'legR';
+const REGION_BONES: Record<Region, string[]> = {
+  torso: ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder'],
+  armL: ['LeftArm', 'LeftForeArm'],
+  armR: ['RightArm', 'RightForeArm'],
+  legL: ['LeftUpLeg', 'LeftLeg'],
+  legR: ['RightUpLeg', 'RightLeg'],
+};
+/** Which region a part's bone belongs to (null: not fitted). */
+export function regionOf(bone: string): Region | null {
+  for (const [r, bones] of Object.entries(REGION_BONES) as Array<[Region, string[]]>) if (bones.includes(bone)) return r;
+  return null;
+}
+
+const SLICE = 0.02;
+const PERCENTILE = 0.92;
+/** The most a ring may grow or shrink a piece. */
+const MIN_RATIO = 0.8;
+const MAX_RATIO = 1.3;
+
+interface Ring {
+  /** Centre on the two cross axes, and half extents. */
+  c0: number;
+  c1: number;
+  h0: number;
+  h1: number;
+}
+
+function sampleTable(t: RingTable, s: number): Ring | null {
+  if (!t.length) return null;
+  let row = t[t.length - 1];
+  if (s <= t[0][0]) row = t[0];
+  else
+    for (let i = 1; i < t.length; i++)
+      if (s <= t[i][0]) {
+        const a = t[i - 1];
+        const b = t[i];
+        const k = (s - a[0]) / (b[0] - a[0] || 1);
+        row = a.map((v, n) => v + (b[n] - v) * k) as RingTable[number];
+        break;
+      }
+  return { c0: (row[1] + row[2]) / 2, c1: (row[3] + row[4]) / 2, h0: Math.max(0.02, (row[2] - row[1]) / 2), h1: Math.max(0.02, (row[4] - row[3]) / 2) };
+}
+
+/** The value at a fraction through a sorted copy. */
+function pct(values: number[], p: number): number {
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+}
+
+export class GirthFit {
+  private tables = new Map<Region, RingTable>();
+
+  /**
+   * @param skin the character's skin (rest pose, metres)
+   * @param mannequin the workshop mannequin's tables (left arm and left leg; the right side is mirrored)
+   * @param k the height scale from the mannequin to this character
+   */
+  constructor(
+    skin: BodySkin,
+    private mannequin: MannequinTables,
+    private k: number,
+  ) {
+    // Group the skin by region (the bone with the most weight) and measure rings slice by slice.
+    const regionOfIndex = skin.target.skeleton.bones.map((b) => regionOf(b.name.replace(/^mixamorig:?/, '')));
+    const pts: Record<Region, Array<[number, number, number]>> = { torso: [], armL: [], armR: [], legL: [], legR: [] };
+    skin.forEachPoint((x, y, z, bone) => {
+      const r = regionOfIndex[bone];
+      if (r) pts[r].push([x, y, z]);
+    });
+    for (const r of Object.keys(pts) as Region[]) this.tables.set(r, this.measure(r, pts[r]));
+  }
+
+  /** The axis a region runs along (its slices), and its two cross axes, as point indices. */
+  private axes(r: Region): [number, number, number] {
+    return r === 'armL' || r === 'armR' ? [0, 1, 2] : [1, 0, 2];
+  }
+
+  private measure(r: Region, pts: Array<[number, number, number]>): RingTable {
+    const [along, a, b] = this.axes(r);
+    const bins = new Map<number, Array<[number, number, number]>>();
+    for (const p of pts) {
+      // Arms: measure the left arm on +x and the right one mirrored, so both tables read like the mannequin's.
+      const s = r === 'armR' ? -p[along] : p[along];
+      const key = Math.round(s / SLICE);
+      let list = bins.get(key);
+      if (!list) bins.set(key, (list = []));
+      list.push(p);
+    }
+    const rows: RingTable = [];
+    for (const key of [...bins.keys()].sort((x, y) => x - y)) {
+      const list = bins.get(key)!;
+      if (list.length < 8) continue;
+      const va = list.map((p) => (r === 'armR' || r === 'legR' ? -p[a] : p[a]));
+      const vb = list.map((p) => p[b]);
+      rows.push([key * SLICE, pct(va, 1 - PERCENTILE), pct(va, PERCENTILE), pct(vb, 1 - PERCENTILE), pct(vb, PERCENTILE)]);
+    }
+    // Smooth each column over its neighbours.
+    return rows.map((row, i) => {
+      const near = rows.slice(Math.max(0, i - 1), i + 2);
+      return [row[0], ...[1, 2, 3, 4].map((n) => near.reduce((s, x) => s + x[n], 0) / near.length)] as RingTable[number];
+    });
+  }
+
+  /** The mannequin's table for a region (right side: the left one, mirrored by the caller). */
+  private mannequinTable(r: Region): RingTable {
+    return r === 'torso' ? this.mannequin.torso : r === 'armL' || r === 'armR' ? this.mannequin.arm : this.mannequin.leg;
+  }
+
+  /**
+   * Fit one vertex (metres on the character, rest pose) that rides `bone`. `onMannequin` is where the same vertex
+   * was on the mannequin. Moves it across the limb so the piece's gap to the body follows this body.
+   */
+  fit(v: THREE.Vector3, onMannequin: THREE.Vector3, bone: string): void {
+    const r = regionOf(bone);
+    if (!r) return;
+    const mine = this.tables.get(r);
+    if (!mine?.length) return;
+    const [along, a, b] = this.axes(r);
+    const flip = r === 'armR' || r === 'legR' ? -1 : 1;
+    const m = [onMannequin.x, onMannequin.y, onMannequin.z];
+    const c = [v.x, v.y, v.z];
+    let sM = r === 'armR' ? -m[along] : m[along];
+    let sC = r === 'armR' ? -c[along] : c[along];
+    // Beyond the mannequin's measured rings (a skirt below the hips, a cuff past the wrist), use the last ring
+    // there rather than whatever this body has further along: both move to the edge together.
+    const tm = this.mannequinTable(r);
+    // The torso from the base of the spine up: at the hips a body's ring takes in the pelvis and the tops of the
+    // thighs, which made belts and skirts flare.
+    const low = r === 'torso' ? Math.max(tm[0][0], this.mannequin.bones.Spine?.[1] ?? tm[0][0]) : tm[0][0];
+    const edge = THREE.MathUtils.clamp(sM, low, tm[tm.length - 1][0]);
+    sC += (edge - sM) * this.k;
+    sM = edge;
+    const ringM = sampleTable(tm, sM);
+    const ringC = sampleTable(mine, sC);
+    if (!ringM || !ringC) return;
+    const ra = THREE.MathUtils.clamp(ringC.h0 / (ringM.h0 * this.k), MIN_RATIO, MAX_RATIO);
+    const rb = THREE.MathUtils.clamp(ringC.h1 / (ringM.h1 * this.k), MIN_RATIO, MAX_RATIO);
+    const ca = ringC.c0 * flip;
+    c[a] = ca + (c[a] - ca) * ra;
+    c[b] = ringC.c1 + (c[b] - ringC.c1) * rb;
+    v.set(c[0], c[1], c[2]);
+  }
+
+  /** For the lab: each region's measured table (rows, range along it, and a sample row). */
+  summary(): Record<string, { rows: number; from: number; to: number; mid: number[] }> {
+    const out: Record<string, { rows: number; from: number; to: number; mid: number[] }> = {};
+    for (const [r, t] of this.tables) out[r] = { rows: t.length, from: t[0]?.[0] ?? 0, to: t[t.length - 1]?.[0] ?? 0, mid: (t[Math.floor(t.length / 2)] ?? []).map((x) => Math.round(x * 1000) / 1000) };
+    return out;
+  }
+
+  /** For tests and the lab: this character's ring at a place (half extents in metres), or null. */
+  ringAt(r: Region, s: number): { h0: number; h1: number } | null {
+    const ring = sampleTable(this.tables.get(r) ?? [], s);
+    return ring ? { h0: ring.h0, h1: ring.h1 } : null;
+  }
+}

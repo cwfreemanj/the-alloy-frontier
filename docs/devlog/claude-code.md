@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 18:23 — Armour girth fitting; finding: our characters are already dressed
+- **Asked for:** Owner: girth fitting next; then asked whether Maria and Exo are base bodies or finished models; chose option A (the workshop mannequin as our base body).
+- **Done:** Added girth fitting (apps/web/src/entities/ArmourFit.ts): each body's torso, arm and leg rings measured from its own skin, compared with the mannequin's tables at the same place, and armour vertices moved across the limb to fit (92nd percentile rings, ratio 0.8-1.3, torso from the spine up, capes not fitted). Armour Lab: girth switch, measured rings in window.__armourLab.rings(). Fixed on the way: skirts, belt and cape flaring below the hips; Exo's bracers too big. Checked the model files: Maria is one mesh with her armour, Exo a body plus a whole suit; so armour over them can't look right. Wrote the finding and the owner's decision (option A) in docs/armour-lab.md.
+- **Not done / deferred:** Not merged. Option A isn't started: the mannequin model (Mixamo Ch36) isn't in the repo, only its measurements; it needs to be added first.
+- **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 33 of 33 (the lab test now checks girth); compared screenshots before and after girth fitting.
+
 ## 2026-11-30 17:19 — Armour Lab, skin-weight transfer and per-piece bone limits
 - **PR:** 74
 - **Asked for:** Owner: see what body armour looks like on our characters, explain how the characters are rigged (for RigForge), then build skin-weight transfer for armour, then per-piece bone limits.
