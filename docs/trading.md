@@ -53,10 +53,11 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 - Starting a trade from a player's name tag or the give menu.
 - A trade log or history.
 
-## Known issue found while building this
+## Items with the same id
 
-- **Starter tool item ids:** every new character's starter tools have the same item ids (for example the worn
-  pickaxe is `itm-player-01-1-0274d1` on every character).
-- **Effect:** a starter tool can't be given or traded to a player who still has their own copy. The receiving side
-  refuses it ("already has one of those items").
-- **Not fixed here:** it needs a change to how starter items are made.
+Item ids are only unique within one character. Every character's starter tools share theirs: the worn pickaxe is
+`itm-player-01-1-0274d1` on every character.
+
+When an item arrives (a trade or a gift) and the receiver already has one with that id, it arrives under a new id
+and is resealed (`arrivingItem` in `packages/crafting/src/inventory.ts`). It keeps its seed, maker, provenance and
+stats. Fixed 2026-11-30.

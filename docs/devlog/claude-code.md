@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 13:21 — Fix shared item ids on gifts and trades; deleted characters leave their guild
+- **PR:** 68
+- **Asked for:** Owner: continue developing (after I offered to fix the two bugs found while building trading and guilds).
+- **Done:** Item ids are only unique per character (every character's starter tools share ids), so a starter tool couldn't be given or traded to someone holding theirs. Added arrivingItem (packages/crafting): an arriving item whose id the receiver already has gets a new id and is resealed, keeping seed, maker, provenance and stats; used by gifts (Session.receiveItem) and trades (executeTrade). Deleting a character now takes it out of its guild: AccountService.onCharacterDeleted, wired by the world server to WorldRoom.characterDeleted (a leader hands the guild on). Updated docs/trading.md and docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #67. New characters still all use owner id player-01 (the fix works at the receiving end, which also covers existing characters).
+- **Verified:** typecheck passed; npm test 60 files, 460 tests passed (3 new: starter tool by trade, by gift, deleted character leaves guild; the account deletion test now checks the notice); build passed; test:e2e 30 of 30.
+
 ## 2026-11-30 12:56 — Guilds
 - **PR:** 67
 - **Asked for:** Owner: guilds, the last of chat, parties, trading and guilds (one PR each); owner said keep going.

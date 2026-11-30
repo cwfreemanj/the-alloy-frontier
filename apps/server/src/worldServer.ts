@@ -110,6 +110,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
       console.error(`Could not load the guilds: ${String((e as Error).message).split(/\r?\n/)[0]}`);
     }
     room.guilds.persist = (data) => accounts.kv.put(GUILDS_KEY, data);
+    accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
   const allowed = new Set(opts.allowedOrigins ?? []);

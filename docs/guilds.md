@@ -50,6 +50,8 @@ message of the day survive logging out, reconnects, deploys and restarts.
   - a message of the day of at most 200 characters (cleaned like chat).
 - **Signed-in players only:** guests can't found or join a guild, because there is no lasting character to keep.
 - **Flood control:** founding, inviting and setting the message of the day count toward the chat limit.
+- **Deleting a character** takes it out of its guild, as if it had left. A leader hands the guild on, and the last
+  member deleting ends the guild. The account service tells the world server (`onCharacterDeleted`).
 
 ## Protocol
 
@@ -62,8 +64,5 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 
 ## Not built yet
 
-- **Deleted characters:** deleting a character (the two-slot delete) doesn't remove it from its guild. It stays
-  listed as offline, and a deleted leader keeps the lead until the guild is handed over. A clean-up on delete is a
-  follow-up.
 - Guild names or tags above players' heads, a guild bank, guild halls, and a founding cost.
 - Renaming a guild.

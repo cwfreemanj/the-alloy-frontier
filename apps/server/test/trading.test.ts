@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { FORGE_ANVIL, NPCS } from '@alloy/world';
 import { Session, TRADE_LIMITS, executeTrade, newSessionData } from '@alloy/session';
-import { generateBlueprint, sealBlueprint } from '@alloy/item-gen';
+import { generateBlueprint, sealBlueprint, validateItem } from '@alloy/item-gen';
+import { arrivingItem } from '@alloy/crafting';
 import type { AvatarState, TradeView, WorldServerMsg } from '@alloy/protocol';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
@@ -214,6 +215,42 @@ describe('trading on the server', () => {
     a.trade({ op: 'confirm' });
     a.trade({ op: 'steal' });
     expect(ctx.room.stats.malformed).toBe(before + 5);
+  });
+});
+
+describe('items whose id the receiver already has', () => {
+  it('a starter tool goes to a player holding their own: it arrives under a new id, sealed', async () => {
+    const ctx = setup();
+    const a = await player(ctx, 'Neal');
+    const b = await player(ctx, 'Freeman');
+    // Neal forges an iron pickaxe and works with it, so the starter pickaxe is free to trade.
+    const iron = sword(a);
+    expect(a.act({ k: 'equip', item: iron })).toMatchObject({ ok: true });
+    const starter = Object.values(a.inv().items).find((i) => i.blueprintId === 'worn_pickaxe')!.itemId;
+    expect(b.inv().items[starter]).toBeTruthy(); // the same id as Freeman's own
+    open(a, b);
+    a.trade({ op: 'offer', items: [starter], scrolls: [], coins: 0 });
+    const v = a.view()!.v;
+    a.trade({ op: 'confirm', v });
+    b.trade({ op: 'confirm', v });
+    await flush();
+    const picks = Object.values(b.inv().items).filter((i) => i.blueprintId === 'worn_pickaxe');
+    expect(picks).toHaveLength(2);
+    expect(new Set(picks.map((i) => i.itemId)).size).toBe(2);
+    expect(picks.every((i) => validateItem(i))).toBe(true);
+    expect(a.inv().items[starter]).toBeUndefined();
+  });
+
+  it('a gift of one does the same', () => {
+    const a = new Session(newSessionData(1));
+    const b = new Session(newSessionData(2));
+    const pick = a.data.inventory.items[a.data.inventory.equipped.tool!];
+    const id = b.receiveItem(pick, 'Neal');
+    expect(id).toBeTruthy();
+    expect(id).not.toBe(pick.itemId);
+    expect(validateItem(b.data.inventory.items[id!])).toBe(true);
+    expect(b.data.inventory.items[id!].seed).toBe(pick.seed);
+    expect(arrivingItem(a.data.inventory, { ...pick, itemId: 'itm-unique' })).toMatchObject({ itemId: 'itm-unique' });
   });
 });
 
