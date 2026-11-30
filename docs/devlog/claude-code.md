@@ -3,6 +3,41 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 13:21 — Fix shared item ids on gifts and trades; deleted characters leave their guild
+- **PR:** 68
+- **Asked for:** Owner: continue developing (after I offered to fix the two bugs found while building trading and guilds).
+- **Done:** Item ids are only unique per character (every character's starter tools share ids), so a starter tool couldn't be given or traded to someone holding theirs. Added arrivingItem (packages/crafting): an arriving item whose id the receiver already has gets a new id and is resealed, keeping seed, maker, provenance and stats; used by gifts (Session.receiveItem) and trades (executeTrade). Deleting a character now takes it out of its guild: AccountService.onCharacterDeleted, wired by the world server to WorldRoom.characterDeleted (a leader hands the guild on). Updated docs/trading.md and docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #67. New characters still all use owner id player-01 (the fix works at the receiving end, which also covers existing characters).
+- **Verified:** typecheck passed; npm test 60 files, 460 tests passed (3 new: starter tool by trade, by gift, deleted character leaves guild; the account deletion test now checks the notice); build passed; test:e2e 30 of 30.
+
+## 2026-11-30 12:56 — Guilds
+- **PR:** 67
+- **Asked for:** Owner: guilds, the last of chat, parties, trading and guilds (one PR each); owner said keep going.
+- **Done:** Added guilds: GuildBook on the server (apps/server/src/guilds.ts; found, invite with Y/N, leave, remove, promote, demote, hand over, disband, message of the day; ranks leader/officer/member; members are character keys; a leaving leader hands over to the longest-serving officer or member). Saved as one row guilds:v1 in the existing key-value storage, loaded at start, written on change; no new table or service. Guild chat to online members; online status updates on join/leave. Browser: guild window (/guild), commands /gcreate /ginvite /gleave /gmotd /gkick /gpromote /gdemote /glead, invites on the shared Y/N prompts. docs/guilds.md.
+- **Not done / deferred:** Not merged; stacked on #66. Deleting a character doesn't remove it from its guild (it stays listed offline); no guild tags over heads, bank, halls, founding cost or rename.
+- **Verified:** typecheck passed; npm test 60 files, 457 tests passed (9 new guild tests incl. save and restart); build passed; test:e2e full run 29 of 30: 'the same character on a different browser' failed once, then passed alone and in a rerun of accounts.spec (9 of 9); error not captured. New guild browser test passes; looked at a screenshot of the guild window.
+
+## 2026-11-30 12:38 — Trade window
+- **PR:** 66
+- **Asked for:** Owner: trading needs to be implemented (after chat and parties, one PR each); owner said keep going.
+- **Done:** Added trading between signed-in players: checkOffer/executeTrade in packages/session/src/trade.ts (all-or-nothing swap of items, blueprint scrolls and coins; equipped, broken and last tools stay); server TradeDesk (apps/server/src/trades.ts: request within 8 m, Y/N accept, offers checked against the character, versioned accepts so a change un-accepts both, swap re-checked at the end, both saved in one write or undone, leaving cancels). Browser: trade window (bag with Add, offer with Remove and coins, the other side's offer with rarity and rating, accept states), /trade Name, a shared Y/N prompt stack now used by party invites too. docs/trading.md.
+- **Not done / deferred:** Not merged; stacked on #65. No material trading, no trade from name tags, no trade log. Found that every new character's starter tools share item ids, so a starter tool can't be traded to someone holding theirs; noted in docs/trading.md, not fixed.
+- **Verified:** typecheck passed; npm test 59 files, 448 tests passed (8 new trade tests); build passed; test:e2e 29 of 29 (new two-account trade test); looked at a screenshot of the trade window.
+
+## 2026-11-30 12:22 — Parties
+- **PR:** 65
+- **Asked for:** Owner: parties, after chat (one PR each); owner said keep going.
+- **Done:** Added parties: server party book (apps/server/src/parties.ts; at most 5, leader invites by name, 60 s invites, leave, kick, pass the lead, the lead passes on when the leader leaves, a party of one disbands, leaving the world leaves the party). Party chat reaches all members anywhere. Party members within 50 m of a kill share the credit (quest progress and server-rolled rewards). Browser: party list under the health bars with health, leader star, leave/kick/lead buttons; invite prompt answered with Y/N or /accept, /decline; /invite /leave /kick /lead; party members green on the minimap. docs/parties.md. Branched from chat-emotes (PR #64).
+- **Not done / deferred:** Not merged; stacked on #64. Parties aren't saved (a reconnect or restart ends them); no inviting from name tags; no loot rules or XP split; party buttons need the mouse freed (Enter) like the chat.
+- **Verified:** typecheck passed; npm test 58 files, 440 tests passed (10 new party tests); build passed; test:e2e 28 of 28 (new party test); tried invite, Y to join, party list, party chat and leave with two players in the browser.
+
+## 2026-11-30 11:56 — Chat and emotes
+- **PR:** 64
+- **Asked for:** Owner: chat feature, then parties, trading and guilds; emotes. Owner chose one PR each, chat with emotes first, with world, nearby say (speech bubble), party and guild channels, and whispers.
+- **Done:** Added shared chat rules (packages/protocol/src/chat.ts: channels, cleaning, 200-char cap, flood control 5 then 1 per 2 s, name lookup, 10 emotes), chat and emote messages, and server routing in worldRoom (world to all, say within 30 m, whisper to a named player with an echo, emotes within 40 m). Guests can say and emote; world and whispers need an account. Party and guild answer not in a party/guild until those exist. Chat box (Enter or / opens, Esc closes, channel button, slash commands, click a name to whisper, emote menu), speech bubbles over players, emote animations where a clip exists (cheer, laugh: npc_happy; look: npc_look). Name tags and bubbles of players who left are now removed. docs/chat.md.
+- **Not done / deferred:** Not merged. Party and guild channels wait for parties and guilds. No chat history, mute/ignore, profanity filter or emote targets. Most emotes have no animation yet: clips are the creative director's area.
+- **Verified:** typecheck passed; npm test 57 files, 430 tests passed (10 new); build passed; test:e2e 27 of 27 (new chat test), then world.spec 3 of 3 after the label cleanup; tried it in the browser with two players.
+
 ## 2026-11-30 09:13 — Learn found blueprints by making them
 - **PR:** 63
 - **Asked for:** Owner: blueprints have a learning efficacy; forge an item a number of times to learn it; can't make it without the blueprint unless learned; once learned the blueprint isn't needed. Owner chose counts by rarity and that the scroll is used up.

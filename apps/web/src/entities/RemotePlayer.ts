@@ -38,6 +38,8 @@ export class RemotePlayer {
   readonly position = new THREE.Vector3();
   yaw = 0;
   state: AvatarState | null = null;
+  /** The emote being played, if any (set by the game from the chat). */
+  emote: string | null = null;
   private buffer: Sample[] = [];
   private sword: SwordVisual;
   private swordKey = '';
@@ -185,6 +187,7 @@ export class RemotePlayer {
           speed: spd,
           dirX: this.moveLocal.x,
           dirZ: this.moveLocal.z,
+          emote: this.emote,
         }),
       );
       if (this.sword.glow) this.sword.glow.emissiveIntensity = 1.2 + Math.sin(performance.now() / 160) * 0.4;

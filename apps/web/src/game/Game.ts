@@ -45,6 +45,11 @@ import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
+import { ChatBox } from '../ui/Chat';
+import { PartyFrame } from '../ui/Party';
+import { Prompts } from '../ui/Prompts';
+import { TradeUI } from '../ui/Trade';
+import { GuildUI } from '../ui/Guild';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
@@ -97,7 +102,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -120,6 +125,14 @@ export class Game {
   readonly perf: PerfMonitor;
   readonly effects: Effects;
   readonly hud: Hud;
+  /** Chat and emotes (docs/chat.md). */
+  readonly chat: ChatBox;
+  /** The party list and invites (docs/parties.md). */
+  readonly party: PartyFrame;
+  /** Trades with other players (docs/trading.md). */
+  readonly trade: TradeUI;
+  /** The guild window and invites (docs/guilds.md). */
+  readonly guild: GuildUI;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
   session!: Session;
@@ -236,12 +249,65 @@ export class Game {
         this.enemies.splice(i, 1)[0].dispose(this.scene);
       },
       raid: (r) => this.hud.raid(r),
+      chat: (m) => this.chat.receive(m),
+      party: (m) => this.party.receive(m),
+      trade: (m) => this.trade.receive(m),
+      guild: (m) => this.guild.receive(m),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
         this.player.gathering = 0;
       },
     });
+    this.chat = new ChatBox({
+      send: (m) => (this.online.online ? (this.online.client!.send(m), true) : false),
+      canOpen: () => this.modal === null && this.started,
+      // Typing: the character stands still and the mouse is free; closing takes the mouse back.
+      opened: () => {
+        this.input.clear();
+        this.input.enabled = false;
+        this.input.exitPointerLock();
+      },
+      closed: () => {
+        this.input.enabled = this.modal === null;
+        if (this.modal === null && !this.lockUnavailable) {
+          this.lockRequestedAt = performance.now();
+          this.input.requestPointerLock();
+        }
+      },
+      myId: () => this.online.myId,
+      names: () => [...this.online.remotes.values()].map((r) => r.name),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg),
+    });
+    const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
+    this.party = new PartyFrame({
+      prompts,
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'party', ...op }), true) : false),
+      myId: () => this.online.myId,
+      healthOf: (id) => {
+        if (id === this.online.myId) return { hp: this.player.combat.health, mhp: this.player.combat.maxHealth };
+        const s = this.online.remotes.get(id)?.state;
+        return s ? { hp: s.hp, mhp: s.mhp } : null;
+      },
+      system: (text) => this.chat.system(text),
+    });
+    this.trade = new TradeUI({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'trade', ...op }), true) : false),
+      prompts,
+      inventory: () => this.session.data.inventory,
+      show: (el) => this.setModal('trade', el),
+      hide: () => this.modal === 'trade' && this.closeModal(),
+      system: (text) => this.chat.system(text),
+    });
+    this.guild = new GuildUI({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'guild', ...op }), true) : false),
+      prompts,
+      show: (el) => this.setModal('guild', el),
+      hide: () => this.modal === 'guild' && this.closeModal(),
+      isOpen: () => this.modal === 'guild',
+      system: (text) => this.chat.system(text),
+    });
+    uiRoot.append(this.chat.el, this.party.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -269,7 +335,7 @@ export class Game {
       // Losing the mouse while playing means the player pressed Esc: pause. But right after the
       // game grabs the mouse (e.g. closing a menu with Esc), the browser's own Esc handling can
       // release it again: that isn't a pause request.
-      if (!document.pointerLockElement && this.modal === null && this.started && performance.now() - this.lockRequestedAt > 600) this.openPause();
+      if (!document.pointerLockElement && this.modal === null && this.started && !this.chat.typing && performance.now() - this.lockRequestedAt > 600) this.openPause();
     });
     window.addEventListener('beforeunload', () => {
       if (this.started && this.session) this.save('exit');
@@ -718,8 +784,11 @@ export class Game {
     this.modalEl?.remove();
     if (m !== null && m !== 'title' && m !== this.modal) this.audio.sfx('uiOpen');
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
+    // Leaving the trade window (Esc, another menu) cancels the trade.
+    if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
     this.modal = m;
     this.modalEl = el;
+    if (m !== null) this.chat?.close();
     if (m !== 'forge') this.forgePanel = null;
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
@@ -733,6 +802,8 @@ export class Game {
     this.hud.setVisible(m !== 'title');
     // The character screens have their own top bar; the world-status pill would sit on it.
     if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' ? 'none' : '';
+    if (this.chat) this.chat.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
+    if (this.party) this.party.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
   }
 
   closeModal(): void {
@@ -1732,7 +1803,8 @@ export class Game {
     // Only nearby nodes (the world has hundreds of trees): what the minimap actually shows.
     for (const n of this.nodes) if (dist2(n.pos2, this.player.pos2) < 60 && nodeState(this.session.data, n.def.id).charges > 0) markers.push({ x: n.pos2.x, z: n.pos2.z, color: n.def.rarity ? (RARITY.find((r) => r.id === n.def.rarity)?.color ?? '#b9b4aa') : n.def.material === 'ironglass' ? '#4fe3ff' : n.def.material === 'iron_ore' ? '#b0702e' : n.def.material === 'emberleaf' ? '#ffb347' : '#8a5a2a', r: 1.6 });
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
-    for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: '#5ad1ff', r: 3 });
+    // Other players in blue, party members in green.
+    for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: this.party.has(r.id) ? '#8ad67a' : '#5ad1ff', r: 3 });
     this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.objectivePos());
   }
 
@@ -1818,7 +1890,34 @@ export class Game {
       (el.querySelector('.fill') as HTMLElement).style.width = `${Math.max(0, (r.state.hp / Math.max(1, r.state.mhp)) * 100)}%`;
       el.classList.toggle('down', !r.alive);
     }
+    this.updateBubbles(show, w, hgt);
+    // Players who left: drop their name tags and bubbles.
+    this.hud.pruneLabels('p:', (id) => this.online.remotes.has(id));
+    this.hud.pruneLabels('b:', (id) => id === 'me' || this.online.remotes.has(id));
     this.hud.setReticle(show && this.lockTarget ? this.hud.project(this.camera, this.lockTarget.position, 1.2 * this.lockTarget.def.scale, w, hgt) : null);
+  }
+
+  /** Speech bubbles over players who spoke nearby, and the emotes they are playing (docs/chat.md). */
+  private updateBubbles(show: boolean, w: number, hgt: number): void {
+    const people: Array<{ id: string | null; key: string; pos: THREE.Vector3; moving: boolean; set: (e: string | null) => void }> = [
+      { id: this.online.myId, key: 'b:me', pos: this.player.position, moving: this.player.speedNow > 0.3 || this.player.combat.phase !== 'idle', set: (e) => (this.player.emote = e) },
+      ...[...this.online.remotes.values()].map((r) => ({ id: r.id, key: `b:${r.id}`, pos: r.position, moving: !r.state || r.state.spd > 0.3 || r.state.ph !== 'idle', set: (e: string | null) => (r.emote = e) })),
+    ];
+    for (const p of people) {
+      if (p.moving) this.chat.stopEmote(p.id);
+      p.set(this.chat.emoteOf(p.id));
+      const text = show ? this.chat.bubbleFor(p.id) : null;
+      if (!text || dist2({ x: p.pos.x, z: p.pos.z }, this.player.pos2) > 40) {
+        this.hud.hideLabel(p.key);
+        continue;
+      }
+      const el = this.hud.label(p.key, () => h('div', { class: 'bubble', 'data-testid': `bubble-${p.key === 'b:me' ? 'me' : p.id}` }));
+      if (el.textContent !== text) el.textContent = text;
+      const sp = this.hud.project(this.camera, p.pos, 2.75, w, hgt);
+      el.style.display = sp.visible ? '' : 'none';
+      el.style.left = `${sp.x}px`;
+      el.style.top = `${sp.y}px`;
+    }
   }
 
   // ---------------- Debug / automation hooks ----------------
@@ -1868,6 +1967,8 @@ export class Game {
       },
     };
     const dev = {
+      /** Type a line into the chat, as if typed and sent (docs/chat.md). */
+      chat: (text: string) => this.chat.submit(text),
       teleport: (x: number, z: number) => {
         this.player.spawn(x, z, this.player.yaw);
         return terrainHeight(x, z);

@@ -12,7 +12,7 @@ import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUAR
 import { buildSword, type SwordVisual } from './Weapons';
 import { GearRack, type WornGear } from './Gear';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, clipMeta, createBody, phaseClipTime, type AnimRequest, type PlayerCharacterId } from './models/Characters';
-import { playerAnims } from './models/animSets';
+import { EMOTE_CLIPS, playerAnims } from './models/animSets';
 
 /** The local player's look: a skinned character model, or the procedural rig as a fallback. */
 export function makePlayerBody(character: PlayerCharacterId, palette?: { body: string; armor: string; accent: string }): Rig | CharacterBody {
@@ -39,6 +39,8 @@ export interface PlayerAnimInput {
   speed: number;
   dirX: number;
   dirZ: number;
+  /** An emote being played (docs/chat.md); it shows only while standing still. */
+  emote?: string | null;
 }
 
 /** Shared by the local player and remote players: game state -> animation request. */
@@ -59,6 +61,8 @@ export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   }
   if (i.blocking) return { kind: 'loop', clip: A.block!, fade: 0.1 };
   if (i.airTime !== null) return { kind: 'clip', clip: A.jump!, time: 0.12 + i.airTime, fade: 0.1 };
+  const emoteClip = i.emote && i.phase === 'idle' && i.speed < 0.3 ? EMOTE_CLIPS[i.emote] : undefined;
+  if (emoteClip) return { kind: 'loop', clip: emoteClip, fade: 0.25 };
   return { kind: 'loco', speed: i.speed, dirX: i.dirX, dirZ: i.dirZ };
 }
 
@@ -88,7 +92,10 @@ export class Player {
   grounded = true;
   sprinting = false;
   private walkPhase = 0;
-  private speedNow = 0;
+  /** Current ground speed (m/s). */
+  speedNow = 0;
+  /** The emote being played, if any (set by the game from the chat). */
+  emote: string | null = null;
   sword: SwordVisual;
   private lungeRemaining = 0;
   private dodgeDir = new THREE.Vector2();
@@ -283,6 +290,7 @@ export class Player {
           speed: this.speedNow,
           dirX: this.moveLocal.x,
           dirZ: this.moveLocal.z,
+          emote: this.emote,
         }),
       );
       this.flash(dt);

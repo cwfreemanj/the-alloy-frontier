@@ -3,6 +3,7 @@
  * methods that change it. No Three.js / DOM dependencies, so the server can run it too.
  */
 import {
+  arrivingItem,
   BREWS,
   POTION_COOLDOWN,
   brew as brewInventory,
@@ -313,6 +314,12 @@ export class Session {
     return currentStep(QUEST_EDGE_YOU_MAKE, this.data.quest);
   }
 
+  /** The inventory after a trade, or put back when a trade couldn't be saved (only the world server calls this). */
+  applyTrade(inv: InventoryState, text: string, tone: 'good' | 'warn' = 'good'): void {
+    this.setInventory(inv);
+    this.emit({ type: 'toast', text, tone });
+  }
+
   private setInventory(inv: InventoryState): void {
     this.data.inventory = inv;
     this.emit({ type: 'inventory' });
@@ -568,8 +575,10 @@ export class Session {
   }
 
   /** An item another player gave (AF-023). It keeps its maker and provenance. Returns its id, or null. */
-  receiveItem(item: ItemInstance, from: string): string | null {
-    if (!validateItem(item) || Object.prototype.hasOwnProperty.call(this.data.inventory.items, item.itemId)) {
+  receiveItem(given: ItemInstance, from: string): string | null {
+    // A clashing id (e.g. a starter tool, whose id every character shares) gets a new one here.
+    const item = validateItem(given) ? arrivingItem(this.data.inventory, given) : null;
+    if (!item || !validateItem(item)) {
       this.emit({ type: 'toast', text: 'That item could not be received.', tone: 'warn' });
       return null;
     }

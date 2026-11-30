@@ -41,6 +41,16 @@ const PLAYER_ATTACKS: Record<string, AttackAnim> = {
   final_slash: { clip: 'p_heavy', shape: { lead: 0.65, after: 0.12, tail: 0.55 } }, // big two-handed slash
 };
 
+/**
+ * Emote animations (docs/chat.md), keyed by emote id. Only clips the library already has are used; an emote
+ * without one shows in chat and as a speech bubble only. Add a clip to the library and map it here.
+ */
+export const EMOTE_CLIPS: Record<string, string> = {
+  cheer: 'npc_happy',
+  laugh: 'npc_happy',
+  look: 'npc_look',
+};
+
 export const PLAYER_HEIGHT: Record<'maria' | 'exo', number> = { maria: 1.75, exo: 1.8 };
 
 export function playerAnims(model: 'maria' | 'exo'): RoleAnims {

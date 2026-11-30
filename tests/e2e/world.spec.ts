@@ -139,3 +139,81 @@ test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves th
   expect(Math.hypot(camp!.x - 12, camp!.z - 68)).toBeLessThan(2);
   await ctx.close();
 });
+
+test('chat: typing opens with Enter, nearby players see the line and a speech bubble, and emotes show', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const a = await ctxA.newPage();
+  const b = await ctxB.newPage();
+  await enter(a, 'Chatty');
+  await enter(b, 'Listener');
+  await call(a, 'teleport', 2, -2);
+  await call(b, 'teleport', 3, -2);
+  await expect.poll(async () => (await state(b)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Chatty (guest)');
+
+  // Typed for real: Enter opens the box (no pause menu), Enter sends and closes it.
+  await a.keyboard.press('Enter');
+  await expect(a.getByTestId('chat-input')).toBeFocused();
+  await a.keyboard.type('Hello <b>there</b>');
+  await a.keyboard.press('Enter');
+  await expect(a.getByTestId('chat-input')).toBeHidden();
+  expect(await a.evaluate(() => (window as unknown as { __alloy: { state: () => { modal: string | null } } }).__alloy.state().modal)).toBeNull();
+
+  const line = b.getByTestId('chat-log').locator('.chat-line').last();
+  await expect(line).toContainText('Chatty (guest): Hello <b>there</b>'); // plain text, never HTML
+  await expect(b.getByTestId('chat-log').locator('b')).toHaveCount(0);
+  const aId = (await state(a)).world.id;
+  await expect(b.getByTestId(`bubble-${aId}`)).toHaveText('Hello <b>there</b>');
+  await expect(a.getByTestId('bubble-me')).toHaveText('Hello <b>there</b>');
+
+  // Emotes, and the channels a guest can't use.
+  await call(a, 'chat', '/wave');
+  await expect(b.getByTestId('chat-log').locator('.chat-line').last()).toHaveText('Chatty (guest) waves.');
+  await expect(b.getByTestId(`bubble-${aId}`)).toHaveText('*waves*');
+  await call(a, 'chat', '/world hello everyone');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('Sign in to use world chat');
+  await call(a, 'chat', '/p anyone?');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toHaveText('You are not in a party. Invite someone with /invite Name.');
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('parties: invite by name, join with Y, party list with health, party chat, and the leader removes a member', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const a = await ctxA.newPage();
+  const b = await ctxB.newPage();
+  await enter(a, 'Leader');
+  await enter(b, 'Follower');
+  await call(b, 'teleport', 40, 10); // far apart: parties don't need players to be close
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Follower (guest)');
+
+  await call(a, 'chat', '/invite follower');
+  await expect(b.getByTestId('party-invite')).toContainText('Leader (guest) invites you to a party.');
+  await b.keyboard.press('y');
+  for (const p of [a, b]) {
+    await expect(p.getByTestId('party')).toContainText('Party 2/5');
+    await expect(p.getByTestId('party-member-Leader (guest)')).toContainText('★');
+    await expect(p.getByTestId('party-member-Follower (guest)')).toBeVisible();
+  }
+  await expect(b.getByTestId('party-invite')).toBeHidden();
+  // Health bars fill from the members' state.
+  await expect.poll(async () => b.getByTestId('party-member-Leader (guest)').locator('.fill').evaluate((el) => (el as HTMLElement).style.width), { timeout: 5_000 }).toBe('100%');
+
+  await call(b, 'chat', '/p on my way');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('Follower (guest): on my way');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toHaveAttribute('data-ch', 'party');
+
+  // Only the leader sees the remove button; removing ends a party of two.
+  await expect(b.getByTestId('party-kick-Leader (guest)')).toHaveCount(0);
+  // The mouse is free while the chat is open (in play it is captured by the game).
+  await a.keyboard.press('Enter');
+  await a.getByTestId('party-kick-Follower (guest)').click();
+  await expect(b.getByTestId('party')).not.toContainText('Party');
+  await expect(a.getByTestId('party')).not.toContainText('Party');
+  await expect(b.getByTestId('chat-log').locator('.chat-line').last()).toHaveText('Follower (guest) was removed from the party. The party disbanded.');
+  await ctxA.close();
+  await ctxB.close();
+});
