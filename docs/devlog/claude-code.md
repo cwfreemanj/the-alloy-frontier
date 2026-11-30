@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-11-30 12:22 — Parties
+- **PR:** 65
 - **Asked for:** Owner: parties, after chat (one PR each); owner said keep going.
 - **Done:** Added parties: server party book (apps/server/src/parties.ts; at most 5, leader invites by name, 60 s invites, leave, kick, pass the lead, the lead passes on when the leader leaves, a party of one disbands, leaving the world leaves the party). Party chat reaches all members anywhere. Party members within 50 m of a kill share the credit (quest progress and server-rolled rewards). Browser: party list under the health bars with health, leader star, leave/kick/lead buttons; invite prompt answered with Y/N or /accept, /decline; /invite /leave /kick /lead; party members green on the minimap. docs/parties.md. Branched from chat-emotes (PR #64).
 - **Not done / deferred:** Not merged; stacked on #64. Parties aren't saved (a reconnect or restart ends them); no inviting from name tags; no loot rules or XP split; party buttons need the mouse freed (Enter) like the chat.
