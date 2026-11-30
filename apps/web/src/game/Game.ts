@@ -278,6 +278,14 @@ export class Game {
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
       command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg),
+      people: {
+        list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
+        can: () => ({
+          party: !this.party.party || this.party.party.leader === this.online.myId,
+          trade: !!this.accounts?.username,
+          guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
+        }),
+      },
     });
     const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
     this.party = new PartyFrame({

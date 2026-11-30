@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 14:30 — People list in the chat box
+- **Asked for:** Owner: continue developing. I chose to make the social features usable without knowing slash commands and exact names.
+- **Done:** Added a people list to the chat box (apps/web/src/ui/People.ts): the 👥 button lists players in the world nearest first with distance and Whisper, Party, Trade and Guild buttons; unusable buttons are greyed with the reason (sign in, stand within 8 m, only the party leader); Guild only for leaders and officers. Clicking a name in the chat log opens the list on that player. Buttons run the same commands as typing. Moved the chat box above the skill bar (it covered it at 1280 wide; beside it from 1800 px), and the log shrinks while the list is open. docs/chat.md.
+- **Not done / deferred:** Not merged. No actions from name tags over players' heads (clicking needs the mouse free, which only the chat gives).
+- **Verified:** typecheck passed; npm test 460 passed; build passed; test:e2e 31 of 31 (new people-list test); looked at screenshots at 1280x720.
+
 ## 2026-11-30 13:21 — Fix shared item ids on gifts and trades; deleted characters leave their guild
 - **PR:** 68
 - **Asked for:** Owner: continue developing (after I offered to fix the two bugs found while building trading and guilds).
