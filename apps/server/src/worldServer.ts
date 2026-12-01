@@ -15,6 +15,7 @@ import type { AccountService } from './accounts/service';
 import { CharacterHost, accountCharacterStore, type CharacterStore } from './characters';
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
+import { FRIENDS_KEY } from './friends';
 import { MARKET_INDEX } from './market';
 
 export interface WorldServerOptions {
@@ -111,6 +112,14 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
       console.error(`Could not load the guilds: ${String((e as Error).message).split(/\r?\n/)[0]}`);
     }
     room.guilds.persist = (data) => accounts.kv.put(GUILDS_KEY, data);
+    // Friends lists (docs/friends.md): one row, as for guilds.
+    try {
+      const saved = await accounts.kv.get<unknown>(FRIENDS_KEY);
+      if (saved !== null && !room.friends.restore(saved)) console.warn('Saved friends lists were unreadable; starting without them.');
+    } catch (e) {
+      console.error(`Could not load the friends lists: ${String((e as Error).message).split(/\r?\n/)[0]}`);
+    }
+    room.friends.persist = (data) => accounts.kv.put(FRIENDS_KEY, data);
     accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
     // The trading post (docs/trading-post.md): listings and collection boxes.
     try {
@@ -251,7 +260,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(saves);
             clearInterval(worldSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.market.flush()]).then(() => r())));
+            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush()]).then(() => r())));
           }),
       });
     });

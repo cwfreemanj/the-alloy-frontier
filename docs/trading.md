@@ -4,7 +4,8 @@ Built 2026-11-30, the third social feature. It comes after chat ([chat.md](chat.
 
 ## Using it
 
-- **Starting:** stand near another signed-in player (within 8 m) and type `/trade Name`. They see a question and
+- **Starting:** stand near another signed-in player (within 8 m) and type `/trade Name`, or press Alt, click them
+  and choose **Trade** ([friends.md](friends.md)). They see a question and
   press **Y** to trade or **N** to decline. Requests last 60 s.
 - **The trade window** opens for both players:
   - **Your bag** lists what you can put in, with **Add**. Equipped and broken things stay out: unequip or repair
@@ -50,7 +51,7 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 ## Not built yet
 
 - Trading materials face to face (they can be bought and sold at the [trading post](trading-post.md)).
-- Starting a trade from a player's name tag or the give menu.
+- Starting a trade from the give menu. (Clicking the player is built: [friends.md](friends.md).)
 - A trade log or history.
 
 ## Items with the same id

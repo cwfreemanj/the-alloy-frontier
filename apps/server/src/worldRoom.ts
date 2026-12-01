@@ -17,6 +17,7 @@ import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
 import { Market } from './market';
 import { GuildBook } from './guilds';
+import { FriendBook } from './friends';
 import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
@@ -116,6 +117,8 @@ export class WorldRoom {
   private marketTimer = 0;
   /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
   readonly guilds = new GuildBook();
+  /** Friends lists (docs/friends.md); saved by the world server when there is storage. */
+  readonly friends = new FriendBook();
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -239,6 +242,7 @@ export class WorldRoom {
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
     else if (msg.t === 'guild') this.guild(me, msg, t);
+    else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -456,6 +460,10 @@ export class WorldRoom {
       this.guilds.touch(char.accountId, name);
       const g = this.guilds.guildOf(char.accountId);
       if (g) this.sendGuild(g.id);
+      // Friends see this character come online (and its current name); it gets its own list.
+      this.friends.touch(char.accountId, name);
+      this.sendFriends([char.accountId, ...this.friends.keys(char.accountId)]);
+      for (const f of this.byKeys(this.friends.keys(char.accountId))) f.send({ t: 'chat', ch: 'system', text: `Your friend ${name} is online.` });
       const mail = this.market.waiting(char.accountId);
       if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} unsold item${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
     }
@@ -471,6 +479,7 @@ export class WorldRoom {
     if (m.char) this.host?.release(m.char);
     const g = m.char ? this.guilds.guildOf(m.char.accountId) : null;
     if (g) this.sendGuild(g.id);
+    if (m.char) this.sendFriends(this.friends.keys(m.char.accountId));
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
   }
 
@@ -803,8 +812,9 @@ export class WorldRoom {
     for (const m of new Set([...this.guildMembers(guildId), ...also])) m.send({ t: 'chat', ch: 'system', text });
   }
 
-  /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving). */
+  /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving) and every friends list. */
   characterDeleted(key: string): void {
+    this.sendFriends(this.friends.forget(key));
     const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
     const r = this.guilds.leave(key);
     if ('error' in r || r.ended) return;
@@ -895,6 +905,56 @@ export class WorldRoom {
           m.send({ t: 'chat', ch: 'system', text: `${r.guild.name} was disbanded.` });
         }
         return;
+      }
+    }
+  }
+
+  // ---------------- Friends (docs/friends.md) ----------------
+  /** Send each of these characters (if connected) their friends list. */
+  private sendFriends(keys: string[]): void {
+    if (!keys.length) return;
+    const online = new Set([...this.members.values()].map((m) => m.char?.accountId).filter((k): k is string => !!k));
+    for (const m of this.byKeys(keys)) m.send({ t: 'friends', ...this.friends.view(m.char!.accountId, (k) => online.has(k)) });
+  }
+
+  private friend(me: Member, msg: Extract<WorldClientMsg, { t: 'friend' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world first.');
+    if (!me.char) return system('Sign in to add friends: friends are kept with your character.');
+    const key = me.char.accountId;
+    switch (msg.op) {
+      case 'add': {
+        if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+        const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
+        if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
+        if (!to) return system(`No one called ${msg.name} is in the world.`);
+        if (!to.char) return system(`${to.name} is playing as a guest and can’t have friends saved.`);
+        const err = this.friends.request(key, me.name, to.char.accountId, t);
+        if (err === 'already') return system(`${to.name} is already your friend.`);
+        if (err === 'mutual') return this.friend(me, { t: 'friend', op: 'accept', from: to.id }, t);
+        if (err) return system(err);
+        to.send({ t: 'friendRequest', from: me.id, name: me.name });
+        return system(`You asked ${to.name} to be your friend.`);
+      }
+      case 'accept': {
+        const from = this.members.get(msg.from);
+        if (!from?.char) return system('That friend request has expired.');
+        const r = this.friends.accept(key, me.name, from.char.accountId, from.name, t);
+        if ('error' in r) return system(r.error);
+        this.sendFriends([key, from.char.accountId]);
+        system(`You and ${from.name} are now friends.`);
+        return from.send({ t: 'chat', ch: 'system', text: `You and ${me.name} are now friends.` });
+      }
+      case 'decline': {
+        const from = this.members.get(msg.from);
+        if (from?.char && this.friends.decline(key, from.char.accountId)) from.send({ t: 'chat', ch: 'system', text: `${me.name} declined your friend request.` });
+        return;
+      }
+      case 'remove': {
+        const name = this.friends.remove(key, msg.key);
+        if (!name) return system('They aren’t on your friends list.');
+        this.sendFriends([key, msg.key]);
+        return system(`${name} is no longer your friend.`);
       }
     }
   }

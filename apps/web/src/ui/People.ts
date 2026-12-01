@@ -1,7 +1,8 @@
 /**
  * The people list in the chat box (docs/chat.md): players in the world, nearest first, with what you can do
- * with each (whisper, invite to your party, trade, invite to your guild). Clicking a name in the chat log
- * opens it on that player. Every action is the same as its typed command; the server decides.
+ * with each (whisper, add as a friend, invite to your party, trade, invite to your guild). Clicking a name in the chat
+ * log opens it on that player; so does clicking the player in the world (PlayerMenu). Every action is the same as its
+ * typed command; the server decides.
  */
 import { TRADE_LIMITS } from '@alloy/session';
 import { clear, h } from './dom';
@@ -14,17 +15,44 @@ export interface Person {
   inParty: boolean;
 }
 
-export interface PeopleHooks {
-  list(): Person[];
+/** What can be done with another player (the same for the people list and the click menu). */
+export interface PersonActions {
   whisper(name: string): void;
+  friend(name: string): void;
   party(name: string): void;
   trade(name: string): void;
   guild(name: string): void;
-  /** What this player may do: invite to a party (not in one, or leading it), trade (signed in), invite to a guild (leader or officer). */
+  /** What this player may do: invite to a party (not in one, or leading it), trade and keep friends (signed in), invite to a guild (leader or officer). */
   can(): { party: boolean; trade: boolean; guild: boolean };
+  isFriend(name: string): boolean;
+}
+
+export interface PeopleHooks extends PersonActions {
+  list(): Person[];
 }
 
 const GUEST = / \(guest\)$/;
+
+/**
+ * The buttons for one player: each enabled, or disabled with the reason as its tooltip. `done` runs after a click
+ * (the click menu closes itself).
+ */
+export function personButtons(p: Person, a: PersonActions, cls: string, done: () => void = () => undefined): HTMLElement[] {
+  const can = a.can();
+  const guest = GUEST.test(p.name);
+  const base = p.name.replace(GUEST, '');
+  const near = p.dist !== null && p.dist <= TRADE_LIMITS.range;
+  const btn = (label: string, testid: string, run: () => void, why: string | null) =>
+    h('button', { class: cls, 'data-testid': `${testid}-${base}`, disabled: !!why, title: why ?? '', onclick: () => (run(), done()) }, label);
+  const friend = a.isFriend(base);
+  return [
+    btn('Whisper', 'whisper', () => a.whisper(base), null),
+    friend ? null : btn('Add friend', 'friend-add', () => a.friend(base), !can.trade ? 'Sign in to keep a friends list.' : guest ? 'Guests can’t have friends saved.' : null),
+    p.inParty ? null : btn('Invite to party', 'party-invite', () => a.party(base), can.party ? null : 'Only your party’s leader can invite.'),
+    can.guild ? btn('Invite to guild', 'guild-invite', () => a.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
+    btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
+  ].filter((b) => b !== null) as HTMLElement[];
+}
 
 export class PeopleList {
   readonly el = h('div', { class: 'chat-people', 'data-testid': 'people' });
@@ -61,7 +89,6 @@ export class PeopleList {
 
   private render(): void {
     clear(this.el);
-    const can = this.hooks.can();
     let people = this.hooks.list().sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
     if (this.only) people = people.filter((p) => p.name === this.only);
     this.el.append(
@@ -76,23 +103,16 @@ export class PeopleList {
     );
     if (!people.length) this.el.append(h('div', { class: 'small muted' }, this.only ? 'They are not in the world now.' : 'No one else is in the world right now.'));
     for (const p of people) {
-      const guest = GUEST.test(p.name);
-      const base = p.name.replace(GUEST, '');
-      const near = p.dist !== null && p.dist <= TRADE_LIMITS.range;
-      const btn = (label: string, testid: string, run: () => void, why: string | null) =>
-        h('button', { class: 'party-btn', 'data-testid': `${testid}-${base}`, disabled: !!why, title: why ?? '', onclick: run }, label);
       this.el.append(
         h(
           'div',
-          { class: 'chat-person', 'data-testid': `person-${base}` },
+          { class: 'chat-person', 'data-testid': `person-${p.name.replace(GUEST, '')}` },
           h('span', { class: 'nm' }, p.name),
           h('span', { class: 'small muted' }, p.dist === null ? '' : ` ${Math.round(p.dist)} m`),
           p.inParty ? h('span', { class: 'tag good' }, 'Party') : null,
+          this.hooks.isFriend(p.name) ? h('span', { class: 'tag' }, 'Friend') : null,
           h('span', { class: 'spacer' }),
-          btn('Whisper', 'whisper', () => this.hooks.whisper(base), null),
-          p.inParty ? null : btn('Party', 'party-invite', () => this.hooks.party(base), can.party ? null : 'Only your party’s leader can invite.'),
-          btn('Trade', 'trade', () => this.hooks.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
-          can.guild ? btn('Guild', 'guild-invite', () => this.hooks.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
+          ...personButtons(p, this.hooks, 'party-btn'),
         ),
       );
     }

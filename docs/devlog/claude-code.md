@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 14:55 — Click a player: the player menu, and friends
+- **Asked for:** Neal: players should be able to click a nearby player and get a small menu to add them as a friend, invite to a party, invite to a guild, or trade, instead of typing commands. That needs some mouse handling, since the mouse turns the camera.
+- **Done:** Alt frees the cursor without pausing (Alt again, or a click on empty ground, takes the mouse back). Clicking another player (body or name tag, picked as a screen-space capsule in game/playerPick.ts) opens ui/PlayerMenu.ts at the cursor: Whisper, Add friend, Invite to party, Invite to guild (leaders and officers), Trade, each greyed out with the reason when it can't be used. The buttons and rules are shared with the people list (personButtons), which also gained Add friend and a Friend tag. Built friends, which didn't exist: server-owned FriendBook (apps/server/src/friends.ts) saved as one row friends:v1 in the existing storage, mutual request/accept with Y/N, remove takes both off, online/offline updates and 'is online' notices, deleted characters come off every list; protocol t:'friend' / 'friends' / 'friendRequest' (additive, no WORLD_PROTOCOL bump); friends window /friends, /friend Name, /unfriend Name. Docs: docs/friends.md, trading.md updated.
+- **Not done / deferred:** No right-click on a player while the mouse is captured (right-click is block). No friend locations, joining a friend, or blocking. Alt is not remappable in a settings screen (there isn't one for keys).
+- **Verified:** typecheck passed; npm test 66 files, 501 passed (7 new friends server tests); build passed; npm run test:e2e 37 passed, including the new test (Alt, click B, menu, Add friend, Y, friends window online then offline, remove). Screenshot of the open menu looked right.
+
 ## 2026-12-01 12:23 — Frontier stage 6a: the Brew puzzle, replayed by the server
 
 - **PR:** 81
