@@ -186,8 +186,11 @@ part on one bone)*.
   and the heel side apart) and across it, to this body's foot below the ankle. The fit fades out over 6 cm above the
   ankle, so the shaft keeps following the leg. Boots stretch by up to 25% and shrink by at most 8% (a tight boot shows
   the foot through it). Y Bot's toes reach 4 cm further than the mannequin's, so its boots are stretched about 13%.
-- **Not fitted:** capes (they hang), gloves (they follow height), and helmets (they have their own skull fit, which
-  the lab now uses too).
+- **Gloves are fitted to the hand** (`FingerFit` in `ArmourFit.ts`). Their length already follows the hand (each finger
+  piece rides its own finger bone). Each glove finger is thickened out from its bone line until it stands 1.5 mm
+  outside that finger's skin, and the palm is widened side by side (top, underside, thumb side, little-finger side).
+  Never thinner, and by at most 40%.
+- **Not fitted:** capes (they hang) and helmets (they have their own skull fit, which the lab now uses too).
 - **The Armour Lab:** the *Fit to body width and depth* box (on by default) switches it.
 
 **Measured** (half width × half depth, cm; the mannequin's is scaled to each character's height):
@@ -362,6 +365,27 @@ place on the mannequin, that both halves of each paired piece are worn, and that
 - **Helmets** in the lab were sized by height on the head bone, unlike the game, which sizes them to the skull as
   modelled (`Gear.helmetFit`). The lab now uses the game's fit, so what you see there is what players see. Both
   forge helmets cover the crown, sides, front and back of both base bodies' heads (tested).
+
+## Gloves, and two body bugs under them (2026-12-01)
+
+Close-ups of the iron gauntlets showed skin between the finger pieces, around the thumb and under the fingers, on
+both bodies. Three causes:
+
+1. **Smith (broad)'s fingers are thicker than the glove's**, by up to 4 mm at the thumb's base: gloves were the
+   mannequin's thickness. Glove fingers and palms are now fitted (see "What's fitted" above).
+2. **The tuck pushed fingers through themselves.** It pulled skin in by 2.5 cm, but a finger is about 1 cm thick, so
+   the top of a finger came out of its underside, between the glove's finger pieces. Skin is now never pulled in
+   further than half its distance from its bone (`TUCK_ROOM` in `BodyTuck.ts`). Thick parts (the torso, the thighs)
+   still get the full 2.5 cm.
+3. **The body's joint pieces were read in the wrong place.** Each base body is two meshes, the surface and the
+   joint pieces (`Alpha_Joints`, `Beta_Joints`), bound in slightly different poses. Everything that measures the body
+   (which bones armour follows, girth rings, foot and finger sizes, the tuck) read the joint pieces as if they used
+   the surface's pose, which put them up to 11 cm off at the hands. `ArmourSkin.restPlacer` now takes each vertex
+   from its own bind pose to the surface's, bone by bone, the way `Gear.skullOf` already measured heads.
+
+**Tests** (`armour-worn.test.ts`, on both bodies): every finger's skin is read near its bone (none of it 11 cm off),
+glove fingers stand outside their fingers, and the tuck never moves a finger more than half its distance from the
+bone. Each test fails with its fix undone.
 
 ## Suggested next steps
 

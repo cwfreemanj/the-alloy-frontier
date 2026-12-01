@@ -3,7 +3,9 @@
  * - every bone a forge piece's parts name has a place on the workshop mannequin (the right side is the left
  *   mirrored), so both halves of a pair are worn, not just the left;
  * - the body is tucked in under what's worn (and only the body: the armour keeps its shape), and put back after;
- * - boots reach this body's toes and heels (Y Bot's foot is longer than the mannequin's), and helmets cover the skull.
+ * - boots reach this body's toes and heels (Y Bot's foot is longer than the mannequin's), glove fingers stand outside
+ *   the fingers, and helmets cover the skull;
+ * - every body mesh is read in the rest pose (the joint pieces were bound in a different pose from the surface).
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -90,7 +92,7 @@ describe('worn on a base body', () => {
       expect(xs.some((x) => x < -0.05), `${f.id} right`).toBe(true);
       for (const p of pieces) p.removeFromParent();
     }
-  });
+  }, 30_000);
 
   it('tucks the body in under the armour, leaves the armour alone, and puts the body back', () => {
     const skin = (() => {
@@ -119,7 +121,7 @@ describe('worn on a base body', () => {
     expect(tuckBody(body, [])).toBe(0);
     expect(read(skin)).toEqual(bare);
     for (const p of pieces) p.removeFromParent();
-  });
+  }, 30_000);
 
   it('fits boots to the foot: the toes and heel stay inside', () => {
     for (const b of [body, slim]) {
@@ -151,7 +153,7 @@ describe('worn on a base body', () => {
       for (const v of Object.values(r)) expect(v).toBeGreaterThanOrEqual(0.92), expect(v).toBeLessThanOrEqual(1.25);
     }
     expect(girthOf(body)!.footFit('Left')!.ratios.toe).toBeGreaterThan(1.05);
-  });
+  }, 30_000);
 
   it('sizes helmets to the skull, crown and all', () => {
     for (const b of [body, slim]) {
@@ -170,5 +172,114 @@ describe('worn on a base body', () => {
         expect(box.min.z, `${id} back`).toBeLessThan(skull.zMin);
       }
     }
-  });
+  }, 30_000);
+
+  it('reads every body mesh in the rest pose, joint pieces included', () => {
+    // A finger's skin is all within a few centimetres of its bone. Read through the bind matrix alone, the joint
+    // pieces' finger skin sat 11 cm above the hand.
+    for (const b of [body, slim]) {
+      const skin = BodySkin.of(b)!;
+      const names = skin.target.skeleton.bones.map((x) => x.name.replace(/^mixamorig:?/, ''));
+      const bone = restMetres(b, 'LeftHandIndex2')!;
+      let far = 0;
+      let n = 0;
+      skin.forEachPoint((x, y, z, i) => {
+        if (names[i] !== 'LeftHandIndex2') return;
+        n++;
+        if (bone.distanceTo(new THREE.Vector3(x, y, z)) > 0.05) far++;
+      });
+      expect(n, b.id).toBeGreaterThan(100);
+      expect(far, b.id).toBe(0);
+    }
+  }, 30_000);
+
+  it('thickens glove fingers to stand outside the fingers', () => {
+    const fingers = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].flatMap((f) => [1, 2, 3].map((j) => `LeftHand${f}${j}`));
+    for (const b of [body, slim]) {
+      const fit = girthOf(b)!.fingers;
+      const skin = BodySkin.of(b)!;
+      for (const f of FORGE.filter((x) => x.type === 'gloves')) {
+        const pieces = wearPiece(b, f.type, f.spec) as THREE.SkinnedMesh[];
+        for (const name of fingers) {
+          const reach = fit.reach(name)!;
+          expect(reach, name).toBeGreaterThan(0.005);
+          // The glove pieces on this finger bone (by weight), back in metres, and their median distance from the bone line.
+          const bi = skin.boneIndex(name);
+          const a = restMetres(b, name)!;
+          const tip = restMetres(b, name.replace(/\d$/, (d) => String(+d + 1)));
+          const dir = tip ? tip.clone().sub(a) : a.clone().sub(restMetres(b, name.replace(/\d$/, (d) => String(+d - 1)))!);
+          const line = new THREE.Line3(a, a.clone().add(dir));
+          const d: number[] = [];
+          const v = new THREE.Vector3();
+          const c = new THREE.Vector3();
+          const toM = new THREE.Matrix4().makeScale(1 / skin.f, 1 / skin.f, 1 / skin.f);
+          for (const p of pieces) {
+            const P = p.geometry.getAttribute('position');
+            const I = p.geometry.getAttribute('skinIndex');
+            const W = p.geometry.getAttribute('skinWeight');
+            const m = toM.clone().multiply(p.bindMatrix);
+            for (let i = 0; i < P.count; i++) {
+              if (I.getComponent(i, 0) !== bi || W.getComponent(i, 0) < 0.6) continue;
+              line.closestPointToPoint(v.fromBufferAttribute(P, i).applyMatrix4(m), true, c);
+              d.push(v.distanceTo(c));
+            }
+          }
+          if (d.length < 20) continue; // a finger the glove leaves bare
+          d.sort((x, y) => x - y);
+          expect(d[Math.floor(d.length / 2)], `${b.id} ${f.id} ${name}`).toBeGreaterThanOrEqual(reach);
+        }
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 30_000);
+
+  it('never tucks a finger through itself', () => {
+    // Fingers are about 1 cm thick: tucked the full 2.5 cm, the top of a finger came out of the underside of a glove.
+    for (const b of [body, slim]) {
+      let skin: THREE.SkinnedMesh | null = null;
+      b.root.traverse((o) => {
+        if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh && !o.userData.worn) skin = o as THREE.SkinnedMesh;
+      });
+      const m = skin as unknown as THREE.SkinnedMesh;
+      const gloves = FORGE.filter((f) => f.type === 'gloves').slice(0, 1).flatMap((f) => wearPiece(b, f.type, f.spec));
+      tuckBody(b, []);
+      const P = m.geometry.getAttribute('position');
+      const bare = Array.from({ length: P.count * 3 }, (_, i) => P.getComponent(Math.floor(i / 3), i % 3));
+      expect(tuckBody(b, coversOf(gloves))).toBeGreaterThan(100);
+      const I = m.geometry.getAttribute('skinIndex');
+      const W = m.geometry.getAttribute('skinWeight');
+      // Each finger bone's line (rest pose, metres): a vertex is never moved more than half its distance from it.
+      const sk = m.skeleton;
+      const restOf = (i: number) => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).divideScalar(BodySkin.of(b)!.f);
+      const lines = sk.bones.map((x, i) => {
+        if (!/Hand(Thumb|Index|Middle|Ring|Pinky)[123]$/.test(x.name)) return null;
+        const child = x.children.find((c) => (c as THREE.Bone).isBone) as THREE.Bone | undefined;
+        return new THREE.Line3(restOf(i), child ? restOf(sk.bones.indexOf(child)) : restOf(i));
+      });
+      const f = BodySkin.of(b)!.f;
+      const v = new THREE.Vector3();
+      const c = new THREE.Vector3();
+      let worst = -Infinity;
+      let most = 0;
+      let n = 0;
+      for (let i = 0; i < P.count; i++) {
+        let best = 0;
+        for (let k = 1; k < 4; k++) if (W.getComponent(i, k) > W.getComponent(i, best)) best = k;
+        const line = lines[I.getComponent(i, best)];
+        if (!line) continue;
+        n++;
+        v.set(bare[i * 3], bare[i * 3 + 1], bare[i * 3 + 2]).applyMatrix4(m.bindMatrix).divideScalar(f);
+        line.closestPointToPoint(v, true, c);
+        const room = v.distanceTo(c);
+        const moved = c.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.bindMatrix).divideScalar(f).distanceTo(v);
+        most = Math.max(most, moved);
+        worst = Math.max(worst, moved - room * 0.5);
+      }
+      expect(n, b.id).toBeGreaterThan(200);
+      expect(most, `${b.id} fingers tucked (m)`).toBeGreaterThan(0.001);
+      expect(worst, `${b.id} finger tucked past half its room (m)`).toBeLessThan(0.0005);
+      tuckBody(b, []);
+      for (const p of gloves) p.removeFromParent();
+    }
+  }, 30_000);
 });

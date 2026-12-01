@@ -127,7 +127,10 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   const fit = girth && type !== 'cape' ? girthOf(body) : null;
   for (const [bone, g] of groups) {
     const bones = limited ? boneLimit(skin, type, bone) : null;
-    for (const mesh of [...optimizeForGame(g).children] as THREE.Mesh[]) {
+    const meshes = [...optimizeForGame(g).children] as THREE.Mesh[];
+    const thicken = fit && type === 'gloves' ? fit.fingers.scaleFor(meshes.map((m) => m.geometry), bone) : 1;
+    const widen = fit && type === 'gloves' ? fit.fingers.palmScale(meshes.map((m) => m.geometry), bone) : null;
+    for (const mesh of meshes) {
       if (fit) {
         // Girth: move each vertex across the limb so the piece follows this body's width and depth.
         const back = boneMap(body, bone)!.invert();
@@ -141,6 +144,9 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
           P.setXYZ(i, v.x, v.y, v.z);
         }
         P.needsUpdate = true;
+        // A glove finger: thickened to cover this body's finger.
+        if (thicken !== 1) fit.fingers.apply(mesh.geometry, bone, thicken);
+        if (widen) fit.fingers.applyPalm(mesh.geometry, bone, widen);
         mesh.geometry.computeVertexNormals();
       }
       const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);

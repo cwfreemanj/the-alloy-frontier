@@ -83,11 +83,12 @@ export class BodySkin {
       const P = m.geometry.getAttribute('position');
       const I = m.geometry.getAttribute('skinIndex');
       const W = m.geometry.getAttribute('skinWeight');
-      if (!P || !I || !W) continue;
+      const place = restPlacer(t, m, f);
+      if (!P || !I || !W || !place) continue;
       // This mesh's bones, as indices into the target skeleton (by name).
       const map = m.skeleton.bones.map((b) => byName.get(b.name.replace(/^mixamorig:?/, '')) ?? -1);
       for (let i = 0; i < P.count; i++) {
-        v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).divideScalar(f);
+        place(i, v);
         const bi: number[] = [];
         const bw: number[] = [];
         for (let k = 0; k < 4; k++) {
@@ -229,6 +230,44 @@ function countAllowed(found: Array<{ j: number }>, bones: Uint16Array, weights: 
 }
 
 const skins = new WeakMap<CharacterBody, BodySkin | null>();
+
+/**
+ * Where a skinned mesh's vertices are when the character stands in its rest pose, in metres in the primary skin's
+ * rest space (the space armour is placed and measured in). A character may be made of several meshes bound in
+ * different poses: the base bodies' joint pieces were bound with the arms a little lower than the surface, so reading
+ * them through the bind matrix alone put them up to 11 cm off at the hands. Each vertex is taken from its own bind
+ * pose to the primary skin's, bone by bone, by its weights (as the renderer does), the way Gear.skullOf measures heads.
+ * Returns null if the mesh has no skin weights.
+ */
+export function restPlacer(target: THREE.SkinnedMesh, mesh: THREE.SkinnedMesh, f: number): ((i: number, out: THREE.Vector3) => THREE.Vector3) | null {
+  const I = mesh.geometry.getAttribute('skinIndex');
+  const W = mesh.geometry.getAttribute('skinWeight');
+  if (!I || !W) return null;
+  const byName = new Map(target.skeleton.bones.map((b, i) => [b.name.replace(/^mixamorig:?/, ''), i]));
+  // Per bone of this mesh: its bind space -> the bone's frame -> the same bone at the primary skin's rest, in metres.
+  const toMetres = new THREE.Matrix4().makeScale(1 / f, 1 / f, 1 / f);
+  const mats = mesh.skeleton.bones.map((b, i) => {
+    const j = byName.get(b.name.replace(/^mixamorig:?/, ''));
+    const m = new THREE.Matrix4();
+    if (j === undefined) return m.copy(toMetres).multiply(mesh.bindMatrix);
+    return m.copy(toMetres).multiply(target.skeleton.boneInverses[j].clone().invert()).multiply(mesh.skeleton.boneInverses[i]).multiply(mesh.bindMatrix);
+  });
+  const P = mesh.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  const t = new THREE.Vector3();
+  return (i, out) => {
+    out.set(0, 0, 0);
+    v.fromBufferAttribute(P, i);
+    let sum = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = W.getComponent(i, k);
+      if (w <= 0) continue;
+      out.addScaledVector(t.copy(v).applyMatrix4(mats[I.getComponent(i, k)]), w);
+      sum += w;
+    }
+    return sum > 0 ? out.divideScalar(sum) : out.copy(v).applyMatrix4(mesh.bindMatrix).divideScalar(f);
+  };
+}
 
 /**
  * Turn a mesh whose geometry is in the character's rest-pose metres (model space, T-pose) into a SkinnedMesh on the

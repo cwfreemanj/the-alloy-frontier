@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 11:03 — Gloves fitted to the hand; joint pieces and finger tuck fixed
+- **PR:** 80
+- **Asked for:** Keep going with the glove fix (Neal): gloves were still sized by height.
+- **Done:** Close-ups of the iron gauntlets showed skin between finger pieces, around the thumb and under the fingers on both base bodies. Added FingerFit (ArmourFit.ts): each glove finger is thickened out from its bone line to stand 1.5 mm outside that finger's skin, and the palm is widened side by side; never thinner, at most 40%. Found and fixed two body bugs on the way. (1) Each base body is two meshes (surface and joint pieces) bound in different poses; BodySkin, girth, foot/finger measuring and the tuck read the joint pieces in the surface's pose, up to 11 cm off at the hands. ArmourSkin.restPlacer now takes each vertex through its own bind pose, bone by bone. (2) The tuck pulled skin in 2.5 cm, more than a finger is thick, so fingers came out of their own undersides; it now stops at half a vertex's distance from its bone (TUCK_ROOM). Three new tests, each failing with its fix undone. Updated docs/armour-lab.md.
+- **Not done / deferred:** Not checked on the live site (the debug hooks are local only). I did not find a reliable automatic inside-or-outside check for skin under overlapping glove pieces; the close-ups are the evidence for the palm.
+- **Verified:** typecheck clean; npm test 64 files, 487 tests passed; build OK; npm run test:e2e 35 passed. Lab close-ups of both bodies' hands (T-pose and idle) before and after; full iron and ironglass outfits in the lab; full iron set worn in game on both bodies: 117 skinned pieces each, no page errors.
+
 ## 2026-12-01 10:32 — Boots fitted to the foot; lab helmets use the game's skull fit
 - **PR:** 80
 - **Asked for:** Continue the armour slot check (Neal): the two things left open, sabaton toe tips on Smith (broad) and the helmet fit.
