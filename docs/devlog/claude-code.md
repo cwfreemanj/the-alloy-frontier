@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-01 14:04 — Forge: the blueprint list scrolls
+- **PR:** 82
 - **Asked for:** The creative director, testing the armour, found the forge's blueprint list could not be scrolled: the Body tab holds more armour blueprints than fit, so the last ones were cut off.
 - **Done:** The blueprint list is now its own scroll area (mouse wheel, contained), between the category tabs and Materials; Materials and Blacksmithing mastery stay in view. Two class names in ForgePanel.ts plus four CSS lines. The forge-expansion browser test now opens Body, checks the list overflows, wheels it and checks the last blueprint comes into view.
 - **Not done / deferred:** The creative director's own notes (pauldron and shield placement, weapon handles toward the centre of the grip) are theirs to change. Trading is already built (/trade Name, or Trade in the people list), so nothing to do there.
