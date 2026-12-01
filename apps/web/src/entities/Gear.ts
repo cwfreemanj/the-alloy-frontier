@@ -144,6 +144,62 @@ export function attachAtRest(body: CharacterBody, boneName: string, piece: THREE
   return piece;
 }
 
+/** Room between the forearm and a shield's back (its strap). */
+const SHIELD_CLEARANCE = 0.012;
+const forearms = new WeakMap<CharacterBody, Map<number, number | null>>();
+
+/**
+ * How far the outside of the left forearm stands above its bone line (metres, rest pose: the T-pose's "up" is the
+ * outside of the arm), around a point `t` of the way from elbow to wrist. Read from the skin, as skullOf reads the head.
+ */
+export function forearmTop(body: CharacterBody, t: number): number | null {
+  let byT = forearms.get(body);
+  if (!byT) forearms.set(body, (byT = new Map()));
+  if (byT.has(t)) return byT.get(t)!;
+  let out: number | null = null;
+  const rb = restBones(body);
+  const fore = rb?.bones.get('LeftForeArm');
+  const hand = rb?.bones.get('LeftHand');
+  if (rb && fore && hand) {
+    const f = new THREE.Vector3().setFromMatrixColumn(fore.rest, 0).length() / body.unit;
+    const toMetres = new THREE.Matrix4().makeScale(1 / f, 1 / f, 1 / f).multiply(fore.rest);
+    const a = pos(fore.rest).divideScalar(f);
+    const b = pos(hand.rest).divideScalar(f);
+    const len = a.distanceTo(b);
+    const axis = b.clone().sub(a).normalize();
+    const v = new THREE.Vector3();
+    const heights: number[] = [];
+    body.root.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh || mesh.userData.worn) return;
+      const at = mesh.skeleton.bones.findIndex((bn) => bn.name.replace(/^mixamorig:?/, '') === 'LeftForeArm');
+      if (at < 0) return;
+      const g = mesh.geometry;
+      const P = g.getAttribute('position');
+      const I = g.getAttribute('skinIndex');
+      const W = g.getAttribute('skinWeight');
+      if (!P || !I || !W) return;
+      const m = toMetres.clone().multiply(mesh.skeleton.boneInverses[at]).multiply(mesh.bindMatrix);
+      for (let i = 0; i < P.count; i++) {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === at) w += W.getComponent(i, k);
+        if (w < 0.5) continue;
+        v.fromBufferAttribute(P, i).applyMatrix4(m).sub(a);
+        const along = v.dot(axis) / len;
+        if (Math.abs(along - t) > 0.15) continue;
+        heights.push(v.y - axis.y * v.dot(axis));
+      }
+    });
+    if (heights.length >= 10) {
+      heights.sort((x, y) => x - y);
+      const h = heights[Math.floor(heights.length * 0.95)];
+      if (h > 0.015 && h < 0.15) out = h;
+    }
+  }
+  byT.set(t, out);
+  return out;
+}
+
 /** A shield strapped along the outside of the left forearm (the workshop's shield mount). */
 function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
   const piece = look.group.clone();
@@ -155,7 +211,11 @@ function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null 
     const X = new THREE.Vector3().crossVectors(Y, new THREE.Vector3(0, 1, 0));
     const Z = new THREE.Vector3().crossVectors(X, Y).normalize();
     const basis = new THREE.Matrix4().makeBasis(X, Y, Z);
-    const at = elbow.lerp(wrist, look.meta.shape === 'buckler' ? 0.95 : 0.62).add(new THREE.Vector3(0, 0.068, 0));
+    const t = look.meta.shape === 'buckler' ? 0.95 : 0.62;
+    // Against the outside of this forearm as modelled, with a strap's clearance (a fixed 6.8 cm above the bone left a
+    // gap on slimmer arms: creative director, 1 Dec).
+    const top = forearmTop(body, t);
+    const at = elbow.lerp(wrist, t).add(new THREE.Vector3(0, top === null ? 0.068 : top + SHIELD_CLEARANCE, 0));
     const point = new THREE.Vector3(...((look.meta.mount?.point ?? [0, 0, 0]) as [number, number, number])).applyMatrix4(new THREE.Matrix4().extractRotation(basis));
     return basis.setPosition(at.sub(point));
   });
