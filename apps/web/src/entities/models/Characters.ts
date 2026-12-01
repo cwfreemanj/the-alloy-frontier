@@ -268,6 +268,8 @@ export class CharacterBody {
   readonly materials: THREE.MeshStandardMaterial[] = [];
   readonly coreMaterial?: THREE.MeshStandardMaterial;
   readonly heightM: number;
+  /** A base body (unclothed, for worn armour; docs/armour-lab.md). */
+  readonly isBase: boolean;
   /** Metres per model unit. */
   readonly unit: number;
   private readonly model: THREE.Object3D;
@@ -281,6 +283,7 @@ export class CharacterBody {
   ) {
     const t = library!.templates.get(id)!;
     this.heightM = heightM;
+    this.isBase = !!t.meta.base;
     this.unit = heightM / t.meta.heightCm;
     this.model = cloneSkinned(t.scene);
     this.model.scale.setScalar(this.unit);

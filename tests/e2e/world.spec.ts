@@ -284,3 +284,31 @@ test('base bodies are playable: choose Smith (broad) and Smith (slim), and each 
   await a.ctx.close();
   await b.ctx.close();
 });
+
+test('worn armour shows on a base body, and the other player receives it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const open = async (name: string, char: string) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await ctx.newPage();
+    const errors: string[] = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${WORLD}/?debug`);
+    await p.getByTestId('player-name').fill(name);
+    await p.getByTestId(`char-${char}`).click();
+    await p.getByTestId('new-game').click();
+    await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+    return { p, ctx, errors };
+  };
+  const a = await open('Wearer', 'ybot');
+  const b = await open('Watcher', 'xbot');
+  await expect.poll(async () => (await state(b.p)).world.others.map((o) => o.name), { timeout: 15_000 }).toContain('Wearer (guest)');
+  for (const bp of ['iron_chestplate', 'iron_platelegs', 'emberleaf_cloak']) expect(await a.p.evaluate((x) => (window as unknown as { __alloy: { wear: (b: string) => Promise<boolean> } }).__alloy.wear(x), bp)).toBe(true);
+  // The wearer's own body: skinned armour pieces added under its skeleton.
+  type Skinned = { skinnedArmour: () => number };
+  await expect.poll(() => a.p.evaluate(() => (window as unknown as { __alloy: Skinned }).__alloy.skinnedArmour()), { timeout: 20_000 }).toBeGreaterThan(3);
+  // The watcher receives the list and dresses the wearer too.
+  await expect.poll(() => b.p.evaluate(() => (window as unknown as { __alloy: { remoteArmour: () => number } }).__alloy.remoteArmour()), { timeout: 20_000 }).toBeGreaterThan(3);
+  expect([...a.errors, ...b.errors]).toEqual([]);
+  await a.ctx.close();
+  await b.ctx.close();
+});

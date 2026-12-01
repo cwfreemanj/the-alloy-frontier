@@ -15,13 +15,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createBody, type CharacterBody, type CharacterId } from '../entities/models/Characters';
 import { playerAnims, PLAYER_HEIGHT } from '../entities/models/animSets';
-import { attachAtRest } from '../entities/Gear';
-import { BodySkin, skinToBody } from '../entities/ArmourSkin';
-import { GirthFit } from '../entities/ArmourFit';
+import { MANNEQUIN_HEIGHT, girthOf, mannequinBone, restMetres, wearPiece } from '../entities/WornArmour';
 import { coveredBones, tuckBody } from '../entities/BodyTuck';
-import { buildModel, optimizeForGame } from '../world/workshop/core.js';
-import { workshopBank } from '../world/WorkshopModels';
-import { generateEquipment, MANNEQUIN, RARITIES } from '../world/workshop/equipment.js';
+import { MANNEQUIN, RARITIES } from '../world/workshop/equipment.js';
 import { h } from '../ui/dom';
 
 /** The worn armour slots, in the order they're listed. */
@@ -39,165 +35,12 @@ const POSES: Array<{ id: string; label: string }> = [
   { id: 'p_dodge', label: 'Dodge' },
 ];
 
-const MANNEQUIN_HEIGHT = MANNEQUIN.height as number;
-const mannequinBone = (name: string): THREE.Vector3 | null => {
-  const b = (MANNEQUIN.bones as Record<string, [number, number, number]>)[name];
-  return b ? new THREE.Vector3(...b) : null;
-};
-
 interface Figure {
   id: CharacterId;
   body: CharacterBody;
   pieces: THREE.Object3D[];
   /** Every bone's local transform as loaded: the T-pose (bind pose). */
   rest: Array<{ bone: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>;
-}
-
-/** Pieces kept rigid even in the skinned fit (they must not bend). */
-const RIGID = new Set<Slot>(['helmet']);
-
-/** A bone's rest (T-pose) position on a character, in metres (the space armour is placed in). */
-function restMetres(body: CharacterBody, name: string): THREE.Vector3 | null {
-  const skin = BodySkin.of(body);
-  if (!skin) return null;
-  const sk = skin.target.skeleton;
-  const i = sk.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === name);
-  return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).divideScalar(skin.f);
-}
-
-/** Where a part placed on the mannequin's bone goes on this character: the same bone, scaled by height. */
-function boneMap(body: CharacterBody, bone: string): THREE.Matrix4 | null {
-  const from = mannequinBone(bone);
-  const to = restMetres(body, bone);
-  if (!from || !to) return null;
-  const k = body.heightM / MANNEQUIN_HEIGHT;
-  return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
-}
-
-/** The spine chain: what chest armour may follow (not the shoulders or arms). */
-const SPINE = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'];
-
-/**
- * Which bones a part may take weights from, by piece type and the bone the part names (null: no limit). Each part
- * follows its own bone and the ones next to it, so a shoulder piece doesn't pull from the chest, and a chest plate
- * doesn't stretch towards the arms.
- */
-function boneLimit(skin: BodySkin, type: Slot, bone: string): string[] | null {
-  switch (type) {
-    case 'cape':
-      return null; // free: it hangs over the legs and should follow them
-    case 'chest':
-      // Torso parts follow the spine; a chest piece's sleeves name the arm bones and follow the arm.
-      return SPINE.includes(bone) ? SPINE : skin.neighbourhood(bone, 1, 1);
-    case 'pauldrons':
-      return skin.neighbourhood(bone, 0, 1); // the shoulder and the upper arm
-    case 'gloves':
-      return skin.neighbourhood(bone, 1, Infinity); // the hand, every finger, and the wrist
-    case 'boots':
-      return skin.neighbourhood(bone, 1, Infinity); // the foot, the toes, and the ankle
-    default:
-      return skin.neighbourhood(bone, 1, 1); // a limb segment and the joints at each end
-  }
-}
-
-/**
- * Skinned fit: every part is placed as in the rigid fit, then each bone's parts are merged and take the bone
- * weights of the body under them (ArmourSkin), limited to the bones that piece may follow, so it bends with the
- * body without being pulled by the wrong part of it.
- */
-/** Each character's girth fit (measured once). */
-const girths = new WeakMap<CharacterBody, GirthFit | null>();
-function girthOf(body: CharacterBody): GirthFit | null {
-  if (!girths.has(body)) {
-    const skin = BodySkin.of(body);
-    girths.set(body, skin ? new GirthFit(skin, MANNEQUIN, body.heightM / MANNEQUIN_HEIGHT) : null);
-  }
-  return girths.get(body)!;
-}
-
-function wearSkinned(fig: Figure, type: Slot, seed: string, rarity: string, limited: boolean, girth: boolean): number {
-  // Hard pieces stay rigid: a hat's brim picked up shoulder weights and folded as the arms moved.
-  if (RIGID.has(type)) return wear(fig, type, seed, rarity);
-  const skin = BodySkin.of(fig.body);
-  if (!skin) return 0;
-  const recipe = generateEquipment(type, { seed, rarity });
-  const built = buildModel(recipe, workshopBank());
-  const groups = new Map<string, THREE.Group>();
-  for (const m of [...built.children] as THREE.Mesh[]) {
-    const bone = (m.userData.bone as string | undefined) ?? 'Spine2';
-    const map = boneMap(fig.body, bone);
-    if (!map) continue;
-    m.updateMatrix();
-    map.multiply(m.matrix).decompose(m.position, m.quaternion, m.scale);
-    let g = groups.get(bone);
-    if (!g) groups.set(bone, (g = new THREE.Group()));
-    g.add(m);
-  }
-  let n = 0;
-  // Capes hang free of the body: they aren't fitted to its girth.
-  const fit = girth && type !== 'cape' ? girthOf(fig.body) : null;
-  for (const [bone, g] of groups) {
-    const bones = limited ? boneLimit(skin, type, bone) : null;
-    for (const mesh of [...optimizeForGame(g).children] as THREE.Mesh[]) {
-      if (fit) {
-        // Girth: move each vertex across the limb so the piece follows this body's width and depth.
-        const back = boneMap(fig.body, bone)!.invert();
-        const P = mesh.geometry.getAttribute('position');
-        const v = new THREE.Vector3();
-        const onM = new THREE.Vector3();
-        for (let i = 0; i < P.count; i++) {
-          v.fromBufferAttribute(P, i);
-          onM.copy(v).applyMatrix4(back);
-          fit.fit(v, onM, bone);
-          P.setXYZ(i, v.x, v.y, v.z);
-        }
-        P.needsUpdate = true;
-        mesh.geometry.computeVertexNormals();
-      }
-      const s = skinToBody(fig.body, mesh, bones ? { bones, fallback: bone } : null);
-      if (s) {
-        fig.pieces.push(s);
-        n++;
-      }
-    }
-  }
-  return n;
-}
-
-/** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
-function wear(fig: Figure, type: Slot, seed: string, rarity: string): number {
-  const recipe = generateEquipment(type, { seed, rarity });
-  const built = buildModel(recipe, workshopBank());
-  const byBone = new Map<string, THREE.Mesh[]>();
-  for (const m of [...built.children] as THREE.Mesh[]) {
-    const bone = (m.userData.bone as string | undefined) ?? (type === 'helmet' ? 'Head' : 'Spine2');
-    let list = byBone.get(bone);
-    if (!list) byBone.set(bone, (list = []));
-    list.push(m);
-  }
-  const k = fig.body.heightM / MANNEQUIN_HEIGHT;
-  let n = 0;
-  for (const [bone, meshes] of byBone) {
-    const from = mannequinBone(bone);
-    if (!from) continue;
-    const g = new THREE.Group();
-    for (const m of meshes) g.add(m);
-    const piece = optimizeForGame(g);
-    piece.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-    });
-    const added = attachAtRest(fig.body, bone, piece, (restM) => {
-      const to = restM(bone);
-      if (!to) return null;
-      // The mannequin's bone -> this character's bone, scaled by height.
-      return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
-    });
-    if (added) {
-      fig.pieces.push(added);
-      n++;
-    }
-  }
-  return n;
 }
 
 export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void {
@@ -260,12 +103,13 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
 
   const dress = (): void => {
     let n = 0;
+    let w: THREE.Object3D[] = [];
     for (const f of figures) {
       for (const p of f.pieces) p.removeFromParent();
       f.pieces = [];
       // Tuck the body in under what's worn (or put it back when nothing is, or tucking is off).
       tuckBody(f.body, state.tuck ? coveredBones(state.slots) : []);
-      for (const s of SLOTS) if (state.slots.has(s)) n += (state.fit === 'rigid' ? wear(f, s, `${state.seed}|${s}`, state.rarity) : wearSkinned(f, s, `${state.seed}|${s}`, state.rarity, state.fit === 'limited', state.girth));
+      for (const s of SLOTS) if (state.slots.has(s)) n += (f.pieces.push(...(w = wearPiece(f.body, s, { seed: `${state.seed}|${s}`, rarity: state.rarity }, { fit: state.fit, girth: state.girth }))), w.length);
     }
     status.textContent = `${n} ${state.fit === 'rigid' ? 'bone-attached' : state.fit === 'limited' ? 'skinned (bone-limited)' : 'skinned'} pieces${state.fit !== 'rigid' && state.girth ? ', fitted to girth' : ''}${state.tuck ? ', body tucked in' : ''} on ${figures.length} characters · seed "${state.seed}" · ${state.rarity}`;
   };
