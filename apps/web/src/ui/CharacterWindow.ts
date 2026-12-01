@@ -39,14 +39,15 @@ import {
   chosenPerks,
   milestones,
   perkById,
-  respecFee, TITLES, shownTitle } from '@alloy/game-rules';
+  respecFee, TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
-import { BRANCHES, xpToNext } from '@alloy/frontier';
-import { BRANCH_MAX, BREW_BRANCH, branchGate, branchLabel, branchOf, characterStats, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
+import { BRANCHES, xpToNext, type BrewEvidence } from '@alloy/frontier';
+import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
 import { CharacterPreview } from './CharacterPreview';
 import { clear, h } from './dom';
+import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
 import { drawSword, provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
 
@@ -164,7 +165,8 @@ export class CharacterWindow {
     private onAllocate: (attr: AttributeId, n: number) => Promise<unknown>,
     private onRespec: () => Promise<unknown>,
     private onSkillBar: (slot: number, skill: string | null) => Promise<unknown>,
-    private onBrew: (recipe: string, qty: number) => Promise<unknown>,
+    /** evidence: a careful brew's moves (frontier stage 6), replayed by the authority. */
+    private onBrew: (recipe: string, qty: number, evidence?: BrewEvidence) => Promise<unknown>,
     private onConsume: (item: string) => Promise<unknown>,
     /** Found blueprints: throw a scroll away (they are learned by making them, at the anvil, bench or Potions). */
     private onScrap: (scroll: string) => Promise<unknown> = async () => {},
@@ -503,8 +505,33 @@ export class CharacterWindow {
     return h('div', null, h('div', { class: 'cs-note', style: 'margin-bottom:6px' }, note), rows);
   }
 
+  /** The careful brew in progress (kept across re-renders of the window). */
+  private brewing: BrewPuzzle | null = null;
+
+  /** Open the Brew puzzle for a recipe, on the same board the authority will replay it on. */
+  private careful(recipe: string, name: string, canBrew: (qty: number) => boolean): void {
+    const board = brewBoardFor(this.session.inventory, recipe);
+    if (!board) return;
+    this.brewing = new BrewPuzzle({
+      board,
+      name,
+      philosopher: hasPerk(this.session.data.progression, 'philosopher'),
+      canBrew,
+      onBottle: (evidence, qty) => {
+        this.brewing = null;
+        void this.onBrew(recipe, qty, evidence).then(() => this.render());
+      },
+      onCancel: () => {
+        this.brewing = null;
+        this.render();
+      },
+    });
+    this.render();
+  }
+
   /** Potions on hand (use them here or with keys 5 / 6) and brewing from Emberleaf. */
   private alchemy(): HTMLElement {
+    if (this.brewing) return this.brewing.el;
     const inv = this.session.inventory;
     const herbs = materialTotal(inv, 'emberleaf');
     const cd = this.session.potionCooldown;
@@ -525,6 +552,7 @@ export class CharacterWindow {
             { class: 'row', style: 'gap:6px;margin-top:4px' },
             h('button', { class: 'cs-btn small', 'data-testid': `brew-${r.id}-1`, disabled: herbs < need, onclick: () => void this.onBrew(r.id, 1).then(() => this.render()) }, 'Brew 1'),
             h('button', { class: 'cs-btn small', disabled: herbs < need * 5, onclick: () => void this.onBrew(r.id, 5).then(() => this.render()) }, 'Brew 5'),
+            h('button', { class: 'cs-btn small', 'data-testid': `brew-careful-${r.id}`, disabled: herbs < need, title: 'Steer the brew on the essence chart for a better potion', onclick: () => this.careful(r.id, r.name, (n) => materialTotal(this.session.inventory, 'emberleaf') >= need * n) }, 'Brew carefully'),
             h('span', { class: 'spacer' }),
             h('button', { class: 'cs-btn small primary', 'data-testid': `use-${r.id}`, disabled: have <= 0 || cd > 0, title: cd > 0 ? `Ready in ${Math.ceil(cd)}s` : '', onclick: () => void this.onConsume(r.id).then(() => this.render()) }, 'Use'),
           ),
@@ -549,6 +577,7 @@ export class CharacterWindow {
             { class: 'row', style: 'gap:6px;margin-top:4px' },
             h('button', { class: 'cs-btn small', 'data-testid': `brew-${bp.id}-1`, disabled: !!lock || !afford(1), onclick: () => void this.onBrew(bp.id, 1).then(() => this.render()) }, 'Brew 1'),
             h('button', { class: 'cs-btn small', disabled: !!lock || !afford(5), onclick: () => void this.onBrew(bp.id, 5).then(() => this.render()) }, 'Brew 5'),
+            h('button', { class: 'cs-btn small', 'data-testid': `brew-careful-${bp.id}`, disabled: !!lock || !afford(1), onclick: () => this.careful(bp.id, BREWS[w.output].name, (n) => w.inputs.every((m) => materialTotal(this.session.inventory, m.materialId) >= m.quantity * n)) }, 'Brew carefully'),
             lock ? h('span', { class: 'cs-note bad' }, lock) : null,
           ),
         ),

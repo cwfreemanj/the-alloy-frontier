@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
-import { Session, characterStats, newSessionData, playerHit } from '@alloy/session';
+import { Session, brewBoardFor, brewQualityBonus, characterStats, newSessionData, playerHit } from '@alloy/session';
+import { replayBrew } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, containerDef, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, SAVE_DELAY_MS } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
@@ -303,6 +304,24 @@ describe('server-owned characters', () => {
     const before = ctx.room.stats.malformed;
     p.act({ k: 'brew', recipe: 'healing_salve', qty: 500 });
     expect(ctx.room.stats.malformed).toBe(before + 1);
+  });
+
+  it('replays a careful brew on the server and rejects malformed moves (frontier stage 6)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-careful');
+    p.char.session.gather('test', 'emberleaf', 4, 0.5, {});
+    // The server's own board for this character: one emberleaf step in each grind until one lands closest.
+    const board = brewBoardFor(p.char.session.data.inventory, 'healing_salve')!;
+    const tries = ['coarse', 'fine', 'powder'].flatMap((grind) => [1, 2, 3].map((n) => ({ grind, moves: Array(n).fill('emberleaf') as string[] })));
+    const best = tries.map((e) => ({ e, r: replayBrew(board, e) })).sort((a, b) => (b.r.ok ? b.r.score : 0) - (a.r.ok ? a.r.score : 0))[0];
+    expect(best.r.ok).toBe(true);
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, evidence: best.e }).ok).toBe(true);
+    const lot = p.char.session.data.inventory.lots.find((l) => l.materialId === 'healing_salve')!;
+    expect(lot.quality).toBe(Math.round((0.5 + brewQualityBonus(best.r.ok ? best.r.score : 0)) * 1000) / 1000);
+    const before = ctx.room.stats.malformed;
+    p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, evidence: { grind: 'fine', moves: 'emberleaf' } as never });
+    expect(ctx.room.stats.malformed).toBe(before + 1);
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, evidence: { grind: 'fine', moves: ['iron_ore'] } })).toMatchObject({ ok: false, error: 'invalid_evidence' });
   });
 
   it('grows Vitality from the enemy attacks the server aims at a signed-in player', async () => {

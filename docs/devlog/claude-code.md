@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 12:23 — Frontier stage 6a: the Brew puzzle, replayed by the server
+- **Asked for:** Continue developing after merging #80 (Neal). Picked the next handoff stage: stage 6, the Cut and Brew puzzles as server-replayed evidence; did Brew first.
+- **Done:** Merged #80 on Neal's yes and confirmed the live site served a new build about a minute later. Brew puzzle: replayBrew and brewStart in @alloy/frontier; brewBoardFor and brewQualityBonus (up to +15% quality, only the on-target half of the score counts) in @alloy/session; Session.brew takes optional evidence and refuses moves that don't replay (invalid_evidence); protocol brew takes optional evidence (no WORLD_PROTOCOL bump; older servers drop it and do a plain brew). 'Brew carefully' on every recipe in Potions opens ui/BrewPuzzle.ts (essence chart, grind, Add, Dilute, Undo, live score, Bottle 1/5).
+- **Not done / deferred:** Cut puzzle (6b) is next. Heat and vessel wait for potions with durations. Did not change the shared board generator: the starter potions' single-herb board is easy and about a quarter of found-recipe boards have no curdle spots; noted for the creative director (F3).
+- **Verified:** npm run typecheck passed; npm test: 65 files, 494 tests passed; npm run build passed; npm run test:e2e: 36 passed, including the new careful-brew test. Headless run in the dev build: 60% herbs brewed carefully gave a 75% salve, no console errors. E2E artifacts restored.
+
 ## 2026-12-01 11:03 — Gloves fitted to the hand; joint pieces and finger tuck fixed
 - **PR:** 80
 - **Asked for:** Keep going with the glove fix (Neal): gloves were still sized by height.

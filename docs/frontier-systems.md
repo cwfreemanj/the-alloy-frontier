@@ -76,6 +76,8 @@ Each stage is its own pull request, keeps old saves loading, and keeps old clien
    **Done** on `frontier-stage-5`: see [frontier-stage-5.md](frontier-stage-5.md). `foundBlueprint` lives in
    `@alloy/frontier` (item-gen can't import it); Alchemy designs are brewing recipes for the two existing potions.
 6. **Puzzles:** the Cut and Brew steps as evidence the server replays (like `evaluateHammerEvidence`).
+   **Brew done** on `frontier-stage-6` (6a): "Brew carefully" in Potions; the authority replays the moves
+   (`replayBrew`) on the same board (`brewBoardFor`) and adds up to +15% quality. Cut (6b) is next.
 7. **Durability** (needs Neal): items are sealed, so wear can't live inside the item. Keep it beside it, e.g.
    `inventory.wear[itemId] = { cur, max, broken }`, validated by the server; broken items give no stats until repaired.
 8. **Screens and looks:** the visual proficiency tree, the Codex, the satchel and tool belt from the workshop; then update
