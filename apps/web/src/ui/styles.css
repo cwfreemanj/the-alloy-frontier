@@ -722,3 +722,7 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .cs-brewpuz .bp-path { fill: none; stroke: #9fd27a; stroke-width: 2; }
 .cs-brewpuz .bp-marker { fill: #d8f5c0; stroke: #2c4a1c; stroke-width: 2; }
 .cs-brewpuz .bp-marker.curdled { fill: #e07a5a; }
+/* Forge: the blueprint list scrolls on its own (a category can hold more than fits); materials and mastery stay below it. */
+.fx .fx-left { display: flex; flex-direction: column; }
+.fx .fx-left > * { flex: none; }
+.fx .fx-left > .fx-bp-list { flex: 1 1 0; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }
