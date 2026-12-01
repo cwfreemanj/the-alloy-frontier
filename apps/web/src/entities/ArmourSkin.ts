@@ -113,6 +113,15 @@ export class BodySkin {
     return skin;
   }
 
+  /** Every body point (metres, rest pose) with the bone that has the most weight on it. */
+  forEachPoint(fn: (x: number, y: number, z: number, bone: number) => void): void {
+    for (let j = 0; j < this.count; j++) {
+      let best = 0;
+      for (let n = 1; n < 4; n++) if (this.weights[j * 4 + n] > this.weights[j * 4 + best]) best = n;
+      fn(this.pts[j * 3], this.pts[j * 3 + 1], this.pts[j * 3 + 2], this.bones[j * 4 + best]);
+    }
+  }
+
   /** The target skeleton's bone index by name (without the mixamorig prefix), or -1. */
   boneIndex(name: string): number {
     return this.target.skeleton.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === name);

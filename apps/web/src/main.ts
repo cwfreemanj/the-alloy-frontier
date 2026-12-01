@@ -11,11 +11,15 @@ async function boot(): Promise<void> {
   // Character models and animations (~5 MB). If they can't load, the game falls back to its
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
-  await loadCharacters((f) => {
-    if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
-  });
+  const armourLab = new URLSearchParams(location.search).has('armorlab');
+  await loadCharacters(
+    (f) => {
+      if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
+    },
+    { bases: armourLab },
+  );
   // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
-  if (new URLSearchParams(location.search).has('armorlab')) {
+  if (armourLab) {
     const { startArmourLab } = await import('./dev/ArmourLab');
     startArmourLab(canvas, ui);
     loading?.remove();

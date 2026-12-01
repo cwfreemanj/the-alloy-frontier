@@ -1,0 +1,33 @@
+// Convert ONE character and add it to apps/web/public/models/manifest.json, keeping every other character and the
+// animation library as they are (build.mjs rebuilds everything, which needs every source pack).
+// Usage: node add-character.mjs <id> "<file in source-assets/AF Zipped>" "<display name>" [--base]
+//   --base: a base body (docs/armour-lab.md): the game loads it only where it's used, not at start-up.
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { convertCharacter } from './character.mjs';
+import { OUT, SOURCE } from './paths.mjs';
+
+const [id, file, name] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const base = process.argv.includes('--base');
+if (!id || !file || !name) {
+  console.error('Usage: node add-character.mjs <id> "<file>" "<name>" [--base]');
+  process.exit(1);
+}
+const src = `${SOURCE}/AF Zipped/${file}`;
+const out = `${OUT}/${id}.glb`;
+const m = await convertCharacter({ src, out });
+const manifestPath = `${OUT}/manifest.json`;
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const v = crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex').slice(0, 10);
+manifest.characters[id] = {
+  file: `${id}.glb`,
+  v,
+  name,
+  heightCm: +m.heightCm.toFixed(2),
+  hipsY: +m.hipsY.toFixed(2),
+  handLenCm: +m.handLenCm.toFixed(2),
+  ...(m.hand ? { hand: { grip: m.hand.grip.map((x) => +x.toFixed(3)), dir: m.hand.dir.map((x) => +x.toFixed(4)), width: m.hand.width.map((x) => +x.toFixed(4)) } } : {}),
+  ...(base ? { base: true } : {}),
+};
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n');
+console.log(id, (m.bytes / 1024).toFixed(0), 'KB', 'height', m.heightCm.toFixed(1), base ? '(base body)' : '');

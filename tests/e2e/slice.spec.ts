@@ -710,7 +710,7 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   expect(errors).toEqual([]);
 });
 
-test('the Armour Lab (?armorlab) dresses Maria and Exo in workshop armour, skinned and rigid, without errors', async ({ page }) => {
+test('the Armour Lab (?armorlab) dresses the base bodies (and Maria and Exo) in workshop armour, without errors', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -719,14 +719,28 @@ test('the Armour Lab (?armorlab) dresses Maria and Exo in workshop armour, skinn
   type Lab = { figures: () => Array<{ id: string; pieces: number }>; set: (o: Record<string, unknown>) => void };
   const figures = () => page.evaluate(() => (window as unknown as { __armourLab: Lab }).__armourLab.figures());
   // Skinned and bone-limited by default (the helmet stays rigid): every slot on both characters.
-  await expect(page.getByTestId('lab-status')).toContainText('skinned (bone-limited) pieces on 2 characters');
+  // The base bodies by default (Y Bot and X Bot), fitted, with the body tucked in under the armour.
+  await expect(page.getByTestId('lab-status')).toContainText('skinned (bone-limited) pieces, fitted to girth, body tucked in on 2 characters');
+  expect((await figures()).map((f) => f.id)).toEqual(['ybot', 'xbot']);
+  await page.getByTestId('lab-tuck').uncheck();
+  await expect(page.getByTestId('lab-status')).toContainText('fitted to girth on 2 characters');
+  await page.getByTestId('lab-tuck').check();
   for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
+  // Girth: each body's rings are measured (chest, waist, upper arm, thigh), and fitting can be turned off.
+  const rings = await page.evaluate(() => (window as unknown as { __armourLab: { rings: () => Array<{ id: string; rings: Array<{ body: string }> }> } }).__armourLab.rings());
+  for (const f of rings) for (const r of f.rings) expect(r.body).toMatch(/^\d+(\.\d)? × \d+(\.\d)?$/);
+  await page.getByTestId('lab-girth').uncheck();
+  await expect(page.getByTestId('lab-status')).toContainText('skinned (bone-limited) pieces, body tucked in on 2 characters');
+  await page.getByTestId('lab-girth').check();
   await page.getByTestId('lab-fit').selectOption('skinned');
-  await expect(page.getByTestId('lab-status')).toContainText('skinned pieces on 2 characters');
+  await expect(page.getByTestId('lab-status')).toContainText('skinned pieces, fitted to girth, body tucked in on 2 characters');
   for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
   await page.getByTestId('lab-fit').selectOption('rigid');
-  await expect(page.getByTestId('lab-status')).toContainText('bone-attached pieces on 2 characters');
+  await expect(page.getByTestId('lab-status')).toContainText('bone-attached pieces, body tucked in on 2 characters');
   for (const f of await figures()) expect(f.pieces).toBeGreaterThan(9);
+  // The already-dressed characters can still be compared.
+  await page.getByTestId('lab-bodies').selectOption('dressed');
+  await expect.poll(async () => (await figures()).map((f) => f.id)).toEqual(['maria', 'exo']);
   // Take everything off but the cape: only its pieces remain.
   for (const s of ['helmet', 'chest', 'pauldrons', 'bracers', 'gloves', 'legs', 'greaves', 'boots']) await page.getByTestId(`lab-slot-${s}`).uncheck();
   const caped = await figures();
