@@ -85,14 +85,14 @@ const CATEGORIES = [
   { id: 'maces', label: 'Maces', icon: 'hammer', families: ['mace'] },
   { id: 'shields', label: 'Shields', icon: 'offhand', families: ['shield'] },
   { id: 'helmets', label: 'Helmets', icon: 'head', families: ['helmet'] },
-  { id: 'body', label: 'Body', icon: 'chest', families: ['chest', 'legs'] },
+  { id: 'body', label: 'Body', icon: 'chest', families: ['chest', 'shoulders', 'gloves', 'legs', 'boots'] },
   // Stage 3: pickaxes and wood axes (sickles and lashed tools are made at the workbench).
   { id: 'tools', label: 'Tools', icon: 'tool', families: ['tool'] },
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]['id'];
 const categoryOf = (bp: BlueprintDefinition | undefined): (typeof CATEGORIES)[number] => CATEGORIES.find((c) => (c.families as readonly string[]).includes(bp?.family ?? '')) ?? CATEGORIES[0];
 const RARITY_BY_TIER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const;
-const SLOT_NAMES: Record<string, string> = { weapon: 'Main hand', offhand: 'Off hand', head: 'Head', chest: 'Chest', legs: 'Legs' };
+const SLOT_NAMES: Record<string, string> = { weapon: 'Main hand', offhand: 'Off hand', head: 'Head', chest: 'Chest', legs: 'Legs', shoulders: 'Shoulders', hands: 'Hands', feet: 'Feet' };
 /** Armor and shields have defense; weapons have damage. */
 const isArmorBp = (bp: BlueprintDefinition | undefined): boolean => bp?.baseDefense !== undefined;
 /** The number a piece is mostly about: defense for armor, damage for weapons. */

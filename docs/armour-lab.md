@@ -330,7 +330,9 @@ display name, and "Ch36" is only a download file name.
    - an undersuit look for the base bodies (CD);
    - ~~making the base bodies playable~~ (done);
    - ~~armour on them in the game~~ (done; see "Worn armour in the game");
-   - more armour looks (shoulders, gloves, boots and greaves have no standard blueprints yet) and an undersuit (CD).
+   - ~~standard shoulders, gloves and boots~~ (done: iron and ironglass pauldrons, gauntlets and sabatons; every
+     game armour slot can now be forged and shows). Greaves have no game slot (the legs slot covers them);
+   - an undersuit (CD).
    - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
    - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
      weights. The piece then becomes a skinned mesh on the character's own skeleton.

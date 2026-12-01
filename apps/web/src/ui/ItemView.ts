@@ -381,4 +381,66 @@ const GEAR_DRAWINGS: Record<string, Draw> = {
       ctx.fill();
     }
   },
+  // A pair of domed shoulder guards on a yoke.
+  shoulders(ctx, w, hgt, v, item) {
+    const cx = w / 2;
+    const cy = hgt * 0.5;
+    const s = hgt * 0.8;
+    aura(ctx, v, item);
+    ctx.fillStyle = metal(ctx, cx - s * 0.5, cy - s * 0.3, cx + s * 0.5, cy + s * 0.3, v);
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * s * 0.28, cy, s * 0.2, s * 0.26, side * 0.35, Math.PI, 0);
+      ctx.lineTo(cx + side * s * 0.28 + s * 0.2, cy + s * 0.08);
+      ctx.lineTo(cx + side * s * 0.28 - s * 0.2, cy + s * 0.08);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillRect(cx - s * 0.12, cy - s * 0.06, s * 0.24, s * 0.08);
+    trim(ctx, v);
+  },
+  // A gauntlet: cuff, back of the hand and four finger lames.
+  gloves(ctx, w, hgt, v, item) {
+    const cx = w / 2;
+    const top = hgt * 0.1;
+    const s = hgt * 0.8;
+    aura(ctx, v, item);
+    ctx.fillStyle = metal(ctx, cx - s * 0.3, top, cx + s * 0.3, top + s, v);
+    ctx.fillRect(cx - s * 0.22, top + s * 0.62, s * 0.44, s * 0.38);
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.24, top + s * 0.62);
+    ctx.lineTo(cx - s * 0.26, top + s * 0.3);
+    ctx.lineTo(cx + s * 0.26, top + s * 0.3);
+    ctx.lineTo(cx + s * 0.24, top + s * 0.62);
+    ctx.closePath();
+    ctx.fill();
+    for (let f = 0; f < 4; f++) ctx.fillRect(cx - s * 0.24 + f * s * 0.125, top + s * 0.04, s * 0.1, s * 0.28);
+    trim(ctx, v);
+  },
+  // A boot: shaft, foot and layered toe plates.
+  boots(ctx, w, hgt, v, item) {
+    const cx = w / 2;
+    const top = hgt * 0.1;
+    const s = hgt * 0.8;
+    aura(ctx, v, item);
+    ctx.fillStyle = metal(ctx, cx - s * 0.4, top, cx + s * 0.4, top + s, v);
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.2, top);
+    ctx.lineTo(cx + s * 0.1, top);
+    ctx.lineTo(cx + s * 0.12, top + s * 0.62);
+    ctx.lineTo(cx + s * 0.42, top + s * 0.8);
+    ctx.lineTo(cx + s * 0.42, top + s);
+    ctx.lineTo(cx - s * 0.22, top + s);
+    ctx.closePath();
+    ctx.fill();
+    trim(ctx, v);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 2;
+    for (let i = 1; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * (0.12 + i * 0.09), top + s * (0.66 + i * 0.04));
+      ctx.lineTo(cx + s * (0.12 + i * 0.09), top + s);
+      ctx.stroke();
+    }
+  },
 };

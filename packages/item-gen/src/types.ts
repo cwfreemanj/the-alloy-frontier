@@ -46,7 +46,7 @@ export type WeaponFamily = 'longsword' | 'shortsword' | 'greatsword' | 'axe' | '
 /** What kind of damage a weapon deals (see packages/game-rules/src/damage.ts). */
 export type DamageType = 'slash' | 'pierce' | 'blunt' | 'magic';
 /** Armor and shields: they give defense, not damage (docs/equipment-contract.md). */
-export type ArmorFamily = 'shield' | 'helmet' | 'chest' | 'legs';
+export type ArmorFamily = 'shield' | 'helmet' | 'chest' | 'legs' | 'shoulders' | 'gloves' | 'boots';
 /** Crafted at the workbench (the Crafting branch): bonuses more than defense. */
 export type AccessoryFamily = 'ring' | 'necklace' | 'cape';
 /** Every kind of item. Gathering tools, armor and accessories are not weapons (no weapon mastery). */
