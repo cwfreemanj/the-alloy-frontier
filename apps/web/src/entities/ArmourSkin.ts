@@ -257,6 +257,7 @@ export function skinToBody(body: CharacterBody, mesh: THREE.Mesh, limit: { bones
   g.applyMatrix4(new THREE.Matrix4().copy(t.bindMatrix).invert().multiply(new THREE.Matrix4().makeScale(skin.f, skin.f, skin.f)));
   const out = new THREE.SkinnedMesh(g, mesh.material);
   out.name = `${mesh.name} (skinned)`;
+  out.userData.worn = true; // armour, not the body (BodyTuck leaves it alone)
   out.castShadow = true;
   out.receiveShadow = true;
   out.frustumCulled = false; // bounds don't follow the animation

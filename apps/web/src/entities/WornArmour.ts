@@ -28,9 +28,17 @@ export interface LookSpec {
 export type ArmourFitMode = 'rigid' | 'skinned' | 'limited';
 
 export const MANNEQUIN_HEIGHT = MANNEQUIN.height as number;
+/**
+ * A mannequin bone's rest position (metres). The workshop measured the left side only and builds the right by
+ * mirroring it across x = 0 (equipment.js pair()), so a Right* bone is its Left* twin mirrored. Without this every
+ * right-hand part (a pauldron, glove, boot, leg or sleeve) had no bone to go to and was left off.
+ */
 export const mannequinBone = (name: string): THREE.Vector3 | null => {
-  const b = (MANNEQUIN.bones as Record<string, [number, number, number]>)[name];
-  return b ? new THREE.Vector3(...b) : null;
+  const bones = MANNEQUIN.bones as Record<string, [number, number, number]>;
+  const b = bones[name];
+  if (b) return new THREE.Vector3(...b);
+  const left = name.startsWith('Right') ? bones[`Left${name.slice(5)}`] : undefined;
+  return left ? new THREE.Vector3(-left[0], left[1], left[2]) : null;
 };
 
 
@@ -136,7 +144,14 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
         mesh.geometry.computeVertexNormals();
       }
       const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);
-      if (s) out.push(s);
+      if (!s) continue;
+      // The space this part covers (rest pose, metres): the body is tucked in under it (BodyTuck). Not a cape's:
+      // it hangs clear of the body, and its box would take in the back and legs.
+      if (type !== 'cape') {
+        mesh.geometry.computeBoundingBox();
+        s.userData.covers = mesh.geometry.boundingBox!.clone();
+      }
+      out.push(s);
     }
   }
   return out;

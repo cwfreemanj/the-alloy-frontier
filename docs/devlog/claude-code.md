@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 07:52 — Every armour slot checked: both halves worn, body tucked in
+- **Asked for:** Keep developing; make sure armour shows properly in every slot.
+- **Done:** Wore each forge piece (iron and ironglass chest, pauldrons, gauntlets, legs, sabatons; Emberleaf cloak) alone and together on both base bodies, in the lab and in the game. Fixed three bugs live since worn armour shipped: (1) only the left half of pairs was worn: the mannequin has no Right* bones, so mannequinBone() now mirrors the Left* twin; (2) the body tuck never moved anything: the models store compressed positions, now decoded to floats first; (3) the tuck also shrank the armour: armour meshes are marked worn and skipped. The tuck now covers the space the pieces take up (boxes, with a 1.5 cm fade) instead of a bone list. Armour Lab: Forge pieces menu (iron/ironglass) and a tucked-vertex count. New unit test apps/web/test/armour-worn.test.ts; docs/armour-lab.md 'Every slot checked'.
+- **Not done / deferred:** Toe tips can show at the front of iron sabatons on Y Bot (boots aren't fitted to foot length). Helmets: the game's skull fit wasn't changed. Not checked on the live site (debug hooks are local-only).
+- **Verified:** typecheck clean; npm test 64 files, 482 tests passed; build OK; npm run test:e2e 35 passed. The new tuck test failed (0 vertices moved) with the decode fix undone, and passes with it. Screenshots in the lab and in the game (offline guest) on Y Bot and X Bot show both halves of every pair and no skin through the chest, sleeves or boot shafts.
+
 ## 2026-11-30 21:55 — Pauldrons, gauntlets and sabatons: every armour slot can be forged and shows
 - **PR:** 79
 - **Asked for:** Owner: continue developing (after worn armour in the game).

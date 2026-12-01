@@ -254,15 +254,12 @@ display name, and "Ch36" is only a download file name.
 *Maria and Exo (already dressed)*), and a **Tuck the body in under armour** box.
 
 **Tucking in** (`apps/web/src/entities/BodyTuck.ts`):
-- **What it does:** the skin under each worn slot is pulled 2.5 cm inward along its normals, so armour always sits
-  outside it:
-  - the spine under a chest piece;
-  - the shoulders under pauldrons;
-  - the forearms under bracers;
-  - the hands under gloves;
-  - the hips and thighs under legs;
-  - the shins under greaves;
-  - the feet under boots.
+- **What it does:** the skin under each worn piece is pulled 2.5 cm inward along its normals, so armour always sits
+  outside it.
+  - **"Under a piece"** is the space the piece's parts take up in the rest pose (their boxes), with the tuck fading
+    out over 1.5 cm outside them. It was first a list of bones per slot; see "Every slot checked" for why that
+    changed.
+  - **Capes** don't tuck anything: they hang clear of the body.
 - **Why shrink, not cut:** shrinking was chosen over cutting holes, so nothing turns see-through where a piece
   doesn't fully cover.
 - **Per character:** each character gets its own copy of its body mesh, and the original shape is kept, so taking
@@ -287,7 +284,8 @@ display name, and "Ch36" is only a download file name.
 - **Better:** armour sits on the base bodies far better than on Maria and Exo. Chest, shoulders, knee plates and
   boots stay outside the body through walking and a heavy attack, with no bleed-through.
 - **What still shows** is mostly the bare mannequin where the generated pieces don't cover: an open-fronted chest
-  piece, see-through chain mail, or a one-sided leg piece.
+  piece, see-through chain mail, or a one-sided leg piece. (The one-sided pieces turned out to be a bug, fixed
+  2026-12-01; see "Every slot checked".)
   - **The fix:** an undersuit texture on the base body (cloth or leather, not mannequin white). That's art for the
     creative director.
 
@@ -322,6 +320,43 @@ display name, and "Ch36" is only a download file name.
   - **`WORLD_PROTOCOL` is unchanged.**
 - **For tests:** a guest-only debug hook, `wear(blueprintId)`, makes an item, puts it in the bag and equips it.
   `skinnedArmour()` and `remoteArmour()` count the pieces drawn on your body and on other players.
+
+## Every slot checked (2026-12-01)
+
+Each forge piece (iron and ironglass chest, pauldrons, gauntlets, legs and sabatons, and the Emberleaf cloak) was
+worn alone and all together, on both base bodies, in the T-pose and the idle, in the lab and in the game. Three bugs
+turned up, all live since worn armour shipped:
+
+1. **Only the left half of a pair was worn.** One pauldron, one gauntlet, one sabaton, one armoured leg, one mail
+   sleeve.
+   - **Why:** the workshop measured only the mannequin's left side, and builds the right half by mirroring it. The
+     mannequin has no `Right*` bones, so every right-hand part had nowhere to go and was skipped.
+   - **Fix:** `mannequinBone()` gives a `Right*` bone as its `Left*` twin mirrored across x = 0, as the workshop
+     builds it.
+2. **The tuck never moved the body.** Skin showed through the chest, the mail sleeves and the boot shafts.
+   - **Why:** the body models store their vertex positions compressed (normalised integers). The tuck read and wrote
+     those raw numbers as if they were metres, so 2.5 cm was a rounding error.
+   - **Fix:** the character's own copy of its body is decoded to plain floats first.
+3. **The tuck shrank the armour too.** It walked every skinned mesh under the character, and worn armour is skinned
+   to the same skeleton, so pieces were pulled back into the body (the plate sank behind its own mail).
+   - **Fix:** armour meshes are marked as worn, and the tuck leaves them alone.
+
+**And one change found on the way:** tucking by bone missed skin that belongs to a neighbouring bone, such as the top
+of the chest (the collarbones) and the ankles under a boot shaft (the shin). It also tucked whole bones that a piece
+only partly covers. It now tucks the space the pieces take up (see "Tucking in" above).
+
+**The lab** has a **Forge pieces** menu (iron or ironglass) that wears the game's own pieces exactly as the game
+makes them, next to the seeded sets. `__armourLab.figures()` reports how many body vertices are tucked in.
+
+**Tests:** `apps/web/test/armour-worn.test.ts` loads Y Bot in Node, checks that every bone a forge piece names has a
+place on the mannequin, that both halves of each paired piece are worn, and that the tuck moves the body (by up to
+2.5 cm), leaves the armour alone, and puts the body back.
+
+**Still to look at:**
+- **Toe tips** can show at the front of the iron sabatons on Y Bot: the boot is a little shorter than its foot.
+  Boots aren't fitted to the foot's length yet.
+- **Helmets** in the lab are worn rigidly on the head bone. The game uses its own skull fit for helmets, which this
+  check didn't change.
 
 ## Suggested next steps
 

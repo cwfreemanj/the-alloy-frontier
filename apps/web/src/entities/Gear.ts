@@ -315,20 +315,18 @@ export class GearRack {
       .map((a) => ({ a, look: a.look ?? getBlueprint(a.bp)?.look }))
       .filter((x): x is { a: (typeof x)['a']; look: LookSpec } => !!x.look && x.look.type !== 'helmet');
     if (!(body instanceof CharacterBody) || !body.isBase) return;
-    void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coveredBones }]) => {
+    void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coversOf }]) => {
       if (gen !== this.gen || this.body() !== body) return;
-      const types: string[] = [];
       for (const { a, look } of list) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
           this.pieces.push(...wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }));
-          types.push(look.type);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }
       }
-      tuckBody(body, coveredBones(types));
+      tuckBody(body, coversOf(this.pieces));
     });
   }
 }

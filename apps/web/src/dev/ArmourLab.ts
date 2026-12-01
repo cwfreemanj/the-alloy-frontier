@@ -15,8 +15,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createBody, type CharacterBody, type CharacterId } from '../entities/models/Characters';
 import { playerAnims, PLAYER_HEIGHT } from '../entities/models/animSets';
-import { MANNEQUIN_HEIGHT, girthOf, mannequinBone, restMetres, wearPiece } from '../entities/WornArmour';
-import { coveredBones, tuckBody } from '../entities/BodyTuck';
+import { BLUEPRINTS } from '@alloy/item-gen';
+import { MANNEQUIN_HEIGHT, girthOf, mannequinBone, restMetres, wearPiece, type LookSpec } from '../entities/WornArmour';
+import { coversOf, tuckBody } from '../entities/BodyTuck';
 import { MANNEQUIN, RARITIES } from '../world/workshop/equipment.js';
 import { h } from '../ui/dom';
 
@@ -39,6 +40,8 @@ interface Figure {
   id: CharacterId;
   body: CharacterBody;
   pieces: THREE.Object3D[];
+  /** How many body vertices are tucked in under the armour. */
+  tucked?: number;
   /** Every bone's local transform as loaded: the T-pose (bind pose). */
   rest: Array<{ bone: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>;
 }
@@ -98,8 +101,19 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
   };
   stand('base');
 
-  const state = { seed: 'forge-1', rarity: 'rare', pose: 'p_idle', spin: false, fit: 'limited' as 'rigid' | 'skinned' | 'limited', girth: true, tuck: true, bodies: 'base' as 'base' | 'dressed', slots: new Set<Slot>(SLOTS) };
+  const state = { seed: 'forge-1', rarity: 'rare', pose: 'p_idle', spin: false, fit: 'limited' as 'rigid' | 'skinned' | 'limited', girth: true, tuck: true, bodies: 'base' as 'base' | 'dressed', pieces: 'random' as 'random' | 'iron' | 'ironglass', slots: new Set<Slot>(SLOTS) };
   const status = h('div', { class: 'small muted', 'data-testid': 'lab-status' });
+
+  /**
+   * What a slot wears. A seeded set ("random"), or the forge's own pieces exactly as the game makes them: the
+   * blueprint is the seed and its look gives the shape and blend (Gear.ts wearArmour). Slots the forge has no
+   * piece for (bracers, greaves) stay bare in the forge sets.
+   */
+  const pieceSpec = (s: Slot): LookSpec | null => {
+    if (state.pieces === 'random') return { seed: `${state.seed}|${s}`, rarity: state.rarity };
+    const bp = Object.values(BLUEPRINTS).find((b) => b.id.startsWith(`${state.pieces}_`) && b.look?.type === s) ?? (s === 'cape' ? BLUEPRINTS.emberleaf_cloak : undefined);
+    return bp?.look ? { seed: bp.id, rarity: state.rarity, shape: bp.look.shape, blend: bp.look.blend } : null;
+  };
 
   const dress = (): void => {
     let n = 0;
@@ -107,9 +121,13 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     for (const f of figures) {
       for (const p of f.pieces) p.removeFromParent();
       f.pieces = [];
+      for (const s of SLOTS) {
+        if (!state.slots.has(s)) continue;
+        const spec = pieceSpec(s);
+        if (spec) n += (f.pieces.push(...(w = wearPiece(f.body, s, spec, { fit: state.fit, girth: state.girth }))), w.length);
+      }
       // Tuck the body in under what's worn (or put it back when nothing is, or tucking is off).
-      tuckBody(f.body, state.tuck ? coveredBones(state.slots) : []);
-      for (const s of SLOTS) if (state.slots.has(s)) n += (f.pieces.push(...(w = wearPiece(f.body, s, { seed: `${state.seed}|${s}`, rarity: state.rarity }, { fit: state.fit, girth: state.girth }))), w.length);
+      f.tucked = tuckBody(f.body, state.tuck ? coversOf(f.pieces) : []);
     }
     status.textContent = `${n} ${state.fit === 'rigid' ? 'bone-attached' : state.fit === 'limited' ? 'skinned (bone-limited)' : 'skinned'} pieces${state.fit !== 'rigid' && state.girth ? ', fitted to girth' : ''}${state.tuck ? ', body tucked in' : ''} on ${figures.length} characters · seed "${state.seed}" · ${state.rarity}`;
   };
@@ -129,6 +147,8 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     stand(state.bodies);
     dress();
   });
+  const pieces = h('select', { class: 'post-select', 'data-testid': 'lab-pieces' }, h('option', { value: 'random', selected: true }, 'Seeded set (any design)'), h('option', { value: 'iron' }, 'Forge pieces: iron'), h('option', { value: 'ironglass' }, 'Forge pieces: ironglass'));
+  pieces.addEventListener('change', () => ((state.pieces = pieces.value as 'random' | 'iron' | 'ironglass'), dress()));
   const tuck = h('input', { type: 'checkbox', checked: true, 'data-testid': 'lab-tuck' });
   tuck.addEventListener('change', () => ((state.tuck = tuck.checked), dress()));
   const girth = h('input', { type: 'checkbox', checked: true, 'data-testid': 'lab-girth' });
@@ -151,6 +171,7 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, seed, rarity, h('button', { class: 'btn', 'data-testid': 'lab-random', onclick: () => ((state.seed = `forge-${++n}`), (seed.value = state.seed), dress()) }, 'New set')),
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, pose, h('button', { class: 'btn', onclick: () => (state.spin = !state.spin) }, 'Turn')),
     bodies,
+    pieces,
     fit,
     h('label', { class: 'lab-slot' }, girth, ' Fit to body width and depth (skinned fits)'),
     h('label', { class: 'lab-slot' }, tuck, ' Tuck the body in under armour'),
@@ -189,7 +210,7 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
   });
   // For automated checks and screenshots.
   (window as unknown as Record<string, unknown>).__armourLab = {
-    figures: () => figures.map((f) => ({ id: f.id, pieces: f.pieces.length })),
+    figures: () => figures.map((f) => ({ id: f.id, pieces: f.pieces.length, tucked: f.tucked ?? 0, covers: coversOf(f.pieces).length })),
     summary: () => figures.map((f) => ({ id: f.id, summary: girthOf(f.body)?.summary(), hips: restMetres(f.body, 'Hips')?.toArray().map((x) => Math.round(x * 1000) / 1000), arm: restMetres(f.body, 'LeftArm')?.toArray().map((x) => Math.round(x * 1000) / 1000) })),
     /** Measured rings (half width × half depth, cm) against the mannequin's scaled to height, at a few places. */
     rings: () =>
