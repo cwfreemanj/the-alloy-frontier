@@ -51,9 +51,10 @@ export const EMOTE_CLIPS: Record<string, string> = {
   look: 'npc_look',
 };
 
-export const PLAYER_HEIGHT: Record<'maria' | 'exo', number> = { maria: 1.75, exo: 1.8 };
+/** Player heights (m). The base bodies are scaled to these. */
+export const PLAYER_HEIGHT: Record<'maria' | 'exo' | 'ybot' | 'xbot', number> = { maria: 1.75, exo: 1.8, ybot: 1.8, xbot: 1.72 };
 
-export function playerAnims(model: 'maria' | 'exo'): RoleAnims {
+export function playerAnims(model: 'maria' | 'exo' | 'ybot' | 'xbot'): RoleAnims {
   return {
     model,
     heightM: PLAYER_HEIGHT[model],

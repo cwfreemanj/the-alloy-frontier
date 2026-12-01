@@ -258,3 +258,29 @@ test('the people list: players nearest first with actions, and a name in the cha
   await ctxA.close();
   await ctxB.close();
 });
+
+test('base bodies are playable: choose Smith (broad) and Smith (slim), and each sees the other as that body', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const open = async (name: string, char: string) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await ctx.newPage();
+    const errors: string[] = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${WORLD}/?debug`);
+    await p.getByTestId('player-name').fill(name);
+    await p.getByTestId(`char-${char}`).click();
+    await p.getByTestId('new-game').click();
+    await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+    return { p, ctx, errors };
+  };
+  const a = await open('Broad', 'ybot');
+  const b = await open('Slim', 'xbot');
+  type C = { character: string; world: { others: Array<{ name: string; mdl: string | null }> } };
+  expect(((await state(a.p)) as unknown as C).character).toBe('ybot');
+  expect(((await state(b.p)) as unknown as C).character).toBe('xbot');
+  await expect.poll(async () => ((await state(a.p)) as unknown as C).world.others.find((o) => o.name === 'Slim (guest)')?.mdl, { timeout: 15_000 }).toBe('xbot');
+  await expect.poll(async () => ((await state(b.p)) as unknown as C).world.others.find((o) => o.name === 'Broad (guest)')?.mdl, { timeout: 15_000 }).toBe('ybot');
+  expect([...a.errors, ...b.errors]).toEqual([]);
+  await a.ctx.close();
+  await b.ctx.close();
+});

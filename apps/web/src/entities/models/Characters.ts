@@ -17,16 +17,28 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
 export type CharacterId = 'maria' | 'exo' | 'eve' | 'demon' | 'heraklios' | 'maw' | 'ybot' | 'xbot';
-export type PlayerCharacterId = 'maria' | 'exo';
+export type PlayerCharacterId = 'maria' | 'exo' | 'ybot' | 'xbot';
 
+/**
+ * The characters a player can choose. Maria and Exo come dressed (their outfit is the model); the two base bodies
+ * are unclothed, in a plain undersuit, and are what worn armour is made for (docs/armour-lab.md).
+ */
 export const PLAYER_CHARACTERS: Array<{ id: PlayerCharacterId; name: string; blurb: string }> = [
   { id: 'maria', name: 'Maria', blurb: 'Frontier swordswoman' },
   { id: 'exo', name: 'Exo Gray', blurb: 'Meridian exo-suit wanderer' },
+  { id: 'ybot', name: 'Smith (broad)', blurb: 'Base body: wears the armour you forge' },
+  { id: 'xbot', name: 'Smith (slim)', blurb: 'Base body: wears the armour you forge' },
 ];
 export const DEFAULT_PLAYER_CHARACTER: PlayerCharacterId = 'maria';
 export function isPlayerCharacter(v: unknown): v is PlayerCharacterId {
-  return v === 'maria' || v === 'exo';
+  return v === 'maria' || v === 'exo' || v === 'ybot' || v === 'xbot';
 }
+
+/**
+ * The base bodies' undersuit (a placeholder look until the creative director's undersuit art): the Mixamo
+ * mannequins come untextured and white. Surface and joints by mesh name.
+ */
+const UNDERSUIT = { surface: '#7a6552', joints: '#3a2f26' };
 
 export interface ClipMeta {
   duration: number;
@@ -149,8 +161,8 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const files: Array<{ url: string; key: CharacterId | 'anims' }> = [
-      // Base bodies only when asked for (the Armour Lab), so the game's start-up doesn't download them.
-      ...(Object.keys(manifest.characters) as CharacterId[]).filter((id) => opts.bases || !manifest.characters[id].base).map((id) => ({ url: `${base}${manifest.characters[id].file}?v=${manifest.characters[id].v}`, key: id })),
+      // Base bodies are playable characters too, so they load with the rest unless a caller opts out.
+      ...(Object.keys(manifest.characters) as CharacterId[]).filter((id) => opts.bases !== false || !manifest.characters[id].base).map((id) => ({ url: `${base}${manifest.characters[id].file}?v=${manifest.characters[id].v}`, key: id })),
       { url: `${base}${manifest.anims.file}?v=${manifest.anims.v}`, key: 'anims' as const },
     ];
     let done = 0;
@@ -282,6 +294,15 @@ export class CharacterBody {
         return c;
       };
       m.material = Array.isArray(m.material) ? m.material.map(clone) : clone(m.material);
+      if (t.meta.base) {
+        // A plain undersuit instead of mannequin white: cloth-like, not shiny.
+        const tone = /joint/i.test(m.name) ? UNDERSUIT.joints : UNDERSUIT.surface;
+        for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
+          mat.color.set(tone);
+          mat.roughness = 0.85;
+          mat.metalness = 0;
+        }
+      }
     });
     this.mixer = new THREE.AnimationMixer(this.model);
 

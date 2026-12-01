@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 20:05 — Playable base bodies with a placeholder undersuit
+- **Asked for:** Owner: keep developing. Next on the armour path: make the base bodies playable.
+- **Done:** Added Y Bot and X Bot as player characters 'Smith (broad)' and 'Smith (slim)' on the title screen; other players see them through the avatar's mdl field. Base bodies now load at start-up with the others (about 0.77 MB more; bases:false still skips them). Gave base bodies a placeholder matte tan undersuit with dark joints (they come white). The debug state reports the character and other players' models. Updated docs/armour-lab.md and ASSET_PROVENANCE.
+- **Not done / deferred:** Not merged. Armour still doesn't show on characters in the game (next PR). The undersuit is a placeholder for the creative director's art.
+- **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 34 of 34 (new: two players choose the base bodies and each sees the other's); screenshots of the title screen and two base-body players on a local world server.
+
 ## 2026-11-30 19:23 — Base bodies (Y Bot, X Bot) with the body tucked in under armour
 - **PR:** 76
 - **Asked for:** Owner chose option A: a base body for modular armour, with RigForge bodies later. Ch36 couldn't be found on Mixamo (it's a file name, not a listed name), so with the owner's permission I downloaded Mixamo's Y Bot and X Bot.

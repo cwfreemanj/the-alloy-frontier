@@ -291,13 +291,24 @@ display name, and "Ch36" is only a download file name.
   - **The fix:** an undersuit texture on the base body (cloth or leather, not mannequin white). That's art for the
     creative director.
 
+## Playable base bodies (2026-11-30)
+
+- **On the title screen:** the base bodies are player characters, **Smith (broad)** (Y Bot) and **Smith (slim)**
+  (X Bot), next to Maria and Exo.
+- **Over the network:** other players see the body you chose, through the avatar's existing `mdl` field.
+- **Loading:** base bodies now load with the other characters at start-up, about 0.77 MB more. A caller can still
+  skip them with `loadCharacters(…, { bases: false })`.
+- **A placeholder undersuit:** the Mixamo mannequins come untextured and white. Base bodies are now drawn in a matte
+  tan undersuit (`#7a6552`) with dark joints (`#3a2f26`), chosen to read in Emberhold's evening light. The creative
+  director's undersuit art replaces this.
+
 ## Suggested next steps
 
 1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~, ~~**girth fitting**~~ and ~~**base bodies with tucking**~~
    Built (above). **Next:**
    - an undersuit look for the base bodies (CD);
-   - making the base bodies playable (the character choice);
-   - then armour on them in the game (Gear.ts phase 2), sent to other players like the shield and helmet.
+   - ~~making the base bodies playable~~ (done);
+   - armour on them in the game (Gear.ts phase 2), sent to other players like the shield and helmet.
    - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
    - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
      weights. The piece then becomes a skinned mesh on the character's own skeleton.
