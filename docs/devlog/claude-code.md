@@ -4,6 +4,8 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-01 12:23 — Frontier stage 6a: the Brew puzzle, replayed by the server
+
+- **PR:** 81
 - **Asked for:** Continue developing after merging #80 (Neal). Picked the next handoff stage: stage 6, the Cut and Brew puzzles as server-replayed evidence; did Brew first.
 - **Done:** Merged #80 on Neal's yes and confirmed the live site served a new build about a minute later. Brew puzzle: replayBrew and brewStart in @alloy/frontier; brewBoardFor and brewQualityBonus (up to +15% quality, only the on-target half of the score counts) in @alloy/session; Session.brew takes optional evidence and refuses moves that don't replay (invalid_evidence); protocol brew takes optional evidence (no WORLD_PROTOCOL bump; older servers drop it and do a plain brew). 'Brew carefully' on every recipe in Potions opens ui/BrewPuzzle.ts (essence chart, grind, Add, Dilute, Undo, live score, Bottle 1/5).
 - **Not done / deferred:** Cut puzzle (6b) is next. Heat and vessel wait for potions with durations. Did not change the shared board generator: the starter potions' single-herb board is easy and about a quarter of found-recipe boards have no curdle spots; noted for the creative director (F3).
