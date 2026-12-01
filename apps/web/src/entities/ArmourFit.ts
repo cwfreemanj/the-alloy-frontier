@@ -39,7 +39,7 @@ export function regionOf(bone: string): Region | null {
 }
 
 const SLICE = 0.02;
-const PERCENTILE = 0.92;
+const PERCENTILE = 0.99;
 /** The most a ring may grow or shrink a piece. */
 const MIN_RATIO = 0.8;
 const MAX_RATIO = 1.3;
@@ -87,12 +87,18 @@ export class GirthFit {
     private mannequin: MannequinTables,
     private k: number,
   ) {
-    // Group the skin by region (the bone with the most weight) and measure rings slice by slice.
+    // Group the skin by region and measure rings slice by slice. Limbs: the skin whose strongest bone is in the
+    // limb. The torso: ALL skin between the shoulder joints (the T-pose arms stand outside them), as the mannequin's
+    // tables were measured; by bone alone, skin near the armpits follows the arm bones and the chest read too narrow,
+    // which pulled chest pieces inside the body.
     const regionOfIndex = skin.target.skeleton.bones.map((b) => regionOf(b.name.replace(/^mixamorig:?/, '')));
+    const arm = skin.target.skeleton.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === 'LeftArm');
+    const shoulderX = arm >= 0 ? Math.abs(new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[arm].clone().invert()).x / skin.f) : Infinity;
     const pts: Record<Region, Array<[number, number, number]>> = { torso: [], armL: [], armR: [], legL: [], legR: [] };
     skin.forEachPoint((x, y, z, bone) => {
       const r = regionOfIndex[bone];
-      if (r) pts[r].push([x, y, z]);
+      if (r && r !== 'torso') pts[r].push([x, y, z]);
+      if (Math.abs(x) < shoulderX) pts.torso.push([x, y, z]);
     });
     for (const r of Object.keys(pts) as Region[]) this.tables.set(r, this.measure(r, pts[r]));
   }

@@ -65,6 +65,24 @@
    "heightCm": 237.86,
    "hipsY": 97.4,
    "handLenCm": 26.14
+  },
+  "ybot": {
+   "file": "ybot.glb",
+   "v": "b350d3b010",
+   "name": "Y Bot",
+   "heightCm": 180.47,
+   "hipsY": 99.79,
+   "handLenCm": 12.78,
+   "base": true
+  },
+  "xbot": {
+   "file": "xbot.glb",
+   "v": "3fd6da4496",
+   "name": "X Bot",
+   "heightCm": 180.92,
+   "hipsY": 104.27,
+   "handLenCm": 9.53,
+   "base": true
   }
  },
  "anims": {

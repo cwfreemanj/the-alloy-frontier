@@ -14,6 +14,9 @@ const chars = {
   demon: { src: `${AF}/Demon T Wiezzorek.fbx`, name: 'Demon T', credit: 'Demon T (Wiezzorek)' },
   heraklios: { src: `${AF}/Heraklios By A. Dizon.fbx`, name: 'Heraklios', credit: 'Heraklios (A. Dizon)' },
   maw: { src: `${AF}/Maw J Laygo.fbx`, name: 'Maw J Laygo', credit: 'Maw J Laygo' },
+  // Base bodies (docs/armour-lab.md): unclothed, for modular armour; loaded only where used. add-character.mjs --base
+  ybot: { src: `${AF}/Y Bot.fbx`, name: 'Y Bot', credit: 'Y Bot (Mixamo)', base: true },
+  xbot: { src: `${AF}/X Bot.fbx`, name: 'X Bot', credit: 'X Bot (Mixamo)', base: true },
 };
 const clips = {
   // Player (Maria / Exo Gray)
@@ -61,7 +64,7 @@ const manifest = { version: 1, characters: {}, anims: null, clips: {} };
 for (const [id, c] of Object.entries(chars)) {
   const out = `${OUT}/${id}.glb`;
   const m = await convertCharacter({ src: c.src, out, removeMeshes: c.removeMeshes ?? [], measureProp: c.measureProp ?? null });
-  manifest.characters[id] = { file: `${id}.glb`, v: hash(out), name: c.name, heightCm: +m.heightCm.toFixed(2), hipsY: +m.hipsY.toFixed(2), handLenCm: +m.handLenCm.toFixed(2), hand: m.hand ? { grip: m.hand.grip.map((v) => +v.toFixed(3)), dir: m.hand.dir.map((v) => +v.toFixed(4)), width: m.hand.width.map((v) => +v.toFixed(4)) } : undefined };
+  manifest.characters[id] = { file: `${id}.glb`, v: hash(out), name: c.name, heightCm: +m.heightCm.toFixed(2), hipsY: +m.hipsY.toFixed(2), handLenCm: +m.handLenCm.toFixed(2), hand: m.hand ? { grip: m.hand.grip.map((v) => +v.toFixed(3)), dir: m.hand.dir.map((v) => +v.toFixed(4)), width: m.hand.width.map((v) => +v.toFixed(4)) } : undefined, ...(c.base ? { base: true } : {}) };
   console.log(id, (m.bytes / 1024).toFixed(0), 'KB', 'height', m.heightCm.toFixed(1));
 }
 const { meta, bytes } = await writeAnims(clips, `${OUT}/anims.glb`);

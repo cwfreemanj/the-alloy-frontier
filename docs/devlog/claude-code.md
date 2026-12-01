@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 19:23 — Base bodies (Y Bot, X Bot) with the body tucked in under armour
+- **Asked for:** Owner chose option A: a base body for modular armour, with RigForge bodies later. Ch36 couldn't be found on Mixamo (it's a file name, not a listed name), so with the owner's permission I downloaded Mixamo's Y Bot and X Bot.
+- **Done:** Downloaded Y Bot and X Bot (FBX Binary, T-pose; the owner OK'd replacing the uploaded Mixamo character). Added tools/asset-pipeline/add-character.mjs (convert one character, --base) and converted both (394 KB, 375 KB); the manifest marks them base and the game loads them only in the Armour Lab. Lab: Bodies menu (base by default) and a tuck switch. BodyTuck.ts pulls the skin under each worn slot 2.5 cm inward (shrink, not holes). Fixed measuring: torso from all skin between the shoulders, rings at the 99th percentile (the mannequin's tables are full extents). ASSET_PROVENANCE and docs/armour-lab.md updated.
+- **Not done / deferred:** Not merged; stacked on #75. The base bodies aren't playable yet, have no undersuit look, and armour isn't in the game itself.
+- **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 33 of 33 (the lab test now covers base bodies, the tuck and the bodies switch); compared screenshots before and after the fixes, idle and heavy attack.
+
 ## 2026-11-30 18:23 — Armour girth fitting; finding: our characters are already dressed
 - **Asked for:** Owner: girth fitting next; then asked whether Maria and Exo are base bodies or finished models; chose option A (the workshop mannequin as our base body).
 - **Done:** Added girth fitting (apps/web/src/entities/ArmourFit.ts): each body's torso, arm and leg rings measured from its own skin, compared with the mannequin's tables at the same place, and armour vertices moved across the limb to fit (92nd percentile rings, ratio 0.8-1.3, torso from the spine up, capes not fitted). Armour Lab: girth switch, measured rings in window.__armourLab.rings(). Fixed on the way: skirts, belt and cape flaring below the hips; Exo's bracers too big. Checked the model files: Maria is one mesh with her armour, Exo a body plus a whole suit; so armour over them can't look right. Wrote the finding and the owner's decision (option A) in docs/armour-lab.md.
