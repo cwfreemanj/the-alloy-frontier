@@ -41,6 +41,12 @@ export function branchOf(bp: Pick<BlueprintDefinition, 'family' | 'branch' | 'it
       return crafting ? 'garment' : 'plate';
     case 'legs':
       return crafting ? 'trousers' : 'platelegs';
+    case 'shoulders':
+      return 'pauldrons';
+    case 'gloves':
+      return crafting ? 'leather' : 'gauntlets';
+    case 'boots':
+      return crafting ? 'boots' : 'sabatons';
     case 'cape':
       return 'cape';
     case 'ring':

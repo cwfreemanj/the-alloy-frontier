@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 21:55 — Pauldrons, gauntlets and sabatons: every armour slot can be forged and shows
+- **Asked for:** Owner: continue developing (after worn armour in the game).
+- **Done:** Added shoulders, gloves and boots armour families and six standard blueprints (iron and ironglass pauldrons, gauntlets and sabatons; starter values between the helmet and the legs, with workshop looks). They train the existing pauldrons, gauntlets and sabatons item branches, are listed in the forge's Body tab, and have their own item drawings. So every game armour slot can now be forged and shows on a base body.
+- **Not done / deferred:** Not merged; stacked on #78. Stat values are starter values for the item-generation owner to tune. Greaves have no game slot (legs covers them).
+- **Verified:** typecheck passed; npm test 63 files, 478 tests passed (6 new: each piece forgeable, worn in its slot, right look and branch); build passed; test:e2e 35 of 35; two players on a local world server wearing full iron and ironglass suits (screenshots).
+
 ## 2026-11-30 20:44 — Worn armour in the game, on base bodies
 - **PR:** 78
 - **Asked for:** Owner: continue (after the playable base bodies): equipped armour should show on characters in the game.
