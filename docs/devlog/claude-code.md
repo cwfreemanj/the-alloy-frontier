@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-01 14:34 — Gear fit: pauldrons over the shoulder, shields against the forearm, weapons held mid-handle
+- **PR:** 83
 - **Asked for:** The creative director's playthrough notes: pauldron and shield placement need a tweak, and weapon handles should move toward the middle of the hand grip. Neal asked to fix them now.
 - **Done:** Measured all three on the bodies before changing anything. Pauldrons were placed from the clavicle bone's root (near the neck) and sat about 2 cm in front of the shoulder joint, and 4-5 cm out past it on Smith (slim); they are now placed from the shoulder joint as the workshop designs them (placeFrom in WornArmour.ts) and still follow the clavicle. Shields sat a fixed 6.8 cm above the forearm bone; Gear.forearmTop now reads the forearm's outside from the skin and straps the shield 1.2 cm off it (4.5 cm on slim, 4.9 broad, 6.2 Maria). Weapon grips put a handle's middle at the little-finger edge, 4-5 cm from the knuckles' middle on every body; each body now slides the grip to the middle of its own knuckle bones (Characters.ts). Documented in docs/armour-lab.md.
 - **Not done / deferred:** Did not change the workshop generator or the creative director's models; only where the game places them. Bracers and other sleeves under a shield were not checked for clipping.
