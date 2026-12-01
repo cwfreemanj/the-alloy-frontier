@@ -236,10 +236,68 @@ built around, as our base body now. RigForge base bodies can replace it over tim
 - **Not in the repo:** the mannequin's model (Mixamo "Ch36") isn't here. Only its measurements are (`body.js`).
 - **Next step:** the model file has to be added first (see the PR for this work).
 
+## Base bodies: Y Bot and X Bot, with the body tucked in (built 2026-11-30)
+
+**Why not Ch36:** the workshop mannequin's model (Mixamo "Ch36") couldn't be found. Mixamo lists characters by
+display name, and "Ch36" is only a download file name.
+
+**What's used instead:** Mixamo's standard unclothed mannequins, **Y Bot** and **X Bot**.
+- **Same skeleton:** they use the same Mixamo skeleton as every other character, so all our animations and the
+  armour fitting work on them unchanged.
+- **How they were added:** downloaded as FBX Binary in T-pose and converted with the new
+  `tools/asset-pipeline/add-character.mjs --base`. It converts one character and adds it to the manifest without
+  rebuilding the rest, which needs every original source pack.
+- **Loaded only where used:** the manifest marks them `base: true`. The game loads base bodies only when asked
+  (`loadCharacters(…, { bases: true })`, the Armour Lab), so the game's start-up doesn't download them.
+
+**In the Armour Lab:** the **Bodies** menu, defaulting to *Base bodies: Y Bot and X Bot* (the other choice is
+*Maria and Exo (already dressed)*), and a **Tuck the body in under armour** box.
+
+**Tucking in** (`apps/web/src/entities/BodyTuck.ts`):
+- **What it does:** the skin under each worn slot is pulled 2.5 cm inward along its normals, so armour always sits
+  outside it:
+  - the spine under a chest piece;
+  - the shoulders under pauldrons;
+  - the forearms under bracers;
+  - the hands under gloves;
+  - the hips and thighs under legs;
+  - the shins under greaves;
+  - the feet under boots.
+- **Why shrink, not cut:** shrinking was chosen over cutting holes, so nothing turns see-through where a piece
+  doesn't fully cover.
+- **Per character:** each character gets its own copy of its body mesh, and the original shape is kept, so taking
+  a piece off puts the body back.
+
+**Two measuring fixes the base bodies showed:**
+1. **The torso:** it's now measured from **all** skin between the shoulder joints, as the mannequin's tables were.
+   By bone alone, skin near the armpits follows the arm bones, so the chest read too narrow and chest pieces were
+   pulled inside the body.
+2. **The percentile:** rings are now taken at the **99th** percentile, not the 92nd. The mannequin's tables are
+   full extents, so a lower percentile always read narrower and pulled armour into the skin. (The 92nd percentile
+   was chosen for Exo's suit plating, which base bodies don't have.)
+
+**Measured** (half width × half depth, cm; the mannequin's is scaled to height):
+
+| | Chest | Waist | Upper arm | Thigh |
+|---|---|---|---|---|
+| Y Bot | 16.6 × 13.3 (17.8 × 12.3) | 15.1 × 12.9 (12.3 × 9.3) | 5.2 × 5.3 (4.2 × 5.2) | 8.2 × 10.9 (7.5 × 8.2) |
+| X Bot | 13.9 × 12.6 (17 × 11.8) | 13.5 × 11.6 (11.7 × 8.9) | 4.9 × 5.2 (4 × 5) | 8.3 × 9.5 (7.2 × 7.9) |
+
+**What it showed:**
+- **Better:** armour sits on the base bodies far better than on Maria and Exo. Chest, shoulders, knee plates and
+  boots stay outside the body through walking and a heavy attack, with no bleed-through.
+- **What still shows** is mostly the bare mannequin where the generated pieces don't cover: an open-fronted chest
+  piece, see-through chain mail, or a one-sided leg piece.
+  - **The fix:** an undersuit texture on the base body (cloth or leather, not mannequin white). That's art for the
+    creative director.
+
 ## Suggested next steps
 
-1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~ and ~~**girth fitting**~~ Built (above). **Next:** put
-   armour on the characters in the game (Gear.ts phase 2), using all three.
+1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~, ~~**girth fitting**~~ and ~~**base bodies with tucking**~~
+   Built (above). **Next:**
+   - an undersuit look for the base bodies (CD);
+   - making the base bodies playable (the character choice);
+   - then armour on them in the game (Gear.ts phase 2), sent to other players like the shield and helmet.
    - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
    - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
      weights. The piece then becomes a skinned mesh on the character's own skeleton.

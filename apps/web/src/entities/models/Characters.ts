@@ -15,7 +15,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export type CharacterId = 'maria' | 'exo' | 'eve' | 'demon' | 'heraklios' | 'maw';
+/** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
+export type CharacterId = 'maria' | 'exo' | 'eve' | 'demon' | 'heraklios' | 'maw' | 'ybot' | 'xbot';
 export type PlayerCharacterId = 'maria' | 'exo';
 
 export const PLAYER_CHARACTERS: Array<{ id: PlayerCharacterId; name: string; blurb: string }> = [
@@ -44,6 +45,8 @@ interface CharacterMeta {
   hipsY: number;
   handLenCm: number;
   hand?: { grip: number[]; dir: number[]; width: number[] };
+  /** A base body (docs/armour-lab.md): loaded only when asked for, not at start-up. */
+  base?: boolean;
 }
 
 interface Manifest {
@@ -136,7 +139,7 @@ export function retargetClip(clip: THREE.AnimationClip, rest: Rest): THREE.Anima
  * Load the manifest, every character and the animation library. Resolves false (and the game keeps
  * its procedural placeholder rigs) if anything is missing or fails to load.
  */
-export async function loadCharacters(onProgress?: (fraction: number) => void): Promise<boolean> {
+export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean } = {}): Promise<boolean> {
   if (library) return true;
   const base = `${import.meta.env.BASE_URL}models/`;
   try {
@@ -146,7 +149,8 @@ export async function loadCharacters(onProgress?: (fraction: number) => void): P
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const files: Array<{ url: string; key: CharacterId | 'anims' }> = [
-      ...(Object.keys(manifest.characters) as CharacterId[]).map((id) => ({ url: `${base}${manifest.characters[id].file}?v=${manifest.characters[id].v}`, key: id })),
+      // Base bodies only when asked for (the Armour Lab), so the game's start-up doesn't download them.
+      ...(Object.keys(manifest.characters) as CharacterId[]).filter((id) => opts.bases || !manifest.characters[id].base).map((id) => ({ url: `${base}${manifest.characters[id].file}?v=${manifest.characters[id].v}`, key: id })),
       { url: `${base}${manifest.anims.file}?v=${manifest.anims.v}`, key: 'anims' as const },
     ];
     let done = 0;

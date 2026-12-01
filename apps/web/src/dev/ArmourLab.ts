@@ -18,6 +18,7 @@ import { playerAnims, PLAYER_HEIGHT } from '../entities/models/animSets';
 import { attachAtRest } from '../entities/Gear';
 import { BodySkin, skinToBody } from '../entities/ArmourSkin';
 import { GirthFit } from '../entities/ArmourFit';
+import { coveredBones, tuckBody } from '../entities/BodyTuck';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { workshopBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN, RARITIES } from '../world/workshop/equipment.js';
@@ -225,21 +226,36 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
   scene.add(ground);
 
   const figures: Figure[] = [];
-  (['maria', 'exo'] as const).forEach((id, i) => {
-    const a = playerAnims(id);
-    const body = createBody(id, PLAYER_HEIGHT[id], a.loco);
-    if (!body) return;
-    body.root.position.x = i === 0 ? -0.75 : 0.75;
-    body.root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  /** Which pair stands in the lab: the unclothed base bodies (option A), or the already-dressed Maria and Exo. */
+  const BODIES: Record<'base' | 'dressed', Array<{ id: CharacterId; height: number }>> = {
+    base: [
+      { id: 'ybot', height: 1.8 },
+      { id: 'xbot', height: 1.72 },
+    ],
+    dressed: [
+      { id: 'maria', height: PLAYER_HEIGHT.maria },
+      { id: 'exo', height: PLAYER_HEIGHT.exo },
+    ],
+  };
+  const stand = (which: 'base' | 'dressed'): void => {
+    for (const f of figures) f.body.root.removeFromParent();
+    figures.length = 0;
+    BODIES[which].forEach(({ id, height }, i) => {
+      const body = createBody(id, height, playerAnims('maria').loco);
+      if (!body) return;
+      body.root.position.x = i === 0 ? -0.75 : 0.75;
+      body.root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+      });
+      scene.add(body.root);
+      const rest: Figure['rest'] = [];
+      body.root.traverse((o) => (o as THREE.Bone).isBone && rest.push({ bone: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+      figures.push({ id, body, pieces: [], rest });
     });
-    scene.add(body.root);
-    const rest: Figure['rest'] = [];
-    body.root.traverse((o) => (o as THREE.Bone).isBone && rest.push({ bone: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
-    figures.push({ id, body, pieces: [], rest });
-  });
+  };
+  stand('base');
 
-  const state = { seed: 'forge-1', rarity: 'rare', pose: 'p_idle', spin: false, fit: 'limited' as 'rigid' | 'skinned' | 'limited', girth: true, slots: new Set<Slot>(SLOTS) };
+  const state = { seed: 'forge-1', rarity: 'rare', pose: 'p_idle', spin: false, fit: 'limited' as 'rigid' | 'skinned' | 'limited', girth: true, tuck: true, bodies: 'base' as 'base' | 'dressed', slots: new Set<Slot>(SLOTS) };
   const status = h('div', { class: 'small muted', 'data-testid': 'lab-status' });
 
   const dress = (): void => {
@@ -247,9 +263,11 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     for (const f of figures) {
       for (const p of f.pieces) p.removeFromParent();
       f.pieces = [];
+      // Tuck the body in under what's worn (or put it back when nothing is, or tucking is off).
+      tuckBody(f.body, state.tuck ? coveredBones(state.slots) : []);
       for (const s of SLOTS) if (state.slots.has(s)) n += (state.fit === 'rigid' ? wear(f, s, `${state.seed}|${s}`, state.rarity) : wearSkinned(f, s, `${state.seed}|${s}`, state.rarity, state.fit === 'limited', state.girth));
     }
-    status.textContent = `${n} ${state.fit === 'rigid' ? 'bone-attached' : state.fit === 'limited' ? 'skinned (bone-limited)' : 'skinned'} pieces${state.fit !== 'rigid' && state.girth ? ', fitted to girth' : ''} on ${figures.length} characters · seed "${state.seed}" · ${state.rarity}`;
+    status.textContent = `${n} ${state.fit === 'rigid' ? 'bone-attached' : state.fit === 'limited' ? 'skinned (bone-limited)' : 'skinned'} pieces${state.fit !== 'rigid' && state.girth ? ', fitted to girth' : ''}${state.tuck ? ', body tucked in' : ''} on ${figures.length} characters · seed "${state.seed}" · ${state.rarity}`;
   };
 
   // Controls.
@@ -261,6 +279,14 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
   pose.addEventListener('change', () => (state.pose = pose.value));
   const fit = h('select', { class: 'post-select', 'data-testid': 'lab-fit' }, h('option', { value: 'limited', selected: true }, 'Skinned, bone-limited (each piece follows its own bones)'), h('option', { value: 'skinned' }, 'Skinned, free (any nearby bone)'), h('option', { value: 'rigid' }, 'Rigid (each part on one bone)'));
   fit.addEventListener('change', () => ((state.fit = fit.value as 'rigid' | 'skinned' | 'limited'), dress()));
+  const bodies = h('select', { class: 'post-select', 'data-testid': 'lab-bodies' }, h('option', { value: 'base', selected: true }, 'Base bodies: Y Bot and X Bot'), h('option', { value: 'dressed' }, 'Maria and Exo (already dressed)'));
+  bodies.addEventListener('change', () => {
+    state.bodies = bodies.value as 'base' | 'dressed';
+    stand(state.bodies);
+    dress();
+  });
+  const tuck = h('input', { type: 'checkbox', checked: true, 'data-testid': 'lab-tuck' });
+  tuck.addEventListener('change', () => ((state.tuck = tuck.checked), dress()));
   const girth = h('input', { type: 'checkbox', checked: true, 'data-testid': 'lab-girth' });
   girth.addEventListener('change', () => ((state.girth = girth.checked), dress()));
   const boxes = SLOTS.map((s) => {
@@ -277,11 +303,13 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     'div',
     { class: 'panel lab-panel', 'data-testid': 'armour-lab' },
     h('div', { class: 'lab-title' }, 'Armour Lab'),
-    h('div', { class: 'small muted' }, 'Workshop body armour on Maria and Exo Gray. Drag to orbit, scroll to zoom.'),
+    h('div', { class: 'small muted' }, 'Workshop body armour on our characters. Drag to orbit, scroll to zoom.'),
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, seed, rarity, h('button', { class: 'btn', 'data-testid': 'lab-random', onclick: () => ((state.seed = `forge-${++n}`), (seed.value = state.seed), dress()) }, 'New set')),
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, pose, h('button', { class: 'btn', onclick: () => (state.spin = !state.spin) }, 'Turn')),
+    bodies,
     fit,
     h('label', { class: 'lab-slot' }, girth, ' Fit to body width and depth (skinned fits)'),
+    h('label', { class: 'lab-slot' }, tuck, ' Tuck the body in under armour'),
     h('div', { class: 'lab-slots' }, ...boxes),
     status,
   );
@@ -336,7 +364,12 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
         };
         return { id: f.id, rings: [at('chest', 'torso', 1.34, MANNEQUIN.torso), at('waist', 'torso', 1.1, MANNEQUIN.torso), at('upper arm', 'armL', 0.3, MANNEQUIN.arm), at('thigh', 'legL', 0.8, MANNEQUIN.leg)] };
       }),
-    set: (o: Partial<typeof state>) => (Object.assign(state, o), dress()),
+    set: (o: Partial<typeof state>) => {
+      const swap = o.bodies && o.bodies !== state.bodies;
+      Object.assign(state, o);
+      if (swap) stand(state.bodies);
+      dress();
+    },
     /** Camera: look at (x, y) from `dist` metres, at `yaw` degrees around. */
     view: (x: number, y: number, dist: number, yaw = 0) => {
       controls.target.set(x, y, 0);
