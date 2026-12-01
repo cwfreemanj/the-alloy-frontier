@@ -16,7 +16,7 @@ import { createBody, loadCharacters, type CharacterBody } from '../src/entities/
 import { playerAnims } from '../src/entities/models/animSets';
 import { ARMOUR_TYPES, girthOf, mannequinBone, restMetres, wearPiece, type ArmourType, type LookSpec } from '../src/entities/WornArmour';
 import { BodySkin } from '../src/entities/ArmourSkin';
-import { helmetFit, skullOf } from '../src/entities/Gear';
+import { forearmTop, helmetFit, skullOf } from '../src/entities/Gear';
 import { buildModel } from '../src/world/workshop/core.js';
 import { workshopBank } from '../src/world/WorkshopModels';
 import { coversOf, tuckBody } from '../src/entities/BodyTuck';
@@ -282,4 +282,45 @@ describe('worn on a base body', () => {
       for (const p of gloves) p.removeFromParent();
     }
   }, 30_000);
+
+  it('sits pauldrons over the shoulder joint, not off the root of the collarbone (creative director, 1 Dec)', () => {
+    for (const b of [body, slim]) {
+      for (const f of FORGE.filter((x) => x.type === 'pauldrons')) {
+        const pieces = wearPiece(b, f.type, f.spec);
+        for (const side of ['Left', 'Right']) {
+          const joint = restMetres(b, `${side}Arm`)!;
+          const sign = Math.sign(joint.x);
+          const half = coversOf(pieces).filter((c) => Math.sign(c.getCenter(new THREE.Vector3()).x) === sign);
+          expect(half.length, `${b.id} ${f.id} ${side}`).toBeGreaterThan(0);
+          const box = half.reduce((u, c) => u.union(c), new THREE.Box3());
+          // Over the joint, as the workshop builds it on the mannequin. Placed from the collarbone's root they sat about
+          // 2 cm in front of it, and on Smith (slim) 4-5 cm out past it.
+          const c = box.getCenter(new THREE.Vector3());
+          expect(Math.abs(c.z - joint.z), `${b.id} ${f.id} ${side} front-back off the joint (m)`).toBeLessThan(0.012);
+          expect(Math.abs(c.x - joint.x), `${b.id} ${f.id} ${side} out from the joint (m)`).toBeLessThan(0.045);
+        }
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 30_000);
+
+  it('holds a weapon by the middle of its handle: the grip is the middle of the knuckles (creative director, 1 Dec)', () => {
+    for (const b of [body, slim]) {
+      const bone = b.rHand.parent!;
+      const knuckles = ['Index1', 'Middle1', 'Ring1', 'Pinky1'].map((n) => bone.children.find((c) => c.name.replace(/^mixamorig:?/, '') === `RightHand${n}`)!);
+      const centre = knuckles.reduce((s, c) => s.add(c.position), new THREE.Vector3()).divideScalar(4);
+      const along = new THREE.Vector3(0, -1, 0).applyQuaternion(b.rHand.quaternion);
+      const off = centre.sub(b.rHand.position).dot(along) * b.unit; // bone units -> metres
+      expect(Math.abs(off), `${b.id} handle middle to knuckle middle (m)`).toBeLessThan(0.002);
+    }
+  });
+
+  it('measures the forearm, so a shield is strapped against it', () => {
+    for (const b of [body, slim]) {
+      const top = forearmTop(b, 0.62);
+      expect(top, b.id).not.toBeNull();
+      expect(top!, `${b.id} forearm (m)`).toBeGreaterThan(0.025);
+      expect(top!, `${b.id} forearm (m)`).toBeLessThan(0.055);
+    }
+  });
 });
