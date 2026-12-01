@@ -149,7 +149,7 @@ export class Hud {
       this.raidEl,
       this.perf,
       this.death,
-      h('div', { class: 'hint-line' }, 'Esc: menu · I: character · F3: performance'),
+      h('div', { class: 'hint-line' }, 'Esc: menu · I: character · Alt: click a player · F3: performance'),
     );
     parent.append(this.root);
   }

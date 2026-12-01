@@ -739,3 +739,15 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .cut-shape span.on { background: #c98a4a; border-radius: 2px; }
 .cut-piece.next .cut-shape span.on { background: #ffd9a0; }
 .cut-cell.fine { color: rgba(255, 240, 200, 0.9); font-size: 13px; }
+/* The player menu (docs/friends.md): opens at the cursor on a player clicked in the world. */
+.player-menu { position: fixed; z-index: 60; display: none; min-width: 170px; background: rgba(14, 15, 18, 0.96); border: 1px solid var(--steel); border-radius: 4px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; gap: 3px; }
+.player-menu.open { display: grid; }
+.player-menu-head { font-size: 13px; padding: 2px 4px 5px; border-bottom: 1px solid var(--steel); margin-bottom: 2px; white-space: nowrap; }
+.player-menu-head b { color: #ffd9a0; }
+.player-menu-btn { background: transparent; border: 1px solid transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; padding: 4px 8px; border-radius: 3px; cursor: pointer; }
+.player-menu-btn:hover:not(:disabled) { background: rgba(255, 138, 61, 0.14); border-color: rgba(255, 138, 61, 0.4); }
+.player-menu-btn:disabled { color: var(--dim, #777); cursor: default; }
+/* Forge: the blueprint list scrolls on its own (a category can hold more than fits); materials and mastery stay below it. */
+.fx .fx-left { display: flex; flex-direction: column; }
+.fx .fx-left > * { flex: none; }
+.fx .fx-left > .fx-bp-list { flex: 1 1 0; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }

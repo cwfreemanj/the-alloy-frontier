@@ -46,6 +46,8 @@ export interface OnlineGameHooks {
   trade(m: Extract<WorldServerMsg, { t: 'trade' | 'tradeRequest' }>): void;
   /** Our guild changed, or someone invited us (docs/guilds.md). */
   guild(m: Extract<WorldServerMsg, { t: 'guild' | 'guildInvite' }>): void;
+  /** Our friends list, or a friend request (docs/friends.md); null: disconnected (forget the list). */
+  friends(m: Extract<WorldServerMsg, { t: 'friends' | 'friendRequest' }> | null): void;
 }
 
 /** The server's answer to a character action. */
@@ -142,6 +144,7 @@ export class Online {
     this.g.party({ t: 'party', party: null });
     this.g.trade({ t: 'trade', trade: null });
     this.g.guild({ t: 'guild', guild: null });
+    this.g.friends(null);
     if (this.status === 'online') this.g.authorityChanged(false);
     this.status = 'offline';
     this.message = 'Offline';
@@ -164,6 +167,7 @@ export class Online {
       this.g.party({ t: 'party', party: null });
       this.g.trade({ t: 'trade', trade: null });
       this.g.guild({ t: 'guild', guild: null });
+      this.g.friends(null);
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
@@ -270,6 +274,10 @@ export class Online {
       case 'guild':
       case 'guildInvite':
         this.g.guild(m);
+        break;
+      case 'friends':
+      case 'friendRequest':
+        this.g.friends(m);
         break;
       case 'spawn':
         this.spawn(m.list);

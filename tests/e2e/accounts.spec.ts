@@ -408,6 +408,73 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await b.context().close();
 });
 
+test('click a player: the player menu, add a friend, Y to accept, and the friends window (docs/friends.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type G = { __alloy: { teleport: (x: number, z: number) => number; screenOf: (n: string) => { x: number; y: number } | null; game: { camera: { getWorldDirection: (v: unknown) => { x: number; z: number } }; player: { position: { x: number; z: number; clone: () => unknown } } } } };
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'friend-asker', true);
+  const aName = await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'friend-answer', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  // B stands 4 m in front of A's camera, so A can click them.
+  const spot = await a.evaluate(() => {
+    const g = (window as unknown as G).__alloy.game;
+    const d = g.camera.getWorldDirection(g.player.position.clone());
+    const l = Math.hypot(d.x, d.z) || 1;
+    return { x: g.player.position.x + (d.x / l) * 4, z: g.player.position.z + (d.z / l) * 4 };
+  });
+  await b.evaluate((s) => (window as unknown as G).__alloy.teleport(s.x, s.z), spot);
+  const at = async () => a.evaluate((n) => (window as unknown as G).__alloy.screenOf(n), bName);
+  await expect.poll(async () => {
+    const p = await at();
+    return !!p && p.x > 0 && p.x < 1280 && p.y > 0 && p.y < 720;
+  }, { timeout: 15_000 }).toBe(true);
+
+  // Alt frees the cursor (without pausing the game); then click B in the world.
+  const locked = () => a.evaluate(() => (window as unknown as { __alloy: { game: { input: { pointerLocked: boolean } } } }).__alloy.game.input.pointerLocked);
+  if (await locked()) {
+    await a.keyboard.press('Alt');
+    await expect.poll(locked).toBe(false);
+  }
+  expect((await state(a)).modal).toBeNull();
+  const p = (await at())!;
+  await a.mouse.click(p.x, p.y);
+  const menu = a.getByTestId('player-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText(bName);
+  await expect(menu.getByTestId(`whisper-${bName}`)).toBeEnabled();
+  await expect(menu.getByTestId(`party-invite-${bName}`)).toBeEnabled();
+  await expect(menu.getByTestId(`trade-${bName}`)).toBeEnabled();
+  // Clicking empty ground closes it and takes the mouse back; Alt again, and click B again.
+  await a.mouse.click(40, 360);
+  await expect(menu).toBeHidden();
+  await expect.poll(locked).toBe(true);
+  await a.keyboard.press('Alt');
+  await expect.poll(locked).toBe(false);
+  expect((await state(a)).modal).toBeNull();
+  const p2 = (await at())!;
+  await a.mouse.click(p2.x, p2.y);
+  await menu.getByTestId(`friend-add-${bName}`).click();
+  await expect(menu).toBeHidden();
+  await expect(b.getByTestId('friend-request')).toContainText(aName);
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('chat-log')).toContainText(`You and ${bName} are now friends.`);
+
+  // The friends window lists B as online; the menu no longer offers to add them.
+  await a.evaluate(() => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat('/friends'));
+  await expect(a.getByTestId(`friend-${bName}`)).toContainText('online');
+  await a.keyboard.press('Escape');
+  // B leaves: A sees them go offline in the list.
+  await b.context().close();
+  await a.evaluate(() => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat('/friends'));
+  await expect(a.getByTestId(`friend-${bName}`)).toContainText('offline', { timeout: 15_000 });
+  await a.getByTestId(`friend-remove-${bName}`).click();
+  await expect(a.getByTestId('friends-empty')).toBeVisible();
+  await a.context().close();
+});
+
 test('the trading post: list binding flux at Bram’s stall, another player finds and buys it, the seller collects (docs/trading-post.md)', async ({ browser }) => {
   test.setTimeout(150_000);
   type Inv = { data: { inventory: { coins: number; lots: { materialId: string; quantity: number; origin: string }[] } } };

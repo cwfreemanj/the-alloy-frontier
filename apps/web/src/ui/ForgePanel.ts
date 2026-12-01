@@ -315,7 +315,7 @@ export class ForgePanel {
   private renderLeft(): HTMLElement {
     const inv = this.session.inventory;
     const b = this.session.data.progression.professions.blacksmithing;
-    const col = h('div', { class: 'forge-col' });
+    const col = h('div', { class: 'forge-col fx-left' });
     // Broken tools (stage 3): Orla's anvil mends them for coins.
     const broken = Object.values(inv.items).filter((i) => isBroken(inv, i.itemId));
     if (broken.length) {
@@ -380,7 +380,7 @@ export class ForgePanel {
         ),
       ),
     );
-    const list = h('div', { class: 'list' });
+    const list = h('div', { class: 'list fx-bp-list', 'data-testid': 'forge-blueprints' });
     for (const bp of this.allBlueprints().filter((b) => categoryOf(b).id === this.category)) {
       const lock = this.lockOf(bp);
       const locked = lock !== null;

@@ -23,7 +23,7 @@ export interface ChatHooks {
   /** Other commands (parties: /invite, /leave...). True if it was one. */
   command(cmd: string, arg: string): boolean;
   /** The people list: who is in the world, and what this player may do with them. */
-  people: Pick<PeopleHooks, 'list' | 'can'>;
+  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend'>;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -41,6 +41,7 @@ const HELP = [
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
   'Trade: stand near someone and type /trade Name',
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
+  'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 
@@ -52,6 +53,8 @@ export class ChatBox {
   private emoteMenu: HTMLElement;
   /** Players in the world, with actions (the 👥 button, or a name clicked in the log). */
   readonly people: PeopleList;
+  /** What can be done with another player: the people list's buttons, also used by the click menu (PlayerMenu). */
+  readonly actions: PeopleHooks;
   private channel: ChatChannel = 'say';
   private lastWhisper: string | null = null;
   private bubbles = new Map<string, { text: string; until: number }>();
@@ -69,16 +72,20 @@ export class ChatBox {
       ...EMOTES.map((e) => h('button', { type: 'button', class: 'btn', 'data-testid': `emote-${e.id}`, onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => (this.emote(e.id), this.close()) }, e.label)),
     );
     const emoteBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Emotes', 'data-testid': 'chat-emote-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.emoteMenu.classList.toggle('open') }, '☺');
-    this.people = new PeopleList({
+    this.actions = {
       ...hooks.people,
       whisper: (name) => {
+        // From the people list (chat open) or the click menu / friends window (chat closed).
+        if (!this.typing) return this.open(`/w ${name} `);
         this.input.value = `/w ${name} `;
         this.input.focus();
       },
       party: (name) => this.hooks.command('invite', name),
       trade: (name) => this.hooks.command('trade', name),
       guild: (name) => this.hooks.command('ginvite', name),
-    });
+      friend: (name) => this.hooks.command('friend', name),
+    };
+    this.people = new PeopleList(this.actions);
     const peopleBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Players in the world', 'data-testid': 'chat-people-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.people.toggle() }, '👥');
     this.el = h('div', { class: 'chat', 'data-testid': 'chat' }, this.log, this.emoteMenu, this.people.el, h('div', { class: 'chat-row' }, this.chanBtn, this.input, emoteBtn, peopleBtn));
 

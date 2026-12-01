@@ -50,6 +50,9 @@ import { PartyFrame } from '../ui/Party';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
 import { GuildUI } from '../ui/Guild';
+import { FriendsUI } from '../ui/Friends';
+import { PlayerMenu } from '../ui/PlayerMenu';
+import { pickPlayer } from './playerPick';
 import { TradingPost } from '../ui/TradingPost';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
@@ -103,7 +106,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -141,6 +144,9 @@ export class Game {
   readonly trade: TradeUI;
   /** The guild window and invites (docs/guilds.md). */
   readonly guild: GuildUI;
+  /** Friends (docs/friends.md), and the menu that opens on a player clicked in the world. */
+  readonly friends: FriendsUI;
+  private playerMenu!: PlayerMenu;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
   session!: Session;
@@ -164,6 +170,8 @@ export class Game {
   private deadAt = new Map<string, number>();
   private pauseOpenedAt = 0;
   private lockUnavailable = false;
+  /** The player let go of the mouse with Alt (to click a player): not a pause. */
+  private cursorFree = false;
   private lastSave = 'Not saved yet this session.';
   settings: Settings = loadSettings();
   /** Music and sound effects (silent until the first click or key press). */
@@ -261,6 +269,7 @@ export class Game {
       party: (m) => this.party.receive(m),
       trade: (m) => this.trade.receive(m),
       guild: (m) => this.guild.receive(m),
+      friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -285,7 +294,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -293,6 +302,7 @@ export class Game {
           trade: !!this.accounts?.username,
           guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
         }),
+        isFriend: (name) => this.friends.isFriend(name),
       },
     });
     const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
@@ -323,7 +333,17 @@ export class Game {
       isOpen: () => this.modal === 'guild',
       system: (text) => this.chat.system(text),
     });
-    uiRoot.append(this.chat.el, this.party.el);
+    this.friends = new FriendsUI({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'friend', ...op }), true) : false),
+      prompts,
+      show: (el) => this.setModal('friends', el),
+      hide: () => this.modal === 'friends' && this.closeModal(),
+      isOpen: () => this.modal === 'friends',
+      system: (text) => this.chat.system(text),
+      whisper: (name) => this.chat.actions.whisper(name),
+    });
+    this.playerMenu = new PlayerMenu(this.chat.actions);
+    uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -334,12 +354,23 @@ export class Game {
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio);
     this.resize();
-    canvas.addEventListener('mousedown', () => {
+    canvas.addEventListener('mousedown', (e) => {
+      // The mouse is free (Alt, or no mouse lock here): a click on another player opens the player menu.
+      if (this.modal === null && !this.input.pointerLocked && e.button === 0) {
+        const p = this.personAt(e);
+        if (p) {
+          this.input.consume('Mouse0');
+          return this.playerMenu.open(p, e.clientX, e.clientY);
+        }
+      }
       if (this.modal === null && !this.input.pointerLocked && !this.lockUnavailable) {
         this.input.consume('Mouse0');
         this.lockRequestedAt = performance.now();
         this.input.requestPointerLock();
       }
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      if (!this.input.pointerLocked) canvas.style.cursor = this.modal === null && this.personAt(e) ? 'pointer' : '';
     });
     // A refusal only means "no mouse lock here" (automation, some iframes) if a lock was never granted. Once one
     // was, refusals are momentary (Chrome refuses a re-lock for about a second after Esc, e.g. closing a menu): giving
@@ -348,10 +379,11 @@ export class Game {
       if (!this.input.lockWorked) this.lockUnavailable = true;
     });
     document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement) this.cursorFree = false;
       // Losing the mouse while playing means the player pressed Esc: pause. But right after the
       // game grabs the mouse (e.g. closing a menu with Esc), the browser's own Esc handling can
       // release it again: that isn't a pause request.
-      if (!document.pointerLockElement && this.modal === null && this.started && !this.chat.typing && performance.now() - this.lockRequestedAt > 600) this.openPause();
+      if (!document.pointerLockElement && this.modal === null && this.started && !this.chat.typing && !this.cursorFree && performance.now() - this.lockRequestedAt > 600) this.openPause();
     });
     window.addEventListener('beforeunload', () => {
       if (this.started && this.session) this.save('exit');
@@ -1130,7 +1162,27 @@ export class Game {
   /** Wall-clock frame intervals (true FPS), separate from CPU frame cost. */
   readonly perfFrames: number[] = [];
 
+  /** The player under the mouse (free cursor), as the people list describes them, or null. */
+  private personAt(e: MouseEvent): { id: string; name: string; dist: number | null; inParty: boolean } | null {
+    if (!this.started) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const r = pickPlayer(this.camera, [...this.online.remotes.values()].filter((o) => o.state), e.clientX - rect.left, e.clientY - rect.top, rect);
+    return r ? (this.chat.actions.list().find((p) => p.id === r.id) ?? null) : null;
+  }
+
   private handleGlobalKeys(): void {
+    // Alt: show the cursor to click a player (the player menu); Alt again takes the mouse back.
+    if (this.input.pressed('cursor') && this.modal === null && this.started && !this.chat.typing) {
+      if (this.input.pointerLocked) {
+        this.cursorFree = true;
+        this.input.exitPointerLock();
+      }
+      else if (!this.lockUnavailable) {
+        this.playerMenu.close();
+        this.lockRequestedAt = performance.now();
+        this.input.requestPointerLock();
+      }
+    }
     if (this.input.pressed('perf')) {
       this.settings.showPerf = !this.settings.showPerf;
       this.applySettings();
@@ -2026,6 +2078,14 @@ export class Game {
       heal: () => this.player.combat.revive(),
       /** The best layout of a careful cut on this character's next hide (frontier stage 6b), for tests. */
       cutLayout: (bp: string, pattern: string) => cutBoardFor(this.session.inventory, bp, pattern)?.best.layout ?? null,
+      /** Where another player's chest is on the screen (clientX/Y), for clicking them in tests. */
+      screenOf: (name: string) => {
+        const r = [...this.online.remotes.values()].find((o) => o.name === name);
+        if (!r) return null;
+        const v = r.position.clone().setY(r.position.y + 1.2).project(this.camera);
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+      },
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
       hurt: (n: number) => (this.player.combat.health = Math.max(1, this.player.combat.health - n)),

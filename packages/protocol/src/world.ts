@@ -20,6 +20,7 @@ import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat
 import type { PartyInfo, PartyOp } from './party';
 import type { TradeOp, TradeView } from './trade';
 import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
+import type { FriendOp, FriendsView } from './friend';
 import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction } from '@alloy/session';
@@ -140,7 +141,9 @@ export type WorldClientMsg =
   /** Trade actions (docs/trading.md). Older servers answer 'malformed'. */
   | ({ t: 'trade' } & TradeOp)
   /** Guild actions (docs/guilds.md). Older servers answer 'malformed'. */
-  | ({ t: 'guild' } & GuildOp);
+  | ({ t: 'guild' } & GuildOp)
+  /** Friend actions (docs/friends.md). Older servers answer 'malformed'. */
+  | ({ t: 'friend' } & FriendOp);
 
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
@@ -185,6 +188,10 @@ export type WorldServerMsg =
   | { t: 'guild'; guild: GuildView | null }
   /** Someone invited this player to their guild. */
   | { t: 'guildInvite'; from: string; name: string; guild: string }
+  /** This player's friends (signed-in players). Older clients ignore it. */
+  | ({ t: 'friends' } & FriendsView)
+  /** Someone asked to be this player's friend. */
+  | { t: 'friendRequest'; from: string; name: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -488,6 +495,18 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
         case 'leave':
         case 'disband':
           return { t: 'guild', op: o.op };
+        default:
+          return null;
+      }
+    case 'friend':
+      switch (o.op) {
+        case 'add':
+          return str(o.name, 64) ? { t: 'friend', op: 'add', name: o.name as string } : null;
+        case 'accept':
+        case 'decline':
+          return str(o.from, 32) ? { t: 'friend', op: o.op, from: o.from as string } : null;
+        case 'remove':
+          return str(o.key, 128) ? { t: 'friend', op: 'remove', key: o.key as string } : null;
         default:
           return null;
       }

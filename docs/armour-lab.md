@@ -387,6 +387,26 @@ both bodies. Three causes:
 glove fingers stand outside their fingers, and the tuck never moves a finger more than half its distance from the
 bone. Each test fails with its fix undone.
 
+## Pauldrons, shields and weapon grips (2026-12-01)
+
+The creative director's playthrough notes: pauldron and shield placement needed a tweak, and weapon handles should sit
+in the middle of the hand. All three were measured on the bodies and fixed:
+
+1. **Pauldrons** ride the clavicle bone (Mixamo's `*Shoulder`, whose root is near the neck) but are designed to cap the
+   shoulder joint (`*Arm`). They were placed from the clavicle's root, and the clavicle's length differs from the
+   mannequin's, so they sat about 2 cm in front of the joint and low, and on Smith (slim) 4-5 cm out past it. They are
+   now placed from the joint (`placeFrom` in `WornArmour.ts`), as the workshop builds them, and still follow the
+   clavicle.
+2. **Shields** were strapped at a fixed 6.8 cm above the forearm bone, whatever the arm's thickness, which left a gap
+   on slimmer arms. `Gear.forearmTop` reads the forearm's outside from the skin (as `skullOf` reads the head), and the
+   shield sits on it with 1.2 cm for the strap: 4.5 cm out on Smith (slim), 4.9 cm on Smith (broad), 6.2 cm on Maria.
+3. **Weapon grips:** the grip frame (measured from Maria's sword prop) put a handle's middle at the little-finger edge
+   of the hand, 4-5 cm from the middle of the knuckles on every body, so the hand rode up against the guard. Each body
+   now slides the grip along the handle to the middle of its own knuckle bones (`Characters.ts`).
+
+**Tests** (`armour-worn.test.ts`, on both base bodies): pauldrons sit over the shoulder joint, a handle's middle is
+the middle of the knuckles, and the forearm is measured. The pauldron and grip tests fail with their fixes undone.
+
 ## Suggested next steps
 
 1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~, ~~**girth fitting**~~ and ~~**base bodies with tucking**~~
