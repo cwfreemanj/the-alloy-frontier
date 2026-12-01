@@ -1,0 +1,183 @@
+/**
+ * Worn armour on a character (docs/armour-lab.md): a Model Workshop piece (built on its mannequin in T-pose) put on a
+ * game character, either rigidly (each part on its bone) or skinned (each part takes the bone weights of the body
+ * under it, limited to the bones it may follow, and fitted to the body's girth). Helmets always stay rigid.
+ * Shared by the Armour Lab and the game (which loads this on demand, with the generator).
+ */
+import * as THREE from 'three';
+import type { CharacterBody } from './models/Characters';
+import { attachAtRest } from './Gear';
+import { BodySkin, skinToBody } from './ArmourSkin';
+import { GirthFit } from './ArmourFit';
+import { buildModel, optimizeForGame } from '../world/workshop/core.js';
+import { workshopBank } from '../world/WorkshopModels';
+import { generateEquipment, MANNEQUIN } from '../world/workshop/equipment.js';
+
+/** Worn armour types (the workshop's body pieces). */
+export type ArmourType = 'helmet' | 'chest' | 'pauldrons' | 'bracers' | 'gloves' | 'legs' | 'greaves' | 'boots' | 'cape';
+export const ARMOUR_TYPES: readonly ArmourType[] = ['helmet', 'chest', 'pauldrons', 'bracers', 'gloves', 'legs', 'greaves', 'boots', 'cape'];
+
+/** What the generator needs: the seed (the blueprint), rarity, and the look's shape and blend if it has them. */
+export interface LookSpec {
+  seed: string;
+  rarity: string;
+  shape?: string;
+  blend?: string;
+}
+
+export type ArmourFitMode = 'rigid' | 'skinned' | 'limited';
+
+export const MANNEQUIN_HEIGHT = MANNEQUIN.height as number;
+export const mannequinBone = (name: string): THREE.Vector3 | null => {
+  const b = (MANNEQUIN.bones as Record<string, [number, number, number]>)[name];
+  return b ? new THREE.Vector3(...b) : null;
+};
+
+
+/** Pieces kept rigid even in the skinned fit (they must not bend). */
+const RIGID = new Set<ArmourType>(['helmet']);
+
+/** A bone's rest (T-pose) position on a character, in metres (the space armour is placed in). */
+export function restMetres(body: CharacterBody, name: string): THREE.Vector3 | null {
+  const skin = BodySkin.of(body);
+  if (!skin) return null;
+  const sk = skin.target.skeleton;
+  const i = sk.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === name);
+  return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).divideScalar(skin.f);
+}
+
+/** Where a part placed on the mannequin's bone goes on this character: the same bone, scaled by height. */
+export function boneMap(body: CharacterBody, bone: string): THREE.Matrix4 | null {
+  const from = mannequinBone(bone);
+  const to = restMetres(body, bone);
+  if (!from || !to) return null;
+  const k = body.heightM / MANNEQUIN_HEIGHT;
+  return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
+}
+
+/** The spine chain: what chest armour may follow (not the shoulders or arms). */
+const SPINE = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'];
+
+/**
+ * Which bones a part may take weights from, by piece type and the bone the part names (null: no limit). Each part
+ * follows its own bone and the ones next to it, so a shoulder piece doesn't pull from the chest, and a chest plate
+ * doesn't stretch towards the arms.
+ */
+function boneLimit(skin: BodySkin, type: ArmourType, bone: string): string[] | null {
+  switch (type) {
+    case 'cape':
+      return null; // free: it hangs over the legs and should follow them
+    case 'chest':
+      // Torso parts follow the spine; a chest piece's sleeves name the arm bones and follow the arm.
+      return SPINE.includes(bone) ? SPINE : skin.neighbourhood(bone, 1, 1);
+    case 'pauldrons':
+      return skin.neighbourhood(bone, 0, 1); // the shoulder and the upper arm
+    case 'gloves':
+      return skin.neighbourhood(bone, 1, Infinity); // the hand, every finger, and the wrist
+    case 'boots':
+      return skin.neighbourhood(bone, 1, Infinity); // the foot, the toes, and the ankle
+    default:
+      return skin.neighbourhood(bone, 1, 1); // a limb segment and the joints at each end
+  }
+}
+
+/**
+ * Skinned fit: every part is placed as in the rigid fit, then each bone's parts are merged and take the bone
+ * weights of the body under them (ArmourSkin), limited to the bones that piece may follow, so it bends with the
+ * body without being pulled by the wrong part of it.
+ */
+/** Each character's girth fit (measured once). */
+const girths = new WeakMap<CharacterBody, GirthFit | null>();
+export function girthOf(body: CharacterBody): GirthFit | null {
+  if (!girths.has(body)) {
+    const skin = BodySkin.of(body);
+    girths.set(body, skin ? new GirthFit(skin, MANNEQUIN, body.heightM / MANNEQUIN_HEIGHT) : null);
+  }
+  return girths.get(body)!;
+}
+
+function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limited: boolean, girth: boolean): THREE.Object3D[] {
+  // Hard pieces stay rigid: a hat's brim picked up shoulder weights and folded as the arms moved.
+  if (RIGID.has(type)) return wearRigid(body, type, spec);
+  const skin = BodySkin.of(body);
+  if (!skin) return [];
+  const recipe = generateEquipment(type, spec);
+  const built = buildModel(recipe, workshopBank());
+  const groups = new Map<string, THREE.Group>();
+  for (const m of [...built.children] as THREE.Mesh[]) {
+    const bone = (m.userData.bone as string | undefined) ?? 'Spine2';
+    const map = boneMap(body, bone);
+    if (!map) continue;
+    m.updateMatrix();
+    map.multiply(m.matrix).decompose(m.position, m.quaternion, m.scale);
+    let g = groups.get(bone);
+    if (!g) groups.set(bone, (g = new THREE.Group()));
+    g.add(m);
+  }
+  const out: THREE.Object3D[] = [];
+  // Capes hang free of the body: they aren't fitted to its girth.
+  const fit = girth && type !== 'cape' ? girthOf(body) : null;
+  for (const [bone, g] of groups) {
+    const bones = limited ? boneLimit(skin, type, bone) : null;
+    for (const mesh of [...optimizeForGame(g).children] as THREE.Mesh[]) {
+      if (fit) {
+        // Girth: move each vertex across the limb so the piece follows this body's width and depth.
+        const back = boneMap(body, bone)!.invert();
+        const P = mesh.geometry.getAttribute('position');
+        const v = new THREE.Vector3();
+        const onM = new THREE.Vector3();
+        for (let i = 0; i < P.count; i++) {
+          v.fromBufferAttribute(P, i);
+          onM.copy(v).applyMatrix4(back);
+          fit.fit(v, onM, bone);
+          P.setXYZ(i, v.x, v.y, v.z);
+        }
+        P.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+      }
+      const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);
+      if (s) out.push(s);
+    }
+  }
+  return out;
+}
+
+/** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
+function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE.Object3D[] {
+  const recipe = generateEquipment(type, spec);
+  const built = buildModel(recipe, workshopBank());
+  const byBone = new Map<string, THREE.Mesh[]>();
+  for (const m of [...built.children] as THREE.Mesh[]) {
+    const bone = (m.userData.bone as string | undefined) ?? (type === 'helmet' ? 'Head' : 'Spine2');
+    let list = byBone.get(bone);
+    if (!list) byBone.set(bone, (list = []));
+    list.push(m);
+  }
+  const k = body.heightM / MANNEQUIN_HEIGHT;
+  const out: THREE.Object3D[] = [];
+  for (const [bone, meshes] of byBone) {
+    const from = mannequinBone(bone);
+    if (!from) continue;
+    const g = new THREE.Group();
+    for (const m of meshes) g.add(m);
+    const piece = optimizeForGame(g);
+    piece.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    const added = attachAtRest(body, bone, piece, (restM) => {
+      const to = restM(bone);
+      if (!to) return null;
+      // The mannequin's bone -> this character's bone, scaled by height.
+      return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
+    });
+    if (added) out.push(added);
+  }
+  return out;
+}
+
+/** Put one piece on a character. Returns what was added (to remove later). */
+export function wearPiece(body: CharacterBody, type: ArmourType, spec: LookSpec, opts: { fit?: ArmourFitMode; girth?: boolean } = {}): THREE.Object3D[] {
+  const fit = opts.fit ?? 'limited';
+  if (fit === 'rigid') return wearRigid(body, type, spec);
+  return wearSkinned(body, type, spec, fit === 'limited', opts.girth ?? true);
+}

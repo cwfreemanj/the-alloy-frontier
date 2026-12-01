@@ -138,7 +138,7 @@ export class RemotePlayer {
     this.lastPhase = s.ph;
     this.lastAtk = s.atk;
     this.updateSword(s);
-    this.gearRack.set(wornFromNet(s.gr));
+    this.gearRack.set(wornFromNet(s.gr, s.ar));
     this.animate(dt, s, target.spd);
   }
 
