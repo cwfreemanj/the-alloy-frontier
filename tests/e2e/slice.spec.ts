@@ -558,6 +558,14 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
     await expect(page.getByTestId('equip-result')).toHaveText('Equipped');
     await page.getByRole('button', { name: 'Forge another' }).click();
   }
+  // Body armour holds more blueprints than fit: the list scrolls with the mouse wheel, down to the last one.
+  await page.locator('[data-category="body"]').click();
+  const bpList = page.getByTestId('forge-blueprints');
+  expect(await bpList.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await bpList.hover();
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => bpList.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(bpList.locator('[data-blueprint]').last()).toBeInViewport();
   // The shield rides the left forearm and the helmet the head (built by the workshop generator).
   await expect
     .poll(() => page.evaluate(() => ((window as unknown as { __alloy: { game: { player: { gearRack: { pieces: Array<{ parent: { name: string } | null }> } } } } }).__alloy.game.player.gearRack.pieces.map((p) => p.parent?.name).sort())), { timeout: 15_000 })
