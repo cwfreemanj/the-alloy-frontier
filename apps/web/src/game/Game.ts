@@ -969,7 +969,7 @@ export class Game {
       (attr, n) => this.act({ k: 'allocate', attr, n }),
       () => this.act({ k: 'respec' }),
       (slot, skill) => this.act({ k: 'skillbar', slot, skill }),
-      (recipe, qty) => this.act({ k: 'brew', recipe, qty }),
+      (recipe, qty, evidence) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}) }),
       (item) => this.usePotion(item),
       (scroll) => this.act({ k: 'scrap', scroll }),
       (perk) => this.act({ k: 'perk', perk }),

@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-stage-5` (stage 0 merged in PR #54; stage 1 in PR #55; stage 2 in PR #56, built on stage 1; stage 3 in PR #57, built on stage 2; #55–#58 merged; stage 4 in PR #59; stage 5 on this branch, built on stage 4) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-6` (stages 0–5 merged in PRs #54–#61; stage 6 on this branch, from `main`) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -21,10 +21,45 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 4: item branches under the three disciplines, branch XP on crafts and brews, found blueprints gated on both levels (PR #59, open; merge #55, #56 and #57 first). Details: [../frontier-stage-4.md](../frontier-stage-4.md)
 - [x] Stage 5: new-path blueprints from the frontier generator: Smithing at the anvil, Crafting at the workbench, Alchemy as brewing recipes (PR #61, open; merge #59 first). Details: [../frontier-stage-5.md](../frontier-stage-5.md)
 - [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
+  - [x] 6a: Brew (careful brews in Potions, replayed by the authority)
+  - [ ] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 6a (the Brew puzzle) is done on `frontier-stage-6`, branched from `main` after #80.
+- **Stage 6a:**
+  - `@alloy/frontier` `puzzles.ts`: `BrewEvidence { grind, moves }`, `brewStart()`, and `replayBrew(board, evidence,
+    perks)`. Every move must be one of the board's ingredients or `dilute`, within its actions, with at least one
+    ingredient. It returns the score the moves earn; a score the client sends is ignored.
+  - `@alloy/session` `brewing.ts`: `brewBoardFor(inv, recipe)` builds the board from the recipe's herbs (a learned
+    Alchemy blueprint's, or Emberleaf for the two standard potions) and rarity (common for the standard ones). It is
+    seeded by `ownerId`, `inv.seq.lot + 1` and the recipe, so the browser and the authority build the same board and
+    every brew gets a new one. No save change.
+  - `brewQualityBonus(score)` = `BREW_PUZZLE_BONUS` (0.15) × clamp((score − 0.5) × 2). Only the upper half counts:
+    `brewScore` gives up to 0.75 near the target, so a brew that misses adds little and one in the centre adds it all.
+  - `Session.brew(recipe, qty, evidence?)`: with evidence it replays it (the Philosopher perk applies) and adds the
+    bonus, or refuses with `invalid_evidence`. Without evidence it's the plain brew, as before.
+  - Protocol: `brew` takes an optional `evidence` (grind of at most 16 characters, at most 16 moves). No
+    `WORLD_PROTOCOL` bump: older servers drop the field (a plain brew), and older clients don't send it.
+  - Screen: "Brew carefully" on every recipe in Potions opens `ui/BrewPuzzle.ts`. It has the essence chart (gold
+    target, red curdle spots, a dotted preview of where each herb goes next), the grind (fixed after the first move),
+    Add, Dilute, Undo, a live score and bonus, and Bottle 1 / Bottle 5.
+- Not in 6a:
+  - Heat and vessel (`BREW_HEATS`, `VESSELS`) change duration, potency and doses, which the game's potions don't have
+    yet. They wait for potions with durations.
+  - The workshop's Grind/Heat/Bottle steps aren't separate screens; grind is a choice on the brew screen.
+- Tuning notes for the creative director (F3):
+  - The standard potions use one herb, so their board is a straight line: one or two Emberleaf, with no curdle spots
+    in the way.
+  - About a quarter of found-recipe boards have no curdle spots left: the generator removes the ones every ordering
+    of the target's own steps crosses.
+  - These come from the shared generator (`brewBoard`), which the workshop's golden fixtures also cover, so they're
+    left as they are.
+- Verified on 6a: see the devlog entry for the commands and results.
+- Next: 6b, the Cut puzzle at the workbench (`cutBoard`, `canPlace`, `cutScore`, `PATTERNS`, `STITCHES`, `FINISHES`)
+  as the Masterwork step for Crafting pieces, replayed in `planForge` beside `evaluateHammerEvidence`.
+
 Stage 5 is done on `frontier-stage-5`, built on stage 4 (`frontier-stage-4`, PR #59, which has main merged in).
 - **Stage 5:**
   - `packages/frontier/src/found.ts`: `foundBlueprint(seed, ctx)` sends the old areas to item-gen's generator

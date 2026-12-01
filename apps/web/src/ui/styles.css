@@ -706,3 +706,19 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .lab-title { font-family: var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember); }
 .lab-slots { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 .lab-slot { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+
+/* The Brew puzzle (frontier stage 6): the essence chart. */
+.cs-brewpuz .bp-chart { display: flex; justify-content: center; margin: 4px 0; }
+.cs-brewpuz svg { max-width: 100%; height: auto; }
+.cs-brewpuz .bp-bg { fill: rgba(10, 8, 6, 0.75); stroke: rgba(201, 151, 79, 0.35); }
+.cs-brewpuz .bp-axis { stroke: rgba(201, 151, 79, 0.2); stroke-width: 1; }
+.cs-brewpuz .bp-ring { fill: none; stroke: rgba(201, 151, 79, 0.12); stroke-dasharray: 3 4; }
+.cs-brewpuz .bp-label { fill: rgba(230, 210, 170, 0.55); font-size: 10px; }
+.cs-brewpuz .bp-target { fill: rgba(240, 190, 80, 0.18); stroke: #f0be50; stroke-width: 2; }
+.cs-brewpuz .bp-target-dot { fill: #f0be50; }
+.cs-brewpuz .bp-hazard { fill: rgba(200, 50, 40, 0.35); stroke: rgba(230, 80, 60, 0.8); stroke-width: 1; }
+.cs-brewpuz .bp-ghost { stroke: rgba(180, 220, 150, 0.7); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.cs-brewpuz .bp-ghost-dot { fill: rgba(180, 220, 150, 0.8); }
+.cs-brewpuz .bp-path { fill: none; stroke: #9fd27a; stroke-width: 2; }
+.cs-brewpuz .bp-marker { fill: #d8f5c0; stroke: #2c4a1c; stroke-width: 2; }
+.cs-brewpuz .bp-marker.curdled { fill: #e07a5a; }

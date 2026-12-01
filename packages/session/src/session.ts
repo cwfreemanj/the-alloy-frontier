@@ -37,6 +37,8 @@ import {
   materialTotals,
   type ForgeRequest,
   type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+import { brewBoardFor, brewQualityBonus } from './brewing';
+import { replayBrew } from '@alloy/frontier';
 import { BRANCH_MAX, BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchLevelFor, branchMilestones, branchOf, type BranchId } from './branches';
 import {
   QUEST_EDGE_YOU_MAKE,
@@ -733,11 +735,21 @@ export class Session {
    * (frontier stage 5): a better Healing Salve or Stamina Tonic from the path's herbs, which needs the Alchemy level
    * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint.
    */
-  brew(recipe: string, qty: number): { ok: true } | { ok: false; error: string; message: string } {
+  brew(recipe: string, qty: number, evidence?: unknown): { ok: true } | { ok: false; error: string; message: string } {
     // Alchemy (docs/proficiency-tree.md): each level above 1 makes stronger potions; brewing trains it.
     const level = branchLevel(this.data.progression, 'alchemy');
     let extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
     let bonus = ALCHEMY_QUALITY_PER_LEVEL * (level - 1);
+    // A careful brew (frontier stage 6): the moves are replayed on this character's own board, and the score they earn
+    // adds quality. Without moves it's a plain brew, as before (and as older clients send it).
+    let careful: number | null = null;
+    if (evidence !== undefined) {
+      const board = brewBoardFor(this.data.inventory, recipe);
+      const replay = board ? replayBrew(board, evidence, { philosopher: hasPerk(this.data.progression, 'philosopher') }) : { ok: false as const };
+      if (!replay.ok) return { ok: false, error: 'invalid_evidence', message: 'That brew could not be replayed. Try again.' };
+      careful = replay.score;
+      bonus += brewQualityBonus(replay.score);
+    }
     const found = knownBlueprint(this.data.inventory, recipe);
     let r: ReturnType<typeof brewInventory>;
     let name: string;
@@ -761,7 +773,7 @@ export class Session {
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
-    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%)${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
     // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
     if (found) this.learnByMaking(recipe);

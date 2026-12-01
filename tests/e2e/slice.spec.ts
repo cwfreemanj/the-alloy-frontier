@@ -453,6 +453,32 @@ test('herbs and potions: pick Emberleaf, brew a salve, heal with key 5', async (
   expect(errors).toEqual([]);
 });
 
+test('careful brew: steer the Brew puzzle into the target for a better potion (frontier stage 6)', async ({ page }) => {
+  const errors = await newGame(page);
+  await call(page, 'give', 'emberleaf', 6, 0.6);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-inventory').click();
+  await page.getByTestId('brew-careful-healing_salve').click();
+  await expect(page.getByTestId('brew-chart').locator('svg')).toBeVisible();
+  await expect(page.getByTestId('brew-bottle-1')).toBeDisabled(); // no herb added yet
+  // Add herbs one at a time, note the best brew, and go back to it.
+  const score = async () => Number(/brew (\d+)%/.exec(await page.getByTestId('brew-score').innerText())![1]);
+  let best = { k: 0, s: -1 };
+  for (let k = 1; k <= 3; k++) {
+    await page.getByTestId('brew-add-emberleaf').click();
+    const s = await score();
+    if (s > best.s) best = { k, s };
+  }
+  for (let k = 3; k > best.k; k--) await page.getByTestId('brew-undo').click();
+  const bonus = Number(/\+(\d+)% quality/.exec(await page.getByTestId('brew-score').innerText())![1]);
+  await page.getByTestId('brew-bottle-1').click();
+  await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
+  // The authority replayed the moves to the same result the chart showed: 60% herbs + the brew's bonus.
+  const q = Number(/q (\d+)%/.exec(await page.locator('[data-brew="healing_salve"]').first().innerText())![1]);
+  expect(Math.abs(q - (60 + bonus))).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
 test('walk-in forge: examine Emberwake, search barrels, read an enemy level', async ({ page }) => {
   const errors = await newGame(page);
   // Inside the forge, in front of Orla's masterwork on the left wall.

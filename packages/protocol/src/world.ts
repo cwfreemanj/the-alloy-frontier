@@ -248,7 +248,11 @@ function charAction(v: unknown): CharAction | null {
     case 'perkRespec':
       return v.branch === 'smithing' || v.branch === 'crafting' || v.branch === 'alchemy' ? { k: 'perkRespec', branch: v.branch } : null;
     case 'brew':
-      return str(v.recipe, 32) && int(v.qty, 1, 20) ? { k: 'brew', recipe: v.recipe, qty: v.qty } : null;
+      if (!str(v.recipe, 32) || !int(v.qty, 1, 20)) return null;
+      if (v.evidence === undefined) return { k: 'brew', recipe: v.recipe, qty: v.qty };
+      // Frontier stage 6: a careful brew's moves (the rules replay them). Older servers drop the field: a plain brew.
+      if (!obj(v.evidence) || !str(v.evidence.grind, 16) || !Array.isArray(v.evidence.moves) || v.evidence.moves.length > 16 || !v.evidence.moves.every((m) => str(m, 32))) return null;
+      return { k: 'brew', recipe: v.recipe, qty: v.qty, evidence: { grind: v.evidence.grind, moves: [...(v.evidence.moves as string[])] } };
     case 'search':
       return str(v.id, 40) ? { k: 'search', id: v.id } : null;
     case 'consume':

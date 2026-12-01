@@ -11,7 +11,7 @@ import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayN
 import { FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
-import { foundBlueprint, gatherRules, type GatherResult, type RarityId } from '@alloy/frontier';
+import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
@@ -49,7 +49,7 @@ export type CharAction =
   | { k: 'perk'; perk: string }
   | { k: 'perkRespec'; branch: 'smithing' | 'crafting' | 'alchemy' }
   | { k: 'skillbar'; slot: number; skill: string | null }
-  | { k: 'brew'; recipe: string; qty: number }
+  | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence }
   | { k: 'consume'; item: string }
   | { k: 'search'; id: string }
   /** Repair a broken tool at the anvil, for coins (stage 3). */
@@ -251,7 +251,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'brew': {
-      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty));
+      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty, a.evidence));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'search': {

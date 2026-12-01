@@ -283,3 +283,31 @@ export function brewScore(board: BrewBoard, state: BrewState, perks: { philosoph
   return clamp(aim - state.curdles * (perks.philosopher ? 0.1 : 0.18), 0, 1);
 }
 
+
+/** What a client sends for a careful brew (frontier stage 6): the grind and its moves, in order. */
+export interface BrewEvidence {
+  grind: string;
+  moves: string[];
+}
+/** An empty brew: the marker at the centre of the chart. */
+export const brewStart = (): BrewState => ({ at: [0, 0], used: 0, curdles: 0, path: [[0, 0]], log: [] });
+/**
+ * Replay a client's brew on the authority's own board (like the forge's evaluateHammerEvidence): every move must be
+ * one of the board's ingredients or 'dilute', within its actions, with at least one ingredient. Returns the score the moves earn, never one sent.
+ */
+export function replayBrew(board: BrewBoard, evidence: unknown, perks: { philosopher?: boolean } = {}): { ok: true; state: BrewState; score: number } | { ok: false } {
+  if (!evidence || typeof evidence !== 'object') return { ok: false };
+  const { grind, moves } = evidence as Partial<BrewEvidence>;
+  if (typeof grind !== 'string' || !Object.prototype.hasOwnProperty.call(GRINDS, grind)) return { ok: false };
+  if (!Array.isArray(moves) || moves.length < 1 || moves.length > board.actions) return { ok: false };
+  let state = brewStart();
+  for (const m of moves) {
+    if (typeof m !== 'string' || (m !== 'dilute' && !board.ingredients.includes(m))) return { ok: false };
+    const next = brewStep(state, board, m, grind);
+    if (!next) return { ok: false };
+    state = next;
+  }
+  // A brew needs at least one ingredient: diluting plain water isn't a potion.
+  if (!moves.some((m) => m !== 'dilute')) return { ok: false };
+  return { ok: true, state, score: brewScore(board, state, perks) };
+}
