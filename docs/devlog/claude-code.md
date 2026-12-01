@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 11:03 — Gloves fitted to the hand; joint pieces and finger tuck fixed
+- **PR:** 80
+- **Asked for:** Keep going with the glove fix (Neal): gloves were still sized by height.
+- **Done:** Close-ups of the iron gauntlets showed skin between finger pieces, around the thumb and under the fingers on both base bodies. Added FingerFit (ArmourFit.ts): each glove finger is thickened out from its bone line to stand 1.5 mm outside that finger's skin, and the palm is widened side by side; never thinner, at most 40%. Found and fixed two body bugs on the way. (1) Each base body is two meshes (surface and joint pieces) bound in different poses; BodySkin, girth, foot/finger measuring and the tuck read the joint pieces in the surface's pose, up to 11 cm off at the hands. ArmourSkin.restPlacer now takes each vertex through its own bind pose, bone by bone. (2) The tuck pulled skin in 2.5 cm, more than a finger is thick, so fingers came out of their own undersides; it now stops at half a vertex's distance from its bone (TUCK_ROOM). Three new tests, each failing with its fix undone. Updated docs/armour-lab.md.
+- **Not done / deferred:** Not checked on the live site (the debug hooks are local only). I did not find a reliable automatic inside-or-outside check for skin under overlapping glove pieces; the close-ups are the evidence for the palm.
+- **Verified:** typecheck clean; npm test 64 files, 487 tests passed; build OK; npm run test:e2e 35 passed. Lab close-ups of both bodies' hands (T-pose and idle) before and after; full iron and ironglass outfits in the lab; full iron set worn in game on both bodies: 117 skinned pieces each, no page errors.
+
+## 2026-12-01 10:32 — Boots fitted to the foot; lab helmets use the game's skull fit
+- **PR:** 80
+- **Asked for:** Continue the armour slot check (Neal): the two things left open, sabaton toe tips on Smith (broad) and the helmet fit.
+- **Done:** Added FootFit (ArmourFit.ts): boots are stretched along the foot from the ankle (toe and heel sides apart) and across it to each body's measured foot below the ankle, fading out 6 cm above it; limits +25% / -8%. Smith (broad)'s boots stretch about 13% and now cover the toes; Smith (slim)'s are trimmed slightly. The Armour Lab now wears helmets with the game's skull fit (Gear.helmetFit) instead of sizing by height. Added tests: boots cover toes, heel and sides on both bodies (fails without the fit: toes at 18.2 cm, boot at 16.7 cm); both forge helmets cover crown, sides, front and back on both bodies. Updated docs/armour-lab.md.
+- **Not done / deferred:** Gloves are still sized by height, not hand size; I saw no fingers poking through, but didn't measure them. Not checked on the live site (the debug hooks are local only).
+- **Verified:** typecheck clean; npm test 64 files, 484 tests passed; build OK; npm run test:e2e 35 passed. Lab screenshots of boots (T-pose and idle) and helmets on both bodies; in-game screenshots of the iron helmet on both bodies; no console errors from the game.
+
+## 2026-12-01 07:52 — Every armour slot checked: both halves worn, body tucked in
+- **Asked for:** Keep developing; make sure armour shows properly in every slot.
+- **Done:** Wore each forge piece (iron and ironglass chest, pauldrons, gauntlets, legs, sabatons; Emberleaf cloak) alone and together on both base bodies, in the lab and in the game. Fixed three bugs live since worn armour shipped: (1) only the left half of pairs was worn: the mannequin has no Right* bones, so mannequinBone() now mirrors the Left* twin; (2) the body tuck never moved anything: the models store compressed positions, now decoded to floats first; (3) the tuck also shrank the armour: armour meshes are marked worn and skipped. The tuck now covers the space the pieces take up (boxes, with a 1.5 cm fade) instead of a bone list. Armour Lab: Forge pieces menu (iron/ironglass) and a tucked-vertex count. New unit test apps/web/test/armour-worn.test.ts; docs/armour-lab.md 'Every slot checked'.
+- **Not done / deferred:** Toe tips can show at the front of iron sabatons on Y Bot (boots aren't fitted to foot length). Helmets: the game's skull fit wasn't changed. Not checked on the live site (debug hooks are local-only).
+- **Verified:** typecheck clean; npm test 64 files, 482 tests passed; build OK; npm run test:e2e 35 passed. The new tuck test failed (0 vertices moved) with the decode fix undone, and passes with it. Screenshots in the lab and in the game (offline guest) on Y Bot and X Bot show both halves of every pair and no skin through the chest, sleeves or boot shafts.
+- **PR:** 80
+
 ## 2026-11-30 21:55 — Pauldrons, gauntlets and sabatons: every armour slot can be forged and shows
 - **PR:** 79
 - **Asked for:** Owner: continue developing (after worn armour in the game).

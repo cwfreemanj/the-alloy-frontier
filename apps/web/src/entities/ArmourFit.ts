@@ -8,7 +8,9 @@
  * - Rings are measured from the skin vertices that mostly follow a region's bones, in 2 cm slices, using a high
  *   percentile rather than the extreme (a stray vertex shouldn't size the whole ring), then smoothed.
  * - Each ratio is clamped, so a bad measurement can't balloon or crush a piece.
- * - Heads, hands and feet aren't fitted here (helmets have their own skull fit; gloves and boots follow height).
+ * - Feet are fitted on their own (FootFit below): a boot is stretched along the foot, toe and heel apart, and across
+ *   it, to this body's foot, so a long foot's toes don't come out of the front.
+ * - Heads and hands aren't fitted here (helmets have their own skull fit; gloves follow height).
  */
 import * as THREE from 'three';
 import type { BodySkin } from './ArmourSkin';
@@ -22,6 +24,8 @@ export interface MannequinTables {
   arm: RingTable;
   /** Bone positions (metres): the torso is fitted from the base of the spine up. */
   bones: Record<string, [number, number, number]>;
+  /** The left foot's box below the ankle (metres): [min, max]. */
+  foot?: [[number, number, number], [number, number, number]];
 }
 
 type Region = 'torso' | 'armL' | 'armR' | 'legL' | 'legR';
@@ -101,7 +105,15 @@ export class GirthFit {
       if (Math.abs(x) < shoulderX) pts.torso.push([x, y, z]);
     });
     for (const r of Object.keys(pts) as Region[]) this.tables.set(r, this.measure(r, pts[r]));
+    this.feet = FootFit.measure(skin, mannequin, k);
+    this.fingers = new FingerFit(skin);
   }
+
+  /** The fingers' thickness (gloves are thickened to cover them). */
+  readonly fingers: FingerFit;
+
+  /** Each foot's fit (null: not measured, the boot follows height only). */
+  private feet: Record<'Left' | 'Right', FootFit | null>;
 
   /** The axis a region runs along (its slices), and its two cross axes, as point indices. */
   private axes(r: Region): [number, number, number] {
@@ -144,6 +156,8 @@ export class GirthFit {
    * was on the mannequin. Moves it across the limb so the piece's gap to the body follows this body.
    */
   fit(v: THREE.Vector3, onMannequin: THREE.Vector3, bone: string): void {
+    const foot = /^(Left|Right)(Foot|ToeBase|Toe_End)$/.exec(bone);
+    if (foot) return void this.feet[foot[1] as 'Left' | 'Right']?.fit(v);
     const r = regionOf(bone);
     if (!r) return;
     const mine = this.tables.get(r);
@@ -181,9 +195,259 @@ export class GirthFit {
     return out;
   }
 
+  /** For tests and the lab: a foot's fit (lengths and width in metres, this body's and the mannequin's scaled). */
+  footFit(side: 'Left' | 'Right'): FootFit | null {
+    return this.feet[side];
+  }
+
   /** For tests and the lab: this character's ring at a place (half extents in metres), or null. */
   ringAt(r: Region, s: number): { h0: number; h1: number } | null {
     const ring = sampleTable(this.tables.get(r) ?? [], s);
     return ring ? { h0: ring.h0, h1: ring.h1 } : null;
+  }
+}
+
+/** The most a foot fit may stretch or shrink a boot (shrinking less: a tight boot shows the foot through it). */
+const FOOT_MIN = 0.92;
+const FOOT_MAX = 1.25;
+/** Above the ankle the foot fit fades out over this height (m), so the boot's shaft keeps following the leg. */
+const FOOT_FADE = 0.06;
+
+/**
+ * Fitting a boot to a foot. The workshop builds boots around its mannequin's foot (a box below the ankle); a body's
+ * foot may be longer, shorter or wider than that scaled by height (Y Bot's is about 4 cm longer, so its toes came
+ * out of the front of a sabaton). Measured from the skin below the ankle that follows the foot and toe bones:
+ * how far the toes reach in front of the ankle, the heel behind it, and the width. A boot vertex is stretched along
+ * the foot from the ankle (toe side and heel side apart) and across it from the foot's centre line, fully below the
+ * ankle and fading out above it.
+ */
+export class FootFit {
+  private constructor(
+    /** The ankle (the foot bone), on this body (metres, rest pose). */
+    readonly ankle: THREE.Vector3,
+    /** Toe reach and heel reach from the ankle, and half width, on this body. */
+    readonly body: { toe: number; heel: number; half: number; cx: number },
+    /** The same on the mannequin, scaled to this body's height and moved to its ankle. */
+    readonly mannequin: { toe: number; heel: number; half: number; cx: number },
+    /** Mirror x (the right foot is measured and fitted as the left). */
+    private sx: number,
+  ) {}
+
+  /** Stretch ratios (toe side, heel side, width), clamped. */
+  get ratios(): { toe: number; heel: number; width: number } {
+    const r = (a: number, b: number): number => THREE.MathUtils.clamp(a / b, FOOT_MIN, FOOT_MAX);
+    return { toe: r(this.body.toe, this.mannequin.toe), heel: r(this.body.heel, this.mannequin.heel), width: r(this.body.half, this.mannequin.half) };
+  }
+
+  static measure(skin: BodySkin, mannequin: MannequinTables, k: number): Record<'Left' | 'Right', FootFit | null> {
+    const names = skin.target.skeleton.bones.map((b) => b.name.replace(/^mixamorig:?/, ''));
+    const restOf = (n: string): THREE.Vector3 | null => {
+      const i = names.indexOf(n);
+      return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i].clone().invert()).divideScalar(skin.f);
+    };
+    const out: Record<'Left' | 'Right', FootFit | null> = { Left: null, Right: null };
+    const mf = mannequin.foot;
+    const mAnkle = mannequin.bones.LeftFoot;
+    if (!mf || !mAnkle) return out;
+    for (const side of ['Left', 'Right'] as const) {
+      const ankle = restOf(`${side}Foot`);
+      if (!ankle) continue;
+      const sx = side === 'Left' ? 1 : -1;
+      const own = new RegExp(`^${side}(Foot|ToeBase|Toe_End)$`);
+      const xs: number[] = [];
+      const zs: number[] = [];
+      // The mannequin's box is the foot below the ankle bone; measure the same here.
+      skin.forEachPoint((x, y, z, b) => {
+        if (!own.test(names[b]) || y > ankle.y) return;
+        xs.push(x * sx);
+        zs.push(z);
+      });
+      if (xs.length < 30) continue;
+      // The full extent, as the mannequin's box was measured (a percentile read every foot a little small).
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const body = { toe: Math.max(...zs) - ankle.z, heel: ankle.z - Math.min(...zs), half: (x1 - x0) / 2, cx: (x0 + x1) / 2 };
+      const m = { toe: (mf[1][2] - mAnkle[2]) * k, heel: (mAnkle[2] - mf[0][2]) * k, half: ((mf[1][0] - mf[0][0]) / 2) * k, cx: ankle.x * sx + ((mf[0][0] + mf[1][0]) / 2 - mAnkle[0]) * k };
+      if (body.toe <= 0 || body.heel <= 0 || body.half <= 0) continue;
+      out[side] = new FootFit(ankle, body, m, sx);
+    }
+    return out;
+  }
+
+  /** Fit one boot vertex (metres on this body, rest pose). */
+  fit(v: THREE.Vector3): void {
+    const w = 1 - THREE.MathUtils.clamp((v.y - this.ankle.y) / FOOT_FADE, 0, 1);
+    if (w <= 0) return;
+    const r = this.ratios;
+    const dz = v.z - this.ankle.z;
+    v.z = this.ankle.z + dz * (1 + ((dz > 0 ? r.toe : r.heel) - 1) * w);
+    const x = v.x * this.sx;
+    // Across: from the mannequin's foot centre line to this foot's, scaled to its width.
+    const nx = this.body.cx + (x - this.mannequin.cx) * r.width;
+    v.x = (x + (nx - x) * w) * this.sx;
+  }
+}
+
+/** Sort an offset from the hand's line into the sides it reaches: up, down, front, back (y+, y-, z+, z-). */
+function sideOf(d: THREE.Vector3, sides: number[][]): void {
+  sides[d.y >= 0 ? 0 : 1].push(Math.abs(d.y));
+  sides[d.z >= 0 ? 2 : 3].push(Math.abs(d.z));
+}
+
+/** How far (m) a glove finger should stand outside the skin. */
+const FINGER_LAYER = 0.0015;
+/** The most a glove finger is thickened. */
+const FINGER_MAX = 1.4;
+
+/**
+ * Thickening glove fingers to cover the fingers. Gloves are built one piece per finger bone, so they already follow
+ * each finger's length and joints, but their thickness is the mannequin's: Smith (broad)'s fingers are up to 4 mm
+ * thicker (the thumb's base most), and the skin showed between the glove's finger pieces. This measures how far
+ * each finger bone's skin reaches from the bone line (a high percentile), and scales a glove finger outwards from
+ * that line until its body stands a little outside it. The palm is widened the same way, side by side (the ball of
+ * the thumb bulges at the front). Never thinner: a glove a little loose looks fine.
+ */
+export class FingerFit {
+  /** Per finger bone: the bone line (rest pose, metres) and how far the skin reaches from it. */
+  private bones = new Map<string, { line: THREE.Line3; reach: number }>();
+
+  constructor(skin: BodySkin) {
+    const sk = skin.target.skeleton;
+    const names = sk.bones.map((b) => b.name.replace(/^mixamorig:?/, ''));
+    const rest = (i: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).divideScalar(skin.f);
+    const dists = new Map<number, number[]>();
+    const lines = new Map<number, THREE.Line3>();
+    names.forEach((n, i) => {
+      if (!/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)[123]$/.test(n)) return;
+      const a = rest(i);
+      const child = sk.bones[i].children.find((c) => (c as THREE.Bone).isBone);
+      const ci = child ? sk.bones.indexOf(child as THREE.Bone) : -1;
+      let b: THREE.Vector3;
+      if (ci >= 0) b = rest(ci);
+      else {
+        // No tip bone: carry on in the direction of the bone before.
+        const pi = sk.bones.indexOf(sk.bones[i].parent as THREE.Bone);
+        b = a.clone().add(a.clone().sub(rest(pi)));
+      }
+      lines.set(i, new THREE.Line3(a, b));
+      dists.set(i, []);
+    });
+    const p = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    skin.forEachPoint((x, y, z, bone) => {
+      const line = lines.get(bone);
+      if (!line) return;
+      line.closestPointToPoint(p.set(x, y, z), true, c);
+      dists.get(bone)!.push(p.distanceTo(c));
+    });
+    for (const [i, line] of lines) {
+      const d = dists.get(i)!;
+      if (d.length >= 10) this.bones.set(names[i], { line, reach: pct(d, 0.95) });
+    }
+    // Palms: the skin on the hand bone, measured from the line through the hand (wrist to the middle knuckle) on each
+    // side: up and down (y) and front and back (z) in the T-pose.
+    for (const side of ['Left', 'Right']) {
+      const h = names.indexOf(`${side}Hand`);
+      const m = names.indexOf(`${side}HandMiddle1`);
+      if (h < 0 || m < 0) continue;
+      const line = new THREE.Line3(rest(h), rest(m));
+      const sides: number[][] = [[], [], [], []];
+      skin.forEachPoint((x, y, z, bone) => {
+        if (bone !== h) return;
+        line.closestPointToPoint(p.set(x, y, z), false, c);
+        sideOf(p.sub(c), sides);
+      });
+      if (sides.every((l) => l.length >= 10)) this.palms.set(`${side}Hand`, { line, reach: sides.map((l) => pct(l, 0.97)) });
+    }
+  }
+
+  /** Per hand bone: the line through the hand, and how far the palm's skin reaches up, down, front and back. */
+  private palms = new Map<string, { line: THREE.Line3; reach: number[] }>();
+
+  /** How far a palm's skin reaches from the hand's line: up, down, front, back (m), or null. */
+  palmReach(bone: string): number[] | null {
+    return this.palms.get(bone)?.reach ?? null;
+  }
+
+  /**
+   * How much to widen a glove's palm (the pieces on the hand bone, in metres, rest pose) on each side (up, down, front,
+   * back) so it stands outside this palm: its own extent on a side is the 75th percentile of its vertices' offsets
+   * (plates on the back of the hand reach further). Null: no change.
+   */
+  palmScale(geometries: THREE.BufferGeometry[], bone: string): number[] | null {
+    const f = this.palms.get(bone);
+    if (!f) return null;
+    const sides: number[][] = [[], [], [], []];
+    const v = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (const g of geometries) {
+      const P = g.getAttribute('position');
+      for (let i = 0; i < P.count; i++) {
+        f.line.closestPointToPoint(v.fromBufferAttribute(P, i), false, c);
+        sideOf(v.sub(c), sides);
+      }
+    }
+    const s = sides.map((l, n) => (l.length ? THREE.MathUtils.clamp((f.reach[n] + FINGER_LAYER) / Math.max(pct(l, 0.75), 0.001), 1, FINGER_MAX) : 1));
+    return s.every((x) => x === 1) ? null : s;
+  }
+
+  /** Widen a glove's palm piece by side (from palmScale). */
+  applyPalm(geometry: THREE.BufferGeometry, bone: string, s: number[]): void {
+    const f = this.palms.get(bone);
+    if (!f) return;
+    const P = geometry.getAttribute('position');
+    const v = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      f.line.closestPointToPoint(v.fromBufferAttribute(P, i), false, c);
+      v.sub(c);
+      v.y *= v.y >= 0 ? s[0] : s[1];
+      v.z *= v.z >= 0 ? s[2] : s[3];
+      v.add(c);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    P.needsUpdate = true;
+  }
+
+  /** How far a finger bone's skin reaches from its bone line (m), or null. */
+  reach(bone: string): number | null {
+    return this.bones.get(bone)?.reach ?? null;
+  }
+
+  /**
+   * How much to thicken the glove pieces on a finger bone (vertices in metres, rest pose; every material of that
+   * finger, so its plates move out with it): its own thickness is the lower quarter of its vertices' distances from the bone
+   * line (the finger's tube; knuckle balls and plates sit further out). 1: unchanged.
+   */
+  scaleFor(geometries: THREE.BufferGeometry[], bone: string): number {
+    const f = this.bones.get(bone);
+    if (!f) return 1;
+    const v = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const d: number[] = [];
+    for (const g of geometries) {
+      const P = g.getAttribute('position');
+      for (let i = 0; i < P.count; i++) {
+        f.line.closestPointToPoint(v.fromBufferAttribute(P, i), true, c);
+        d.push(v.distanceTo(c));
+      }
+    }
+    if (!d.length) return 1;
+    return THREE.MathUtils.clamp((f.reach + FINGER_LAYER) / Math.max(pct(d, 0.25), 0.001), 1, FINGER_MAX);
+  }
+
+  /** Scale a glove piece out from its finger's bone line. */
+  apply(geometry: THREE.BufferGeometry, bone: string, s: number): void {
+    const f = this.bones.get(bone);
+    if (!f || s === 1) return;
+    const P = geometry.getAttribute('position');
+    const v = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      f.line.closestPointToPoint(v.fromBufferAttribute(P, i), true, c);
+      v.sub(c).multiplyScalar(s).add(c);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    P.needsUpdate = true;
   }
 }

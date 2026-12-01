@@ -182,8 +182,15 @@ part on one bone)*.
   feet, so heights can't be compared directly.
 
 **What's fitted:** chest, pauldrons, bracers, legs and greaves.
-- **Not fitted:** capes (they hang), gloves and boots (they follow height), and helmets (they have their own skull
-  fit).
+- **Boots are fitted to the foot** (`FootFit` in `ArmourFit.ts`): stretched along it from the ankle (the toe side
+  and the heel side apart) and across it, to this body's foot below the ankle. The fit fades out over 6 cm above the
+  ankle, so the shaft keeps following the leg. Boots stretch by up to 25% and shrink by at most 8% (a tight boot shows
+  the foot through it). Y Bot's toes reach 4 cm further than the mannequin's, so its boots are stretched about 13%.
+- **Gloves are fitted to the hand** (`FingerFit` in `ArmourFit.ts`). Their length already follows the hand (each finger
+  piece rides its own finger bone). Each glove finger is thickened out from its bone line until it stands 1.5 mm
+  outside that finger's skin, and the palm is widened side by side (top, underside, thumb side, little-finger side).
+  Never thinner, and by at most 40%.
+- **Not fitted:** capes (they hang) and helmets (they have their own skull fit, which the lab now uses too).
 - **The Armour Lab:** the *Fit to body width and depth* box (on by default) switches it.
 
 **Measured** (half width × half depth, cm; the mannequin's is scaled to each character's height):
@@ -254,15 +261,12 @@ display name, and "Ch36" is only a download file name.
 *Maria and Exo (already dressed)*), and a **Tuck the body in under armour** box.
 
 **Tucking in** (`apps/web/src/entities/BodyTuck.ts`):
-- **What it does:** the skin under each worn slot is pulled 2.5 cm inward along its normals, so armour always sits
-  outside it:
-  - the spine under a chest piece;
-  - the shoulders under pauldrons;
-  - the forearms under bracers;
-  - the hands under gloves;
-  - the hips and thighs under legs;
-  - the shins under greaves;
-  - the feet under boots.
+- **What it does:** the skin under each worn piece is pulled 2.5 cm inward along its normals, so armour always sits
+  outside it.
+  - **"Under a piece"** is the space the piece's parts take up in the rest pose (their boxes), with the tuck fading
+    out over 1.5 cm outside them. It was first a list of bones per slot; see "Every slot checked" for why that
+    changed.
+  - **Capes** don't tuck anything: they hang clear of the body.
 - **Why shrink, not cut:** shrinking was chosen over cutting holes, so nothing turns see-through where a piece
   doesn't fully cover.
 - **Per character:** each character gets its own copy of its body mesh, and the original shape is kept, so taking
@@ -287,7 +291,8 @@ display name, and "Ch36" is only a download file name.
 - **Better:** armour sits on the base bodies far better than on Maria and Exo. Chest, shoulders, knee plates and
   boots stay outside the body through walking and a heavy attack, with no bleed-through.
 - **What still shows** is mostly the bare mannequin where the generated pieces don't cover: an open-fronted chest
-  piece, see-through chain mail, or a one-sided leg piece.
+  piece, see-through chain mail, or a one-sided leg piece. (The one-sided pieces turned out to be a bug, fixed
+  2026-12-01; see "Every slot checked".)
   - **The fix:** an undersuit texture on the base body (cloth or leather, not mannequin white). That's art for the
     creative director.
 
@@ -322,6 +327,65 @@ display name, and "Ch36" is only a download file name.
   - **`WORLD_PROTOCOL` is unchanged.**
 - **For tests:** a guest-only debug hook, `wear(blueprintId)`, makes an item, puts it in the bag and equips it.
   `skinnedArmour()` and `remoteArmour()` count the pieces drawn on your body and on other players.
+
+## Every slot checked (2026-12-01)
+
+Each forge piece (iron and ironglass chest, pauldrons, gauntlets, legs and sabatons, and the Emberleaf cloak) was
+worn alone and all together, on both base bodies, in the T-pose and the idle, in the lab and in the game. Three bugs
+turned up, all live since worn armour shipped:
+
+1. **Only the left half of a pair was worn.** One pauldron, one gauntlet, one sabaton, one armoured leg, one mail
+   sleeve.
+   - **Why:** the workshop measured only the mannequin's left side, and builds the right half by mirroring it. The
+     mannequin has no `Right*` bones, so every right-hand part had nowhere to go and was skipped.
+   - **Fix:** `mannequinBone()` gives a `Right*` bone as its `Left*` twin mirrored across x = 0, as the workshop
+     builds it.
+2. **The tuck never moved the body.** Skin showed through the chest, the mail sleeves and the boot shafts.
+   - **Why:** the body models store their vertex positions compressed (normalised integers). The tuck read and wrote
+     those raw numbers as if they were metres, so 2.5 cm was a rounding error.
+   - **Fix:** the character's own copy of its body is decoded to plain floats first.
+3. **The tuck shrank the armour too.** It walked every skinned mesh under the character, and worn armour is skinned
+   to the same skeleton, so pieces were pulled back into the body (the plate sank behind its own mail).
+   - **Fix:** armour meshes are marked as worn, and the tuck leaves them alone.
+
+**And one change found on the way:** tucking by bone missed skin that belongs to a neighbouring bone, such as the top
+of the chest (the collarbones) and the ankles under a boot shaft (the shin). It also tucked whole bones that a piece
+only partly covers. It now tucks the space the pieces take up (see "Tucking in" above).
+
+**The lab** has a **Forge pieces** menu (iron or ironglass) that wears the game's own pieces exactly as the game
+makes them, next to the seeded sets. `__armourLab.figures()` reports how many body vertices are tucked in.
+
+**Tests:** `apps/web/test/armour-worn.test.ts` loads Y Bot in Node, checks that every bone a forge piece names has a
+place on the mannequin, that both halves of each paired piece are worn, and that the tuck moves the body (by up to
+2.5 cm), leaves the armour alone, and puts the body back.
+
+**Followed up the same day:**
+- **Toe tips** showed at the front of the sabatons on Y Bot: its foot is 30 cm long, the boot was built for 26.
+  Boots are now fitted to the foot (see "What's fitted" above).
+- **Helmets** in the lab were sized by height on the head bone, unlike the game, which sizes them to the skull as
+  modelled (`Gear.helmetFit`). The lab now uses the game's fit, so what you see there is what players see. Both
+  forge helmets cover the crown, sides, front and back of both base bodies' heads (tested).
+
+## Gloves, and two body bugs under them (2026-12-01)
+
+Close-ups of the iron gauntlets showed skin between the finger pieces, around the thumb and under the fingers, on
+both bodies. Three causes:
+
+1. **Smith (broad)'s fingers are thicker than the glove's**, by up to 4 mm at the thumb's base: gloves were the
+   mannequin's thickness. Glove fingers and palms are now fitted (see "What's fitted" above).
+2. **The tuck pushed fingers through themselves.** It pulled skin in by 2.5 cm, but a finger is about 1 cm thick, so
+   the top of a finger came out of its underside, between the glove's finger pieces. Skin is now never pulled in
+   further than half its distance from its bone (`TUCK_ROOM` in `BodyTuck.ts`). Thick parts (the torso, the thighs)
+   still get the full 2.5 cm.
+3. **The body's joint pieces were read in the wrong place.** Each base body is two meshes, the surface and the
+   joint pieces (`Alpha_Joints`, `Beta_Joints`), bound in slightly different poses. Everything that measures the body
+   (which bones armour follows, girth rings, foot and finger sizes, the tuck) read the joint pieces as if they used
+   the surface's pose, which put them up to 11 cm off at the hands. `ArmourSkin.restPlacer` now takes each vertex
+   from its own bind pose to the surface's, bone by bone, the way `Gear.skullOf` already measured heads.
+
+**Tests** (`armour-worn.test.ts`, on both bodies): every finger's skin is read near its bone (none of it 11 cm off),
+glove fingers stand outside their fingers, and the tuck never moves a finger more than half its distance from the
+bone. Each test fails with its fix undone.
 
 ## Suggested next steps
 

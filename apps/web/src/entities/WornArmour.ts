@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { CharacterBody } from './models/Characters';
-import { attachAtRest } from './Gear';
+import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
 import { GirthFit } from './ArmourFit';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
@@ -28,9 +28,17 @@ export interface LookSpec {
 export type ArmourFitMode = 'rigid' | 'skinned' | 'limited';
 
 export const MANNEQUIN_HEIGHT = MANNEQUIN.height as number;
+/**
+ * A mannequin bone's rest position (metres). The workshop measured the left side only and builds the right by
+ * mirroring it across x = 0 (equipment.js pair()), so a Right* bone is its Left* twin mirrored. Without this every
+ * right-hand part (a pauldron, glove, boot, leg or sleeve) had no bone to go to and was left off.
+ */
 export const mannequinBone = (name: string): THREE.Vector3 | null => {
-  const b = (MANNEQUIN.bones as Record<string, [number, number, number]>)[name];
-  return b ? new THREE.Vector3(...b) : null;
+  const bones = MANNEQUIN.bones as Record<string, [number, number, number]>;
+  const b = bones[name];
+  if (b) return new THREE.Vector3(...b);
+  const left = name.startsWith('Right') ? bones[`Left${name.slice(5)}`] : undefined;
+  return left ? new THREE.Vector3(-left[0], left[1], left[2]) : null;
 };
 
 
@@ -119,7 +127,10 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   const fit = girth && type !== 'cape' ? girthOf(body) : null;
   for (const [bone, g] of groups) {
     const bones = limited ? boneLimit(skin, type, bone) : null;
-    for (const mesh of [...optimizeForGame(g).children] as THREE.Mesh[]) {
+    const meshes = [...optimizeForGame(g).children] as THREE.Mesh[];
+    const thicken = fit && type === 'gloves' ? fit.fingers.scaleFor(meshes.map((m) => m.geometry), bone) : 1;
+    const widen = fit && type === 'gloves' ? fit.fingers.palmScale(meshes.map((m) => m.geometry), bone) : null;
+    for (const mesh of meshes) {
       if (fit) {
         // Girth: move each vertex across the limb so the piece follows this body's width and depth.
         const back = boneMap(body, bone)!.invert();
@@ -133,10 +144,20 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
           P.setXYZ(i, v.x, v.y, v.z);
         }
         P.needsUpdate = true;
+        // A glove finger: thickened to cover this body's finger.
+        if (thicken !== 1) fit.fingers.apply(mesh.geometry, bone, thicken);
+        if (widen) fit.fingers.applyPalm(mesh.geometry, bone, widen);
         mesh.geometry.computeVertexNormals();
       }
       const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);
-      if (s) out.push(s);
+      if (!s) continue;
+      // The space this part covers (rest pose, metres): the body is tucked in under it (BodyTuck). Not a cape's:
+      // it hangs clear of the body, and its box would take in the back and legs.
+      if (type !== 'cape') {
+        mesh.geometry.computeBoundingBox();
+        s.userData.covers = mesh.geometry.boundingBox!.clone();
+      }
+      out.push(s);
     }
   }
   return out;
@@ -167,6 +188,11 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
     const added = attachAtRest(body, bone, piece, (restM) => {
       const to = restM(bone);
       if (!to) return null;
+      if (type === 'helmet' && bone === 'Head') {
+        // As the game wears helmets (Gear.wearHelmet): sized to this head's skull as modelled, not its height.
+        const { k: s, centre, from: f } = helmetFit(to, skullOf(body), restM('HeadTop_End'));
+        return new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-f.x, -f.y, -f.z));
+      }
       // The mannequin's bone -> this character's bone, scaled by height.
       return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
     });
