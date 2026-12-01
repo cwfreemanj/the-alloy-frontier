@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 15:33 — Merged #82-#85; handoff notes brought up to date
+- **Asked for:** Neal: merge all four (#82 forge list scroll, #83 gear fit, #84 player menu and friends, #85 Cut puzzle).
+- **Done:** Merged in order. #83, #84 and #85 conflicted with main only where both sides added (devlog entries at the top, styles at the end, two debug hooks in Game.ts); resolved by keeping both, re-ran checks on each combined branch, then merged. Live site serves the build of main 5fc016e (index-DPGAQG-c.js) a few minutes after the last merge. Handoff README and frontier-systems handoff now say stages 0-6 are merged and stage 7 starts from main.
+- **Not done / deferred:** CI's informational browser-test job was failing or pending on the PRs (GPU-less runners, per AGENTS.md); the required check passed on all four. Did not play the live build by hand.
+- **Verified:** Before each merge: typecheck passed; npm test passed (504 on #84 combined, 512 on #85 combined); build passed; affected browser tests passed on the combined branches (click a player, forge expansion, careful cut, the workbench). Live index script matched a local build of main.
+
 ## 2026-12-01 15:15 — Frontier stage 6b: the Cut puzzle, replayed by the server
 - **PR:** 85
 - **Asked for:** Neal: keep developing. Picked the next planned stage from the frontier handoff: 6b, the Cut puzzle as the workbench's Masterwork step for Crafting pieces.
