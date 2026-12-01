@@ -722,6 +722,14 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .cs-brewpuz .bp-path { fill: none; stroke: #9fd27a; stroke-width: 2; }
 .cs-brewpuz .bp-marker { fill: #d8f5c0; stroke: #2c4a1c; stroke-width: 2; }
 .cs-brewpuz .bp-marker.curdled { fill: #e07a5a; }
+/* The player menu (docs/friends.md): opens at the cursor on a player clicked in the world. */
+.player-menu { position: fixed; z-index: 60; display: none; min-width: 170px; background: rgba(14, 15, 18, 0.96); border: 1px solid var(--steel); border-radius: 4px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; gap: 3px; }
+.player-menu.open { display: grid; }
+.player-menu-head { font-size: 13px; padding: 2px 4px 5px; border-bottom: 1px solid var(--steel); margin-bottom: 2px; white-space: nowrap; }
+.player-menu-head b { color: #ffd9a0; }
+.player-menu-btn { background: transparent; border: 1px solid transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; padding: 4px 8px; border-radius: 3px; cursor: pointer; }
+.player-menu-btn:hover:not(:disabled) { background: rgba(255, 138, 61, 0.14); border-color: rgba(255, 138, 61, 0.4); }
+.player-menu-btn:disabled { color: var(--dim, #777); cursor: default; }
 /* Forge: the blueprint list scrolls on its own (a category can hold more than fits); materials and mastery stay below it. */
 .fx .fx-left { display: flex; flex-direction: column; }
 .fx .fx-left > * { flex: none; }

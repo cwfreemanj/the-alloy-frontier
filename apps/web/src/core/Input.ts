@@ -31,7 +31,9 @@ export type Action =
   | 'camUp'
   | 'camDown'
   | 'perf'
-  | 'pause';
+  | 'pause'
+  /** Show the mouse cursor (to click a player: docs/friends.md), and take the mouse back. */
+  | 'cursor';
 
 /** Codes are KeyboardEvent.code values, or Mouse0/Mouse1/Mouse2. */
 export const DEFAULT_BINDINGS: Record<Action, string[]> = {
@@ -64,6 +66,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   camDown: ['ArrowDown'],
   perf: ['F3', 'Backquote'],
   pause: ['Escape', 'KeyP'],
+  cursor: ['AltLeft', 'AltRight'],
 };
 
 export const ACTION_LABELS: Partial<Record<Action, string>> = {
@@ -77,6 +80,7 @@ export const ACTION_LABELS: Partial<Record<Action, string>> = {
   interact: 'E',
   sprint: 'Shift',
   jump: 'Space',
+  cursor: 'Alt',
 };
 
 export class Input {
@@ -99,12 +103,17 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || (e.code === 'Space' && e.target === document.body)) e.preventDefault();
       if (e.code.startsWith('F') && e.code === 'F3') e.preventDefault();
+      // Alt shows the cursor: don't let the browser take it to its menu.
+      if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault();
       if (e.repeat) return;
       if (this.isTypingTarget(e.target)) return;
       this.down.add(e.code);
       this.pressedThisFrame.add(e.code);
     });
-    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.down.delete(e.code);
+      if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault();
+    });
     window.addEventListener('blur', () => this.down.clear());
     canvas.addEventListener('mousedown', (e) => {
       const code = `Mouse${e.button}`;
