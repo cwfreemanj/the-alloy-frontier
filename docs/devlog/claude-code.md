@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 15:15 — Frontier stage 6b: the Cut puzzle, replayed by the server
+- **Asked for:** Neal: keep developing. Picked the next planned stage from the frontier handoff: 6b, the Cut puzzle as the workbench's Masterwork step for Crafting pieces.
+- **Done:** replayCut in @alloy/frontier (pattern must match the hide; every piece once, on the hide, off flaws, no overlap; score = cutScore + pattern bonus). cutBoardFor in @alloy/session (seeded like the hammer board, so each piece gets a new hide; no save change). Session.forge replays the cut on the character's own hide and hands planForge the score as cutScore, dropping any sent one; a repeated txId answers from the journal. planForge: Crafting Masterwork takes cutScore, isn't tempered, stage 'N% cut'; cutScore left out of the request hash. The nine Crafting blueprints allow masterwork. Protocol forge parses an optional cut (no WORLD_PROTOCOL bump). Screen: 'Cut carefully' on each workbench recipe opens ui/CutPuzzle.ts (patterns, 6x6 hide, hover ghost, Rotate/Undo/Clear, score, preview, Make it). Handoff and design record updated.
+- **Not done / deferred:** Stitch and finish (durability, worth) wait for stage 7 durability. Crafting Masterwork XP equals Quick in the table, left for the creative director to tune. #82-#84 are still open and unmerged; this branch is independent of them.
+- **Verified:** typecheck passed; npm test 66 files, 502 passed (6 new cut session tests, a crafting test, a server test through the real message path incl. malformed layouts and an ignored sent score); build passed; npm run test:e2e 37 passed, including a new test that lays the best layout through the screen and makes a Masterwork ring at score 1. Screenshot of the laid-out hide looked right.
+
 ## 2026-12-01 12:23 — Frontier stage 6a: the Brew puzzle, replayed by the server
 
 - **PR:** 81

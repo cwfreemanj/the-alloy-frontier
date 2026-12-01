@@ -175,6 +175,37 @@ export function cutScore(board: CutBoard, placed: Placed[]): number {
   return clamp(0.55 + 0.45 * (board.best.fine ? f / board.best.fine : 1), 0, 1);
 }
 
+/** What the client sends for a careful cut (frontier stage 6b): the pattern and where each of its pieces went. */
+export interface CutEvidence {
+  pattern: string;
+  placed: Placed[];
+}
+
+/**
+ * Authority-side replay of a cut. The board is the authority's own (built from the character's inventory); the pattern
+ * must be the one the board was cut for, every one of its pieces must be placed exactly once, each on the hide, off the
+ * flaws and not overlapping. Returns the score the layout earns (a score the client sends is never used) plus the
+ * pattern's bonus.
+ */
+export function replayCut(board: CutBoard, evidence: CutEvidence): { ok: true; score: number; fine: number } | { ok: false } {
+  if (!evidence || typeof evidence !== 'object' || !Object.prototype.hasOwnProperty.call(PATTERNS, evidence.pattern)) return { ok: false };
+  const want = PATTERNS[evidence.pattern].pieces;
+  if (want.join(',') !== board.pieces.join(',')) return { ok: false };
+  const placed = evidence.placed;
+  if (!Array.isArray(placed) || placed.length !== want.length) return { ok: false };
+  const left = want.slice();
+  const done: Placed[] = [];
+  for (const p of placed) {
+    if (!p || typeof p.key !== 'string' || ![p.rot, p.x, p.y].every((n) => Number.isInteger(n))) return { ok: false };
+    const at = left.indexOf(p.key);
+    if (at < 0 || p.rot < 0 || p.rot > 3) return { ok: false };
+    if (!canPlace(board, done, p.key, p.rot, p.x, p.y)) return { ok: false };
+    left.splice(at, 1);
+    done.push({ key: p.key, rot: p.rot, x: p.x, y: p.y });
+  }
+  return { ok: true, score: clamp(cutScore(board, done) + PATTERNS[evidence.pattern].bonus, 0, 1), fine: fineOf(board, done) };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Puzzle 3: Alchemy — Grind, Brew, Heat, Bottle (steer the brew into the target on the essence chart)
 // ---------------------------------------------------------------------------------------------

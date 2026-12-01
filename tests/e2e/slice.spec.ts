@@ -693,6 +693,43 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   expect(errors).toEqual([]);
 });
 
+test('a careful cut at the workbench: lay the pattern on the hide, make a Masterwork ring (frontier stage 6b)', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number } } };
+    s.data.quest.stepIndex = 8;
+    for (const m of ['iron_ore', 'ironglass', 'binding_flux', 'emberleaf', 'ironwood']) a.give(m, 10, 0.6);
+    a.teleport(-18.86, 13.33);
+  });
+  await expect(page.getByTestId('prompt')).toContainText('Use the workbench');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).modal).toBe('workbench');
+  await page.getByTestId('cut-iron_band').click();
+  await expect(page.getByTestId('cut-puzzle')).toBeVisible();
+  await page.getByTestId('cut-pattern-flowing').click();
+  await expect(page.getByTestId('cut-make')).toBeDisabled();
+  // The best layout on this hide, laid through the screen: rotate each piece, then click where it goes.
+  const layout = (await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.cutLayout('iron_band', 'flowing') as Array<{ rot: number; x: number; y: number }>)))!;
+  expect(layout.length).toBe(3);
+  let rot = 0;
+  for (const p of layout) {
+    for (; rot !== p.rot; rot = (rot + 1) % 4) await page.getByTestId('cut-rotate').click();
+    await page.getByTestId(`cut-cell-${p.x}-${p.y}`).click();
+  }
+  await expect(page.getByTestId('cut-score')).toContainText('All 3 pieces laid');
+  await expect(page.getByTestId('cut-score')).toContainText('cut 100%');
+  await page.getByTestId('cut-make').click();
+  await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');
+  const made = await page.evaluate(() => {
+    const inv = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { items: Record<string, { blueprintId: string; source: string; forge: { forgeScore: number } }> } } }).data.inventory;
+    return Object.values(inv.items).filter((i) => i.blueprintId === 'iron_band').map((i) => [i.source, i.forge.forgeScore]);
+  });
+  expect(made).toEqual([['masterwork_forge', 1]]);
+  expect(errors).toEqual([]);
+});
+
 test('sell a blueprint scroll to Bram, buy one of his, and show a title earned at Smithing 25', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;

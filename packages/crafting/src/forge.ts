@@ -50,6 +50,13 @@ export interface ForgeRequest {
   temper?: TemperStrategy;
   /** Masterwork evidence: the authority replays this, it never trusts a client score. */
   evidence?: { heat: HeatLevel; strikes: Strike[] };
+  /**
+   * Masterwork evidence for a Crafting piece (the workbench's Cut, frontier stage 6b): the pattern and where its pieces
+   * went. The authority replays it (@alloy/session) and supplies `cutScore`.
+   */
+  cut?: { pattern: string; placed: Array<{ key: string; rot: number; x: number; y: number }> };
+  /** Supplied by the authority after replaying `cut`, never the client (Session.forge drops any sent). */
+  cutScore?: number;
   /** Supplied by the authority, never the client: perks are the maker's chosen perks (proficiency tree). */
   maker: { id: string; name: string; mastery: number; perks?: string[] };
   createdAt: number;
@@ -100,7 +107,7 @@ export function itemSeedFor(inv: InventoryState, blueprintId: string): string {
 
 export function requestHash(req: ForgeRequest): string {
   // Only client-specified content: createdAt and the maker snapshot are supplied by the authority.
-  const { createdAt: _ignored, maker: _maker, ...rest } = req;
+  const { createdAt: _ignored, maker: _maker, cutScore: _cut, ...rest } = req;
   return hashHex(stableStringify(rest));
 }
 
@@ -135,8 +142,10 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   if (req.mode === 'quick' && req.specialization && req.specialization !== 'balanced') {
     return fail('invalid_specialization', 'Quick Forge produces the standard (Balanced) pattern only');
   }
-  const temper: TemperStrategy = req.mode === 'masterwork' ? (req.temper ?? 'oil') : 'none';
-  if (!Object.prototype.hasOwnProperty.call(TEMPERS, temper) || (req.mode === 'masterwork' && temper === 'none')) {
+  // Crafting pieces aren't tempered: their Masterwork step is the cut (frontier stage 6b).
+  const crafted = bp.branch === 'crafting';
+  const temper: TemperStrategy = req.mode === 'masterwork' && !crafted ? (req.temper ?? 'oil') : 'none';
+  if (!Object.prototype.hasOwnProperty.call(TEMPERS, temper) || (req.mode === 'masterwork' && !crafted && temper === 'none')) {
     return fail('invalid_temper', 'Choose a tempering strategy');
   }
 
@@ -156,6 +165,11 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   if (req.mode === 'masterwork') {
     if (opts.previewScore !== undefined) {
       score = Math.max(0, Math.min(1, opts.previewScore));
+    } else if (crafted) {
+      if (!req.cut) return fail('missing_evidence', 'Masterwork crafting requires laying out the cut');
+      if (typeof req.cutScore !== 'number' || !Number.isFinite(req.cutScore)) return fail('invalid_evidence', 'The cut could not be replayed');
+      score = Math.max(0, Math.min(1, req.cutScore));
+      stages.push({ stage: 'finishing', label: `${Math.round(score * 100)}% cut`, quality: Math.round(score * 1000) / 1000, detail: 'Pieces laid out around the flaws, over the fine grain.' });
     } else {
       if (!req.evidence) return fail('missing_evidence', 'Masterwork forging requires completing the forge sequence');
       if (!Object.prototype.hasOwnProperty.call(HEAT_LEVELS, req.evidence.heat)) return fail('invalid_evidence', 'Unknown heat level');
@@ -173,8 +187,10 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
       });
     }
     // Named for what is done to this piece (a shield is hardened and riveted, a blade quenched and honed).
-    const finish = temper === 'none' ? TEMPERS.none : processFor(bp.family).finishes[temper];
-    stages.push({ stage: 'tempering', label: finish.name, detail: finish.description });
+    if (!crafted) {
+      const finish = temper === 'none' ? TEMPERS.none : processFor(bp.family).finishes[temper];
+      stages.push({ stage: 'tempering', label: finish.name, detail: finish.description });
+    }
   }
 
   if (req.mode === 'masterwork' && perks.has('steady_hands')) score = Math.min(1, score + PERK_EFFECTS.steadyHandsScore);

@@ -6,9 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
-import { Session, brewBoardFor, brewQualityBonus, characterStats, newSessionData, playerHit } from '@alloy/session';
-import { replayBrew } from '@alloy/frontier';
-import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, containerDef, terrainHeight } from '@alloy/world';
+import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
+import { replayBrew, replayCut } from '@alloy/frontier';
+import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, SAVE_DELAY_MS } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
@@ -322,6 +322,29 @@ describe('server-owned characters', () => {
     p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, evidence: { grind: 'fine', moves: 'emberleaf' } as never });
     expect(ctx.room.stats.malformed).toBe(before + 1);
     expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, evidence: { grind: 'fine', moves: ['iron_ore'] } })).toMatchObject({ ok: false, error: 'invalid_evidence' });
+  });
+
+  it('replays a careful cut at the workbench on the server, ignores a sent score, and rejects malformed layouts (frontier stage 6b)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-cut');
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux'] as const) p.char.session.gather('test', m, 30, 0.6, {});
+    p.at(NPCS.orla.pos.x, NPCS.orla.pos.z);
+    expect(p.act({ k: 'talk', npc: 'orla' }).ok).toBe(true);
+    p.at(WORKBENCH.x, WORKBENCH.z);
+    // The server's own hide for this character.
+    const board = cutBoardFor(p.char.session.data.inventory, 'iron_band', 'flowing')!;
+    const cut = { pattern: 'flowing', placed: board.best.layout! };
+    const want = replayCut(board, cut);
+    expect(want.ok).toBe(true);
+    const r = p.act({ k: 'forge', req: { txId: 'tx-cut', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut, cutScore: 0.01 } });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.item!.source).toBe('masterwork_forge');
+    expect(r.item!.forge.forgeScore).toBeCloseTo(want.ok ? want.score : 0);
+    const before = ctx.room.stats.malformed;
+    p.act({ k: 'forge', req: { txId: 'tx-cut2', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut: { pattern: 'flowing', placed: 'all' } } });
+    p.act({ k: 'forge', req: { txId: 'tx-cut3', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut: { pattern: 'flowing', placed: [{ key: 'I4', rot: 9, x: 0, y: 0 }] } } });
+    expect(ctx.room.stats.malformed).toBe(before + 2);
+    expect(p.act({ k: 'forge', req: { txId: 'tx-cut4', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut } })).toMatchObject({ ok: false, error: 'invalid_evidence' });
   });
 
   it('grows Vitality from the enemy attacks the server aims at a signed-in player', async () => {

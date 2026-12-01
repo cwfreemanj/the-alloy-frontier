@@ -1,13 +1,15 @@
 /**
- * The workbench in the forge (AF-021, the Crafting branch): rings, necklaces and capes. Every recipe is a
- * Quick craft; the authority (the server for accounts, this browser for guests) makes the item, at the
- * character's Crafting level, with their Crafting perks.
+ * The workbench in the forge (AF-021, the Crafting branch): rings, necklaces, capes and lashed tools. Each recipe is
+ * a Quick craft, or a careful cut (the Masterwork step, frontier stage 6b: CutPuzzle); the authority (the server for
+ * accounts, this browser for guests) makes the item, at the character's Crafting level, with their Crafting perks.
  */
 import { forgeableFound, knownBlueprint, learningProgress, materialTotal, minBufferFor, planForge, slotOf, type ForgeRequest } from '@alloy/crafting';
 import { BRANCH_INFO, branchLevel, chosenPerks, proficiencyXpToNext } from '@alloy/game-rules';
 import { CRAFTABLE_BLUEPRINTS, RARITY_LABEL, materialName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import { branchGate, branchLabel, branchOf, itemBranchLevel, type Session } from '../state/Session';
+import { branchGate, branchLabel, branchOf, cutBoardFor, itemBranchLevel, type Session } from '../state/Session';
+import type { CutEvidence } from '@alloy/frontier';
+import { CutPuzzle } from './CutPuzzle';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { statTable } from './ItemView';
@@ -22,6 +24,8 @@ export class WorkbenchPanel {
   private busy = false;
   /** Why the last craft was refused (a toast hides behind this screen). */
   private refused: string | null = null;
+  /** The careful cut being laid out (the Masterwork step), if any. */
+  private cutting: { bp: BlueprintDefinition; puzzle: CutPuzzle } | null = null;
 
   constructor(
     private session: Session,
@@ -50,12 +54,35 @@ export class WorkbenchPanel {
     return r.ok ? r.plan.item : null;
   }
 
-  private craft(bp: BlueprintDefinition): void {
+  /** What a careful cut at this score would make (the authority replays the layout and makes the real one). */
+  private previewAt(bp: BlueprintDefinition, score: number): ItemInstance | null {
+    const perks = chosenPerks(this.session.data.progression);
+    const r = planForge(this.session.inventory, { txId: 'preview', blueprintId: bp.id, mode: 'masterwork', bufferQuantity: minBufferFor(bp.buffer.min, perks), maker: { id: 'preview', name: 'You', mastery: this.level, perks }, createdAt: Date.now() }, { previewScore: score });
+    return r.ok ? r.plan.item : null;
+  }
+
+  private openCut(bp: BlueprintDefinition, afford: () => boolean): void {
+    const puzzle = new CutPuzzle({
+      name: bp.name,
+      board: (pattern) => cutBoardFor(this.session.inventory, bp.id, pattern),
+      preview: (score) => this.previewAt(bp, score),
+      stats: (item) => statTable(item, null, ''),
+      canMake: () => afford() && !this.busy,
+      onMake: (cut) => this.craft(bp, cut),
+      onCancel: () => ((this.cutting = null), this.render()),
+    });
+    this.cutting = { bp, puzzle };
+    this.made = null;
+    this.render();
+  }
+
+  private craft(bp: BlueprintDefinition, cut?: CutEvidence): void {
     if (this.busy) return;
     this.busy = true;
     const perks = chosenPerks(this.session.data.progression);
-    void this.onCraft({ txId: this.session.nextTxId('craft'), blueprintId: bp.id, mode: 'quick', bufferQuantity: minBufferFor(bp.buffer.min, perks) }).then((r) => {
+    void this.onCraft({ txId: this.session.nextTxId('craft'), blueprintId: bp.id, mode: cut ? 'masterwork' : 'quick', bufferQuantity: minBufferFor(bp.buffer.min, perks), ...(cut ? { cut } : {}) }).then((r) => {
       this.busy = false;
+      if (r.ok) this.cutting = null;
       this.made = r.ok && r.item ? r.item : null;
       this.refused = r.ok ? null : (r.message ?? 'The workbench refused that. Try again.');
       this.render();
@@ -78,6 +105,11 @@ export class WorkbenchPanel {
       ),
     );
     if (this.refused) body.append(h('div', { class: 'small bad', 'data-testid': 'craft-refused' }, this.refused));
+    if (this.cutting) {
+      body.append(this.cutting.puzzle.el);
+      this.el.append(h('div', { class: 'panel dialog', style: 'width:min(640px,94vw);max-height:88vh;overflow:auto' }, panelHead('Workbench', this.onClose), body));
+      return;
+    }
     if (this.made) {
       const it = this.made;
       const equipped = slotOf(inv, it.itemId) !== null;
@@ -134,6 +166,9 @@ export class WorkbenchPanel {
             'div',
             { class: 'row', style: 'margin-top:6px' },
             h('span', { class: 'spacer' }),
+            bp.modes.includes('masterwork')
+              ? h('button', { class: 'btn', 'data-testid': `cut-${bp.id}`, title: 'Masterwork: lay the pattern out on the hide yourself for a better piece.', disabled: locked || !afford || this.busy, onclick: () => this.openCut(bp, () => bp.materials.every((m) => materialTotal(this.session.inventory, m.materialId) >= m.quantity) && materialTotal(this.session.inventory, bp.buffer.materialId) >= flux) }, 'Cut carefully')
+              : null,
             h('button', { class: 'btn', 'data-testid': `craft-${bp.id}`, disabled: locked || !afford || this.busy, onclick: () => this.craft(bp) }, 'Craft'),
           ),
         ),

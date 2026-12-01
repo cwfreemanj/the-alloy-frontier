@@ -19,11 +19,11 @@ const craft = (blueprintId: string, level = 20, perks: string[] = [], over: Part
   executeForge(stocked(), { txId: `tx-${blueprintId}`, blueprintId, mode: 'quick', bufferQuantity: BLUEPRINTS[blueprintId].buffer.min, maker: { id: 'p1', name: 'Crafter', mastery: level, perks }, createdAt: 1, ...over });
 
 describe('the Crafting branch: accessories', () => {
-  it('has four workbench accessory recipes (rings, a necklace, a cape), Quick only', () => {
+  it('has four workbench accessory recipes (rings, a necklace, a cape), Quick or Masterwork (the cut, stage 6b)', () => {
     // Sickles and lashed tools are workbench recipes too (stage 3; tools.test.ts).
     const ids = Object.values(BLUEPRINTS).filter((b) => b.branch === 'crafting' && b.family !== 'tool').map((b) => b.id);
     expect(ids).toEqual(['iron_band', 'ironglass_ring', 'ember_pendant', 'emberleaf_cloak']);
-    for (const id of ids) expect(BLUEPRINTS[id].modes).toEqual(['quick']);
+    for (const id of ids) expect(BLUEPRINTS[id].modes).toEqual(['quick', 'masterwork']);
   });
 
   it('makes a ring with its bonuses (no defense) that goes in a ring slot, and a cape with a little defense', () => {
@@ -66,5 +66,23 @@ describe('the Crafting branch: accessories', () => {
     const smith = craft('iron_band', 20, ['weaponsmith', 'masterwork_eye']);
     if (!smith.ok) throw new Error(smith.message);
     expect(smith.item.forge.perks).toBeUndefined();
+  });
+  it('Masterwork at the workbench needs the cut, and takes its score from the authority, not the request (stage 6b)', () => {
+    const cut = { pattern: 'fitted', placed: [{ key: 'L3', rot: 0, x: 0, y: 0 }] };
+    const none = craft('iron_band', 20, [], { mode: 'masterwork' });
+    expect(none.ok ? null : none.error).toBe('missing_evidence');
+    const unreplayed = craft('iron_band', 20, [], { mode: 'masterwork', cut });
+    expect(unreplayed.ok ? null : unreplayed.error).toBe('invalid_evidence');
+    const good = craft('iron_band', 20, [], { mode: 'masterwork', cut, cutScore: 0.95 });
+    if (!good.ok) throw new Error(good.message);
+    expect(good.item.forge.forgeScore).toBeCloseTo(0.95);
+    expect(good.item.source).toBe('masterwork_forge');
+    expect(good.item.forge.stages.map((x) => x.stage)).toEqual(['finishing']);
+    const quick = craft('iron_band');
+    if (!quick.ok) throw new Error(quick.message);
+    expect(good.item.result.bonuses?.attributes?.strength ?? 0).toBeGreaterThanOrEqual(quick.item.result.bonuses?.attributes?.strength ?? 0);
+    // The replayed score isn't part of the request: the same transaction with another score is the same request.
+    const again = executeForge(good.inventory, { txId: 'tx-iron_band', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: BLUEPRINTS.iron_band.buffer.min, cut, cutScore: 0.1, maker: { id: 'p1', name: 'Crafter', mastery: 20 }, createdAt: 1 });
+    expect(again.ok && again.duplicate).toBe(true);
   });
 });

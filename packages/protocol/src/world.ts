@@ -275,6 +275,18 @@ function charAction(v: unknown): CharAction | null {
         }
         evidence = { heat: e.heat, strikes };
       }
+      // The workbench's Cut (frontier stage 6b): the pattern and where its pieces went. The authority replays it.
+      let cut: { pattern: string; placed: Array<{ key: string; rot: number; x: number; y: number }> } | undefined;
+      if (r.cut !== undefined) {
+        const c = r.cut;
+        if (!obj(c) || !str(c.pattern, 16) || !Array.isArray(c.placed) || c.placed.length > 8) return null;
+        const placed: Array<{ key: string; rot: number; x: number; y: number }> = [];
+        for (const p of c.placed) {
+          if (!obj(p) || !str(p.key, 4) || !int(p.rot, 0, 3) || !int(p.x, 0, 15) || !int(p.y, 0, 15)) return null;
+          placed.push({ key: p.key, rot: p.rot, x: p.x, y: p.y });
+        }
+        cut = { pattern: c.pattern, placed };
+      }
       const req = {
         txId: r.txId,
         blueprintId: r.blueprintId,
@@ -283,6 +295,7 @@ function charAction(v: unknown): CharAction | null {
         ...(r.specialization !== undefined ? { specialization: r.specialization } : {}),
         ...(r.temper !== undefined ? { temper: r.temper } : {}),
         ...(evidence ? { evidence } : {}),
+        ...(cut ? { cut } : {}),
       };
       // Values outside the known unions are rejected by planForge with a clear error.
       return { k: 'forge', req: req as Extract<CharAction, { k: 'forge' }>['req'] };
