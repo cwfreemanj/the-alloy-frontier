@@ -54,14 +54,25 @@ export function restMetres(body: CharacterBody, name: string): THREE.Vector3 | n
   return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).divideScalar(skin.f);
 }
 
-/** Where a part placed on the mannequin's bone goes on this character: the same bone, scaled by height. */
-export function boneMap(body: CharacterBody, bone: string): THREE.Matrix4 | null {
-  const from = mannequinBone(bone);
-  const to = restMetres(body, bone);
+/**
+ * Where a part placed on the mannequin's bone goes on this character: the same bone, scaled by height. `anchor` is the
+ * bone whose position is matched (default: the part's own bone).
+ */
+export function boneMap(body: CharacterBody, bone: string, anchor = bone): THREE.Matrix4 | null {
+  const from = mannequinBone(anchor);
+  const to = restMetres(body, anchor);
   if (!from || !to) return null;
   const k = body.heightM / MANNEQUIN_HEIGHT;
   return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
 }
+
+/**
+ * The bone a piece's parts are placed from. Pauldrons ride the clavicle bone (Mixamo's *Shoulder, whose root is near
+ * the neck) but cap the shoulder joint (*Arm). The clavicle's length differs from the mannequin's, so placed from its root
+ * they sat about 2 cm in front of the joint and low, and on Smith (slim) 4-5 cm out past it (creative director, 1 Dec).
+ * They are placed from the joint, as the workshop builds them.
+ */
+export const placeFrom = (type: ArmourType, bone: string): string => (type === 'pauldrons' ? bone.replace(/Shoulder$/, 'Arm') : bone);
 
 /** The spine chain: what chest armour may follow (not the shoulders or arms). */
 const SPINE = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'];
@@ -114,7 +125,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   const groups = new Map<string, THREE.Group>();
   for (const m of [...built.children] as THREE.Mesh[]) {
     const bone = (m.userData.bone as string | undefined) ?? 'Spine2';
-    const map = boneMap(body, bone);
+    const map = boneMap(body, bone, placeFrom(type, bone));
     if (!map) continue;
     m.updateMatrix();
     map.multiply(m.matrix).decompose(m.position, m.quaternion, m.scale);
@@ -133,7 +144,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     for (const mesh of meshes) {
       if (fit) {
         // Girth: move each vertex across the limb so the piece follows this body's width and depth.
-        const back = boneMap(body, bone)!.invert();
+        const back = boneMap(body, bone, placeFrom(type, bone))!.invert();
         const P = mesh.geometry.getAttribute('position');
         const v = new THREE.Vector3();
         const onM = new THREE.Vector3();
@@ -177,7 +188,7 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
   const k = body.heightM / MANNEQUIN_HEIGHT;
   const out: THREE.Object3D[] = [];
   for (const [bone, meshes] of byBone) {
-    const from = mannequinBone(bone);
+    const from = mannequinBone(placeFrom(type, bone));
     if (!from) continue;
     const g = new THREE.Group();
     for (const m of meshes) g.add(m);
@@ -186,7 +197,7 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
     const added = attachAtRest(body, bone, piece, (restM) => {
-      const to = restM(bone);
+      const to = restM(placeFrom(type, bone));
       if (!to) return null;
       if (type === 'helmet' && bone === 'Head') {
         // As the game wears helmets (Gear.wearHelmet): sized to this head's skull as modelled, not its height.

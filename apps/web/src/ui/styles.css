@@ -730,3 +730,7 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .player-menu-btn { background: transparent; border: 1px solid transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; padding: 4px 8px; border-radius: 3px; cursor: pointer; }
 .player-menu-btn:hover:not(:disabled) { background: rgba(255, 138, 61, 0.14); border-color: rgba(255, 138, 61, 0.4); }
 .player-menu-btn:disabled { color: var(--dim, #777); cursor: default; }
+/* Forge: the blueprint list scrolls on its own (a category can hold more than fits); materials and mastery stay below it. */
+.fx .fx-left { display: flex; flex-direction: column; }
+.fx .fx-left > * { flex: none; }
+.fx .fx-left > .fx-bp-list { flex: 1 1 0; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }

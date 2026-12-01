@@ -323,6 +323,14 @@ export class CharacterBody {
       const z = new THREE.Vector3().crossVectors(x, y).normalize();
       this.rHand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
       this.rHand.position.fromArray(hand.grip).multiplyScalar(k);
+      // The measured grip is at the little-finger edge of the hand, so a handle's middle sat there and the hand rode up
+      // against the guard (creative director, 1 Dec). Slide along the handle to the middle of this hand's knuckles.
+      const knuckles = ['Index1', 'Middle1', 'Ring1', 'Pinky1'].map((f) => rBone.children.find((c) => c.name.replace(/^mixamorig:?/, '') === `RightHand${f}`)).filter((c): c is THREE.Object3D => !!c);
+      if (knuckles.length) {
+        const centre = knuckles.reduce((s, c) => s.add(c.position), new THREE.Vector3()).divideScalar(knuckles.length);
+        const along = y.clone().negate().normalize(); // toward the blade, in the hand bone's space
+        this.rHand.position.addScaledVector(along, centre.sub(this.rHand.position).dot(along));
+      }
       this.rHand.scale.setScalar(1 / this.unit);
       rBone.add(this.rHand);
     } else this.root.add(this.rHand);
