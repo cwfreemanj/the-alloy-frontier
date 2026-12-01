@@ -8,7 +8,9 @@
  * - Rings are measured from the skin vertices that mostly follow a region's bones, in 2 cm slices, using a high
  *   percentile rather than the extreme (a stray vertex shouldn't size the whole ring), then smoothed.
  * - Each ratio is clamped, so a bad measurement can't balloon or crush a piece.
- * - Heads, hands and feet aren't fitted here (helmets have their own skull fit; gloves and boots follow height).
+ * - Feet are fitted on their own (FootFit below): a boot is stretched along the foot, toe and heel apart, and across
+ *   it, to this body's foot, so a long foot's toes don't come out of the front.
+ * - Heads and hands aren't fitted here (helmets have their own skull fit; gloves follow height).
  */
 import * as THREE from 'three';
 import type { BodySkin } from './ArmourSkin';
@@ -22,6 +24,8 @@ export interface MannequinTables {
   arm: RingTable;
   /** Bone positions (metres): the torso is fitted from the base of the spine up. */
   bones: Record<string, [number, number, number]>;
+  /** The left foot's box below the ankle (metres): [min, max]. */
+  foot?: [[number, number, number], [number, number, number]];
 }
 
 type Region = 'torso' | 'armL' | 'armR' | 'legL' | 'legR';
@@ -101,7 +105,11 @@ export class GirthFit {
       if (Math.abs(x) < shoulderX) pts.torso.push([x, y, z]);
     });
     for (const r of Object.keys(pts) as Region[]) this.tables.set(r, this.measure(r, pts[r]));
+    this.feet = FootFit.measure(skin, mannequin, k);
   }
+
+  /** Each foot's fit (null: not measured, the boot follows height only). */
+  private feet: Record<'Left' | 'Right', FootFit | null>;
 
   /** The axis a region runs along (its slices), and its two cross axes, as point indices. */
   private axes(r: Region): [number, number, number] {
@@ -144,6 +152,8 @@ export class GirthFit {
    * was on the mannequin. Moves it across the limb so the piece's gap to the body follows this body.
    */
   fit(v: THREE.Vector3, onMannequin: THREE.Vector3, bone: string): void {
+    const foot = /^(Left|Right)(Foot|ToeBase|Toe_End)$/.exec(bone);
+    if (foot) return void this.feet[foot[1] as 'Left' | 'Right']?.fit(v);
     const r = regionOf(bone);
     if (!r) return;
     const mine = this.tables.get(r);
@@ -181,9 +191,95 @@ export class GirthFit {
     return out;
   }
 
+  /** For tests and the lab: a foot's fit (lengths and width in metres, this body's and the mannequin's scaled). */
+  footFit(side: 'Left' | 'Right'): FootFit | null {
+    return this.feet[side];
+  }
+
   /** For tests and the lab: this character's ring at a place (half extents in metres), or null. */
   ringAt(r: Region, s: number): { h0: number; h1: number } | null {
     const ring = sampleTable(this.tables.get(r) ?? [], s);
     return ring ? { h0: ring.h0, h1: ring.h1 } : null;
+  }
+}
+
+/** The most a foot fit may stretch or shrink a boot (shrinking less: a tight boot shows the foot through it). */
+const FOOT_MIN = 0.92;
+const FOOT_MAX = 1.25;
+/** Above the ankle the foot fit fades out over this height (m), so the boot's shaft keeps following the leg. */
+const FOOT_FADE = 0.06;
+
+/**
+ * Fitting a boot to a foot. The workshop builds boots around its mannequin's foot (a box below the ankle); a body's
+ * foot may be longer, shorter or wider than that scaled by height (Y Bot's is about 4 cm longer, so its toes came
+ * out of the front of a sabaton). Measured from the skin below the ankle that follows the foot and toe bones:
+ * how far the toes reach in front of the ankle, the heel behind it, and the width. A boot vertex is stretched along
+ * the foot from the ankle (toe side and heel side apart) and across it from the foot's centre line, fully below the
+ * ankle and fading out above it.
+ */
+export class FootFit {
+  private constructor(
+    /** The ankle (the foot bone), on this body (metres, rest pose). */
+    readonly ankle: THREE.Vector3,
+    /** Toe reach and heel reach from the ankle, and half width, on this body. */
+    readonly body: { toe: number; heel: number; half: number; cx: number },
+    /** The same on the mannequin, scaled to this body's height and moved to its ankle. */
+    readonly mannequin: { toe: number; heel: number; half: number; cx: number },
+    /** Mirror x (the right foot is measured and fitted as the left). */
+    private sx: number,
+  ) {}
+
+  /** Stretch ratios (toe side, heel side, width), clamped. */
+  get ratios(): { toe: number; heel: number; width: number } {
+    const r = (a: number, b: number): number => THREE.MathUtils.clamp(a / b, FOOT_MIN, FOOT_MAX);
+    return { toe: r(this.body.toe, this.mannequin.toe), heel: r(this.body.heel, this.mannequin.heel), width: r(this.body.half, this.mannequin.half) };
+  }
+
+  static measure(skin: BodySkin, mannequin: MannequinTables, k: number): Record<'Left' | 'Right', FootFit | null> {
+    const names = skin.target.skeleton.bones.map((b) => b.name.replace(/^mixamorig:?/, ''));
+    const restOf = (n: string): THREE.Vector3 | null => {
+      const i = names.indexOf(n);
+      return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i].clone().invert()).divideScalar(skin.f);
+    };
+    const out: Record<'Left' | 'Right', FootFit | null> = { Left: null, Right: null };
+    const mf = mannequin.foot;
+    const mAnkle = mannequin.bones.LeftFoot;
+    if (!mf || !mAnkle) return out;
+    for (const side of ['Left', 'Right'] as const) {
+      const ankle = restOf(`${side}Foot`);
+      if (!ankle) continue;
+      const sx = side === 'Left' ? 1 : -1;
+      const own = new RegExp(`^${side}(Foot|ToeBase|Toe_End)$`);
+      const xs: number[] = [];
+      const zs: number[] = [];
+      // The mannequin's box is the foot below the ankle bone; measure the same here.
+      skin.forEachPoint((x, y, z, b) => {
+        if (!own.test(names[b]) || y > ankle.y) return;
+        xs.push(x * sx);
+        zs.push(z);
+      });
+      if (xs.length < 30) continue;
+      // The full extent, as the mannequin's box was measured (a percentile read every foot a little small).
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const body = { toe: Math.max(...zs) - ankle.z, heel: ankle.z - Math.min(...zs), half: (x1 - x0) / 2, cx: (x0 + x1) / 2 };
+      const m = { toe: (mf[1][2] - mAnkle[2]) * k, heel: (mAnkle[2] - mf[0][2]) * k, half: ((mf[1][0] - mf[0][0]) / 2) * k, cx: ankle.x * sx + ((mf[0][0] + mf[1][0]) / 2 - mAnkle[0]) * k };
+      if (body.toe <= 0 || body.heel <= 0 || body.half <= 0) continue;
+      out[side] = new FootFit(ankle, body, m, sx);
+    }
+    return out;
+  }
+
+  /** Fit one boot vertex (metres on this body, rest pose). */
+  fit(v: THREE.Vector3): void {
+    const w = 1 - THREE.MathUtils.clamp((v.y - this.ankle.y) / FOOT_FADE, 0, 1);
+    if (w <= 0) return;
+    const r = this.ratios;
+    const dz = v.z - this.ankle.z;
+    v.z = this.ankle.z + dz * (1 + ((dz > 0 ? r.toe : r.heel) - 1) * w);
+    const x = v.x * this.sx;
+    // Across: from the mannequin's foot centre line to this foot's, scaled to its width.
+    const nx = this.body.cx + (x - this.mannequin.cx) * r.width;
+    v.x = (x + (nx - x) * w) * this.sx;
   }
 }

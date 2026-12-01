@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { CharacterBody } from './models/Characters';
-import { attachAtRest } from './Gear';
+import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
 import { GirthFit } from './ArmourFit';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
@@ -182,6 +182,11 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
     const added = attachAtRest(body, bone, piece, (restM) => {
       const to = restM(bone);
       if (!to) return null;
+      if (type === 'helmet' && bone === 'Head') {
+        // As the game wears helmets (Gear.wearHelmet): sized to this head's skull as modelled, not its height.
+        const { k: s, centre, from: f } = helmetFit(to, skullOf(body), restM('HeadTop_End'));
+        return new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-f.x, -f.y, -f.z));
+      }
       // The mannequin's bone -> this character's bone, scaled by height.
       return new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-from.x, -from.y, -from.z));
     });

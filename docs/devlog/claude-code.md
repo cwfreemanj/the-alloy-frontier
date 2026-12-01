@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 10:32 — Boots fitted to the foot; lab helmets use the game's skull fit
+- **PR:** 80
+- **Asked for:** Continue the armour slot check (Neal): the two things left open, sabaton toe tips on Smith (broad) and the helmet fit.
+- **Done:** Added FootFit (ArmourFit.ts): boots are stretched along the foot from the ankle (toe and heel sides apart) and across it to each body's measured foot below the ankle, fading out 6 cm above it; limits +25% / -8%. Smith (broad)'s boots stretch about 13% and now cover the toes; Smith (slim)'s are trimmed slightly. The Armour Lab now wears helmets with the game's skull fit (Gear.helmetFit) instead of sizing by height. Added tests: boots cover toes, heel and sides on both bodies (fails without the fit: toes at 18.2 cm, boot at 16.7 cm); both forge helmets cover crown, sides, front and back on both bodies. Updated docs/armour-lab.md.
+- **Not done / deferred:** Gloves are still sized by height, not hand size; I saw no fingers poking through, but didn't measure them. Not checked on the live site (the debug hooks are local only).
+- **Verified:** typecheck clean; npm test 64 files, 484 tests passed; build OK; npm run test:e2e 35 passed. Lab screenshots of boots (T-pose and idle) and helmets on both bodies; in-game screenshots of the iron helmet on both bodies; no console errors from the game.
+
 ## 2026-12-01 07:52 — Every armour slot checked: both halves worn, body tucked in
 - **Asked for:** Keep developing; make sure armour shows properly in every slot.
 - **Done:** Wore each forge piece (iron and ironglass chest, pauldrons, gauntlets, legs, sabatons; Emberleaf cloak) alone and together on both base bodies, in the lab and in the game. Fixed three bugs live since worn armour shipped: (1) only the left half of pairs was worn: the mannequin has no Right* bones, so mannequinBone() now mirrors the Left* twin; (2) the body tuck never moved anything: the models store compressed positions, now decoded to floats first; (3) the tuck also shrank the armour: armour meshes are marked worn and skipped. The tuck now covers the space the pieces take up (boxes, with a 1.5 cm fade) instead of a bone list. Armour Lab: Forge pieces menu (iron/ironglass) and a tucked-vertex count. New unit test apps/web/test/armour-worn.test.ts; docs/armour-lab.md 'Every slot checked'.

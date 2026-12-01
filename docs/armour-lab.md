@@ -182,8 +182,12 @@ part on one bone)*.
   feet, so heights can't be compared directly.
 
 **What's fitted:** chest, pauldrons, bracers, legs and greaves.
-- **Not fitted:** capes (they hang), gloves and boots (they follow height), and helmets (they have their own skull
-  fit).
+- **Boots are fitted to the foot** (`FootFit` in `ArmourFit.ts`): stretched along it from the ankle (the toe side
+  and the heel side apart) and across it, to this body's foot below the ankle. The fit fades out over 6 cm above the
+  ankle, so the shaft keeps following the leg. Boots stretch by up to 25% and shrink by at most 8% (a tight boot shows
+  the foot through it). Y Bot's toes reach 4 cm further than the mannequin's, so its boots are stretched about 13%.
+- **Not fitted:** capes (they hang), gloves (they follow height), and helmets (they have their own skull fit, which
+  the lab now uses too).
 - **The Armour Lab:** the *Fit to body width and depth* box (on by default) switches it.
 
 **Measured** (half width × half depth, cm; the mannequin's is scaled to each character's height):
@@ -352,11 +356,12 @@ makes them, next to the seeded sets. `__armourLab.figures()` reports how many bo
 place on the mannequin, that both halves of each paired piece are worn, and that the tuck moves the body (by up to
 2.5 cm), leaves the armour alone, and puts the body back.
 
-**Still to look at:**
-- **Toe tips** can show at the front of the iron sabatons on Y Bot: the boot is a little shorter than its foot.
-  Boots aren't fitted to the foot's length yet.
-- **Helmets** in the lab are worn rigidly on the head bone. The game uses its own skull fit for helmets, which this
-  check didn't change.
+**Followed up the same day:**
+- **Toe tips** showed at the front of the sabatons on Y Bot: its foot is 30 cm long, the boot was built for 26.
+  Boots are now fitted to the foot (see "What's fitted" above).
+- **Helmets** in the lab were sized by height on the head bone, unlike the game, which sizes them to the skull as
+  modelled (`Gear.helmetFit`). The lab now uses the game's fit, so what you see there is what players see. Both
+  forge helmets cover the crown, sides, front and back of both base bodies' heads (tested).
 
 ## Suggested next steps
 
