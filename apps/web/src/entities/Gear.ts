@@ -10,7 +10,9 @@
  *   The helmet is fitted to this character's head as modelled (measured from the skin's own
  *   vertices), not just its bones: Exo Gray's suit head is wider and deeper than Maria's, and a
  *   helmet sized by bone length alone let it poke through the crown (29 Nov).
- * - Chest and leg armor have no look on the character yet (phase 2: fitting to Maria and Exo).
+ * - Body armour (chest, shoulders, hands, legs, feet, cape) shows on the base bodies only (docs/armour-lab.md):
+ *   skinned to the body, fitted to its girth, with the body tucked in under it (WornArmour, loaded on demand with
+ *   the generator). Maria and Exo wear their own outfit (it is their model), so armour over it isn't drawn.
  */
 import * as THREE from 'three';
 import { getBlueprint, type BlueprintDefinition } from '@alloy/item-gen';
@@ -254,13 +256,16 @@ function wearHelmet(body: CharacterBody, look: GearLook): THREE.Object3D | null 
 export interface WornGear {
   offhand?: { bp: string; rar: string; look?: LookSpec } | null;
   head?: { bp: string; rar: string; look?: LookSpec } | null;
+  /** Worn body armour (base bodies only). */
+  armour?: Array<{ bp: string; rar: string; look?: LookSpec }>;
 }
 
 /** Worn gear from the network form (AvatarState.gr). */
-export function wornFromNet(gr: { o?: string; or?: string; ol?: string; h?: string; hr?: string; hl?: string } | undefined): WornGear {
+export function wornFromNet(gr: { o?: string; or?: string; ol?: string; h?: string; hr?: string; hl?: string } | undefined, ar?: Array<{ b: string; r: string; l?: string }>): WornGear {
   return {
     offhand: gr?.o ? { bp: gr.o, rar: gr.or ?? 'common', look: lookFromNet(gr.ol) } : null,
     head: gr?.h ? { bp: gr.h, rar: gr.hr ?? 'common', look: lookFromNet(gr.hl) } : null,
+    armour: (ar ?? []).map((p) => ({ bp: p.b, rar: p.r, look: lookFromNet(p.l) })),
   };
 }
 
@@ -277,7 +282,7 @@ export class GearRack {
   constructor(private body: () => Rig | CharacterBody) {}
 
   set(gear: WornGear): void {
-    const key = JSON.stringify([gear.offhand ?? null, gear.head ?? null]);
+    const key = JSON.stringify([gear.offhand ?? null, gear.head ?? null, gear.armour ?? []]);
     if (key === this.key) return;
     this.key = key;
     this.gear = gear;
@@ -289,6 +294,7 @@ export class GearRack {
     for (const p of this.pieces) p.removeFromParent();
     this.pieces = [];
     const gen = ++this.gen;
+    this.wearArmour(gen);
     const wear = (g: WornGear['head'], put: (b: CharacterBody, l: GearLook) => THREE.Object3D | null) => {
       if (!g) return;
       void gearLook(g.bp, g.rar, g.look).then((look) => {
@@ -300,5 +306,29 @@ export class GearRack {
     };
     wear(this.gear.offhand, wearShield);
     wear(this.gear.head, wearHelmet);
+  }
+
+  /** Body armour on a base body: each piece fitted and skinned to it, and the body tucked in under them. */
+  private wearArmour(gen: number): void {
+    const body = this.body();
+    const list = (this.gear.armour ?? [])
+      .map((a) => ({ a, look: a.look ?? getBlueprint(a.bp)?.look }))
+      .filter((x): x is { a: (typeof x)['a']; look: LookSpec } => !!x.look && x.look.type !== 'helmet');
+    if (!(body instanceof CharacterBody) || !body.isBase) return;
+    void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coveredBones }]) => {
+      if (gen !== this.gen || this.body() !== body) return;
+      const types: string[] = [];
+      for (const { a, look } of list) {
+        if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
+        try {
+          // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
+          this.pieces.push(...wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }));
+          types.push(look.type);
+        } catch (e) {
+          console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
+        }
+      }
+      tuckBody(body, coveredBones(types));
+    });
   }
 }

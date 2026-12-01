@@ -11,7 +11,7 @@ Every asset the game ships, where it came from, and its license. Add a row whene
 | Favicon | Browser tab icon | Inline SVG in `apps/web/index.html` | Project code | Initial build |
 | `maria.glb` (Maria WProp, J J Ong) | Player character option | Mixamo (Adobe) character, converted with `tools/asset-pipeline` (prop sword removed; its grip frame is reused for crafted swords) | Mixamo terms: royalty-free use in projects; don't redistribute the raw files on their own | Character pass |
 | `exo.glb` (Exo Gray) | Player character option | Mixamo character | Mixamo terms | Character pass |
-| `ybot.glb`, `xbot.glb` (Y Bot, X Bot) | Base bodies for modular armour (Armour Lab; loaded only there for now) | Mixamo's standard characters, downloaded from mixamo.com on 2026-11-30 (FBX Binary, T-pose) and converted with `tools/asset-pipeline/add-character.mjs --base`; source FBX kept in the git-ignored `source-assets/` | Mixamo terms | Base bodies (docs/armour-lab.md) |
+| `ybot.glb`, `xbot.glb` (Y Bot, X Bot) | Base bodies for modular armour; playable as "Smith (broad)" and "Smith (slim)" with a placeholder undersuit colour | Mixamo's standard characters, downloaded from mixamo.com on 2026-11-30 (FBX Binary, T-pose) and converted with `tools/asset-pipeline/add-character.mjs --base`; source FBX kept in the git-ignored `source-assets/` | Mixamo terms | Base bodies (docs/armour-lab.md) |
 | `eve.glb` (Eve, J. Gonzales) | Master Smith Orla | Mixamo character | Mixamo terms | Character pass |
 | `demon.glb` (Demon T, Wiezzorek) | Bram the Trader | Mixamo character | Mixamo terms | Character pass |
 | `heraklios.glb` (Heraklios, A. Dizon) | Ironwood Scavengers | Mixamo character | Mixamo terms | Character pass |

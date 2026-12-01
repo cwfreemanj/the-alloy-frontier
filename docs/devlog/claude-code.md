@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-11-30 20:44 — Worn armour in the game, on base bodies
+- **PR:** 78
+- **Asked for:** Owner: continue (after the playable base bodies): equipped armour should show on characters in the game.
+- **Done:** Moved the lab's fitting into apps/web/src/entities/WornArmour.ts (wearPiece), shared by the lab and the game and loaded on demand with the generator. The gear rack now wears equipped chest, shoulders, hands, legs, feet and cape pieces on base bodies (skinned, bone-limited, girth-fitted) and tucks the body in; Maria and Exo keep their own outfits. New optional avatar field ar ({b, r, l?} per piece) relays it to other players; the server checks it (8 max, plain ids, look format, no extra keys); older servers relay it unchecked, so WORLD_PROTOCOL is unchanged. Debug hooks: wear(bp) for guests, skinnedArmour(), remoteArmour().
+- **Not done / deferred:** Not merged; stacked on #77. Only chest, legs and cape have standard looks today (shoulders, gloves, boots, greaves have no standard blueprints). Undersuit art pending (CD).
+- **Verified:** typecheck passed; npm test 62 files, 472 tests passed (new: armour field relayed and refused); build passed; test:e2e 35 of 35 (new: a base body wears armour and the other player dresses it); screenshots of two players on a local world server.
+
+## 2026-11-30 20:05 — Playable base bodies with a placeholder undersuit
+- **PR:** 77
+- **Asked for:** Owner: keep developing. Next on the armour path: make the base bodies playable.
+- **Done:** Added Y Bot and X Bot as player characters 'Smith (broad)' and 'Smith (slim)' on the title screen; other players see them through the avatar's mdl field. Base bodies now load at start-up with the others (about 0.77 MB more; bases:false still skips them). Gave base bodies a placeholder matte tan undersuit with dark joints (they come white). The debug state reports the character and other players' models. Updated docs/armour-lab.md and ASSET_PROVENANCE.
+- **Not done / deferred:** Not merged. Armour still doesn't show on characters in the game (next PR). The undersuit is a placeholder for the creative director's art.
+- **Verified:** typecheck passed; npm test 471 passed; build passed; test:e2e 34 of 34 (new: two players choose the base bodies and each sees the other's); screenshots of the title screen and two base-body players on a local world server.
+
 ## 2026-11-30 19:23 — Base bodies (Y Bot, X Bot) with the body tucked in under armour
 - **PR:** 76
 - **Asked for:** Owner chose option A: a base body for modular armour, with RigForge bodies later. Ch36 couldn't be found on Mixamo (it's a file name, not a listed name), so with the owner's permission I downloaded Mixamo's Y Bot and X Bot.

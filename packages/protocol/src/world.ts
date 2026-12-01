@@ -54,6 +54,12 @@ export interface AvatarState {
    */
   gr?: { o?: string; or?: string; ol?: string; h?: string; hr?: string; hl?: string };
   /**
+   * Worn body armour that shows (docs/armour-lab.md): chest, shoulders, hands, legs, feet, cape. Each piece's blueprint
+   * id, rarity and, for a found blueprint, its look ("type:shape:blend"). Optional: older clients omit it, and older
+   * servers relay it unchecked (they don't know the field); this server checks it.
+   */
+  ar?: Array<{ b: string; r: string; l?: string }>;
+  /**
    * The title shown above the name (a title id). Optional. For signed-in players the server replaces it
    * with the title it knows; guests can't show one.
    */
@@ -301,7 +307,8 @@ function avatar(v: unknown): v is AvatarState {
     (w === null || (!!w && str(w.bp, 64) && str(w.spec, 32) && bool(w.imb) && str(w.rar, 16) && (w.lk === undefined || look(w.lk)))) &&
     (s.mdl === undefined || (str(s.mdl, 16) && /^[a-z]+$/.test(s.mdl))) &&
     (s.ttl === undefined || (str(s.ttl, 32) && /^[a-z_]+$/.test(s.ttl))) &&
-    gear(s.gr)
+    gear(s.gr) &&
+    armour(s.ar)
   );
 }
 
@@ -312,6 +319,18 @@ function gear(v: unknown): boolean {
   const g = v as Record<string, unknown>;
   if (Object.keys(g).some((k) => !['o', 'or', 'ol', 'h', 'hr', 'hl'].includes(k))) return false;
   return ['o', 'or', 'h', 'hr'].every((k) => g[k] === undefined || (str(g[k], 48) && /^[a-z0-9_]+$/.test(g[k] as string))) && ['ol', 'hl'].every((k) => g[k] === undefined || look(g[k]));
+}
+
+/** Worn body armour: at most 8 pieces, each a plain blueprint id, a rarity and an optional look (it is relayed). */
+function armour(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!Array.isArray(v) || v.length > 8) return false;
+  return v.every((p) => {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+    const o = p as Record<string, unknown>;
+    if (Object.keys(o).some((k) => !['b', 'r', 'l'].includes(k))) return false;
+    return str(o.b, 48) && /^[a-z0-9_]+$/.test(o.b as string) && str(o.r, 16) && /^[a-z]+$/.test(o.r as string) && (o.l === undefined || look(o.l));
+  });
 }
 
 /** A look in the short form "type:shape:blend" (plain ids only). */

@@ -291,13 +291,46 @@ display name, and "Ch36" is only a download file name.
   - **The fix:** an undersuit texture on the base body (cloth or leather, not mannequin white). That's art for the
     creative director.
 
+## Playable base bodies (2026-11-30)
+
+- **On the title screen:** the base bodies are player characters, **Smith (broad)** (Y Bot) and **Smith (slim)**
+  (X Bot), next to Maria and Exo.
+- **Over the network:** other players see the body you chose, through the avatar's existing `mdl` field.
+- **Loading:** base bodies now load with the other characters at start-up, about 0.77 MB more. A caller can still
+  skip them with `loadCharacters(…, { bases: false })`.
+- **A placeholder undersuit:** the Mixamo mannequins come untextured and white. Base bodies are now drawn in a matte
+  tan undersuit (`#7a6552`) with dark joints (`#3a2f26`), chosen to read in Emberhold's evening light. The creative
+  director's undersuit art replaces this.
+
+## Worn armour in the game (2026-11-30)
+
+- **What shows:** equipped body armour (chest, shoulders, hands, legs, feet and cape) now shows on a player who plays
+  a **base body**.
+  - **How it's fitted:** the same way as the lab's default (skinned, bone-limited, fitted to girth), with the body
+    tucked in under it.
+  - **Helmets and shields:** shown as before.
+- **Maria and Exo:** they keep their own outfits. Their outfit is the model, so armour over it isn't drawn.
+- **The shared module:** the fitting now lives in `apps/web/src/entities/WornArmour.ts` (`wearPiece`), shared by the
+  lab and the game.
+  - **On demand:** the game loads it with the armour generator only when someone wears armour, so the start-up
+    download doesn't grow.
+  - **The gear rack** (`Gear.ts`) wears the pieces and tucks the body in again whenever the gear changes.
+- **Other players see it:** the avatar has a new optional field, `ar`, a list of `{ b, r, l? }`: blueprint id,
+  rarity, and a look for found blueprints.
+  - **This server checks it:** at most 8 pieces, plain ids, a known look format, and no extra keys.
+  - **Older servers** relay an unknown field without checking it, so a redeploy can't break players mid-session.
+  - **`WORLD_PROTOCOL` is unchanged.**
+- **For tests:** a guest-only debug hook, `wear(blueprintId)`, makes an item, puts it in the bag and equips it.
+  `skinnedArmour()` and `remoteArmour()` count the pieces drawn on your body and on other players.
+
 ## Suggested next steps
 
 1. ~~**Skin-weight transfer**~~, ~~**per-piece bone limits**~~, ~~**girth fitting**~~ and ~~**base bodies with tucking**~~
    Built (above). **Next:**
    - an undersuit look for the base bodies (CD);
-   - making the base bodies playable (the character choice);
-   - then armour on them in the game (Gear.ts phase 2), sent to other players like the shield and helmet.
+   - ~~making the base bodies playable~~ (done);
+   - ~~armour on them in the game~~ (done; see "Worn armour in the game");
+   - more armour looks (shoulders, gloves, boots and greaves have no standard blueprints yet) and an undersuit (CD).
    - **Previously:** skin-weight transfer for worn pieces (agents), the biggest gain, fixing 1 and 3 for soft armour.
    - **What it does:** for each armour vertex, find the nearest body vertex in T-pose and copy its 4 bones and
      weights. The piece then becomes a skinned mesh on the character's own skeleton.

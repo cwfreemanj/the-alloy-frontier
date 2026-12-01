@@ -16,7 +16,6 @@ async function boot(): Promise<void> {
     (f) => {
       if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
     },
-    { bases: armourLab },
   );
   // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
   if (armourLab) {

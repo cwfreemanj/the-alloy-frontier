@@ -28,7 +28,7 @@ import {
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleById } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { TOOL_SLOT, isBroken, toolPower } from '@alloy/crafting';
+import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower } from '@alloy/crafting';
 import { IMBUEMENTS, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
 import { foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
@@ -115,6 +115,13 @@ function loadSettings(): Settings {
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
+}
+
+/** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)". */
+function countSkinnedArmour(o: THREE.Object3D): number {
+  let n = 0;
+  o.traverse((c) => ((c as THREE.SkinnedMesh).isSkinnedMesh && c.name.endsWith('(skinned)') ? n++ : 0));
+  return n;
 }
 
 export class Game {
@@ -602,6 +609,7 @@ export class Game {
       wpn: w ? { bp: w.blueprintId, spec: w.forge.specialization, imb: w.result.imbuements.includes('storm_arc'), rar: w.result.rarity, ...(w.blueprint?.look ? { lk: lookToNet(w.blueprint.look) } : {}) } : null,
       mdl: this.character,
       gr: this.wornGear(),
+      ...(this.wornArmour().length ? { ar: this.wornArmour() } : {}),
       ...(shownTitle(this.session.data.progression) ? { ttl: shownTitle(this.session.data.progression)!.id } : {}),
     };
   }
@@ -745,7 +753,7 @@ export class Game {
           break;
         case 'inventory':
           this.forgePanel?.render();
-          this.player.setGear(wornFromNet(this.wornGear()));
+          this.player.setGear(wornFromNet(this.wornGear(), this.wornArmour()));
           break;
         case 'stats':
           this.applyCharacterStats();
@@ -1162,8 +1170,21 @@ export class Game {
     };
   }
 
+  /** Worn body armour that shows (base bodies), in the network form: found pieces also send their look. */
+  private wornArmour(): NonNullable<AvatarState['ar']> {
+    const inv = this.session.inventory;
+    const out: NonNullable<AvatarState['ar']> = [];
+    for (const slot of ['chest', 'shoulders', 'hands', 'legs', 'feet', 'cape'] as const) {
+      const id = inv.equipped[slot];
+      const it = id ? inv.items[id] : undefined;
+      if (!it) continue;
+      out.push({ b: it.blueprintId, r: it.result.rarity, ...(it.blueprint?.look ? { l: lookToNet(it.blueprint.look) } : {}) });
+    }
+    return out;
+  }
+
   private applyCharacterStats(): void {
-    this.player.setGear(wornFromNet(this.wornGear()));
+    this.player.setGear(wornFromNet(this.wornGear(), this.wornArmour()));
     const st = characterStats(this.session);
     const c = this.player.combat;
     c.maxHealth = st.maxHealth;
@@ -1957,7 +1978,8 @@ export class Game {
           zone: this.zone.id,
           audio: this.audio.debug(),
           lock: this.lockTarget?.id ?? null,
-          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null })) },
+          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null })) },
+          character: this.character,
           enemies: this.enemies.map((e) => ({ id: e.id, type: e.spawn.type, state: e.brain.state, hp: +e.brain.health.toFixed(1), x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1) })),
         };
       },
@@ -1991,6 +2013,16 @@ export class Game {
       blueprint: (area: BlueprintArea = 'trail', seed = `debug-${Date.now()}`, level = 5, depth?: number) =>
         this.mode !== 'account' ? this.session.addBlueprint(foundBlueprint(seed, { area, source: 'chest', sourceId: 'debug', level, ...(depth ? { depth } : {}) })) : null,
       act: (a: CharAction) => this.act(a),
+      // Worn armour drawn on the player's own body, and on other players' (skinned pieces added to them).
+      skinnedArmour: () => countSkinnedArmour(this.player.object),
+      remoteArmour: () => [...this.online.remotes.values()].reduce((n, r) => n + countSkinnedArmour(r.object), 0),
+      // Make a standard item, put it in the bag and equip it (guests only, like the other grants).
+      wear: async (bp: string) => {
+        if (this.mode === 'account') return false;
+        const r = grantItem(createInventory('debug'), `debug-${bp}-${Date.now()}`, bp, Date.now());
+        const id = r.ok && r.item ? this.session.receiveItem(r.item, 'debug') : null;
+        return id ? (await this.act({ k: 'equip', item: id })).ok : false;
+      },
       heal: () => this.player.combat.revive(),
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
