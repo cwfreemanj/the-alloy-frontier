@@ -40,7 +40,7 @@ import { lookToNet, wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { SaveSystem } from '../state/Save';
-import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
+import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio, type MusicTrack } from '../audio/GameAudio';
 import { ForgePanel } from '../ui/ForgePanel';
@@ -2076,6 +2076,8 @@ export class Game {
         return id ? (await this.act({ k: 'equip', item: id })).ok : false;
       },
       heal: () => this.player.combat.revive(),
+      /** The best layout of a careful cut on this character's next hide (frontier stage 6b), for tests. */
+      cutLayout: (bp: string, pattern: string) => cutBoardFor(this.session.inventory, bp, pattern)?.best.layout ?? null,
       /** Where another player's chest is on the screen (clientX/Y), for clicking them in tests. */
       screenOf: (name: string) => {
         const r = [...this.online.remotes.values()].find((o) => o.name === name);

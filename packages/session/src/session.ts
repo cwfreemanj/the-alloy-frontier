@@ -38,7 +38,8 @@ import {
   type ForgeRequest,
   type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
-import { replayBrew } from '@alloy/frontier';
+import { cutBoardFor } from './cutting';
+import { replayBrew, replayCut } from '@alloy/frontier';
 import { BRANCH_MAX, BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchLevelFor, branchMilestones, branchOf, type BranchId } from './branches';
 import {
   QUEST_EDGE_YOU_MAKE,
@@ -417,7 +418,21 @@ export class Session {
       this.emit({ type: 'toast', text: message, tone: 'warn' });
       return { ok: false, error: 'branch_too_low', message };
     }
-    const full: ForgeRequest = { ...req, maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
+    // A score is never taken from the request: a Crafting Masterwork's cut is replayed here, on this character's hide
+    // (frontier stage 6b). A repeated transaction is answered from the journal, so it isn't replayed on a newer hide.
+    const { cutScore: _sent, ...asked } = req;
+    let cutScore: number | undefined;
+    if (crafting && req.mode === 'masterwork' && req.cut && !this.data.inventory.journal.some((j) => j.txId === req.txId)) {
+      const board = cutBoardFor(this.data.inventory, req.blueprintId, req.cut.pattern);
+      const replay = board ? replayCut(board, req.cut) : { ok: false as const };
+      if (!replay.ok) {
+        const message = 'That cut doesn’t fit this hide. Lay it out again.';
+        this.emit({ type: 'toast', text: message, tone: 'warn' });
+        return { ok: false, error: 'invalid_evidence', message };
+      }
+      cutScore = replay.score;
+    }
+    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
     const r = executeForge(this.data.inventory, full);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });

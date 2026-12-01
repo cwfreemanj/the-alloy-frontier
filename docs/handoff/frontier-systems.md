@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** `frontier-stage-6` (stages 0–5 merged in PRs #54–#61; stage 6 on this branch, from `main`) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-6b` (stages 0–5 merged in PRs #54–#61, 6a in #81; 6b on this branch, from `main`) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -20,13 +20,46 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 3: tools as items (herbalism kind, slot per kind, tier from rarity, server gather rules, repairs) (PR #57, open; merge #55 and #56 first; Neal to review the save and action parts). Details: [../frontier-stage-3.md](../frontier-stage-3.md)
 - [x] Stage 4: item branches under the three disciplines, branch XP on crafts and brews, found blueprints gated on both levels (PR #59, open; merge #55, #56 and #57 first). Details: [../frontier-stage-4.md](../frontier-stage-4.md)
 - [x] Stage 5: new-path blueprints from the frontier generator: Smithing at the anvil, Crafting at the workbench, Alchemy as brewing recipes (PR #61, open; merge #59 first). Details: [../frontier-stage-5.md](../frontier-stage-5.md)
-- [ ] Stage 6: Cut and Brew puzzles as server-replayed evidence
+- [x] Stage 6: Cut and Brew puzzles as server-replayed evidence (6a merged in #81; 6b on `frontier-stage-6b`)
   - [x] 6a: Brew (careful brews in Potions, replayed by the authority)
-  - [ ] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
+  - [x] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 6b (the Cut puzzle) is done on `frontier-stage-6b`, branched from `main` after #81 merged.
+- **Stage 6b:**
+  - `@alloy/frontier` `puzzles.ts`: `CutEvidence { pattern, placed }` and `replayCut(board, evidence)`. The pattern
+    must be the board's; every piece is placed exactly once (whole-number rotation 0-3 and position), on the hide, off
+    the flaws, not overlapping. It returns `cutScore` plus the pattern's bonus (Flowing +5%, Ornate +10%), capped at 1,
+    and the fine grain covered. A score the client sends is ignored.
+  - `@alloy/session` `cutting.ts`: `cutBoardFor(inv, blueprintId, pattern)` builds the hide for a Crafting recipe,
+    seeded like the forge's hammer board (`ownerId`, `inv.seq.item + 1`, the recipe), so each piece gets a new hide.
+    No save change.
+  - `Session.forge`: a Crafting Masterwork with `cut` is replayed on the character's own hide, and its score is passed
+    to `planForge` as `cutScore`. Any `cutScore` in the request is dropped first. A layout that doesn't replay is refused
+    (`invalid_evidence`) and uses nothing. A repeated transaction id is answered from the journal, not replayed on the
+    next hide.
+  - `@alloy/crafting` `planForge`: Crafting pieces in Masterwork take their score from `cutScore` (missing:
+    `missing_evidence`; not replayed: `invalid_evidence`). They aren't tempered; their stage is "finishing" ("N% cut").
+    `cutScore` is left out of the request hash.
+  - item-gen: the nine Crafting blueprints (rings, necklace, cloak, sickles, lashed tools) allow `masterwork`. Found
+    Crafting pieces copy their base's modes, so they do too.
+  - Protocol: `forge` takes an optional `cut` (pattern of at most 16 characters, at most 8 pieces with a key of at most
+    4 characters, rotation 0-3, position 0-15). No `WORLD_PROTOCOL` bump: an older server refuses a Crafting Masterwork
+    (`mode_not_allowed`: its recipes are Quick only), and older clients don't send `cut`.
+  - Screen: "Cut carefully" on every workbench recipe opens `ui/CutPuzzle.ts`. It has the pattern choice (changing it
+    starts again), the 6×6 hide (flaws ✕, fine grain gold, ◆ under a laid piece), a ghost of the next piece under the
+    mouse (red where it won't fit), Rotate, Undo, Clear, the fine grain covered against the best possible, the cut
+    score, a preview of the piece at that score, and "Make it".
+- Not in 6b:
+  - Stitch and finish (`STITCHES`, `FINISHES`) change durability and worth, which wait for stage 7 (durability). Only
+    the pattern and the cut are built.
+  - Masterwork XP for Crafting recipes is the same as Quick in the blueprint table (`masteryXp`); `craftXp` scales it by
+    the score. Left for the creative director to tune (F3).
+- Verified on 6b: see the devlog entry for the commands and results.
+- Next: stage 7, durability beside items (needs Neal).
+
 Stage 6a (the Brew puzzle) is done on `frontier-stage-6`, branched from `main` after #80.
 - **Stage 6a:**
   - `@alloy/frontier` `puzzles.ts`: `BrewEvidence { grind, moves }`, `brewStart()`, and `replayBrew(board, evidence,

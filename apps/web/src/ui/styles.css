@@ -722,6 +722,23 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .cs-brewpuz .bp-path { fill: none; stroke: #9fd27a; stroke-width: 2; }
 .cs-brewpuz .bp-marker { fill: #d8f5c0; stroke: #2c4a1c; stroke-width: 2; }
 .cs-brewpuz .bp-marker.curdled { fill: #e07a5a; }
+/* The Cut puzzle (frontier stage 6b): the hide, the pieces still to lay. */
+.cs-cutpuz { display: grid; gap: 8px; }
+.cut-grid { display: grid; gap: 2px; padding: 6px; background: #2a2019; border: 1px solid #4a3a2c; border-radius: 6px; width: max-content; }
+.cut-cell { width: 34px; height: 34px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 3px; background: #6b5440; color: #ffb0a6; font: inherit; font-size: 16px; cursor: pointer; padding: 0; }
+.cut-cell.fine { background: #a8823e; box-shadow: inset 0 0 8px rgba(255, 220, 140, 0.45); }
+.cut-cell.flaw { background: #3a1e18; cursor: not-allowed; }
+.cut-cell.ghost { outline: 2px solid #7fd28a; outline-offset: -2px; }
+.cut-cell.ghost.bad { outline-color: #ff6a5a; }
+.cut-tray { display: grid; gap: 6px; }
+.cut-piece { display: flex; align-items: center; gap: 8px; opacity: 0.85; }
+.cut-piece.done { opacity: 0.4; }
+.cut-piece.next { opacity: 1; }
+.cut-shape { display: grid; gap: 1px; }
+.cut-shape span { width: 10px; height: 10px; }
+.cut-shape span.on { background: #c98a4a; border-radius: 2px; }
+.cut-piece.next .cut-shape span.on { background: #ffd9a0; }
+.cut-cell.fine { color: rgba(255, 240, 200, 0.9); font-size: 13px; }
 /* The player menu (docs/friends.md): opens at the cursor on a player clicked in the world. */
 .player-menu { position: fixed; z-index: 60; display: none; min-width: 170px; background: rgba(14, 15, 18, 0.96); border: 1px solid var(--steel); border-radius: 4px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; gap: 3px; }
 .player-menu.open { display: grid; }

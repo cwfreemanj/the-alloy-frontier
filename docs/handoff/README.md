@@ -5,7 +5,7 @@ Tasks that are partly done, so another agent can continue them. See "Handoffs be
 
 | Task | Branch | Handoff file | Status |
 | --- | --- | --- | --- |
-| Frontier systems: three new paths, rarity, tools, item branches, blueprints, durability | `frontier-stage-6` | [frontier-systems.md](frontier-systems.md) | Stages 0–5 merged (#54–#61); stage 6a (Brew puzzle) on `frontier-stage-6`; 6b (Cut) and stages 7–8 to do |
+| Frontier systems: three new paths, rarity, tools, item branches, blueprints, durability | `frontier-stage-6b` | [frontier-systems.md](frontier-systems.md) | Stages 0–5 and 6a merged (#54–#61, #81); 6b (Cut puzzle) on `frontier-stage-6b`; stages 7–8 to do |
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).
