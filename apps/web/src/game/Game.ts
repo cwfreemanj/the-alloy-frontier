@@ -5,6 +5,7 @@
 import { buildLabel } from '../buildInfo';
 import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
+import { ContractBoardPanel } from '../ui/ContractBoard';
 import * as THREE from 'three';
 import {
   ATTRIBUTES,
@@ -57,7 +58,7 @@ import { TradingPost } from '../ui/TradingPost';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { terrainHeight } from '@alloy/world';
 import { FRONTIER_SPAWNS, RARITY } from '@alloy/frontier';
 
@@ -105,8 +106,8 @@ function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
 
-type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends';
+type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -1064,6 +1065,13 @@ export class Game {
     this.setModal('workbench', p.el);
   }
 
+  /** The contract board on the square (docs/contracts.md). */
+  openContracts(): void {
+    const p = new ContractBoardPanel(this.session, () => this.closeModal(), (op, id) => this.act({ k: 'contract', op, id }));
+    this.setModal('contracts', p.el);
+    this.panel = p;
+  }
+
   /** Examine something in the world (lore card). */
   private openInspect(id: string): void {
     const it = INSPECTABLES.find((x) => x.id === id);
@@ -1649,6 +1657,8 @@ export class Game {
     // The workbench (Crafting), on the forge's ground floor.
     const dw = dist2(WORKBENCH, p);
     if (dw < 2.2 && this.player.position.y - terrainHeight(WORKBENCH.x, WORKBENCH.z) < 1) consider('bench', 'bench', 'Use the workbench', dw - 0.6);
+    const db = dist2(CONTRACT_BOARD, p);
+    if (db < RANGE.board) consider('board', 'board', 'Read the contract board', db);
     for (const c of CONTAINERS) {
       const d = dist2(c.pos, p);
       if (d >= SEARCH_RANGE - 0.2 || Math.abs(this.player.position.y - (terrainHeight(c.pos.x, c.pos.z) + c.floor)) > SEARCH_HEIGHT) continue;
@@ -1687,6 +1697,8 @@ export class Game {
       this.openForge();
     } else if (it.kind === 'bench') {
       this.openWorkbench();
+    } else if (it.kind === 'board') {
+      this.openContracts();
     } else if (it.kind === 'search') {
       if (containerCooldown(this.session, it.id) > 0) this.hud.toast('Already searched. It refills over time.', 'info');
       else void this.act({ k: 'search', id: it.id });

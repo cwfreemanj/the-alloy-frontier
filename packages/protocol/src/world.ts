@@ -260,6 +260,8 @@ function charAction(v: unknown): CharAction | null {
       // Frontier stage 6: a careful brew's moves (the rules replay them). Older servers drop the field: a plain brew.
       if (!obj(v.evidence) || !str(v.evidence.grind, 16) || !Array.isArray(v.evidence.moves) || v.evidence.moves.length > 16 || !v.evidence.moves.every((m) => str(m, 32))) return null;
       return { k: 'brew', recipe: v.recipe, qty: v.qty, evidence: { grind: v.evidence.grind, moves: [...(v.evidence.moves as string[])] } };
+    case 'contract':
+      return (v.op === 'take' || v.op === 'turnIn' || v.op === 'drop') && str(v.id, 32) ? { k: 'contract', op: v.op, id: v.id } : null;
     case 'search':
       return str(v.id, 40) ? { k: 'search', id: v.id } : null;
     case 'consume':

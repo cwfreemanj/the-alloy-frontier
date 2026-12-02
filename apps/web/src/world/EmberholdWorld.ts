@@ -9,6 +9,7 @@ import { authoredModels } from './AuthoredModels';
 import { AUTHORED_SCENERY_IDS, SWAPS, cliffSpots, hiddenScenery, variantFor } from './AuthoredScenery';
 import type { InstanceHandle } from '../entities/WorldObjects';
 import { ForgeBuilding } from './ForgeBuilding';
+import { buildContractBoard } from './ContractBoardProp';
 import * as THREE from 'three';
 import {
   EMBERHOLD_TIME,
@@ -229,6 +230,14 @@ export class EmberholdWorld {
     this.buildFrontierScenery();
     setModelGlow(t.glow);
     this.buildFx();
+    // The contract board on the square (docs/contracts.md); its posts block like the benches do.
+    const board = buildContractBoard();
+    this.group.add(board);
+    for (const side of [-0.95, 0.95]) {
+      const c = Math.cos(board.rotation.y);
+      const sn = Math.sin(board.rotation.y);
+      this.colliders.add({ type: 'circle', x: board.position.x + side * c, z: board.position.z - side * sn, r: 0.2, top: board.position.y + 2.5 });
+    }
     // The three new paths: relic ruins, pools of lava, ice and water (stage 2).
     const props = buildFrontierProps(quality);
     this.group.add(props.group);

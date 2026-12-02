@@ -738,6 +738,33 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   expect(errors).toEqual([]);
 });
 
+test('the contract board: take a delivery, turn it in for coins (docs/contracts.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  type S = { data: { quest: { stepIndex: number }; inventory: { coins: number } } };
+  const coins = () => page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as S).data.inventory.coins);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    (a.session() as S).data.quest.stepIndex = 1; // past the commission: the board is open
+    for (const m of ['iron_ore', 'ironglass', 'emberleaf', 'ironwood']) a.give(m, 10, 0.6);
+    a.teleport(6.5, 9.9); // in front of the board
+  });
+  await expect(page.getByTestId('prompt')).toContainText('Read the contract board');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).modal).toBe('contracts');
+  await expect(page.getByTestId('contracts-held')).toContainText('Holding 0 of 3');
+  const take = page.locator('[data-testid^="contract-take-d"][data-testid$=".deliver"]');
+  const id = (await take.getAttribute('data-testid'))!.replace('contract-take-', '');
+  await take.click();
+  await expect(page.getByTestId('contracts-held')).toContainText('Holding 1 of 3');
+  const before = await coins();
+  await page.getByTestId(`contract-turnin-${id}`).click();
+  await expect(page.getByTestId(`contract-${id}`)).toContainText('Turned in');
+  expect(await coins()).toBeGreaterThan(before);
+  await expect(page.getByTestId('contracts-held')).toContainText('Holding 0 of 3');
+  expect(errors).toEqual([]);
+});
+
 test('sell a blueprint scroll to Bram, buy one of his, and show a title earned at Smithing 25', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
