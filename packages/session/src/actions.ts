@@ -8,15 +8,16 @@
 import { EQUIP_SLOTS, equipInfo, isBroken, toolTier, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
-import { FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
+import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
+import { dropContract, takeContract, turnInContract } from './contracts';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
 import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
 /** Interaction ranges in metres (what the browser offers the prompt at). */
-export const RANGE = { npc: 3, anvil: 2.8, node: 2.6, workbench: 2.2, give: 4 } as const;
+export const RANGE = { npc: 3, anvil: 2.8, node: 2.6, workbench: 2.2, give: 4, board: 3 } as const;
 
 /** A forge request as a client sends it: the authority fills in the maker and the time. */
 export type ClientForgeRequest = Omit<ForgeRequest, 'maker' | 'createdAt'>;
@@ -53,7 +54,9 @@ export type CharAction =
   | { k: 'consume'; item: string }
   | { k: 'search'; id: string }
   /** Repair a broken tool at the anvil, for coins (stage 3). */
-  | { k: 'repair'; item: string };
+  | { k: 'repair'; item: string }
+  /** The contract board: take a contract, turn one in, or give one back (dropping works anywhere). */
+  | { k: 'contract'; op: 'take' | 'turnIn' | 'drop'; id: string };
 
 export interface ActionContext {
   /** Where the player is, as the authority knows it. Null = unknown (range-checked actions fail). */
@@ -232,6 +235,12 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
     case 'scrap': {
       const { value: ok, events } = captureEvents(s, () => s.discardScroll(a.scroll));
       return ok ? { ok: true, events } : no('scrap', warnText(events, 'Could not throw that away.'), events);
+    }
+    case 'contract': {
+      if (a.op !== 'drop' && !near(ctx, CONTRACT_BOARD, RANGE.board)) return no('out_of_range', 'Contracts are taken and turned in at the board on the village square.');
+      const now = Date.now();
+      const { value: r, events } = captureEvents(s, () => (a.op === 'take' ? takeContract(s, a.id, now) : a.op === 'turnIn' ? turnInContract(s, a.id, now) : dropContract(s, a.id, now)));
+      return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'talk': {
       if (a.npc !== 'orla') return no('unknown_npc', 'Nobody to talk to.');

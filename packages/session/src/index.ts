@@ -9,3 +9,4 @@ export * from './brewing';
 export * from './cutting';
 export * from './trade';
 export * from './market';
+export * from './contracts';

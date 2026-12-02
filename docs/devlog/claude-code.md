@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-01 21:30 — Contract board in Emberhold
+- **PR:** 87
+- **Asked for:** Keep developing (the roadmap's next item: contracts).
+- **Done:** Contract board on the village square: three daily contracts (hunt, delivery, forge order) and one weekly elite hunt, the same for all players; hold up to 3; server-authoritative take/turn-in/drop with range check; progress counted from kills and forges the authority credits; deliveries taken at turn-in; weekly pays a blueprint. Optional save field contracts, validated. Board panel and a box-built board prop. docs/contracts.md.
+- **Not done / deferred:** Escort contracts and the second quest chain (need moving NPCs); an authored board model (CD); a HUD contract tracker; reward tuning (F3).
+- **Verified:** npm run typecheck clean; npm test 522 passed (69 files, incl. 9 new contract tests and 1 server test); npm run build ok; npm run test:e2e 39 passed, incl. the new contract board test.
+
 ## 2026-12-01 15:33 — Merged #82-#85; handoff notes brought up to date
 - **PR:** 86
 - **Asked for:** Neal: merge all four (#82 forge list scroll, #83 gear fit, #84 player menu and friends, #85 Cut puzzle).

@@ -46,6 +46,9 @@ These are ordered by how much each item moves the scores for the work. One PR pe
 - **Also unlocks** trading materials, which the trade window can't do.
 
 ### 2. Content: contracts and a second quest chain (Content 1 → 3). Agents; CD for any new NPC.
+
+**Status (2026-12-01): the contract board is built (hunt, delivery and forge orders, plus a weekly elite), see
+[contracts.md](contracts.md). Escort contracts and the second quest chain are still to do.**
 - **A contract board in Emberhold** with daily and weekly contracts made from the areas' enemies, nodes and
   recipes: hunt, gather, forge-to-order and escort. They pay coins, XP, materials and sometimes a blueprint.
   - Contracts are generated from the content we have, so they multiply hours without new art.

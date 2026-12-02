@@ -76,6 +76,9 @@ export const NPCS = {
 } as const;
 export type NpcId = keyof typeof NPCS;
 
+/** The contract board on the village square, between the well and Bram's stall (docs/contracts.md). yaw: the way its face points (atan2(dx, dz)), toward the square. */
+export const CONTRACT_BOARD = { x: 7.5, z: 11, yaw: -2.4 } as const;
+
 /** Orla's anvil, inside the forge in front of the hearth (FORGE_PLAN.anvil; the baked scene places the model here). */
 export const FORGE_ANVIL: Vec2 = { x: -15.03, z: 14.81 };
 export const TRAINING_POST: Vec2 = { x: 5, z: -10 };

@@ -13,6 +13,28 @@ export interface NodeState {
   gathers: number;
 }
 
+/** Contracts (docs/contracts.md): the ones a character holds, with progress, and the ones turned in, on the current board. */
+export interface ContractsState {
+  taken: Array<{ id: string; n: number }>;
+  done: string[];
+}
+
+/** A save's contracts are well-formed (optional: older saves have none). */
+export function validContracts(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object') return false;
+  const c = v as ContractsState;
+  const id = (x: unknown): boolean => typeof x === 'string' && x.length > 0 && x.length <= 32;
+  return (
+    Array.isArray(c.taken) &&
+    c.taken.length <= 3 &&
+    c.taken.every((t) => !!t && id(t.id) && Number.isInteger(t.n) && t.n >= 0 && t.n <= 1000) &&
+    Array.isArray(c.done) &&
+    c.done.length <= 16 &&
+    c.done.every(id)
+  );
+}
+
 export interface SessionData {
   version: 1;
   /** The character's name (shown to other players). Older saves have none. */
@@ -36,6 +58,8 @@ export interface SessionData {
   stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null };
   /** Snapshot taken when the quest ends (for the summary screen). */
   summary: { itemId: string | null; masteryAtStart: number; weaponLevelAtStart: number } | null;
+  /** The contract board (optional in older saves). */
+  contracts?: ContractsState;
 }
 
 export const SAVE_FORMAT = 1;
@@ -84,6 +108,7 @@ export function deserialize(raw: string): LoadResult {
   }
   if (!validItemBranches(p.itemBranches)) return { ok: false, reason: 'Item branches invalid' };
   if (!Number.isFinite(d.player?.x) || !Number.isFinite(d.player?.z)) return { ok: false, reason: 'Player position invalid' };
+  if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
   return { ok: true, data: d, source: 'primary' };
 }

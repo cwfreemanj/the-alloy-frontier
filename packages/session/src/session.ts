@@ -90,7 +90,8 @@ import { RARITY_LABEL, itemDisplayName, materialName, validateItem, type Generat
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
-export type { NodeState, SessionData } from '@alloy/save';
+import { contractEvent } from './contracts';
+export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
 
 export type SessionEvent =
@@ -323,7 +324,7 @@ export class Session {
     this.emit({ type: 'toast', text, tone });
   }
 
-  private setInventory(inv: InventoryState): void {
+  setInventory(inv: InventoryState): void {
     this.data.inventory = inv;
     this.emit({ type: 'inventory' });
     this.quest({ type: 'inventory', totals: this.totals() });
@@ -457,6 +458,7 @@ export class Session {
     this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, bxp);
     this.learnByMaking(req.blueprintId);
+    contractEvent(this, { type: 'forge', masterwork: req.mode === 'masterwork' }, Date.now());
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
@@ -877,6 +879,7 @@ export class Session {
     this.data.stats.kills[type] = (this.data.stats.kills[type] ?? 0) + 1;
     if (type === 'warden') this.data.world.wardenDefeated = true;
     this.quest({ type: 'kill', enemy: type });
+    contractEvent(this, { type: 'kill', enemy: type }, Date.now());
   }
 
   talk(npc: string): void {
