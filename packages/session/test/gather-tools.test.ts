@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_NODES } from '@alloy/frontier';
 import { FORGE_ANVIL, HERB_NODES, WORKBENCH } from '@alloy/world';
-import { NODE_MAX_CHARGES, Session, applyAction, newSessionData, repairCost } from '../src';
+import { NODE_MAX_CHARGES, Session, applyAction, durabilityOf, newSessionData, repairQuote } from '../src';
 
 const fresh = () => {
   const s = new Session(newSessionData(1000));
@@ -131,13 +131,16 @@ describe('repairs', () => {
   it('repairs a broken tool at the anvil for coins', () => {
     const { s, id } = broken();
     s.data.inventory.coins = 100;
-    const cost = repairCost(1);
+    const quote = repairQuote(s.data.inventory, s.data.inventory.items[id])!;
+    expect(quote.coins).toBeGreaterThan(0);
     expect(applyAction(s, { k: 'repair', item: id }, at({ x: 0, z: 0 }))).toMatchObject({ ok: false, error: 'out_of_range' });
     expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: true });
-    expect(s.data.inventory.coins).toBe(100 - cost);
-    expect(s.data.inventory.wear?.[id]).toBeUndefined();
+    expect(s.data.inventory.coins).toBe(100 - quote.coins);
+    // Stage 7: back to full, and its max a little lower (the forge's 4%).
+    const d = durabilityOf(s.data.inventory, s.data.inventory.items[id]);
+    expect(d).toMatchObject({ broken: false, cur: quote.maxAfter, max: quote.maxAfter });
     expect(s.toolPower('mining')).toBe(1);
-    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_broken' });
+    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_worn' });
   });
 
   it("a broken tool can't be given away (its broken state stays with the character, so it would arrive mended)", () => {
@@ -155,15 +158,21 @@ describe('repairs', () => {
 
   it('refuses without enough coins, and for items not owned', () => {
     const { s, id } = broken();
-    s.data.inventory.coins = repairCost(1) - 1;
+    s.data.inventory.coins = repairQuote(s.data.inventory, s.data.inventory.items[id])!.coins - 1;
     expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'coins' });
     expect(s.data.inventory.wear?.[id]?.broken).toBe(true);
     expect(applyAction(s, { k: 'repair', item: 'itm-nope' }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_owned' });
   });
 
-  it('costs more for a higher tier', () => {
-    expect(repairCost(1)).toBeLessThan(repairCost(2));
-    expect(repairCost(3)).toBeLessThan(repairCost(4));
+  it('costs more for a rarer piece, and more the more it has lost', () => {
+    const { s, id } = broken();
+    const item = s.data.inventory.items[id];
+    const full = repairQuote(s.data.inventory, item)!.coins;
+    const rare = repairQuote(s.data.inventory, { ...item, result: { ...item.result, rarity: 'rare' } })!.coins;
+    expect(rare).toBeGreaterThan(full);
+    const max = durabilityOf(s.data.inventory, item).max;
+    s.data.inventory.wear![id] = { broken: false, cur: max - 1, max };
+    expect(repairQuote(s.data.inventory, item)!.coins).toBeLessThanOrEqual(full);
   });
 });
 

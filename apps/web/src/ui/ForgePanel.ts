@@ -27,7 +27,6 @@ import {
   slotOf,
   equipInfo,
   equippedTool,
-  isBroken,
   toolTier,
   resolveBlueprint,
   forgeableFound,
@@ -55,7 +54,7 @@ import {
   type TemperStrategy,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import { branchGate, branchLabel, branchOf, itemBranchLevel, repairCost, type Session } from '../state/Session';
+import { branchGate, branchLabel, branchOf, itemBranchLevel, durabilityOf, repairQuote, type Session } from '../state/Session';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
@@ -316,18 +315,20 @@ export class ForgePanel {
     const inv = this.session.inventory;
     const b = this.session.data.progression.professions.blacksmithing;
     const col = h('div', { class: 'forge-col fx-left' });
-    // Broken tools (stage 3): Orla's anvil mends them for coins.
-    const broken = Object.values(inv.items).filter((i) => isBroken(inv, i.itemId));
-    if (broken.length) {
+    // Worn and broken gear (stage 7): Orla's anvil mends it for coins, broken pieces first.
+    const worn = Object.values(inv.items)
+      .map((it) => ({ it, d: durabilityOf(inv, it), quote: repairQuote(inv, it) }))
+      .filter((x) => x.quote)
+      .sort((a, b) => Number(b.d.broken) - Number(a.d.broken) || a.d.cur / a.d.max - b.d.cur / b.d.max);
+    if (worn.length) {
       col.append(section('tool', 'Repairs'));
-      for (const it of broken) {
-        const kind = equipInfo(it).tool?.kind;
-        const cost = repairCost(kind ? toolTier(it, kind) : 1);
+      for (const { it, d, quote } of worn) {
+        const cost = quote!.coins;
         col.append(
           h(
             'div',
-            { class: 'row fx-repair', 'data-repair': it.itemId },
-            h('span', { class: 'small' }, `${itemDisplayName(it)} `, h('span', { class: 'bad' }, 'broken')),
+            { class: 'row fx-repair', 'data-repair': it.itemId, title: `Repairing restores it to full; its most drops to ${quote!.maxAfter}.` },
+            h('span', { class: 'small' }, `${itemDisplayName(it)} `, d.broken ? h('span', { class: 'bad' }, 'broken') : h('span', { class: 'muted' }, `${d.cur}/${d.max}`)),
             h('span', { class: 'spacer' }),
             h(
               'button',
@@ -343,7 +344,7 @@ export class ForgePanel {
                   });
                 },
               },
-              `Repair · ${cost} coins`,
+              `Repair · ${cost} ${cost === 1 ? 'coin' : 'coins'}`,
             ),
           ),
         );
