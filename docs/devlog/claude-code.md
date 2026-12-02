@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 13:08 — Design: regional prices (for the directors to agree)
+- **Asked for:** The creative director's Sunday playtest note: region-based merchant/economy prices. They asked for the design first, for both directors to agree before it's built.
+- **Done:** docs/economy-regions.md: what the economy is today (one trader, fixed prices, scroll and contract-delivery income, the trading post), goals, a proposal (a trader per path, regional demand factors on the materials' rarity prices, traders pay 40%, optional moving prices, no NPC buying of equipment, one world market showing regional prices, server-owned rules in packages/), six decisions with recommendations, and a build order.
+- **Not done / deferred:** Nothing built: no code changes until the directors agree. Trader names, looks and each region's table are left to the creative director.
+- **Verified:** Facts in section 1 checked against the code: merchant.ts stock and prices, sellScroll (pays full worth), materialPrice by rarity, enemy coin ranges (2 to 60), chest coins (2 to 30), contract rewards (30 to 50), the trading post's 2% fee. Docs only; no tests run.
+
 ## 2026-12-01 21:30 — Contract board in Emberhold
 - **PR:** 87
 - **Asked for:** Keep developing (the roadmap's next item: contracts).
