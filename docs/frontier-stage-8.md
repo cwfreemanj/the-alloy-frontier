@@ -1,7 +1,9 @@
-# Frontier stage 8: screens and looks (first part)
+# Frontier stage 8: screens and looks
 
-Stage 8 of [frontier-systems.md](frontier-systems.md). This first part covers what the Sunday playtest asked for
-([playtest-2026-11-29.md](playtest-2026-11-29.md)) and brings the game's copy of the forge's generator up to date.
+Stage 8 of [frontier-systems.md](frontier-systems.md):
+- what the Sunday playtest asked for ([playtest-2026-11-29.md](playtest-2026-11-29.md));
+- the game's copy of the forge's generator, brought up to date;
+- the Model Workshop's drawn proficiency tree and Codex.
 
 ## 1. What's in it
 
@@ -39,13 +41,53 @@ rarities and three blends, with no differences. So nothing already in the game c
 
 `core.js` and `body.js` were already identical to the forge's.
 
-## 2. Not in this part
+### The drawn proficiency tree
 
-These stay on the stage 8 checklist:
+The Proficiencies screen opens with the Model Workshop's drawn tree (its `treeSvg`), fed by the game's own
+progression. The lists stay underneath it. There's a card for each discipline (Smithing, Crafting, Alchemy) with its
+level and progress ring.
 
-- **The visual proficiency tree:** the workshop's tree view in place of the list.
-- **The Codex.**
-- **The satchel.**
-- **Item pictures in the HUD:** the HUD has no item slots today besides potions.
+- **The trunk** is the discipline, lit up to its level, with its crest at the top.
+- **The root** below it is the gathering proficiency it grows from (Mining, Woodcutting, Herbalism).
+- **The limbs** are its item branches: the ones the game can make, and any trained.
+  - Each node shows the branch's level, with a ring of progress.
+  - It's coloured by the rarest designs that level opens (Uncommon at 3, Rare at 8 and so on).
+  - Clicking one says what it opens next.
+- **The diamonds** are the perk choices, every 10 levels. A lit one pulses; clicking it chooses that perk, the same
+  as the list's button. Perks still to come are greyed.
+- **The rings** are the titles (25, 50). They're named under the tree.
 
-The tool belt is already in the game (stage 3).
+Code: `apps/web/src/ui/ProficiencyTree.ts`, used by `CharacterWindow.ts`.
+
+### The Codex
+
+The character screen has a new **Codex** tab (after Skills; Q and E reach it too), with three pages:
+
+- **Resources:** all 108 materials, the ones found first. A material is named once you've gathered or held it, with
+  its kind, description and how much you've gathered. The rest show "???" and their rarity.
+- **Blueprints:**
+  - found blueprints you've learned;
+  - those being learned, and how far ("Made 1 of 3 times");
+  - how many scrolls you carry;
+  - the standard patterns.
+- **Bestiary:** every enemy, named once you've defeated one, with how many, its health and its attacks.
+
+The gathered counts are new on the character: `stats.gathered` (material → units).
+- **When it's added to:** on each gather, by the session's own `gather` action, so the server keeps it for
+  signed-in characters.
+- **What a save may hold:** missing, or at most 500 ids, each a whole number from 0 (`validGathered` in
+  `@alloy/save`).
+- Older saves have none, so their Codex shows only what they hold. Defeats come from the existing `stats.kills`.
+
+Code: `apps/web/src/ui/Codex.ts`.
+
+### The satchel
+
+The workshop's satchel (materials, scrolls and items) is the game's Inventory tab, which already has all three. It
+now shows item pictures from the forge too. Nothing else was needed.
+
+## 2. Not in stage 8
+
+- **Item pictures in the HUD:** the HUD has no item slots besides potions.
+- **A key for the Codex:** it's a tab of the character screen (I, then the Codex tab, or Q and E). The workshop's K
+  can be added if wanted.

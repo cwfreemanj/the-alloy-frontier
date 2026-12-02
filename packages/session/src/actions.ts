@@ -157,6 +157,9 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         rt.gathers++;
         if (rt.charges <= 0) rt.respawnAt = s.data.playTime + NODE_RESPAWN_SECONDS;
         s.notify({ type: 'toast', text: `+${qty} ${materialName(def.material)} (quality ${Math.round(t.quality * 100)}%)${t.rich ? ' · rich deposit!' : ''}`, tone: 'good' });
+        // The Codex (stage 8): how much of each material this character has gathered.
+        const g = (s.data.stats.gathered ??= {});
+        g[def.material] = Math.min(1e9, (g[def.material] ?? 0) + qty);
         return true;
       });
       if (!ok) return no('inventory', warnText(events, 'Could not gather.'), events);

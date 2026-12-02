@@ -20,6 +20,14 @@ export interface ContractsState {
 }
 
 /** A save's contracts are well-formed (optional: older saves have none). */
+/** The Codex's gathered counts: missing, or at most 500 material ids, each a whole number from 0. */
+export function validGathered(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const e = Object.entries(v as Record<string, unknown>);
+  return e.length <= 500 && e.every(([k, n]) => k.length <= 64 && Number.isInteger(n) && (n as number) >= 0);
+}
+
 export function validContracts(v: unknown): boolean {
   if (v === undefined) return true;
   if (!v || typeof v !== 'object') return false;
@@ -55,7 +63,8 @@ export interface SessionData {
     /** Blueprints bought from Bram on his current day (optional in older saves). */
     bramBought?: { day: number; ids: string[] };
   };
-  stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null };
+  /** gathered: units of each material gathered, for the Codex (stage 8). Optional: older saves have none. */
+  stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null; gathered?: Record<string, number> };
   /** Snapshot taken when the quest ends (for the summary screen). */
   summary: { itemId: string | null; masteryAtStart: number; weaponLevelAtStart: number } | null;
   /** The contract board (optional in older saves). */
@@ -109,6 +118,7 @@ export function deserialize(raw: string): LoadResult {
   if (!validItemBranches(p.itemBranches)) return { ok: false, reason: 'Item branches invalid' };
   if (!Number.isFinite(d.player?.x) || !Number.isFinite(d.player?.z)) return { ok: false, reason: 'Player position invalid' };
   if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
+  if (!validGathered(d.stats?.gathered)) return { ok: false, reason: 'Gathered counts invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
   return { ok: true, data: d, source: 'primary' };
 }

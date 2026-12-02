@@ -51,13 +51,16 @@ import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
 import { provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
 import { drawItem } from './ItemThumbs';
+import { proficiencyTree, type TreeData } from './ProficiencyTree';
+import { codexScreen, type CodexTab } from './Codex';
 
-export type CharacterTab = 'character' | 'inventory' | 'proficiencies' | 'skills';
+export type CharacterTab = 'character' | 'inventory' | 'proficiencies' | 'skills' | 'codex';
 const TABS: Array<{ id: CharacterTab; label: string }> = [
   { id: 'character', label: 'Character' },
   { id: 'inventory', label: 'Inventory' },
   { id: 'proficiencies', label: 'Proficiencies' },
   { id: 'skills', label: 'Skills' },
+  { id: 'codex', label: 'Codex' },
 ];
 type SortKey = 'rating' | 'recent' | 'name' | 'rarity';
 
@@ -141,6 +144,9 @@ export class CharacterWindow {
   private givingScroll: string | null = null;
   private givingItem: string | null = null;
   private sort: SortKey = 'rating';
+  /** The drawn proficiency tree's discipline and selected branch (stage 8). */
+  private treeState: { tab: CraftBranch; branch: string | null } = { tab: 'smithing', branch: null };
+  private codexTab: CodexTab = 'resources';
   private confirmDiscard = false;
   /** True while a points request is with the authority (buttons are disabled meanwhile). */
   private busy = false;
@@ -236,7 +242,16 @@ export class CharacterWindow {
         h('button', { class: 'cs-close', onclick: this.onClose, 'aria-label': 'Close', title: 'Close (I or Esc)' }, icon('close')),
       ),
     );
-    const body = this.tab === 'character' ? this.characterScreen() : this.tab === 'inventory' ? this.inventoryScreen() : this.tab === 'proficiencies' ? this.proficienciesScreen() : this.skillsScreen();
+    const body =
+      this.tab === 'character'
+        ? this.characterScreen()
+        : this.tab === 'inventory'
+          ? this.inventoryScreen()
+          : this.tab === 'proficiencies'
+            ? this.proficienciesScreen()
+            : this.tab === 'codex'
+              ? h('div', { class: 'cs-cols cs-cols-one' }, panel('Codex', 'scroll', codexScreen(this.session, this.codexTab, (t) => ((this.codexTab = t), this.render()))))
+              : this.skillsScreen();
     if (this.tab !== 'character' && this.preview) {
       this.preview.dispose();
       this.preview = null;
@@ -766,9 +781,16 @@ export class CharacterWindow {
       );
     });
 
+    const tree = proficiencyTree(
+      CRAFT_BRANCHES.map((b) => this.treeData(b)),
+      this.treeState,
+      { perk: (id) => void this.onPerk(id).then(() => this.render()), change: () => this.render() },
+    );
+
     return h(
       'div',
-      { class: 'cs-cols cs-cols-two' },
+      { class: 'cs-cols cs-cols-two cs-prof-screen' },
+      h('div', { class: 'cs-span' }, panel('Proficiency tree', 'smithing', tree)),
       panel(
         'Combat proficiencies',
         'weapon',
@@ -790,6 +812,46 @@ export class CharacterWindow {
     );
   }
 
+  /** One discipline's tree (stage 8): the trunk, its root, its item branches, perk forks and titles. */
+  private treeData(d: CraftBranch): TreeData {
+    const p = this.session.data.progression;
+    const level = branchLevel(p, d);
+    const xp = d === 'smithing' ? p.professions.blacksmithing.xp : (p.professions[d]?.xp ?? 0);
+    const next = d === 'smithing' ? smithXpToNext(level) : proficiencyXpToNext(level);
+    const root = BRANCH_INFO[d].root;
+    const rootLevel = proficiencyLevel(p, root);
+    return {
+      id: d,
+      label: BRANCH_INFO[d].name,
+      level,
+      frac: level >= PROFICIENCY_MAX ? 1 : xp / next,
+      max: PROFICIENCY_MAX,
+      root: { label: PROF_INFO[root].name, level: rootLevel, frac: (p.professions[root]?.xp ?? 0) / proficiencyXpToNext(rootLevel) },
+      branches: this.shownBranches(d).map((id) => {
+        const lv = itemBranchLevel(p, id);
+        const m = nextBranchMilestone(lv);
+        return { id, label: branchLabel(id), level: lv, frac: lv >= BRANCH_MAX ? 1 : (p.itemBranches?.[id]?.xp ?? 0) / xpToNext.branch(lv), next: m ? `${m.text} at ${m.level}` : null };
+      }),
+      perks: milestones(d).map((m) => {
+        const chosen = chosenAt(p, d, m.level) ?? null;
+        return { level: m.level, options: m.perks.map((x) => ({ id: x.id, name: x.name, text: x.description })), chosen, open: level >= m.level && !chosen, ready: m.ready };
+      }),
+      titles: TITLES.filter((t) => t.branch === d).map((t) => ({ level: t.level, name: t.name, earned: level >= t.level })),
+    };
+  }
+
+  /** The item branches shown under a discipline: the ones this game can make now, and any trained. */
+  private shownBranches(d: CraftBranch): string[] {
+    const p = this.session.data.progression;
+    const makeable = new Set<string>();
+    for (const bp of Object.values(BLUEPRINTS)) {
+      const b = bp.craftable ? branchOf(bp) : null;
+      if (b) makeable.add(b);
+    }
+    for (const b of Object.values(BREW_BRANCH)) makeable.add(b);
+    return Object.keys(BRANCHES).filter((id) => BRANCHES[id].tree === d && (makeable.has(id) || (p.itemBranches?.[id]?.xp ?? 0) > 0 || itemBranchLevel(p, id) > 1));
+  }
+
   /** ", and Long sword 8" when a found blueprint of this rarity needs a branch level (frontier stage 4). */
   private branchNeed(piece: Parameters<typeof branchOf>[0], rarity: Rarity): string {
     const g = branchGate(this.session.data.progression, piece as never, rarity);
@@ -803,13 +865,7 @@ export class CharacterWindow {
    */
   private itemBranches(d: 'smithing' | 'crafting' | 'alchemy'): HTMLElement {
     const p = this.session.data.progression;
-    const makeable = new Set<string>();
-    for (const bp of Object.values(BLUEPRINTS)) {
-      const b = bp.craftable ? branchOf(bp) : null;
-      if (b) makeable.add(b);
-    }
-    for (const b of Object.values(BREW_BRANCH)) makeable.add(b);
-    const ids = Object.keys(BRANCHES).filter((id) => BRANCHES[id].tree === d && (makeable.has(id) || (p.itemBranches?.[id]?.xp ?? 0) > 0 || itemBranchLevel(p, id) > 1));
+    const ids = this.shownBranches(d);
     const later = Object.keys(BRANCHES).filter((id) => BRANCHES[id].tree === d && !ids.includes(id)).length;
     const box = h('div', { class: 'cs-branches', 'data-testid': `item-branches-${d}` });
     for (const id of ids) {
