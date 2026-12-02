@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 17:26 — Frontier stage 8 (first part): forge pictures in slots, found suits, the forge's generator
+- **Asked for:** The creative director asked to push stage 8 (screens and looks) and, from the Sunday playtest, item visuals in inventory slots; and to make sure the forge's resources and recipes are part of the game.
+- **Done:** Inventory tiles, character slots and item details show each item's own forge model (same seed, rarity, shape and blend as when worn), rendered once per look by a small offscreen renderer lit with the forge's RoomEnvironment and key light, the flat drawing first (ui/ItemThumbs.ts). Found blueprints on the new paths can be pauldrons, gauntlets and sabatons (GAME_BRANCHES/BASE_FOR). The vendored equipment.js is byte-for-byte the forge artifact's (sha256 1cd2818c, checked against the artifact's file list): sickle, relic crystal-tech, resonance. docs/frontier-stage-8.md; handoff checklist.
+- **Not done / deferred:** The visual proficiency tree, the Codex and the satchel (still on the stage 8 checklist). HUD item pictures: the HUD has no item slots besides potions.
+- **Verified:** npm run typecheck, npm test (all passed, including a new found-suit test), npm run build. 1,188 seeds across every type, three rarities and three blends give the same recipe from the old and new equipment.js. Render of the inventory with eight forge pictures and no page errors. Browser tests (CI=1, Chrome): boot, character window, forge expansion, found blueprints, workbench, selling to Bram: 6 passed.
+
 ## 2026-12-01 21:30 — Contract board in Emberhold
 - **PR:** 87
 - **Asked for:** Keep developing (the roadmap's next item: contracts).
