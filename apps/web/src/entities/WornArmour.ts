@@ -10,7 +10,7 @@ import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
 import { GirthFit } from './ArmourFit';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
-import { workshopBank } from '../world/WorkshopModels';
+import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN } from '../world/workshop/equipment.js';
 
 /** Worn armour types (the workshop's body pieces). */
@@ -121,7 +121,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   const skin = BodySkin.of(body);
   if (!skin) return [];
   const recipe = generateEquipment(type, spec);
-  const built = buildModel(recipe, workshopBank());
+  const built = buildModel(recipe, gearBank());
   const groups = new Map<string, THREE.Group>();
   for (const m of [...built.children] as THREE.Mesh[]) {
     const bone = (m.userData.bone as string | undefined) ?? 'Spine2';
@@ -177,7 +177,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
 /** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
 function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE.Object3D[] {
   const recipe = generateEquipment(type, spec);
-  const built = buildModel(recipe, workshopBank());
+  const built = buildModel(recipe, gearBank());
   const byBone = new Map<string, THREE.Mesh[]>();
   for (const m of [...built.children] as THREE.Mesh[]) {
     const bone = (m.userData.bone as string | undefined) ?? (type === 'helmet' ? 'Head' : 'Spine2');
