@@ -1010,6 +1010,8 @@ export class Game {
       (title) => this.act({ k: 'title', title }),
       this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }), giveItem: (item, to) => this.act({ k: 'giveItem', item, to }) } : null,
     );
+    p.wornGear = () => wornFromNet(this.wornGear(), this.wornArmour());
+    p.render(); // the first draw (in the constructor) came before the model could be dressed
     this.setModal('inventory', p.el);
     this.panel = p;
   }
@@ -1720,6 +1722,7 @@ export class Game {
           return;
         }
         this.player.gatherTotal = plan.seconds;
+        this.player.gatherKind = plan.kind;
         this.player.gathering = plan.seconds;
         this.gatherTarget = node;
         this.player.yaw = yawTo(this.player.pos2, node.pos2);

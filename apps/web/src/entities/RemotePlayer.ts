@@ -4,9 +4,10 @@
  */
 import * as THREE from 'three';
 import type { AvatarState } from '@alloy/protocol';
-import type { ItemInstance } from '@alloy/item-gen';
+import { GAME_NODES, toolFor } from '@alloy/session';
+import type { ItemInstance, ToolKind } from '@alloy/item-gen';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, buildWorkshopWeapon, type SwordVisual } from './Weapons';
+import { buildSword, buildTool, buildWorkshopWeapon, type SwordVisual } from './Weapons';
 import { GearRack, lookFromNet, wornFromNet } from './Gear';
 import { makePlayerBody, playerAnimRequest } from './Player';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, isPlayerCharacter, type PlayerCharacterId } from './models/Characters';
@@ -26,6 +27,30 @@ interface Sample {
 const INTERP_DELAY = 110; // ms
 
 export class RemotePlayer {
+  /**
+   * Which tool a player gathering at a spot is using (set by the game: the nearest node's kind). Avatar states only
+   * say "gather", so the tool shown is worked out from where they stand.
+   */
+  static toolNear: ((x: number, z: number) => ToolKind | null) | null = (x, z) => {
+    let best: (typeof GAME_NODES)[number] | null = null;
+    let bd = 16; // within 4 m
+    for (const n of GAME_NODES) {
+      const d = (n.pos.x - x) ** 2 + (n.pos.z - z) ** 2;
+      if (d < bd) ((bd = d), (best = n));
+    }
+    return best ? toolFor(best.material) : null;
+  };
+  private heldTool: { kind: ToolKind; group: THREE.Group } | null = null;
+
+  /** Show a tool in the hand (the weapon hidden) while gathering, as the local player does. */
+  private holdTool(kind: ToolKind | null): void {
+    if ((this.heldTool?.kind ?? null) === kind) return;
+    if (this.heldTool) this.body.rHand.remove(this.heldTool.group);
+    this.heldTool = kind ? { kind, group: buildTool(kind) } : null;
+    if (this.heldTool) this.body.rHand.add(this.heldTool.group);
+    this.sword.group.visible = !this.heldTool;
+  }
+
   body: Rig | CharacterBody;
   private character: PlayerCharacterId = DEFAULT_PLAYER_CHARACTER;
   private readonly palette: { body: string; armor: string; accent: string };
@@ -66,6 +91,7 @@ export class RemotePlayer {
   private setCharacter(id: PlayerCharacterId): void {
     if (id === this.character) return;
     this.character = id;
+    this.holdTool(null);
     this.body.rHand.remove(this.sword.group);
     if (this.body instanceof CharacterBody) this.body.dispose();
     else this.object.remove(this.body.root);
@@ -153,10 +179,14 @@ export class RemotePlayer {
     // A found weapon: its look comes with it (this browser doesn't have its blueprint).
     const found = s.wpn?.lk ? lookFromNet(s.wpn.lk) : undefined;
     this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found) : buildSword(look);
+    this.sword.group.visible = !this.heldTool;
     this.body.rHand.add(this.sword.group);
   }
 
   private animate(dt: number, s: AvatarState, spd: number): void {
+    // Pick the tool once, when a gather starts (the nearest node to where they stand).
+    if (s.ph !== 'gather') this.holdTool(null);
+    else if (!this.heldTool) this.holdTool(RemotePlayer.toolNear?.(this.position.x, this.position.z) ?? null);
     this.deadTime = s.ph === 'dead' ? this.deadTime + dt : 0;
     this.gatherTime = s.ph === 'gather' ? this.gatherTime + dt : 0;
     this.airTime = s.ph === 'air' ? this.airTime + dt : 0;
@@ -177,7 +207,7 @@ export class RemotePlayer {
         playerAnimRequest({
           alive: s.ph !== 'dead' && s.hp > 0,
           deadTime: this.deadTime,
-          gatherK: s.ph === 'gather' ? (this.gatherTime % 1) : null,
+          gather: s.ph === 'gather' ? { t: this.gatherTime, total: Infinity } : null,
           phase,
           attackId: s.atk,
           k: Math.max(0, Math.min(1, s.pr)),
