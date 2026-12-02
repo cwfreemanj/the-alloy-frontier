@@ -25,6 +25,9 @@ stage by stage, without breaking saves, items, looks or old clients.
   - [x] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
 - [ ] Stage 7: durability beside items (needs Neal)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
+  - [x] 8a/8b on `frontier-stage-8` (PR open): forge pictures in inventory slots; found pauldrons, gauntlets and
+    sabatons; the vendored generator updated (byte-for-byte with the forge). See [../frontier-stage-8.md](../frontier-stage-8.md).
+  - [ ] The visual proficiency tree, the Codex, the satchel.
 
 ## Current state (verified)
 Stage 6b (the Cut puzzle) is merged (#85, live 2026-12-01).

@@ -49,7 +49,8 @@ import { CharacterPreview } from './CharacterPreview';
 import { clear, h } from './dom';
 import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
-import { drawSword, provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
+import { provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
+import { drawItem } from './ItemThumbs';
 
 export type CharacterTab = 'character' | 'inventory' | 'proficiencies' | 'skills';
 const TABS: Array<{ id: CharacterTab; label: string }> = [
@@ -282,7 +283,7 @@ export class CharacterWindow {
       if (item) {
         const c = h('canvas', { class: 'cs-slot-art' });
         cell.append(c, h('span', { class: 'cs-slot-name' }, itemDisplayName(item)));
-        requestAnimationFrame(() => drawSword(c, item));
+        requestAnimationFrame(() => drawItem(c, item));
       } else cell.append(icon(d.icon, 'cs-slot-ico'), h('span', { class: 'cs-slot-empty' }, blocked ? 'Two-handed' : 'Empty'));
       cell.append(h('span', { class: 'cs-slot-label' }, d.label));
       // Tools show their tier (what rarity they gather cleanly) or that they're broken.
@@ -611,7 +612,7 @@ export class CharacterWindow {
       h('span', { class: 'cs-tile-rating' }, String(it.result.rating)),
       inSlot ? h('span', { class: 'cs-tile-eq', title: `Equipped (${SLOT_LABEL[inSlot]})` }, 'E') : null,
     );
-    requestAnimationFrame(() => drawSword(c, it));
+    requestAnimationFrame(() => drawItem(c, it));
     return t;
   }
 
@@ -652,7 +653,7 @@ export class CharacterWindow {
       : h('button', { class: 'cs-btn primary', 'data-testid': 'inv-equip', onclick: () => (this.onEquip(sel.itemId), this.render()) }, `Equip (${SLOT_LABEL[target]})`);
     const fam = sel.family in WEAPON_FAMILIES ? WEAPON_FAMILIES[sel.family as WeaponFamily].name : 'Tool';
     const made = sel.forge.mode === 'quick' || sel.forge.mode === 'masterwork' ? ` · mastery ${sel.forge.mastery}` : '';
-    requestAnimationFrame(() => drawSword(canvas, sel));
+    requestAnimationFrame(() => drawItem(canvas, sel));
     return h(
       'section',
       { class: 'cs-panel cs-item', style: `--rarity:${RARITY_COLORS[sel.result.rarity]}` },
