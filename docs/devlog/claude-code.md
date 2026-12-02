@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 17:19 — Frontier stage 7: durability
+- **Asked for:** The creative director asked to push stages 7 and 8. Stage 7 is durability: wear kept beside sealed items, validated by the server, broken items give no stats until repaired (docs/frontier-systems.md).
+- **Done:** inventory.wear entries carry cur/max (validated; a saved max is capped at the item's own). Rules in @alloy/session durability.ts on the forge's maxDurability/wear/repair. Weapons wear on hits that land (rewardHit), armour, shields and cloaks when an attack reaches the player (rewardHitTaken), tools on each gather (frontier wear). Broken gear gives no defence, bonuses or attributes; a broken weapon uses unarmed stats. Repair at the anvil takes anything worn, for 5% of worth by wear, and lowers the max 4% (repairQuote replaces repairCost). Wear travels with items through gifts (worldRoom reads wearToCarry before the give), trades (TradeGoods.wear) and the trading post (an additive wear field on item goods). Durability on inventory tiles, item details, character slots (red edge and cross when broken) and the anvil's Repairs list. docs/frontier-stage-7.md; handoff updated.
+- **Not done / deferred:** Repair materials (coins only, cheap: a decision for the directors), reforge and refine, stitch/finish/quench/enchantment effects on durability, the Toolsmith perk and Lined seams, jewellery wear. Two-browser e2e (gifts, trades, trading post) not run: they time out on this machine on main too.
+- **Verified:** npm run typecheck, npm test (all passed, including 13 new durability tests and the updated stage 3 and server repair tests), npm run build. Renders of the inventory, character screen and anvil with worn and broken gear. Browser tests (CI=1, Chrome): combat, character window, forge expansion, found blueprints, workbench, contract board, and selling to Bram: 7 passed.
+
 ## 2026-12-01 21:30 — Contract board in Emberhold
 - **PR:** 87
 - **Asked for:** Keep developing (the roadmap's next item: contracts).
