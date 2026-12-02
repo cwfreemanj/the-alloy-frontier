@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-01 21:30 — Contract board in Emberhold
+- **PR:** 87
 - **Asked for:** Keep developing (the roadmap's next item: contracts).
 - **Done:** Contract board on the village square: three daily contracts (hunt, delivery, forge order) and one weekly elite hunt, the same for all players; hold up to 3; server-authoritative take/turn-in/drop with range check; progress counted from kills and forges the authority credits; deliveries taken at turn-in; weekly pays a blueprint. Optional save field contracts, validated. Board panel and a box-built board prop. docs/contracts.md.
 - **Not done / deferred:** Escort contracts and the second quest chain (need moving NPCs); an authored board model (CD); a HUD contract tracker; reward tuning (F3).
