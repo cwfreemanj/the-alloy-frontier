@@ -188,7 +188,7 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   await call(page, 'teleport', 9.5, 4);
   await page.waitForTimeout(200);
   await page.keyboard.press('KeyE');
-  await expect(page.getByText("Bram's Frontier Goods")).toBeVisible();
+  await expect(page.getByText(/Bram.s Frontier Goods/)).toBeVisible();
   await page.keyboard.press('Escape');
   // Forge: Quick
   await call(page, 'teleport', -14.94, 13.4); // inside the forge, in front of the anvil

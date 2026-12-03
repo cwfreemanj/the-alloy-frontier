@@ -53,6 +53,13 @@ export function reputationProgress(points: number): { tier: number; name: string
 /** Points for a trade of this many coins (either way). */
 export const reputationFor = (coins: number): number => (Number.isFinite(coins) && coins > 0 ? Math.max(1, Math.round(coins / REPUTATION_COINS_PER_POINT)) : 0);
 
+/**
+ * Points for selling materials to Bram: whole points only, rounded down, with no minimum. Selling one unit at a time
+ * would otherwise earn a point a sale while being paid for it; rounding down means a split sale never earns more than
+ * selling the lot at once.
+ */
+export const reputationForSale = (coins: number): number => (Number.isFinite(coins) && coins > 0 ? Math.floor(coins / REPUTATION_COINS_PER_POINT) : 0);
+
 /** Add points (in place). Returns the standing before and after. */
 export function addReputation(rep: Record<string, number>, npc: string, points: number): { before: number; after: number } {
   const was = reputationOf(rep, npc);

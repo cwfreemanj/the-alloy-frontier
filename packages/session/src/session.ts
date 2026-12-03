@@ -93,7 +93,7 @@ export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
 import { bramShelves, sellMaterial, type ShelfEntry } from './shop';
-import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
+import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationForSale, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear, repairQuote, wearToCarry } from './durability';
 import type { GroundGoods } from './drops';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
@@ -499,7 +499,7 @@ export class Session {
     }
     this.setInventory(r.inventory);
     this.emit({ type: 'toast', text: `Sold ${qty} ${r.name} to Bram for ${r.coins} ${r.coins === 1 ? 'coin' : 'coins'}.`, tone: 'good' });
-    this.traded('bram', r.coins);
+    this.traded('bram', r.coins, true);
     return true;
   }
 
@@ -761,8 +761,8 @@ export class Session {
    * Paying someone (trading with Bram, Orla's repairs and re-picks) raises this character's standing with them; say so
    * when it rises. Called by the rules after a payment goes through, never from the client.
    */
-  traded(npc: 'bram' | 'orla', coins: number): void {
-    const { before, after } = addReputation((this.data.reputation ??= {}), npc, reputationFor(coins));
+  traded(npc: 'bram' | 'orla', coins: number, sale = false): void {
+    const { before, after } = addReputation((this.data.reputation ??= {}), npc, sale ? reputationForSale(coins) : reputationFor(coins));
     if (after <= before) return;
     const name = REPUTATION_TIERS[after].name;
     const text =

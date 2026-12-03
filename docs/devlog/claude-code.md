@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
+- **PR:** 99
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
+- **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
+- **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
 ## 2026-12-03 13:22 — Playtest 3 Dec, part 4: look at a player (E), the trade box, dropping things on the ground
 - **Asked for:** Look directly at another player and press E for their information box (a visual of them, all equipped gear, stats, and trade/party/guild/whisper/friend); fix the trading box staying after a decline; drop any item so it shows on the ground.
 - **Done:** Looking at a player within 8 m prompts 'E View Name'; their box shows their figure (front on, drag to turn) wearing what they show, health, every worn piece pictured with rarity, rating and damage or defense, their stats from the world server (inspect message; packages/session/src/inspect.ts) and the people-list buttons. Guests show what their avatar shows. The trade window now always closes when the trade ends, and Cancel/✕ close it at once. Drop and dropMat/pickup actions (packages/session/src/drops.ts): items and materials go a step ahead of the player, drawn from their models with a rarity ring (game/GroundItems.ts); the world server keeps signed-in players' ground and sends it to everyone; a guest's ground is their browser's. Ten minutes on the ground, then gone. docs/ground-and-inspect.md.

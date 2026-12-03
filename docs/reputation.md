@@ -71,9 +71,10 @@ sell materials. Both are rules in `packages/session/src/shop.ts`, checked by the
   quality, at least a coin each (`materialBuyPrice`). The frontier materials' worth is their rarity's price; the first
   materials have their own (`CORE_WORTH`). He takes the worst lots first. He doesn't buy flux (he sells it at a coin).
   Selling never pays as much as he sells for, so buying and selling back loses coins (tested). Selling raises the
-  standing like any trade.
-- **Protocol:** one new action, `{ k: 'sellMat', mat, qty }`. An older server rejects it as malformed (the browser says
-  so); older clients never send it. No save change: what's on the shelves follows from the standing.
+  standing too, but rounded down with no minimum (`reputationForSale`): a point for every whole 4 coins of a sale, so
+  selling one unit at a time never earns more than selling the lot at once (tested).
+- **Protocol:** one new action, `{ k: 'sellMat', mat, qty }`. An older server rejects it as malformed, and the browser
+  shows "The server did not answer" after its timeout; older clients never send it. No save change: what's on the shelves follows from the standing.
 - **The window** has Buy, Sell, Blueprints and Trading post tabs, with pictures throughout, and the standing as a track
   of the five standings.
 
