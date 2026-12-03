@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 19:58 — Merged #89-#91; frontier handoff closed
+- **PR:** 92
+- **Asked for:** Neal: merge the playtest fixes and stages 7 and 8 when the tests pass, then tidy the handoff list.
+- **Done:** Merged #89, #90 and #91 in order. #90 and #91 conflicted with main only in the devlog and the handoff checklist: kept both sides, pushed a merge commit to each branch (no force-push). Then removed the finished frontier task from docs/handoff/README.md and deleted docs/handoff/frontier-systems.md (all stages 0-8 merged). #88 (regional prices design) left open: it waits for both directors.
+- **Not done / deferred:** Nothing deferred here. Open for the directors: #88's six decisions, F1-F3, and what docs/frontier-stage-7.md and frontier-stage-8.md list as not done.
+- **Verified:** All three combined on main: typecheck passed, npm test 540 passed (70 files), build passed, npm run test:e2e 40 passed on this machine. Rechecked typecheck and npm test on each branch after merging main in (538 on #90's, 540 on #91's), and the build on #91's.
+
 ## 2026-12-02 18:15 — Frontier stage 8 (part 2): the drawn proficiency tree and the Codex
 - **PR:** 91
 - **Asked for:** The creative director asked to finish stage 8's second part (the visual proficiency tree, the Codex, the satchel), and to leave merging to Neal.
