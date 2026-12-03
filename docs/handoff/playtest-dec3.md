@@ -53,9 +53,13 @@ PR 6 (branch `playtest-dec3-paths`, stacked on PR 5):
 - [x] Item paths (`ui/ItemPath.ts`): click a limb of the tree to see Common → Mythic pictured, the branch level for
       each, open or locked, estimated base stats at the discipline level for that rarity, and every piece in the branch.
 
+PR 7 (branch `playtest-dec3-weapons`, stacked on PR 6; docs/weapon-families.md):
+- [x] Short sword, greatsword, dagger, axe, staff and bow: an iron and an ironglass blueprint each, forge looks,
+      their own branches, two hands where they need them.
+- [x] Bows shoot arrows and staves cast bolts (shot, drawn shot, bolt, blast), checked by the server (range, and the
+      weapon in hand).
+
 Still to do (later PRs):
-- [ ] #38 New weapons: short sword, greatsword, dagger, axe, staff and bow. Blueprints, branches, crafting and combat
-      (ranged attacks for the bow and staff).
 - [ ] #39 Check everything against the forge.
 
 ## Current state

@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
+import { equipItem, grantItem } from '@alloy/crafting';
 import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
 import { replayBrew, replayCut } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
@@ -193,6 +194,33 @@ describe('server-owned characters', () => {
     for (const a of [{ k: 'give', item: 'x' }, { k: 'buy', stock: 'binding_flux', qty: 1e6 }, { k: 'forge', req: { txId: 'x', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, evidence: { heat: 'hot', strikes: 'lots' } } }])
       p.act(a);
     expect(ctx.room.stats.malformed).toBe(before + 3);
+  });
+
+  it('accepts a shot from far off only with a bow in hand, and no sword swings with one (playtest 3 Dec)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-bow');
+    const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
+    const s = p.char.session;
+    // Unarmed: a shot is refused, even close.
+    p.at(e.x + 15, e.z);
+    let before = ctx.room.stats.rejectedHits;
+    p.hit(e.id, 'shot', 10);
+    expect(ctx.room.stats.rejectedHits).toBe(before + 1);
+    // With a bow: a shot from 15 m lands; one from beyond its range doesn't; a sword swing doesn't.
+    const g = grantItem(s.data.inventory, 'bow-1', 'ironwood_bow', 1);
+    if (!g.ok || !g.item) throw new Error('grant');
+    const eq = equipItem(g.inventory, g.item.itemId, 1, 'weapon');
+    if (!eq.ok) throw new Error(eq.message);
+    s.data.inventory = eq.inventory;
+    const hp = e.brain.health;
+    p.hit(e.id, 'shot', 10);
+    expect(e.brain.health).toBeLessThan(hp);
+    before = ctx.room.stats.rejectedHits;
+    p.at(e.x + 40, e.z);
+    p.hit(e.id, 'shot', 10);
+    p.at(e.x + 1.2, e.z);
+    p.hit(e.id, 'light1', 10);
+    expect(ctx.room.stats.rejectedHits).toBe(before + 2);
   });
 
   it('computes hit damage from the server-side weapon, ignoring the reported damage', async () => {

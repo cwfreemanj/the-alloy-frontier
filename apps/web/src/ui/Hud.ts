@@ -95,7 +95,9 @@ export class Hud {
       const cd = h('div', { class: 'cd', style: 'height:0' });
       const cdText = h('div', { class: 'cdtext' });
       const cost = h('div', { class: 'cost' });
-      const el = h('div', { class: 'slot', 'data-slot': id }, h('div', { class: 'key' }, key), h('div', { class: 'name', style: 'white-space:pre-line' }, name), cost, cd, cdText);
+      const label = h('div', { class: 'name', style: 'white-space:pre-line' }, name);
+      this.slotNames[id] = { el: label, melee: name };
+      const el = h('div', { class: 'slot', 'data-slot': id }, h('div', { class: 'key' }, key), label, cost, cd, cdText);
       this.slots[id] = { el, cd, cdText, cost };
       abilities.append(el);
     }
@@ -156,6 +158,16 @@ export class Hud {
 
   setVisible(v: boolean): void {
     this.root.style.display = v ? '' : 'none';
+  }
+
+  private slotNames: Record<string, { el: HTMLElement; melee: string }> = {};
+  /** Name the light and heavy buttons for the weapon in hand (playtest 3 Dec: a bow shoots, a staff casts). */
+  setRanged(ranged: 'bow' | 'staff' | null): void {
+    const names = ranged === 'bow' ? { light: 'Shoot', heavy: 'Drawn\nshot' } : ranged === 'staff' ? { light: 'Bolt', heavy: 'Blast' } : null;
+    for (const id of ['light', 'heavy']) {
+      const s = this.slotNames[id];
+      if (s) s.el.textContent = names?.[id as 'light' | 'heavy'] ?? s.melee;
+    }
   }
 
   toast(text: string, tone: 'info' | 'good' | 'warn' = 'info'): void {

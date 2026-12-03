@@ -7,7 +7,7 @@
  * (computed from the server-side weapon). Client-owned: the player's own movement
  * (sanity-checked), and a guest's character (kept in their browser).
  */
-import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { ATTACKS, rangedOf, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -513,6 +513,12 @@ export class WorldRoom {
       return reject();
     }
     if (dist2({ x: p.x, z: p.z }, e.pos2) > atk.range + e.def.radius + HIT_SLACK) return reject();
+    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
+    // with one (checked on the server's own copy of a signed-in character's weapon).
+    if (me.char) {
+      const ranged = rangedOf(me.char.session.weaponFamily);
+      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return reject();
+    }
     // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of
     // the same use land within a short window; a new use before the cooldown is refused.
     if (atk.cooldown) {

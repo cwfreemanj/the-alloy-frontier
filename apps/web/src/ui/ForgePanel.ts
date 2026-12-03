@@ -83,8 +83,10 @@ const TEMPER_ICON: Record<string, string> = { oil: 'quench', water: 'quench', ai
 
 /** Forge categories (forge expansion, phase 1): which blueprint families each tab lists. */
 const CATEGORIES = [
-  { id: 'swords', label: 'Swords', icon: 'weapon', families: ['longsword'] },
-  { id: 'maces', label: 'Maces', icon: 'hammer', families: ['mace'] },
+  { id: 'swords', label: 'Swords', icon: 'weapon', families: ['longsword', 'shortsword', 'greatsword', 'dagger'] },
+  { id: 'maces', label: 'Axes & maces', icon: 'hammer', families: ['mace', 'axe'] },
+  // Playtest 3 Dec: bows shoot arrows, staves cast bolts.
+  { id: 'ranged', label: 'Bows & staves', icon: 'target', families: ['bow', 'staff'] },
   { id: 'shields', label: 'Shields', icon: 'offhand', families: ['shield'] },
   { id: 'helmets', label: 'Helmets', icon: 'head', families: ['helmet'] },
   { id: 'body', label: 'Body', icon: 'chest', families: ['chest', 'shoulders', 'gloves', 'legs', 'boots'] },

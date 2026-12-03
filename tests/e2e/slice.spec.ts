@@ -547,7 +547,7 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
   });
-  await expect(page.locator('[data-category]')).toHaveCount(6); // swords, maces, shields, helmets, body, tools
+  await expect(page.locator('[data-category]')).toHaveCount(7); // swords, axes & maces, bows & staves, shields, helmets, body, tools
   for (const [tab, bp] of [['shields', 'iron_shield'], ['helmets', 'iron_helmet'], ['maces', 'iron_mace']] as const) {
     await page.locator(`[data-category="${tab}"]`).click();
     await page.locator(`[data-blueprint="${bp}"]`).click();
