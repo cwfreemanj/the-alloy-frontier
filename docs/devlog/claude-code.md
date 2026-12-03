@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
+- **PR:** 94
 - **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.
 - **Done:** New CapeCloth.ts: a cape hangs from a chain of 4 bones under Spine2, stepped each frame after the animation (CharacterBody.afterUpdate). Joints on the back lie on it; joints below the hips hang towards gravity; damped springs (softer lower down) give weight and lag; forward speed trails it; turns sway it; knees, feet and hip joints are a hard limit. Gear and the Armour Lab wear the cape after the pauldrons and lay it over them (layerOver: pushes cloth behind what's under, spread smoothly). equipment.js untouched (byte-for-byte with the workshop).
 - **Not done / deferred:** Real cloth simulation (sideways folds, wind); capes on remote players use the same code but weren't checked with two browsers by eye. Values are first values for the creative director to tune.
