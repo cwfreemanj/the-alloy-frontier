@@ -81,6 +81,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 0, masterwork: 0 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.7 },
+    look: { type: 'pickaxe', shape: 'twin', blend: 'coalward' },
   },
   worn_hatchet: {
     id: 'worn_hatchet',
@@ -102,6 +103,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 0, masterwork: 0 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.6 },
+    look: { type: 'axe', shape: 'felling', blend: 'ironwood_ranger' },
   },
   // Stage 3 (docs/frontier-stage-3.md): tools you make. A tool's tier is its rarity + 1 (at least the
   // tier below), so a well-made iron pick can out-mine a plain one. Pickaxes and axes are smithed;
@@ -126,6 +128,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 0, masterwork: 0 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.5 },
+    look: { type: 'sickle', shape: 'crescent', blend: 'ironwood_ranger' },
   },
   iron_pickaxe: {
     id: 'iron_pickaxe',
@@ -236,6 +239,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 25, masterwork: 25 },
     visual: { blade: '#8f969c', edge: '#d7dde2', guard: '#6b4a2e', grip: '#3b2a1d', length: 0.5 },
+    look: { type: 'sickle', shape: 'hooked', blend: 'emberhold_smithy' },
   },
   ironglass_sickle: {
     id: 'ironglass_sickle',
@@ -258,6 +262,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 45, masterwork: 45 },
     visual: { blade: '#7fbfd2', edge: '#cff4ff', guard: '#6b4a2e', grip: '#3b2a1d', length: 0.52, glow: '#45e0ff' },
+    look: { type: 'sickle', shape: 'serrated', blend: 'quarry_glass' },
   },
   lashed_pickaxe: {
     id: 'lashed_pickaxe',
@@ -281,6 +286,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 15, masterwork: 15 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.7 },
+    look: { type: 'pickaxe', shape: 'claw', blend: 'ironwood_ranger' },
   },
   lashed_axe: {
     id: 'lashed_axe',
@@ -304,6 +310,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 15, masterwork: 15 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.65 },
+    look: { type: 'axe', shape: 'bearded', blend: 'ironwood_ranger' },
   },
   lashed_sickle: {
     id: 'lashed_sickle',
@@ -327,6 +334,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 15, masterwork: 15 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 0.5 },
+    look: { type: 'sickle', shape: 'hooked', blend: 'briarheart' },
   },
   worn_longsword: {
     id: 'worn_longsword',
@@ -347,6 +355,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 0, masterwork: 0 },
     visual: { blade: '#6d6a66', edge: '#8d8984', guard: '#4b3b2c', grip: '#3a2a1e', length: 1.0 },
+    look: { type: 'long_sword', shape: 'straight', blend: 'coalward' },
   },
   merchant_steel_longsword: {
     id: 'merchant_steel_longsword',
@@ -367,6 +376,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 0, masterwork: 0 },
     visual: { blade: '#9aa1a8', edge: '#c9cfd4', guard: '#5a5550', grip: '#2f2620', length: 1.05 },
+    look: { type: 'long_sword', shape: 'falchion', blend: 'foundry_core' },
   },
   iron_longsword: {
     id: 'iron_longsword',
@@ -390,6 +400,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 30, masterwork: 55 },
     visual: { blade: '#8f969c', edge: '#d7dde2', guard: '#6b4a2e', grip: '#3b2a1d', length: 1.05 },
+    look: { type: 'long_sword', shape: 'straight', blend: 'emberhold_smithy' },
   },
   tempered_longsword: {
     id: 'tempered_longsword',
@@ -413,6 +424,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: [],
     masteryXp: { quick: 40, masterwork: 70 },
     visual: { blade: '#7c858d', edge: '#c3ccd3', guard: '#3d3d42', grip: '#2a2420', length: 1.12 },
+    look: { type: 'long_sword', shape: 'leaf', blend: 'foundry_core' },
   },
   ironglass_longsword: {
     id: 'ironglass_longsword',
@@ -437,6 +449,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
     potentialImbuements: ['storm_arc'],
     masteryXp: { quick: 40, masterwork: 75 },
     visual: { blade: '#5f7f8c', edge: '#9ff3ff', guard: '#30353b', grip: '#22262b', length: 1.08, glow: '#3fe0ff' },
+    look: { type: 'long_sword', shape: 'shard', blend: 'quarry_glass' },
   },
   // ---- Forge expansion, phase 1: a second weapon family and armor. STARTER VALUES: the item-generation
   // owner (docs/equipment-contract.md) may rebalance them freely. mitigate(d, defense) = d x 100 / (100 + defense).

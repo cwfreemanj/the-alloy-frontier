@@ -7,7 +7,7 @@
  * (computed from the server-side weapon). Client-owned: the player's own movement
  * (sanity-checked), and a guest's character (kept in their browser).
  */
-import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
+import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { ShopStock } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -27,8 +27,6 @@ const PLAYER_RADIUS = 0.4;
 const CREDIT_WINDOW_MS = 30_000;
 /** Extra reach allowed on reported hits (latency and enemy movement between frames). */
 const HIT_SLACK = 2.5;
-/** The Foundry Warden has no respawn in single-player; in the shared world it returns. */
-const ELITE_SHARED_RESPAWN = 180;
 const RESPAWN_CLEAR_RADIUS = 35;
 /** How often (seconds) the observer updates its tallies and area levels. */
 const OBSERVE_INTERVAL = 2;
@@ -643,9 +641,11 @@ export class WorldRoom {
 
   private respawnCheck(e: EnemySim): void {
     if (e.brain.alive || this.raids.owns(e.id)) return;
-    const r = e.def.respawnSeconds ?? (e.def.kind === 'elite' ? ELITE_SHARED_RESPAWN : null);
+    const r = respawnSecondsOf(e.def);
     if (r === null || e.deadFor < r) return;
-    for (const m of this.members.values()) if (m.state && dist2({ x: m.state.x, z: m.state.z }, e.home) < RESPAWN_CLEAR_RADIUS) return;
+    // Not on top of someone, unless they've stayed by its home for as long again (a boss would never come back to
+    // players camping its arena).
+    if (e.deadFor < r * 2) for (const m of this.members.values()) if (m.state && dist2({ x: m.state.x, z: m.state.z }, e.home) < RESPAWN_CLEAR_RADIUS) return;
     // Respawn at the area's current level.
     e.setLevel(this.levelFor(e));
     e.reset();

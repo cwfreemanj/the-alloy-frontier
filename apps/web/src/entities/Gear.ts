@@ -238,10 +238,95 @@ export function forearmTop(body: CharacterBody, t: number): number | null {
   return out;
 }
 
+/** How thick the upper arm and elbow are counted, from their bone line (m): what must stay behind a shield. */
+export const ARM_RADIUS = 0.055;
+/** How quickly a shield eases out and back as the arm moves (per second). */
+const SHIELD_EASE = 18;
+
+/** A piece's own bounding box, in its local frame (its meshes' geometry, through their transforms below it). */
+function localBox(piece: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  piece.updateMatrixWorld(true);
+  const toLocal = piece.matrixWorld.clone().invert();
+  const m = new THREE.Matrix4();
+  piece.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    mesh.geometry.computeBoundingBox();
+    m.multiplyMatrices(toLocal, mesh.matrixWorld);
+    box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(m));
+  });
+  return box;
+}
+
+/**
+ * Keep the upper arm and elbow behind a strapped shield (playtest 3 Dec: they still came through it). The shield
+ * rides the forearm, but the upper arm swings in its frame as the elbow bends, and in some poses it crossed the
+ * shield's back. Each frame, after the animation, the points along the upper arm (shoulder to elbow, as thick as
+ * ARM_RADIUS) are taken into the shield's frame: wherever one lies within the shield's outline and in front of its
+ * back, the shield is eased out along its face just far enough to cover it, and back in when the arm leaves.
+ * Returns how far it's pushed now (m), for tests.
+ */
+export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => number {
+  const rb = restBones(body);
+  const upper = rb?.bones.get('LeftArm')?.bone;
+  const fore = rb?.bones.get('LeftForeArm')?.bone;
+  const base = piece.position.clone();
+  // The shield's face normal is its local +Z (the outside of the forearm, as mounted); its back is the box's -Z side.
+  const box = localBox(piece);
+  const out = new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion); // in the bone's frame
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const ws = new THREE.Vector3();
+  let push = 0;
+  let last = performance.now();
+  const step = (dt: number) => {
+    if (!piece.parent || !upper || !fore) return push;
+    piece.position.copy(base);
+    piece.updateMatrixWorld(true);
+    piece.getWorldScale(ws);
+    const unitsPerMetre = 1 / Math.max(1e-6, ws.z); // the piece's local units, along its face normal
+    const r = ARM_RADIUS * unitsPerMetre;
+    upper.getWorldPosition(a);
+    fore.getWorldPosition(b);
+    piece.worldToLocal(a);
+    piece.worldToLocal(b);
+    let need = 0;
+    // Not the elbow joint itself: it's the forearm's end, which the shield rides, and the mount already clears it.
+    for (let i = 0; i < 8; i++) {
+      p.lerpVectors(a, b, i / 8);
+      // Within the outline (with the arm's thickness), and in front of the back.
+      if (p.x < box.min.x - r || p.x > box.max.x + r || p.y < box.min.y - r || p.y > box.max.y + r) continue;
+      need = Math.max(need, p.z + r - box.min.z);
+    }
+    const target = need / unitsPerMetre; // metres
+    push += (target - push) * Math.min(1, dt * SHIELD_EASE);
+    if (target > push) push = Math.max(push, target * 0.85); // out quickly, so it never shows through for long
+    const parentScale = piece.parent.getWorldScale(new THREE.Vector3()).x || 1;
+    piece.position.copy(base).addScaledVector(out, push / parentScale);
+    return push;
+  };
+  const tick = (dt: number) => {
+    if (!piece.parent) {
+      body.afterUpdate.delete(tick);
+      return;
+    }
+    step(dt);
+  };
+  body.afterUpdate.add(tick);
+  return () => {
+    const now = performance.now();
+    const dt = (now - last) / 1000;
+    last = now;
+    return step(Math.max(dt, 1));
+  };
+}
+
 /** A shield strapped along the outside of the left forearm (the workshop's shield mount). */
-function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
+export function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
   const piece = look.group.clone();
-  return attachAtRest(body, 'LeftForeArm', piece, (restM) => {
+  const placed = attachAtRest(body, 'LeftForeArm', piece, (restM) => {
     const elbow = restM('LeftForeArm');
     const wrist = restM('LeftHand');
     if (!elbow || !wrist) return null;
@@ -257,6 +342,8 @@ function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null 
     const point = new THREE.Vector3(...((look.meta.mount?.point ?? [0, 0, 0]) as [number, number, number])).applyMatrix4(new THREE.Matrix4().extractRotation(basis));
     return basis.setPosition(at.sub(point));
   });
+  if (placed) guardArm(body, placed);
+  return placed;
 }
 
 /** A character's head as modelled, in rest-pose metres (model space), or null if it can't be read. */

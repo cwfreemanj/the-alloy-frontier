@@ -224,9 +224,9 @@ export class GirthFit {
   }
 
   /** For tests and the lab: this character's ring at a place (half extents in metres), or null. */
-  ringAt(r: Region, s: number): { h0: number; h1: number } | null {
+  ringAt(r: Region, s: number): { h0: number; h1: number; c0: number; c1: number } | null {
     const ring = sampleTable(this.tables.get(r) ?? [], s);
-    return ring ? { h0: ring.h0, h1: ring.h1 } : null;
+    return ring ? { h0: ring.h0, h1: ring.h1, c0: ring.c0, c1: ring.c1 } : null;
   }
 }
 

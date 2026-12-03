@@ -5,7 +5,9 @@
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker } from './combat';
-import { FRONTIER_ENEMIES } from './frontierEnemies';
+import { BOSS_RESPAWN_SECONDS, FRONTIER_ENEMIES } from './frontierEnemies';
+
+export { BOSS_RESPAWN_SECONDS };
 
 export type EnemyState =
   | 'idle'
@@ -81,6 +83,14 @@ export interface EnemyArchetype {
    * enemies with no list drop Binding Flux as before.
    */
   drops?: Array<[material: string, chance: number, min: number, max: number]>;
+}
+
+/**
+ * How long an enemy stays dead before it returns: its own time, else a boss's; null for those that don't (raiders,
+ * which the raid brings, and the training post).
+ */
+export function respawnSecondsOf(def: { kind: string; respawnSeconds: number | null }): number | null {
+  return def.respawnSeconds ?? (def.kind === 'elite' ? BOSS_RESPAWN_SECONDS : null);
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
@@ -165,7 +175,7 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
     phase2: { healthFraction: 0.5, windupMult: 0.8, speedMult: 1.15 },
     xp: 200,
     coins: [40, 40],
-    respawnSeconds: null,
+    respawnSeconds: BOSS_RESPAWN_SECONDS, // playtest 3 Dec: bosses come back, offline too
     radius: 1.1,
     scale: 1.8,
     attributes: { strength: 6, dexterity: 3, vitality: 8, endurance: 6 },

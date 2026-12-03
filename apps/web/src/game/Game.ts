@@ -27,7 +27,7 @@ import {
   type CombatContext,
   type CombatEvent,
   type Vec2,
-  PROFICIENCY_NAMES, shownTitle, titleById } from '@alloy/game-rules';
+  PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower } from '@alloy/crafting';
 import { IMBUEMENTS, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
@@ -1618,7 +1618,7 @@ export class Game {
 
   private respawnCheck(e: Enemy): void {
     if (e.brain.alive) return;
-    const r = e.def.respawnSeconds;
+    const r = respawnSecondsOf(e.def);
     if (r === null) return;
     const at = this.deadAt.get(e.id);
     if (at === undefined) {
@@ -1733,6 +1733,7 @@ export class Game {
         }
         this.player.gatherTotal = plan.seconds;
         this.player.gatherKind = plan.kind;
+        this.player.gatherTool = plan.kind ? (this.session.tool(plan.kind).item ?? null) : null;
         this.player.gathering = plan.seconds;
         this.gatherTarget = node;
         this.player.yaw = yawTo(this.player.pos2, node.pos2);

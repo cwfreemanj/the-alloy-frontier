@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { gearLook, holdable } from './Gear';
-import { blueprintOf, getBlueprint, type BlueprintDefinition, type ItemInstance, type Rarity } from '@alloy/item-gen';
+import { blueprintOf, getBlueprint, type BlueprintDefinition, type ItemInstance, type Rarity, type ToolKind } from '@alloy/item-gen';
 
 export const RARITY_COLORS: Record<Rarity, string> = {
   common: '#b9b4aa',
@@ -28,8 +28,9 @@ export function buildSword(item: ItemInstance | null): SwordVisual {
   // The item's own blueprint (found ones travel with it); an unknown one (another player's found sword) is
   // drawn as the standard pattern.
   const bp = (item ? blueprintOf(item) : undefined) ?? getBlueprint(item?.blueprintId ?? 'worn_longsword') ?? getBlueprint('iron_longsword')!;
-  // Maces and other workshop-made weapons (forge expansion): their look loads on demand.
-  if (bp.look && bp.family !== 'longsword') return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', bp.look);
+  // Every weapon with a forge look is held as that look (longswords too since playtest 3 Dec: the same as in the
+  // forge); it loads on demand. The drawn sword below is for anything without one.
+  if (bp.look) return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', bp.look, !!item?.result.imbuements.includes('storm_arc'));
   const v = bp.visual;
   const spec = item?.forge.specialization ?? 'balanced';
   const width = spec === 'heavy' ? 0.085 : spec === 'agile' ? 0.05 : spec === 'keen' ? 0.06 : 0.065;
@@ -93,31 +94,50 @@ export function buildHatchet(): THREE.Group {
  * The tool shown in the hand while gathering (playtest 2026-11-29): a pickaxe, a wood axe or a sickle, held like the
  * hatchet (grip at the origin, the haft down the hand's -Y). Simple shapes until the workshop's tool looks (stage 8).
  */
-export function buildTool(kind: 'mining' | 'woodcutting' | 'herbalism'): THREE.Group {
-  if (kind === 'woodcutting') return buildHatchet();
+export function buildTool(kind: ToolKind): THREE.Group {
+  // The side that leads in the gather swing is the hand's -X (measured on the swing: the head travels that way as it
+  // comes down), the same side a forge look's blade is held on (Gear.holdable). The blade and points go there.
+  if (kind === 'woodcutting') {
+    const h = buildHatchet();
+    h.children[1].position.x = -0.08; // the head: the enemies' hatchet keeps its own side
+    return h;
+  }
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: '#4a3626' });
   const iron = new THREE.MeshStandardMaterial({ color: '#6c6660', metalness: 0.7, roughness: 0.4 });
   if (kind === 'mining') {
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.7, 6), wood);
+    // The haft runs from the hand to the head; the head crosses its far end, its two points curving back towards
+    // the hand. (It used to sit part-way down with the haft sticking out past it and the points curving away: held
+    // from the wrong side, playtest 3 Dec.)
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.62, 6), wood);
     handle.position.y = -0.27;
-    // A curved double point across the end of the haft.
     const head = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 5, 12, Math.PI * 0.75), iron);
-    head.rotation.z = Math.PI / 2 - (Math.PI * 0.75) / 2;
-    head.position.set(0, -0.42, 0);
+    // The arc's middle points down (-Y) from its centre, so its apex sits on the end of the haft.
+    head.rotation.z = (Math.PI * 3) / 2 - (Math.PI * 0.75) / 2;
+    head.position.set(0, -0.58 + 0.2, 0);
     g.add(handle, head);
   } else {
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.3, 6), wood);
     handle.position.y = -0.1;
     // A thin crescent blade from the end of the short grip.
     const blade = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 4, 14, Math.PI * 1.1), iron);
-    blade.scale.set(1, 1, 0.5);
-    blade.position.set(0.1, -0.26, 0);
-    blade.rotation.z = Math.PI * 0.55;
+    blade.scale.set(-1, 1, 0.5); // mirrored onto the leading side
+    blade.position.set(-0.1, -0.26, 0);
+    blade.rotation.z = -Math.PI * 0.55;
     g.add(handle, blade);
   }
   g.traverse((o) => ((o as THREE.Mesh).isMesh ? (o.castShadow = true) : null));
   return g;
+}
+
+/**
+ * The tool in the hand while gathering: the tool item's own forge look (held like a weapon, by its grip), or the
+ * simple shape when it has none (another player's tool, which isn't sent).
+ */
+export function toolVisual(kind: ToolKind, item: ItemInstance | null): THREE.Group {
+  const bp = item ? blueprintOf(item) : undefined;
+  if (item && bp?.look) return buildWorkshopWeapon(bp.id, item.result.rarity, bp.look).group;
+  return buildTool(kind);
 }
 
 export function buildConstructArm(color: string, size = 1): THREE.Group {
@@ -144,17 +164,24 @@ export function buildShield(): THREE.Group {
  * A weapon with a Model Workshop look (entities/Gear.ts): an empty hand frame at once, filled when
  * the look has been built. The tip starts at a typical one-handed reach and moves to the real one.
  */
-export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: BlueprintDefinition['look']): SwordVisual {
+export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: BlueprintDefinition['look'], stormArc = false): SwordVisual {
   const g = new THREE.Group();
   const tip = new THREE.Object3D();
   tip.position.y = -0.7;
   g.add(tip);
   const bladeMaterial = new THREE.MeshStandardMaterial({ color: '#8f969c', metalness: 0.85, roughness: 0.3 });
+  // A Storm Arc imbuement crackles along the blade, as on the drawn sword.
+  const glow = stormArc ? new THREE.MeshStandardMaterial({ color: '#45e0ff', emissive: '#45e0ff', emissiveIntensity: 1.8, transparent: true, opacity: 0.85 }) : undefined;
   void gearLook(blueprintId, rarity, look).then((built) => {
     if (!built) return;
     const held = holdable(built);
     g.add(held.group);
     tip.position.y = -held.reach;
+    if (glow) {
+      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.012, held.reach * 0.7, 0.03), glow);
+      arc.position.y = -held.reach * 0.6;
+      g.add(arc);
+    }
   });
-  return { group: g, bladeMaterial, tip };
+  return { group: g, bladeMaterial, tip, glow };
 }
