@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
+- **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.
+- **Done:** New CapeCloth.ts: a cape hangs from a chain of 4 bones under Spine2, stepped each frame after the animation (CharacterBody.afterUpdate). Joints on the back lie on it; joints below the hips hang towards gravity; damped springs (softer lower down) give weight and lag; forward speed trails it; turns sway it; knees, feet and hip joints are a hard limit. Gear and the Armour Lab wear the cape after the pauldrons and lay it over them (layerOver: pushes cloth behind what's under, spread smoothly). equipment.js untouched (byte-for-byte with the workshop).
+- **Not done / deferred:** Real cloth simulation (sideways folds, wind); capes on remote players use the same code but weren't checked with two browsers by eye. Values are first values for the creative director to tune.
+- **Verified:** npm run typecheck passed; npm test 543 passed (70 files) incl. 3 new tests in armour-worn.test.ts (own chain, no leg weights; lies over iron and ironglass pauldrons on both bodies; cloth stays behind knees and feet running at 4 m/s); npm run build passed. Looked at it in the Armour Lab (idle, walk, run; back and side views).
+
 ## 2026-12-02 19:58 — Merged #89-#91; frontier handoff closed
 - **PR:** 92
 - **Asked for:** Neal: merge the playtest fixes and stages 7 and 8 when the tests pass, then tidy the handoff list.
