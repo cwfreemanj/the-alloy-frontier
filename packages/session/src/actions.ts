@@ -13,6 +13,7 @@ import { searchContainer } from './containers';
 import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
 import type { ShopStock } from './reputation';
+import type { DropTable, DropView, GroundGoods } from './drops';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
 import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
@@ -29,6 +30,10 @@ export type CharAction =
   | { k: 'buy'; stock: string; qty: number }
   /** Sell some of a material to Bram (playtest 3 Dec). Older servers reject it as malformed. */
   | { k: 'sellMat'; mat: string; qty: number }
+  /** Drop an item, or some of a material, on the ground; pick something up (playtest 3 Dec, drops.ts). */
+  | { k: 'drop'; item: string }
+  | { k: 'dropMat'; mat: string; qty: number }
+  | { k: 'pickup'; drop: string }
   | { k: 'forge'; req: ClientForgeRequest }
   | { k: 'equip'; item: string; slot?: EquipSlot }
   | { k: 'unequip'; slot: EquipSlot }
@@ -79,12 +84,27 @@ export interface ActionContext {
    * its own; a guest, playing alone, has the shop to themselves.
    */
   stock?: ShopStock;
+  /**
+   * The ground (drops.ts): the world server's for signed-in players, the browser's for a guest. Without one, nothing
+   * can be dropped or picked up.
+   */
+  drops?: DropTable & { put(goods: GroundGoods, pos: { x: number; y: number; z: number }, by: string, view: Omit<DropView, 'id' | 'x' | 'y' | 'z' | 'by'>): DropView };
+  /** Who is acting (the name others see on a drop). */
+  who?: string;
+  /** Which way they face (radians; forward is (sin, cos)): a drop lands a step ahead of them. */
+  yaw?: number;
 }
 
 export const RANGE_SLACK = 1.5;
 
+/** A found or forge look as the network carries it ("type:shape:blend"). */
+const lookOfItem = (item: ItemInstance): string | undefined => {
+  const l = blueprintOf(item)?.look;
+  return l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined;
+};
+
 export type ActionResult =
-  | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number }; mishap?: 'tool_broke' | 'node_lost' }
+  | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number }; mishap?: 'tool_broke' | 'node_lost'; dropped?: DropView }
   | { ok: false; error: string; message: string; events: SessionEvent[] };
 
 /** Run fn while recording every event the session emits. */
@@ -209,6 +229,35 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 99) return no('invalid_quantity', 'Invalid quantity.');
       const { value: r, events } = captureEvents(s, () => s.buy(a.stock, a.qty));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
+    }
+    case 'drop':
+    case 'dropMat': {
+      const ground = ctx.drops;
+      if (!ground || !ctx.pos) return no('no_ground', 'There’s nowhere to drop that here.');
+      // A step ahead of them, so it isn't hidden under their feet.
+      const ahead = Number.isFinite(ctx.yaw) ? 0.7 : 0;
+      const pos = { x: ctx.pos.x + Math.sin(ctx.yaw ?? 0) * ahead, y: ctx.y ?? 0, z: ctx.pos.z + Math.cos(ctx.yaw ?? 0) * ahead };
+      const { value: goods, events } = captureEvents(s, () => (a.k === 'drop' ? s.dropItem(a.item) : Number.isInteger(a.qty) && a.qty >= 1 && a.qty <= 100_000 ? s.dropMaterial(a.mat, a.qty) : null));
+      if (!goods) return no('drop', warnText(events, 'Could not drop that.'), events);
+      const view =
+        goods.kind === 'item'
+          ? { k: 'item' as const, bp: goods.item.blueprintId, rar: goods.item.result.rarity, ...(lookOfItem(goods.item) ? { lk: lookOfItem(goods.item) } : {}), name: itemDisplayName(goods.item).slice(0, 64) }
+          : { k: 'mat' as const, mat: goods.materialId, n: goods.quantity, name: `${goods.quantity} ${materialName(goods.materialId)}` };
+      return { ok: true, events, dropped: ground.put(goods, pos, ctx.who ?? 'Someone', view) };
+    }
+    case 'pickup': {
+      const ground = ctx.drops;
+      if (!ground || !ctx.pos) return no('no_ground', 'There’s nothing to pick up here.');
+      const goods = ground.take(a.drop, ctx.pos, ctx.slack);
+      if (!goods) return no('gone', 'It’s gone, or out of reach.');
+      const { value: ok, events } = captureEvents(s, () => s.pickUp(goods));
+      if (!ok) {
+        // The bag couldn't take it: back on the ground where it was.
+        const at = { x: ctx.pos.x, y: ctx.y ?? 0, z: ctx.pos.z };
+        ground.put(goods, at, ctx.who ?? 'Someone', goods.kind === 'item' ? { k: 'item', bp: goods.item.blueprintId, rar: goods.item.result.rarity, name: itemDisplayName(goods.item) } : { k: 'mat', mat: goods.materialId, n: goods.quantity, name: `${goods.quantity} ${materialName(goods.materialId)}` });
+        return no('pickup', warnText(events, 'Could not pick that up.'), events);
+      }
+      return { ok: true, events };
     }
     case 'sellMat': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');

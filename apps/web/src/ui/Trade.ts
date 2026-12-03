@@ -55,7 +55,8 @@ export class TradeUI {
     this.view = m.trade;
     if (!was || !m.trade) this.typed.clear();
     if (!m.trade) {
-      if (was) this.hooks.hide();
+      // The trade is over (cancelled or declined by either side, or done): the window goes, whatever else is open.
+      this.hooks.hide();
       return;
     }
     this.hooks.prompts.drop(`trade:${m.trade.them.id}`);
@@ -66,6 +67,18 @@ export class TradeUI {
   /** The window was closed by the player (Esc, ✕): cancel the trade. */
   closedByPlayer(): void {
     if (this.view) this.hooks.send({ op: 'cancel' });
+  }
+
+  /**
+   * Cancel from the window (its Cancel or ✕): close it here at once rather than waiting for the server's answer, so it
+   * can't be left up if that answer never comes (playtest 3 Dec: the box stayed after the other player declined).
+   */
+  private cancel(): void {
+    const had = this.view;
+    this.view = null;
+    this.typed.clear();
+    if (had) this.hooks.send({ op: 'cancel' });
+    this.hooks.hide();
   }
 
   /** /trade Name. Returns false if the command isn't one of these. */
@@ -194,7 +207,7 @@ export class TradeUI {
       status({ accepted: v.me.accepted, name: v.me.name }, true),
       status({ accepted: v.them.accepted, name: v.them.name }, false),
       h('span', { class: 'spacer' }),
-      h('button', { class: 'btn', 'data-testid': 'trade-cancel', onclick: () => this.hooks.send({ op: 'cancel' }) }, 'Cancel'),
+      h('button', { class: 'btn', 'data-testid': 'trade-cancel', onclick: () => this.cancel() }, 'Cancel'),
       h('button', { class: 'btn primary', 'data-testid': 'trade-accept', disabled: v.me.accepted, onclick: () => this.hooks.send({ op: 'confirm', v: v.v }) }, v.me.accepted ? 'Accepted' : 'Accept trade'),
     );
     const body = h(
@@ -204,6 +217,6 @@ export class TradeUI {
       h('div', { class: 'trade-grid' }, h('div', null, mine, bag), theirs),
       foot,
     );
-    this.el.append(h('div', { class: 'panel dialog', style: 'width:min(860px,96vw);max-height:90vh;overflow:auto' }, panelHead(`Trade with ${v.them.name}`, () => this.hooks.send({ op: 'cancel' })), body));
+    this.el.append(h('div', { class: 'panel dialog', style: 'width:min(860px,96vw);max-height:90vh;overflow:auto' }, panelHead(`Trade with ${v.them.name}`, () => this.cancel()), body));
   }
 }

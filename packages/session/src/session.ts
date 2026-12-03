@@ -35,6 +35,7 @@ import {
   executeForge,
   grantItem,
   materialTotals,
+  materialTotal,
   type ForgeRequest,
   type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
@@ -85,7 +86,7 @@ import {
   createQuestState,
   currentStep,
   type QuestEvent, chooseTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
+import { RARITY_LABEL, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
@@ -93,7 +94,8 @@ export const PLAYER_NAME = 'You';
 import { contractEvent } from './contracts';
 import { bramShelves, sellMaterial, type ShelfEntry } from './shop';
 import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
-import { applyCarriedWear, repairQuote } from './durability';
+import { applyCarriedWear, repairQuote, wearToCarry } from './durability';
+import type { GroundGoods } from './drops';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
 
@@ -537,6 +539,72 @@ export class Session {
       return false;
     }
     this.setInventory(r.inventory);
+    return true;
+  }
+
+  /**
+   * Take an item out of the bag to drop it on the ground (playtest 3 Dec; drops.ts): the same rules as discarding
+   * (not equipped, not the last working tool of a kind). Returns what goes on the ground, with its wear, or null.
+   */
+  dropItem(itemId: string): GroundGoods | null {
+    const inv = this.data.inventory;
+    const item = inv.items[itemId];
+    const wear = item ? wearToCarry(inv, itemId) : null;
+    const r = discardItem(inv, itemId);
+    if (!r.ok) {
+      this.emit({ type: 'toast', text: r.error === 'equipped' ? 'Take it off before dropping it.' : r.message, tone: 'warn' });
+      return null;
+    }
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `Dropped ${itemDisplayName(item!)}.`, tone: 'info' });
+    return { kind: 'item', item: item!, wear };
+  }
+
+  /** Take some of a material out of the bag to drop it (the worst lots first). Returns what goes on the ground, or null. */
+  dropMaterial(id: string, qty: number): GroundGoods | null {
+    const inv = this.data.inventory;
+    if (!isMaterialId(id) || !Number.isInteger(qty) || qty < 1 || materialTotal(inv, id) < qty) {
+      this.emit({ type: 'toast', text: 'You don’t have that many.', tone: 'warn' });
+      return null;
+    }
+    const draft = JSON.parse(JSON.stringify(inv)) as InventoryState;
+    let left = qty;
+    let q = 0;
+    for (const l of draft.lots.filter((x) => x.materialId === id).sort((a, b) => a.quality - b.quality)) {
+      const n = Math.min(left, l.quantity);
+      l.quantity -= n;
+      q += n * l.quality;
+      left -= n;
+      if (!left) break;
+    }
+    draft.lots = draft.lots.filter((l) => l.quantity > 0);
+    this.setInventory(draft);
+    this.emit({ type: 'toast', text: `Dropped ${qty} ${materialName(id)}.`, tone: 'info' });
+    return { kind: 'mat', materialId: id, quantity: qty, quality: Math.round((q / qty) * 1000) / 1000 };
+  }
+
+  /** Put something picked up off the ground in the bag. False (and nothing changes) if it can't go in. */
+  pickUp(goods: GroundGoods): boolean {
+    if (goods.kind === 'item') {
+      const item = validateItem(goods.item) ? arrivingItem(this.data.inventory, goods.item) : null;
+      if (!item || !validateItem(item)) {
+        this.emit({ type: 'toast', text: 'That can’t be picked up.', tone: 'warn' });
+        return false;
+      }
+      const draft = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
+      insertItem(draft, item);
+      applyCarriedWear(draft, item.itemId, goods.wear);
+      this.setInventory(draft);
+      this.emit({ type: 'toast', text: `Picked up ${itemDisplayName(item)}.`, tone: 'good' });
+      return true;
+    }
+    const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground' });
+    if (!r.ok) {
+      this.emit({ type: 'toast', text: r.message, tone: 'warn' });
+      return false;
+    }
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `Picked up ${goods.quantity} ${materialName(goods.materialId)}.`, tone: 'good' });
     return true;
   }
 

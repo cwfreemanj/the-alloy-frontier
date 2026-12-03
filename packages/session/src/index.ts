@@ -13,3 +13,5 @@ export * from './contracts';
 export * from './reputation';
 export * from './durability';
 export * from './shop';
+export * from './inspect';
+export * from './drops';

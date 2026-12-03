@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView } from '@alloy/protocol';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
 import { WorldClient, type WorldStatus } from '../net/WorldClient';
@@ -40,6 +40,10 @@ export interface OnlineGameHooks {
   raid(info: RaidInfo | null): void;
   /** Bram's shared blueprints: copies left in the world today (docs/reputation.md). */
   shop(left: ShopLeft): void;
+  /** Everything on the ground (playtest 3 Dec); called with [] when the world is left. Optional for older hooks. */
+  drops?(list: DropView[]): void;
+  /** Another player, looked at (playtest 3 Dec). */
+  inspected?(id: string, view: InspectView | null): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
   /** Our party changed, or someone invited us (docs/parties.md). */
@@ -293,6 +297,12 @@ export class Online {
         break;
       case 'shop':
         this.g.shop(m.shop);
+        break;
+      case 'drops':
+        this.g.drops?.(m.list);
+        break;
+      case 'inspect':
+        this.g.inspected?.(m.id, m.view);
         break;
       case 'hitResult': {
         const e = this.enemy(m.enemyId);

@@ -155,6 +155,13 @@ export class CharacterWindow {
   private preview: CharacterPreview | null = null;
   /** What the character wears, as the world shows it (set by the game); dresses the 3D model. */
   wornGear: (() => WornGear) | null = null;
+  /**
+   * Drop on the ground (playtest 3 Dec): an item, or some of a material. Set by the game (it knows the ground); null
+   * hides the buttons.
+   */
+  drop: ((what: { item: string } | { mat: string; qty: number }) => Promise<boolean>) | null = null;
+  /** How many of each material the Drop buttons drop (typed by the player). */
+  private dropQty = new Map<string, number>();
   private previewWeapon: string | null | undefined = undefined;
   private onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -447,7 +454,23 @@ export class CharacterWindow {
     for (let i = sorted.length; i < Math.max(MIN_GRID_CELLS, Math.ceil(sorted.length / 6) * 6); i++) grid.append(h('div', { class: 'cs-tile empty', 'aria-hidden': 'true' }));
 
     // Every material carried, pictured (playtest 3 Dec: the frontier's were missing here).
-    const mats = materialsGrid(inv, { testid: 'inv-mat' });
+    const mats = materialsGrid(inv, {
+      testid: 'inv-mat',
+      // Drop some on the ground (playtest 3 Dec): how many, then Drop.
+      action: this.drop
+        ? (id, total) => {
+            const want = Math.max(1, Math.min(total, this.dropQty.get(id) ?? total));
+            const qty = h('input', { class: 'bram-qty', type: 'number', min: '1', max: String(total), value: String(want), 'aria-label': `How many ${materialName(id)} to drop` }) as HTMLInputElement;
+            qty.addEventListener('change', () => this.dropQty.set(id, Math.max(1, Math.min(total, Math.floor(Number(qty.value) || 1)))));
+            return h(
+              'div',
+              { class: 'bram-sell-row' },
+              qty,
+              h('button', { class: 'cs-btn small', 'data-testid': `drop-mat-${id}`, title: 'Drop on the ground', onclick: () => void this.drop!({ mat: id, qty: Math.max(1, Math.min(total, Math.floor(Number(qty.value) || 1))) }).then(() => this.render()) }, 'Drop'),
+            );
+          }
+        : undefined,
+    });
     const lots = inv.lots.map((l) => h('div', { class: 'cs-note' }, `${l.quantity}× ${materialName(l.materialId)} · quality ${Math.round(l.quality * 100)}% · from ${l.origin}`));
     return h(
       'div',
@@ -700,6 +723,23 @@ export class CharacterWindow {
         // Give it to a nearby signed-in player (only online, and only when it isn't equipped).
         this.giving
           ? h('button', { class: 'cs-btn', 'data-testid': 'inv-give', disabled: isEq, title: isEq ? 'Unequip it before giving it away' : 'Give it to a player next to you', onclick: () => ((this.givingItem = this.givingItem === sel.itemId ? null : sel.itemId), this.render()) }, 'Give')
+          : null,
+        this.drop
+          ? h(
+              'button',
+              {
+                class: 'cs-btn',
+                'data-testid': 'inv-drop',
+                disabled: isEq,
+                title: isEq ? 'Take it off before dropping it' : 'Drop it on the ground: anyone signed in can pick it up (it lasts ten minutes)',
+                onclick: () =>
+                  void this.drop!({ item: sel.itemId }).then((ok) => {
+                    if (ok) this.selected = null;
+                    this.render();
+                  }),
+              },
+              'Drop',
+            )
           : null,
         discard,
       ),

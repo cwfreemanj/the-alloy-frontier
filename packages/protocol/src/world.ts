@@ -10,7 +10,7 @@
  * are checked). Clients always own their own movement (sanity-checked).
  */
 import type { SessionData } from '@alloy/save';
-import type { CharAction, SessionEvent } from '@alloy/session';
+import type { CharAction, DropView, InspectView, SessionEvent } from '@alloy/session';
 import type { ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
@@ -23,7 +23,7 @@ import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import type { FriendOp, FriendsView } from './friend';
 import { TRADE_LIMITS } from '@alloy/session';
 
-export type { CharAction } from '@alloy/session';
+export type { CharAction, DropView, InspectView } from '@alloy/session';
 
 /** v2: character actions for signed-in players. */
 export const WORLD_PROTOCOL = 3;
@@ -143,7 +143,9 @@ export type WorldClientMsg =
   /** Guild actions (docs/guilds.md). Older servers answer 'malformed'. */
   | ({ t: 'guild' } & GuildOp)
   /** Friend actions (docs/friends.md). Older servers answer 'malformed'. */
-  | ({ t: 'friend' } & FriendOp);
+  | ({ t: 'friend' } & FriendOp)
+  /** Look at another player (playtest 3 Dec): what they wear and their stats. Older servers answer 'malformed'. */
+  | { t: 'inspect'; id: string };
 
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
@@ -167,6 +169,10 @@ export type WorldServerMsg =
   | { t: 'raid'; raid: RaidInfo }
   /** Bram's shared blueprints: copies left in the world today, by offer (docs/reputation.md). Older clients ignore it. */
   | { t: 'shop'; shop: ShopLeft }
+  /** Everything on the ground (playtest 3 Dec), sent whenever it changes. Older clients ignore it. */
+  | { t: 'drops'; list: DropView[] }
+  /** Another player, looked at (null view: a guest, whose things live in their browser). Older clients ignore it. */
+  | { t: 'inspect'; id: string; view: InspectView | null }
   | ({ t: 'hitResult' } & HitVerdict)
   | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean }
   | { t: 'kill'; enemyId: string; type: string; contributors: string[] }
@@ -227,6 +233,13 @@ function charAction(v: unknown): CharAction | null {
       return str(v.node) ? { k: 'gather', node: v.node } : null;
     case 'buy':
       return str(v.stock) && int(v.qty, 1, 99) ? { k: 'buy', stock: v.stock, qty: v.qty } : null;
+    // Drop on the ground and pick up (playtest 3 Dec; the rules check ownership and reach).
+    case 'drop':
+      return str(v.item, 128) ? { k: 'drop', item: v.item } : null;
+    case 'dropMat':
+      return str(v.mat, 40) && int(v.qty, 1, 100_000) ? { k: 'dropMat', mat: v.mat, qty: v.qty } : null;
+    case 'pickup':
+      return str(v.drop, 64) ? { k: 'pickup', drop: v.drop } : null;
     // Sell some of a material to Bram (playtest 3 Dec; the rules check it's carried and price it).
     case 'sellMat':
       return str(v.mat, 40) && int(v.qty, 1, 100_000) ? { k: 'sellMat', mat: v.mat, qty: v.qty } : null;
@@ -526,6 +539,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
         default:
           return null;
       }
+    case 'inspect':
+      return str(o.id, 32) ? { t: 'inspect', id: o.id as string } : null;
     default:
       return null;
   }
