@@ -12,6 +12,7 @@ import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBEN
 import { searchContainer } from './containers';
 import { durabilityClassOf, durabilityOf, repairItem, repairQuote, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
+import type { ShopStock } from './reputation';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
 import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
@@ -71,6 +72,11 @@ export interface ActionContext {
    * stroke). The world server passes it; offline play falls back to a seeded roll.
    */
   rng?: () => number;
+  /**
+   * Bram's shared blueprints: how many copies are left in the world today (docs/reputation.md). The world server passes
+   * its own; a guest, playing alone, has the shop to themselves.
+   */
+  stock?: ShopStock;
 }
 
 export const RANGE_SLACK = 1.5;
@@ -237,7 +243,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return no('online_only', 'Sign in and play in the shared world to give blueprints to other players.');
     case 'buyBlueprint': {
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
-      const { value: ok, events } = captureEvents(s, () => s.buyBlueprint(a.offer));
+      const { value: ok, events } = captureEvents(s, () => s.buyBlueprint(a.offer, ctx.stock));
       return ok ? { ok: true, events } : no('buyBlueprint', warnText(events, 'Could not buy that.'), events);
     }
     case 'sellScroll': {

@@ -28,6 +28,17 @@ export function validGathered(v: unknown): boolean {
   return e.length <= 500 && e.every(([k, n]) => k.length <= 64 && Number.isInteger(n) && (n as number) >= 0);
 }
 
+/** The most reputation points a character can hold with one person (docs/reputation.md). */
+export const REPUTATION_MAX = 100_000;
+
+/** A save's reputation is well-formed (optional: older saves have none): at most 32 people, whole points. */
+export function validReputation(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const e = Object.entries(v as Record<string, unknown>);
+  return e.length <= 32 && e.every(([k, n]) => k.length <= 32 && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= REPUTATION_MAX);
+}
+
 export function validContracts(v: unknown): boolean {
   if (v === undefined) return true;
   if (!v || typeof v !== 'object') return false;
@@ -69,6 +80,8 @@ export interface SessionData {
   summary: { itemId: string | null; masteryAtStart: number; weaponLevelAtStart: number } | null;
   /** The contract board (optional in older saves). */
   contracts?: ContractsState;
+  /** Reputation points with each person in the world (optional in older saves; docs/reputation.md). */
+  reputation?: Record<string, number>;
 }
 
 export const SAVE_FORMAT = 1;
@@ -118,6 +131,7 @@ export function deserialize(raw: string): LoadResult {
   if (!validItemBranches(p.itemBranches)) return { ok: false, reason: 'Item branches invalid' };
   if (!Number.isFinite(d.player?.x) || !Number.isFinite(d.player?.z)) return { ok: false, reason: 'Player position invalid' };
   if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
+  if (!validReputation(d.reputation)) return { ok: false, reason: 'Reputation invalid' };
   if (!validGathered(d.stats?.gathered)) return { ok: false, reason: 'Gathered counts invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
   return { ok: true, data: d, source: 'primary' };

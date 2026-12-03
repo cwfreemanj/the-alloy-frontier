@@ -9,6 +9,8 @@
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { ShopStock } from '@alloy/session';
+import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
@@ -106,6 +108,8 @@ export class WorldRoom {
   private observeTimer = 0;
   /** Raids on Emberhold (AF-011). */
   readonly raids: RaidDirector;
+  /** Bram's shared blueprints: copies left in the world today (docs/reputation.md). Saved with the world state. */
+  readonly shop = new ShopStock();
   private enemyArea = new Map<string, AreaId>();
   private nextId = 1;
   /** Parties (docs/parties.md). */
@@ -330,8 +334,9 @@ export class WorldRoom {
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, stock: this.shop });
     if (!r.ok) return refuse(r.error, r.message);
+    if (a.k === 'buyBlueprint') this.broadcast({ t: 'shop', shop: this.shopLeft() });
     this.stats.acts++;
     if (a.k === 'gather') c.lastGatherAt = t;
     if ((a.k === 'gather' || a.k === 'search') && pos) this.observer.activity(pos, a.k);
@@ -455,7 +460,7 @@ export class WorldRoom {
     const id = `p${this.nextId++}`;
     const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), chat: newChatBucket(this.now()) };
     this.members.set(id, m);
-    send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info() });
+    send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     if (char) {
       this.sendChar(m);
       // Guild members see this character come online; the guild remembers its current name.
@@ -969,6 +974,13 @@ export class WorldRoom {
 
   private infos(): WorldPlayerInfo[] {
     return [...this.members.values()].filter((m) => m.state).map((m) => ({ id: m.id, name: m.name, state: m.state }));
+  }
+
+  /** What's left of Bram's shared blueprints today. */
+  shopLeft(): { day: number; left: number[] } {
+    // The shop's day is the real date, as the rules use it (Session.blueprintOffers), not the room's clock.
+    const day = shopDay(Date.now());
+    return { day, left: this.shop.view(day) };
   }
 
   private broadcast(msg: WorldServerMsg, except?: string): void {

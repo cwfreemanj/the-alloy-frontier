@@ -46,6 +46,17 @@ export class MerchantPanel {
       }
     }
     body.append(h('div', { class: 'small muted' }, `"Honest steel at an honest price. Same every time — no surprises, no flourishes." · You have `, h('b', { class: 'ember' }, `${this.session.inventory.coins} coins`)));
+    // Your standing with Bram (docs/reputation.md): trading with him raises it.
+    const st = this.session.standing('bram');
+    body.append(
+      h(
+        'div',
+        { class: 'small', 'data-testid': 'bram-standing', title: 'Buying from Bram and selling him blueprints raises your standing. From Known, he keeps a blueprint aside for you each day, better as your standing rises.' },
+        'Your standing with Bram: ',
+        h('b', null, st.name),
+        h('span', { class: 'muted' }, st.next ? ` · ${st.points} of ${st.next.at} for ${st.next.name}` : ` · ${st.points}`),
+      ),
+    );
     for (const s of MERCHANT_STOCK) {
       const preview = merchantPreview(s);
       const row = h('div', { class: 'card', style: 'cursor:default' });
@@ -62,7 +73,7 @@ export class MerchantPanel {
         );
         row.append(h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'spacer' }), h('button', { class: 'btn', 'data-buy': s.id, disabled: this.session.inventory.coins < s.price, onclick: () => void this.onBuy(s.id, 1).then(() => this.render()) }, 'Buy')));
       } else {
-        const blurb = s.materialId === 'healing_salve' ? 'Restores health. Drink it with key 5.' : 'Buffer material for every forge recipe.';
+        const blurb = s.materialId === 'healing_salve' ? 'Restores health. Drink it with key 5.' : s.materialId === 'binding_flux' ? 'Buffer material for every forge recipe.' : 'Market grade: average quality, at a price. What you gather yourself is better.';
         row.append(h('div', { class: 'small muted' }, `${blurb} Owned: ${materialTotal(this.session.inventory, s.materialId ?? 'binding_flux')}`));
         row.append(
           h(
@@ -79,8 +90,10 @@ export class MerchantPanel {
     const offers = this.session.blueprintOffers();
     if (offers.length) {
       const coins = this.session.inventory.coins;
-      const shop = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'blueprint-offers' }, h('b', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day."'));
+      const shop = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'blueprint-offers' }, h('b', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day, the same for everyone, and only so many copies."'));
       offers.forEach((o, i) => {
+        if (!o.shared) shop.append(h('div', { class: 'small good', style: 'margin-top:8px' }, `"Kept this one aside for you." (${st.name})`));
+        const out = o.shared && o.left === 0 && !o.sold;
         const known = !!this.session.inventory.learned?.[o.bp.id];
         // What the blueprint makes, so a buyer can judge it before paying (the same range a scroll shows).
         const est = estimateStats(o.bp.piece, o.bp.requirement.level);
@@ -90,8 +103,9 @@ export class MerchantPanel {
             { class: 'row', style: 'margin-top:6px;gap:8px' },
             h('span', { style: `color:${RARITY_COLORS[o.bp.rarity]}` }, o.bp.name),
             h('span', { class: 'small muted' }, `${RARITY_LABEL[o.bp.rarity]} · needs Smithing ${o.bp.requirement.level}${known ? ' · learned' : ''}`),
+            o.shared && o.left !== null ? h('span', { class: `small ${o.left ? 'muted' : 'bad'}`, 'data-testid': `blueprint-left-${i}` }, o.left ? `${o.left} left` : 'sold out') : null,
             h('span', { class: 'spacer' }),
-            h('button', { class: 'btn small', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || coins < o.price, onclick: () => void this.onBuyBlueprint(i).then(() => this.render()) }, o.sold ? 'Sold' : `Buy · ${o.price} c`),
+            h('button', { class: 'btn small', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || out || coins < o.price, onclick: () => void this.onBuyBlueprint(i).then(() => this.render()) }, o.sold ? 'Bought' : out ? 'Sold out' : `Buy · ${o.price} c`),
           ),
           ...(est
             ? [h('div', { class: 'small muted', 'data-testid': `shop-estimate-${i}`, title: `From the worst craft to the best at Smithing ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)]

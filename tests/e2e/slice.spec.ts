@@ -816,9 +816,13 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   const scrolls = () => page.evaluate(() => Object.keys(((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { scrolls?: object } } }).data.inventory.scrolls ?? {}).length);
   const had = await scrolls();
   await page.getByTestId('buy-blueprint-0').click();
-  await expect(page.getByTestId('buy-blueprint-0')).toHaveText('Sold');
+  await expect(page.getByTestId('buy-blueprint-0')).toHaveText('Bought');
   await expect(page.getByTestId('buy-blueprint-0')).toBeDisabled();
   expect(await scrolls()).toBe(had + 1);
+  // Trading raised the standing with Bram (docs/reputation.md): from Known he keeps one more blueprint aside.
+  await expect(page.getByTestId('bram-standing')).not.toContainText('Stranger');
+  await expect(page.getByTestId('blueprint-offers')).toContainText('Kept this one aside for you');
+  await expect(page.getByTestId('buy-blueprint-2')).toBeEnabled();
   await page.keyboard.press('Escape');
   // A title: earned at Smithing 25, shown from the Proficiencies screen.
   await page.evaluate(() => {

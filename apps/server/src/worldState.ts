@@ -32,6 +32,7 @@ export class WorldStateStore {
       if (ok) this.room.applyAreaLevels();
       else console.warn('Saved world state was unreadable; starting the world fresh.');
       this.room.raids.restore((raw as { raid?: unknown } | null)?.raid);
+      this.room.shop.restore((raw as { shop?: unknown } | null)?.shop);
       return ok;
     } catch (e) {
       console.error(`Could not load the world state; starting fresh: ${(e as Error).message.split('\n')[0]}`);
@@ -43,10 +44,12 @@ export class WorldStateStore {
   save(force = false): Promise<void> {
     const o = this.room.observer;
     const raids = this.room.raids;
-    if (!force && !o.dirty && !raids.dirty) return this.writing;
+    const shop = this.room.shop;
+    if (!force && !o.dirty && !raids.dirty && !shop.dirty) return this.writing;
     o.dirty = false;
     raids.dirty = false;
-    const state = { ...o.save(), raid: raids.save() };
+    shop.dirty = false;
+    const state = { ...o.save(), raid: raids.save(), shop: shop.save() };
     this.writing = this.writing.then(() =>
       this.kv.put(WORLD_STATE_KEY, state).catch((e: unknown) => {
         o.dirty = true; // try again next time
