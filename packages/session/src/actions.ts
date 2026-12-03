@@ -155,6 +155,9 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         if (!s.gather(def.id, def.material, qty, t.quality, t.traits)) return false;
         s.gainAttributes(ATTRIBUTE_XP.gather(def.material));
         s.gainProficiency(prof, GATHER_PROFICIENCY_XP);
+        // The Codex (stage 8): how much of each material this character has gathered.
+        const g = (s.data.stats.gathered ??= {});
+        g[def.material] = Math.min(1e9, (g[def.material] ?? 0) + qty);
         rt.charges--;
         rt.gathers++;
         if (rt.charges <= 0) rt.respawnAt = s.data.playTime + NODE_RESPAWN_SECONDS;

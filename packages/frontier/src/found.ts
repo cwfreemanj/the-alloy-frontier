@@ -41,7 +41,7 @@ import type { TreeId } from './types';
 
 /** The design branches the game can make today, per discipline. */
 export const GAME_BRANCHES: Record<TreeId, readonly string[]> = {
-  smithing: ['long_sword', 'mace', 'shield', 'helm', 'plate', 'platelegs', 'pickaxes', 'woodaxes'],
+  smithing: ['long_sword', 'mace', 'shield', 'helm', 'plate', 'platelegs', 'pickaxes', 'woodaxes', 'pauldrons', 'gauntlets', 'sabatons'],
   crafting: ['cape', 'ring', 'necklace', 'sickles', 'toolmaking'],
   alchemy: ['potion', 'elixir'],
 };
@@ -55,6 +55,9 @@ const BASE_FOR: Record<string, [string, string]> = {
   helm: ['iron_helmet', 'ironglass_helmet'],
   plate: ['iron_chestplate', 'ironglass_chestplate'],
   platelegs: ['iron_platelegs', 'ironglass_platelegs'],
+  pauldrons: ['iron_pauldrons', 'ironglass_pauldrons'],
+  gauntlets: ['iron_gauntlets', 'ironglass_gauntlets'],
+  sabatons: ['iron_sabatons', 'ironglass_sabatons'],
   pickaxes: ['iron_pickaxe', 'ironglass_pickaxe'],
   woodaxes: ['iron_woodaxe', 'ironglass_woodaxe'],
   cape: ['emberleaf_cloak', 'emberleaf_cloak'],

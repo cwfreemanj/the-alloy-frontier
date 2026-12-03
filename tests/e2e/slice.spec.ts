@@ -673,6 +673,30 @@ test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next s
   expect(errors).toEqual([]);
 });
 
+test('the drawn proficiency tree chooses a perk, and the Codex names what was gathered and fought (frontier stage 8)', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const s = (window as unknown as { __alloy: A }).__alloy.session() as { data: { stats: { gathered?: Record<string, number>; kills: Record<string, number> } } };
+    s.data.stats.gathered = { iron_ore: 4 };
+    s.data.stats.kills = { scavenger: 2 };
+  });
+  await page.keyboard.press('KeyI');
+  await page.getByRole('tab', { name: 'Proficiencies' }).click();
+  await expect(page.getByTestId('proficiency-tree')).toBeVisible();
+  // A new smith starts at Smithing 10: the tree's diamond chooses the perk, as the list's button does.
+  await page.locator('[data-tree-perk="weaponsmith"]').click();
+  await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
+  await page.locator('[data-tree-tab="crafting"]').click();
+  await expect(page.locator('[data-tree-branch="ring"]')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Codex' }).click();
+  await expect(page.locator('[data-codex-material="iron_ore"]')).toContainText('4 gathered');
+  await page.locator('[data-codex-tab="bestiary"]').click();
+  await expect(page.locator('[data-codex-enemy="scavenger"]')).toContainText('2 defeated');
+  await expect(page.locator('[data-codex-enemy="warden"]')).toContainText('???');
+  expect(errors).toEqual([]);
+});
+
 test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;

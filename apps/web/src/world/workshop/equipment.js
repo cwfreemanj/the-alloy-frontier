@@ -53,6 +53,7 @@ export const EQUIPMENT_TYPES = [
   { id: 'bow', label: 'Bow', group: 'Weapons', slot: 'two_hand', space: 'item', shapes: { longbow: 'Tall longbow', recurve: 'Swept recurve', compound: 'Cam-wheel compound', asymmetric: 'Asymmetric greatbow', horn: 'Twin horn bow', lattice: 'Open lattice bow' }, prefs: { crystalline: ['horn', 'recurve'], bulwark: ['compound', 'longbow'], sylvan: ['asymmetric', 'longbow'], artificer: ['compound', 'lattice'], celestial: ['longbow', 'recurve'], void: ['horn', 'recurve'], tempest: ['recurve', 'asymmetric'], duelist: ['asymmetric', 'recurve'] } },
   { id: 'shield', label: 'Shield', group: 'Weapons', slot: 'off_hand', space: 'item', shapes: { round: 'Round boss shield', heater: 'Heater shield', kite: 'Kite shield', tower: 'Tower shield', cog: 'Cog shield', crescent: 'Open crescent', petal: 'Radial petal', buckler: 'Dueling buckler', fan: 'Layered fan' }, prefs: { crystalline: ['petal', 'kite'], bulwark: ['tower', 'heater'], sylvan: ['fan', 'round'], artificer: ['cog', 'heater'], celestial: ['round', 'petal'], void: ['crescent', 'kite'], tempest: ['kite', 'fan'], duelist: ['buckler', 'heater'] } },
   { id: 'pickaxe', label: 'Pickaxe', group: 'Tools', slot: 'tool', space: 'item', shapes: { twin: 'Twin curved picks', mattock: 'Pick and adze', drill: 'Auger drill head', claw: 'Crystal claw pick', ice: 'Long ice pick', hammer: 'Pick and hammer' }, prefs: { crystalline: ['claw', 'twin'], bulwark: ['mattock', 'hammer'], sylvan: ['mattock', 'ice'], artificer: ['drill', 'hammer'], celestial: ['twin'], void: ['ice', 'claw'], tempest: ['ice', 'twin'], duelist: ['mattock', 'ice'] } },
+  { id: 'sickle', label: 'Sickle', group: 'Tools', slot: 'tool', space: 'item', shapes: { crescent: 'Crescent sickle', hooked: 'Billhook', serrated: 'Serrated reaping hook' }, prefs: { crystalline: ['crescent'], bulwark: ['hooked'], sylvan: ['crescent', 'serrated'], artificer: ['serrated'], celestial: ['crescent'], void: ['serrated', 'hooked'], tempest: ['crescent'], duelist: ['crescent'] } },
   { id: 'helmet', label: 'Helmet / hat', group: 'Armour', slot: 'head', space: 'body', shapes: { kettle: 'Brimmed kettle helm', crested: 'Crested open helm', greathelm: 'Enclosed great helm', horned: 'Swept horn helm', hood: 'Forged hood', aviator: 'Aviator cap and goggles', tophat: 'Top hat', wizard: 'Bent wizard hat', ranger: 'Low ranger brim', crown: 'Spired crown' }, prefs: { crystalline: ['crown', 'wizard'], bulwark: ['greathelm', 'kettle'], sylvan: ['horned', 'ranger'], artificer: ['aviator', 'greathelm'], celestial: ['crown', 'crested'], void: ['hood', 'horned'], tempest: ['crested', 'ranger'], duelist: ['tophat', 'crested'] } },
   { id: 'chest', label: 'Chest / chestplate', group: 'Armour', slot: 'chest', space: 'body', shapes: { plate: 'Rounded breastplate', lamellar: 'Lamellar cuirass', brigandine: 'Riveted brigandine', jerkin: 'Buckled jerkin', harness: 'Steam harness', ribs: 'Open rib cage', robe: 'Armoured tabard robe', geode: 'Crystal carapace' }, prefs: { crystalline: ['geode', 'plate'], bulwark: ['plate', 'brigandine'], sylvan: ['jerkin', 'ribs'], artificer: ['harness', 'plate'], celestial: ['lamellar', 'plate'], void: ['ribs', 'robe'], tempest: ['robe', 'lamellar'], duelist: ['jerkin', 'brigandine'] } },
   { id: 'pauldrons', label: 'Pauldrons', group: 'Armour', slot: 'shoulders', space: 'body', shapes: { dome: 'Forged dome', lamellar: 'Overlapping lames', wing: 'Winged fan', geode: 'Geode mantle', frame: 'Open mechanical frame', wrap: 'Bound leather pad' }, prefs: { crystalline: ['geode'], bulwark: ['dome', 'lamellar'], sylvan: ['wrap', 'wing'], artificer: ['frame'], celestial: ['wing', 'lamellar'], void: ['lamellar', 'geode'], tempest: ['lamellar', 'wing'], duelist: ['wrap', 'dome'] } },
@@ -66,6 +67,9 @@ export const EQUIPMENT_TYPES = [
   { id: 'necklace', label: 'Necklace', group: 'Accessories', slot: 'neck', space: 'body', shapes: { gem: 'Set pendant stone', cog: 'Cog amulet', shard: 'Crystal shard pendant', locket: 'Clockwork locket', sunburst: 'Sunburst amulet', tusk: 'Twin fang necklace', chandelier: 'Crystal chandelier', torque: 'Open collar torque' }, prefs: { crystalline: ['chandelier', 'shard'], bulwark: ['locket', 'torque'], sylvan: ['tusk', 'gem'], artificer: ['cog', 'locket'], celestial: ['sunburst', 'gem'], void: ['tusk', 'shard'], tempest: ['chandelier', 'torque'], duelist: ['torque', 'gem'] } },
   { id: 'potion', label: 'Potion / elixir', group: 'Consumables', slot: 'consumable', space: 'item', shapes: { flask: 'Round-bottom flask', vial: 'Slim vial', phial: 'Teardrop phial', decanter: 'Cut decanter', gourd: 'Twin-bulb gourd', ampoule: 'Sealed ampoule', hipflask: 'Flat hip flask', cell: 'Caged reagent cell', orb: 'Orb on a stand' }, prefs: { crystalline: ['phial', 'decanter'], bulwark: ['hipflask', 'flask'], sylvan: ['gourd', 'flask'], artificer: ['cell', 'vial'], celestial: ['orb', 'decanter'], void: ['ampoule', 'phial'], tempest: ['phial', 'gourd'], duelist: ['vial', 'decanter'] } },
 ];
+// Relic crystal-tech silhouettes per type (added beside the other families' preferences).
+const RELIC_PREFS = { greatsword: ['segmented', 'straight'], axe: ['rail', 'bearded'], mace: ['cage', 'cog'], staff: ['coil', 'orrery', 'lantern'], bow: ['compound', 'lattice'], shield: ['cog', 'round'], pickaxe: ['drill', 'hammer'], sickle: ['serrated', 'crescent'], helmet: ['aviator', 'greathelm'], chest: ['harness', 'brigandine'], pauldrons: ['frame', 'dome'], bracers: ['frame', 'plate'], gloves: ['mech', 'gauntlet'], legs: ['frame', 'splint'], boots: ['field', 'sabatons'], cape: ['capelet', 'tabard'], ring: ['coil', 'cog'], necklace: ['locket', 'cog'], potion: ['cell', 'ampoule'] };
+for (const t of EQUIPMENT_TYPES) if (!t.prefs.relic) t.prefs.relic = RELIC_PREFS[t.id] ?? RELIC_PREFS.greatsword;
 const TYPE = Object.fromEntries(EQUIPMENT_TYPES.map((t) => [t.id, t]));
 
 // ---------------------------------------------------------------------------------------------
@@ -197,7 +201,17 @@ class Kit {
       leather: { mat: 'leather', tint: C.leather },
       wood: { mat: 'timber_stock', tint: organic ? C.metal : mixc('#6b4a30', C.dark, 0.25) },
       rgem: { mat: 'gem', tint: RARITIES[this.o].color },
+      glass: { mat: 'glass', tint: '#d6f2ff' },
     };
+    // Relic crystal-tech: aged brass housings, polished brass fittings, teal light channels.
+    if (compound.family === 'relic') {
+      this.techy = true;
+      this.roles.metal = { mat: 'forged', tint: mixc(C.metal, '#a8803c', 0.5) };
+      this.roles.plate = { mat: 'forged', tint: mixc(C.metal, '#8a6a34', 0.4) };
+      this.roles.trim = { mat: 'brass', tint: mixc('#d9b25a', C.trim, 0.2) };
+      this.roles.light = { mat: 'glowline', tint: mixc(C.light, '#6ff7e0', 0.45) };
+      this.under = 'mail';
+    }
   }
   rand(a, b) {
     return a + (b - a) * this.R();
@@ -2249,6 +2263,67 @@ function ring(k, shape) {
   return { center: [0, cy, 0], noun: { band: 'Band', setting: 'Ring', signet: 'Signet', cog: 'Cog Ring', coil: 'Coil Ring', serpent: 'Serpent Ring', cluster: 'Geode Ring', thorn: 'Thorn Ring' }[shape] };
 }
 
+/** Sickles and reaping hooks: a short grip and a crescent blade swept forward and up. */
+function sickle(k, shape) {
+  const h = k.rand(0.15, 0.19) * (0.9 + k.m.length * 0.1);
+  const r = k.rand(0.013, 0.016);
+  const gripY = haft(k, h, r);
+  k.collar('Ferrule', 'trim', [0, h - 0.004, 0], [0, 1, 0], r * 1.3, r * 0.9, 0.016);
+  const R0 = k.rand(0.1, 0.13) * (shape === 'hooked' ? 0.85 : 1) * (0.92 + k.m.width * 0.08);
+  const sweep = shape === 'hooked' ? 130 : k.rand(185, 210);
+  const pts = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = THREE.MathUtils.degToRad((sweep * i) / 10);
+    pts.push([R0 * Math.sin(a), R0 * (1 - Math.cos(a)) * 0.92]);
+  }
+  const width = shape === 'hooked' ? 0.026 : 0.016;
+  k.add('sweep', 'Blade', 'blade', { pos: [0, h + 0.004, 0], p: { pts, r: width, r2: 0.002, flat: 0.86, sides: 6, seg: 14 } });
+  k.add('sweep', 'Edge', 'edge', { pos: [0, h + 0.004, 0], scale: [0.985, 0.985, 0.5], p: { pts, r: width * 0.4, r2: 0.001, flat: 0.9, sides: 4, seg: 14 } });
+  if (shape === 'serrated')
+    for (let i = 2; i < 9; i++) {
+      const [x, y] = pts[i];
+      const n = V([x, y - R0 * 0.46, 0]).normalize();
+      k.add('cone', 'Tooth', 'edge', { pos: [x - n.x * 0.006, h + 0.004 + y - n.y * 0.006, 0], rot: aim([-n.x, -n.y, 0]), p: { r: 0.004, h: 0.012, seg: 4 } });
+    }
+  for (const z of [1, -1]) k.rivet([0, h - 0.01, z * r * 1.1], 0.004);
+  if (k.o >= 2) k.inlay('Ferrule gem', 'crystal', [0, h - 0.012, r * 1.32], [0, 0, 1], 0.008);
+  k.feature(shape === 'serrated' ? 'serrated reaping edge' : shape === 'hooked' ? 'billhook' : 'crescent blade');
+  const end = pts[pts.length - 1];
+  return { grip: [0, gripY, 0], tip: [end[0], h + end[1], 0], noun: { crescent: 'Sickle', hooked: 'Billhook', serrated: 'Reaping Hook' }[shape] };
+}
+
+/**
+ * Relic crystal-tech dressing for held items: a glass aether cell at the pommel, coil windings below the
+ * hand and, on hafted pieces, a filament tube clamped along the haft. Old-world brass, new-world light.
+ */
+function relicTech(k, t, res) {
+  if (k.fam !== 'relic' || !res.grip || !res.tip || t.space !== 'item') return;
+  const g = V(res.tip).sub(V(res.grip));
+  const L = g.length();
+  g.normalize();
+  const side = new THREE.Vector3(0, 0, 1);
+  const at = (f, off = 0) => V(res.grip).addScaledVector(g, f).addScaledVector(side, off).toArray();
+  const cell = (c, len, r, name) => {
+    const a = V(c).addScaledVector(g, -len / 2).toArray();
+    const b = V(c).addScaledVector(g, len / 2).toArray();
+    k.rod(`${name} glass`, 'glass', a, b, r, r, 12);
+    k.rod(`${name} filament`, 'light', V(c).addScaledVector(g, -len * 0.38).toArray(), V(c).addScaledVector(g, len * 0.38).toArray(), r * 0.32, r * 0.32, 6);
+    for (const e of [a, b]) k.disc(`${name} cap`, 'trim', e, g.toArray(), r * 1.28, r * 0.55, 10);
+  };
+  const handR = 0.018;
+  cell(at(-0.075), 0.05, 0.011, 'Aether cell');
+  for (let i = 0; i < 3; i++) k.ring('Coil winding', 'trim', at(-0.022 - i * 0.008), g.toArray(), handR * 1.08, 0.0022, { seg: 16 });
+  const hafted = ['axe', 'mace', 'staff', 'pickaxe', 'greatsword'].includes(t.id);
+  if (hafted && L > 0.3) {
+    const off = handR + 0.012;
+    cell(at(L * 0.42, off), Math.min(0.14, L * 0.22), 0.008, 'Filament tube');
+    for (const f of [L * 0.42 - Math.min(0.07, L * 0.11), L * 0.42 + Math.min(0.07, L * 0.11)]) k.ring('Tube clamp', 'trim', at(f, off * 0.55), g.toArray(), off * 0.75, 0.0025, { seg: 12 });
+    k.disc('Charge dial', 'clockface', at(L * 0.62, handR + 0.004), [0, 0, 1], 0.016, 0.006, 14);
+    k.ring('Dial bezel', 'trim', at(L * 0.62, handR + 0.007), [0, 0, 1], 0.016, 0.0025, { seg: 16 });
+  }
+  k.feature('aether cell and coil windings');
+}
+
 // ---------------------------------------------------------------------------------------------
 // Traits -> effects. One table drives potion buffs, jewellery / armour affixes and stat leanings,
 // so a red-hot Emberhold blend brews fire elixirs and smiths blades with ember affixes alike.
@@ -2266,14 +2341,17 @@ export const TRAIT_EFFECTS = {
   elasticity: { id: 'second_wind', name: 'Second Wind', stat: 'staminaRegen', unit: '%', base: 12, color: '#7affc8', text: (v) => `+${v}% stamina recovery` },
   void: { id: 'hunger', name: 'Hunger', stat: 'lifesteal', unit: '%', base: 3, color: '#8a4cff', text: (v) => `${v}% of damage dealt returns as health` },
   light: { id: 'clarity', name: 'Clarity', stat: 'cooldown', unit: '%', base: 6, color: '#fff3b8', text: (v) => `-${v}% skill cooldowns` },
+  resonance: { id: 'arc_charge', name: 'Arc Charge', stat: 'arcDamage', unit: '%', base: 8, color: '#7ff0ff', text: (v) => `+${v}% arc damage; every fourth hit discharges` },
 };
 const RARITY_POWER = [1, 1.25, 1.55, 1.9, 2.3, 2.8];
 const roundFor = (unit, v) => (unit === ' hp/s' ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v)));
 
 /** Traits ranked for this compound, with a small seeded jitter so near-ties vary between brews. */
 function rankedTraits(compound, R) {
+  // Resonance is skipped (and draws nothing) unless present, so older compounds roll exactly as before.
   return Object.keys(TRAIT_EFFECTS)
-    .map((t) => [t, compound.traits[t] + (R() - 0.5) * 0.08])
+    .filter((t) => t !== 'resonance' || (compound.traits.resonance ?? 0) > 0.05)
+    .map((t) => [t, (compound.traits[t] ?? 0) + (R() - 0.5) * 0.08])
     .sort((a, b) => b[1] - a[1]);
 }
 function effectOf(trait, strength, power) {
@@ -2324,7 +2402,7 @@ function affixesFor(compound, rarity, seed, slot) {
     .map(([t, v]) => effectOf(t, Math.max(0, v), RARITY_POWER[o] * (jewel ? 0.5 : 0.35)));
 }
 
-const WEAPON_BASE = { greatsword: [34, 0.8], long_sword: [22, 1], short_sword: [16, 1.2], dagger: [11, 1.5], axe: [24, 0.9], mace: [23, 0.85], staff: [18, 0.95], bow: [20, 0.9], pickaxe: [14, 0.9] };
+const WEAPON_BASE = { sickle: [9, 1.3], greatsword: [34, 0.8], long_sword: [22, 1], short_sword: [16, 1.2], dagger: [11, 1.5], axe: [24, 0.9], mace: [23, 0.85], staff: [18, 0.95], bow: [20, 0.9], pickaxe: [14, 0.9] };
 const ARMOUR_BASE = { helmet: 6, chest: 14, pauldrons: 5, bracers: 3, gloves: 3, legs: 10, greaves: 4, boots: 4, cape: 2, shield: 12 };
 /** Gameplay numbers leaning on the compound: dense stock hits harder and swings slower, and so on. */
 function itemStats(t, compound, morph, rarity, res) {
@@ -2337,7 +2415,7 @@ function itemStats(t, compound, morph, rarity, res) {
     out.damage = Math.round(dmg * pow * (0.85 + compound.dense * 0.25 + T.heat * 0.1) * (0.9 + morph.width * 0.1));
     out.speed = r2(spd * (1 + T.ductility * 0.15 + T.tech * 0.1 - compound.dense * 0.12) * (1.06 - morph.length * 0.06));
     if (res.tip && res.grip) out.reach = r2(V(res.tip).distanceTo(V(res.grip)));
-    if (t.id === 'pickaxe') out.gatherPower = Math.round((10 + o * 4) * (0.8 + compound.dense * 0.4));
+    if (t.id === 'pickaxe' || t.id === 'sickle') out.gatherPower = Math.round((10 + o * 4) * (0.8 + compound.dense * 0.4));
     if (t.id === 'staff') out.spellPower = Math.round((12 + o * 5) * (0.7 + compound.glow * 0.6));
   }
   if (ARMOUR_BASE[t.id]) {
@@ -2618,7 +2696,7 @@ function potion(k, shape) {
 // Morphology, naming and the public API
 // ---------------------------------------------------------------------------------------------
 /** Family body multipliers [length, width, bulk] (after the Aurealium Forge's morphology table). */
-const FAMILY_BODY = { crystalline: [1.06, 1.15, 1.03], bulwark: [0.84, 1.45, 1.19], sylvan: [1.1, 0.88, 0.91], artificer: [1.02, 0.9, 0.96], celestial: [1.05, 1.08, 1.04], void: [1.1, 1.17, 0.96], tempest: [1.2, 0.76, 0.94], duelist: [1.18, 0.68, 0.88] };
+const FAMILY_BODY = { crystalline: [1.06, 1.15, 1.03], bulwark: [0.84, 1.45, 1.19], sylvan: [1.1, 0.88, 0.91], artificer: [1.02, 0.9, 0.96], celestial: [1.05, 1.08, 1.04], void: [1.1, 1.17, 0.96], tempest: [1.2, 0.76, 0.94], duelist: [1.18, 0.68, 0.88], relic: [1.0, 0.98, 1.02] };
 
 /** Silhouette and proportions for one item: 62% a family signature form, otherwise any form. */
 export function morphology(type, spec, compound) {
@@ -2673,6 +2751,7 @@ const BUILD = {
   bow,
   shield,
   pickaxe,
+  sickle,
   helmet,
   chest,
   pauldrons,
@@ -2730,6 +2809,7 @@ export function generateEquipment(type, raw = {}, compoundIn = null) {
   const k = new Kit(`${spec.seed}|${t.id}|${morph.shape}|${spec.rarity}`, spec.rarity, compound, morph);
   k.seed = `${spec.seed}|${t.id}`;
   const res = BUILD[t.id](k, morph.shape, spec) ?? {};
+  relicTech(k, t, res);
   k.parts.forEach((p, i) => (p.id = `${t.id.slice(0, 12)}_${i.toString(36)}`));
   const effects = t.id === 'potion' ? res.brew.effects : affixesFor(compound, spec.rarity, spec.seed, t.slot);
   const name = itemName(t, k, res, effects);

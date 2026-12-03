@@ -45,6 +45,16 @@ describe('foundBlueprint', () => {
         }
   });
 
+  it('finds the rest of a suit too: pauldrons, gauntlets and sabatons, on their own slots and looks (playtest 2026-11-29)', () => {
+    for (const [branch, slot, look] of [['pauldrons', 'shoulders', 'pauldrons'], ['gauntlets', 'hands', 'gloves'], ['sabatons', 'feet', 'boots']] as const) {
+      const b = first((x) => x.piece.itemBranch === branch, ctx('ashfall', 2, 16));
+      expect(validateBlueprint(b), branch).toBe(true);
+      expect(b.piece.equip?.slot, branch).toBe(slot);
+      expect(b.piece.look?.type, branch).toBe(look);
+      expect(b.piece.baseDefense, branch).toBeGreaterThan(0);
+    }
+  });
+
   it('is deterministic, and differs by path', () => {
     expect(foundBlueprint('s1', ctx('ashfall'))).toEqual(foundBlueprint('s1', ctx('ashfall')));
     expect(foundBlueprint('s1', ctx('ashfall')).id).not.toBe(foundBlueprint('s1', ctx('rimeglass')).id);

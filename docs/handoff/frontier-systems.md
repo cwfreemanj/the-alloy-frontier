@@ -23,11 +23,13 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 6: Cut and Brew puzzles as server-replayed evidence (6a merged in #81, 6b in #85)
   - [x] 6a: Brew (careful brews in Potions, replayed by the authority)
   - [x] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
-- [x] Stage 7: durability beside items, on `frontier-stage-7` (PR open; Neal to review the save, give, trade and market parts). Details: [../frontier-stage-7.md](../frontier-stage-7.md)
-- [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
+- [x] Stage 7: durability beside items (PR #90, merged). Details: [../frontier-stage-7.md](../frontier-stage-7.md)
+- [x] Stage 8 on `frontier-stage-8` (PR #91): forge pictures in inventory slots; found pauldrons, gauntlets and
+  sabatons; the vendored generator updated (byte-for-byte with the forge); the drawn proficiency tree; the Codex
+  (resources, blueprints, bestiary). The satchel is the Inventory tab. See [../frontier-stage-8.md](../frontier-stage-8.md).
 
 ## Current state (verified)
-Stage 7 (durability) is built on `frontier-stage-7`, branched from `main` at #87. See
+Stage 7 (durability) is merged (#90). See
 [../frontier-stage-7.md](../frontier-stage-7.md).
 - **What's built:**
   - `inventory.wear` entries carry `cur` and `max`, validated.
@@ -45,7 +47,7 @@ Stage 7 (durability) is built on `frontier-stage-7`, branched from `main` at #87
   - The Toolsmith perk and Lined seams.
   - Jewellery wear.
 - **Verified on 7:** see the devlog entry.
-- **Next:** stage 8 (screens and looks).
+- **Next:** stage 8 (screens and looks), PR #91.
 
 Stage 6b (the Cut puzzle) is merged (#85, live 2026-12-01).
 - **Stage 6b:**
