@@ -59,8 +59,12 @@ PR 7 (branch `playtest-dec3-weapons`, stacked on PR 6; docs/weapon-families.md):
 - [x] Bows shoot arrows and staves cast bolts (shot, drawn shot, bolt, blast), checked by the server (range, and the
       weapon in hand).
 
-Still to do (later PRs):
-- [ ] #39 Check everything against the forge.
+All items done; PRs 1–7 open for Neal (merge in order).
+
+Still to do (later PRs): none from this list.
+- [x] #39 Checked against the forge: every blueprint has a forge look (test `packages/item-gen/test/looks.test.ts`),
+      every material has a picture from the forge's specimens or matching models, shop goods are forge-looked
+      blueprints and real materials, and the new families use the workshop's base stats.
 
 ## Current state
 
