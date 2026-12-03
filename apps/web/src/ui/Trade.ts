@@ -27,6 +27,11 @@ export interface TradeHooks {
 export class TradeUI {
   readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Trade', 'data-testid': 'trade' });
   view: TradeView | null = null;
+  /**
+   * Amounts typed for each material lot, kept across redraws: the window redraws whenever the other player changes
+   * their offer, which would otherwise reset a half-typed amount to the whole lot.
+   */
+  private typed = new Map<string, string>();
 
   constructor(private hooks: TradeHooks) {}
 
@@ -47,6 +52,7 @@ export class TradeUI {
     }
     const was = this.view;
     this.view = m.trade;
+    if (!was || !m.trade) this.typed.clear();
     if (!m.trade) {
       if (was) this.hooks.hide();
       return;
@@ -153,7 +159,16 @@ export class TradeUI {
       ...bagItems.map((it) => itemRow(it, full ? undefined : { label: 'Add', testid: `trade-add-${it.itemId}`, run: () => this.offer((o) => o.items.push(it.itemId)) })),
       ...bagScrolls.map(([sid, bp]) => scrollRow(bp, v.me.offer.scrolls.length >= TRADE_LIMITS.maxScrolls ? undefined : { label: 'Add', testid: `trade-add-${sid}`, run: () => this.offer((o) => o.scrolls.push(sid)) })),
       ...bagLots.map((l) => {
-        const amount = h('input', { class: 'trade-coins trade-amount', type: 'number', min: '1', max: String(l.quantity), value: String(l.quantity), 'data-testid': `trade-amount-${l.lotId}`, title: 'How many' }) as HTMLInputElement;
+        const amount = h('input', {
+          class: 'trade-coins trade-amount',
+          type: 'number',
+          min: '1',
+          max: String(l.quantity),
+          value: this.typed.get(l.lotId) ?? String(l.quantity),
+          'data-testid': `trade-amount-${l.lotId}`,
+          title: 'How many',
+          oninput: () => this.typed.set(l.lotId, amount.value),
+        }) as HTMLInputElement;
         const n = () => Math.max(1, Math.min(l.quantity, Math.floor(Number(amount.value) || l.quantity)));
         return matRow(l, matsFull ? undefined : { label: 'Add', testid: `trade-add-${l.lotId}`, run: () => this.offer((o) => o.mats.push({ lot: l.lotId, n: n() })) }, matsFull ? undefined : amount);
       }),

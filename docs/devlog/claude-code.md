@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 07:21 — Trade window keeps a typed material amount
+- **PR:** 93
+- **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.
+- **Done:** apps/web/src/ui/Trade.ts: the amount typed for a material lot is kept across redraws (the window redraws whenever the other player changes their offer, which reset it to the whole lot). Cleared when a trade starts or ends.
+- **Not done / deferred:** The coins box redraws the same way; it's set with Enter, so it isn't affected in the same way, and is left as it was.
+- **Verified:** npm run typecheck passed; npm run build passed; the two-player trade browser test passed 3 times in a row (--repeat-each 3). Before the fix the full suite had it failing: B saw 5 × Ironglass Shard where A chose 3.
+
 ## 2026-12-02 22:28 — Reputation with Bram, his shared daily stock, materials at his counter
 - **PR:** 95
 - **Asked for:** Playtest 2 Dec (from Neal): a reputation system, per player, with each person in the world; Bram's daily stock the same for everyone in limited amounts; at higher reputation he offers that player an extra, better blueprint; someone in town who sells crafting materials, priced high.
