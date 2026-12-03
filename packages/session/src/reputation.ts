@@ -132,3 +132,14 @@ export function favouredBlueprint(character: string, day: number, tier: number):
 
 /** What Bram asks for the blueprint he kept aside: less than his shop price (a friend's price). */
 export const FAVOUR_MARKUP = 1.5;
+
+// ---------------- Orla's standing ----------------
+
+/**
+ * What Orla takes off her repairs and perk re-picks at each standing (Stranger … Friend). Paying her for either raises
+ * the standing, a point for every 4 coins, like trading with Bram.
+ */
+export const ORLA_DISCOUNT = [0, 0.05, 0.1, 0.15, 0.2] as const;
+export const orlaDiscount = (tier: number): number => ORLA_DISCOUNT[Math.max(0, Math.min(ORLA_DISCOUNT.length - 1, tier))];
+/** A price after a discount: rounded, and never below one coin. */
+export const discounted = (coins: number, discount: number): number => Math.max(1, Math.round(coins * (1 - discount)));

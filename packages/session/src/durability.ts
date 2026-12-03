@@ -84,13 +84,15 @@ export const REPAIR_WORTH_SHARE = 0.05;
 /**
  * What repairing an item at the anvil costs, by how much it has lost (the forge's rule: 5% of its worth for a full
  * repair, at least a tenth of that), or null if it doesn't need repairing. Repairs cost coins only for now: the
- * forge's share of the blueprint's materials waits for the repair screen (decision for the directors).
+ * forge's share of the blueprint's materials waits for the repair screen (decision for the directors). `discount` is
+ * Orla's, by the character's standing with her (`Session.repairQuote` passes it).
  */
-export function repairQuote(inv: InventoryState, item: ItemInstance): { coins: number; maxAfter: number } | null {
+export function repairQuote(inv: InventoryState, item: ItemInstance, discount = 0): { coins: number; maxAfter: number } | null {
   const d = durabilityOf(inv, item);
   if (!d.broken && d.cur >= d.max) return null;
   const frac = Math.min(1, Math.max(0.1, (d.max - d.cur) / d.max));
-  const coins = Math.max(1, Math.round(worthOf(item.result.rarity as RarityId, 1) * REPAIR_WORTH_SHARE * frac));
+  const full = worthOf(item.result.rarity as RarityId, 1) * REPAIR_WORTH_SHARE * frac;
+  const coins = Math.max(1, Math.round(full * (1 - Math.min(0.5, Math.max(0, discount)))));
   const piece = { durability: { cur: d.cur, max: d.max }, broken: d.broken };
   repairRule(piece);
   return { coins, maxAfter: piece.durability.max };

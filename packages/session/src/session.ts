@@ -91,8 +91,8 @@ export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
-import { FAVOUR_MARKUP, addReputation, favouredBlueprint, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
-import { applyCarriedWear } from './durability';
+import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprint, orlaDiscount, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
+import { applyCarriedWear, repairQuote } from './durability';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
 
@@ -669,10 +669,34 @@ export class Session {
     return { points, tier, name: REPUTATION_TIERS[tier].name, next: next ? { name: next.name, at: next.at } : null };
   }
 
-  /** Trading with someone raises this character's standing with them; say so when it rises. */
-  private traded(npc: string, coins: number): void {
+  /**
+   * Paying someone (trading with Bram, Orla's repairs and re-picks) raises this character's standing with them; say so
+   * when it rises. Called by the rules after a payment goes through, never from the client.
+   */
+  traded(npc: 'bram' | 'orla', coins: number): void {
     const { before, after } = addReputation((this.data.reputation ??= {}), npc, reputationFor(coins));
-    if (after > before) this.emit({ type: 'toast', text: `Bram now counts you as ${REPUTATION_TIERS[after].name}. ${after === 1 ? 'He keeps a blueprint aside for you each day.' : 'The blueprint he keeps aside for you gets better.'}`, tone: 'good' });
+    if (after <= before) return;
+    const name = REPUTATION_TIERS[after].name;
+    const text =
+      npc === 'bram'
+        ? `Bram now counts you as ${name}. ${after === 1 ? 'He keeps a blueprint aside for you each day.' : 'The blueprint he keeps aside for you gets better.'}`
+        : `Orla now counts you as ${name}: ${Math.round(orlaDiscount(after) * 100)}% off her repairs and re-picks.`;
+    this.emit({ type: 'toast', text, tone: 'good' });
+  }
+
+  /** Orla's discount for this character, by their standing with her (0 to 0.2). */
+  orlaDiscount(): number {
+    return orlaDiscount(reputationTier(reputationOf(this.data.reputation, 'orla')));
+  }
+
+  /** What Orla asks to repair an item, after this character's discount (null: it doesn't need repairing). */
+  repairQuote(item: ItemInstance): { coins: number; maxAfter: number } | null {
+    return repairQuote(this.data.inventory, item, this.orlaDiscount());
+  }
+
+  /** What Orla asks to re-pick a branch's perks, after this character's discount. */
+  respecFee(branch: CraftBranch): number {
+    return discounted(respecFee(this.data.progression, branch), this.orlaDiscount());
   }
 
   /** Buy one of Bram's blueprints (by its place in today's offers). */
@@ -897,7 +921,7 @@ export class Session {
       this.emit({ type: 'toast', text: `No ${BRANCH_INFO[branch].name} perks to re-pick.`, tone: 'warn' });
       return false;
     }
-    const fee = respecFee(p, branch);
+    const fee = this.respecFee(branch);
     if (this.data.inventory.coins < fee) {
       this.emit({ type: 'toast', text: `Re-picking ${BRANCH_INFO[branch].name} perks costs ${fee} coins.`, tone: 'warn' });
       return false;
@@ -907,6 +931,7 @@ export class Session {
     this.emit({ type: 'inventory' });
     this.emit({ type: 'stats' });
     this.emit({ type: 'toast', text: `Orla resets your ${BRANCH_INFO[branch].name} perks for ${fee} coins. Choose again.`, tone: 'good' });
+    this.traded('orla', fee);
     return true;
   }
 
