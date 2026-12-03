@@ -240,13 +240,18 @@ test('the people list: players nearest first with actions, and a name in the cha
   // Guests can't trade: the button says why.
   await expect(a.getByTestId('trade-Answerer')).toBeDisabled();
   await expect(a.getByTestId('trade-Answerer')).toHaveAttribute('title', 'Sign in to trade.');
-  // Whisper fills the chat box; Party sends the invite.
+  // Whisper fills the chat box; Party sends the invite. Each action closes the list (playtest, 2 Dec), so the chat
+  // stays open to carry on.
   await a.getByTestId('whisper-Answerer').click();
   await expect(a.getByTestId('chat-input')).toHaveValue('/w Answerer ');
+  await expect(a.getByTestId('people')).toBeHidden();
+  await a.getByTestId('chat-people-btn').click();
   await a.getByTestId('party-invite-Answerer').click();
+  await expect(a.getByTestId('people')).toBeHidden();
   await expect(b.getByTestId('party-invite')).toContainText('Asker (guest) invites you to a party.');
   await b.keyboard.press('y');
   // In the party now: a Party tag instead of the invite button.
+  await a.getByTestId('chat-people-btn').click();
   await expect(a.getByTestId('party-invite-Answerer')).toHaveCount(0);
   await expect(row.locator('.tag')).toHaveText('Party');
 

@@ -315,41 +315,6 @@ export class ForgePanel {
     const inv = this.session.inventory;
     const b = this.session.data.progression.professions.blacksmithing;
     const col = h('div', { class: 'forge-col fx-left' });
-    // Worn and broken gear (stage 7): Orla's anvil mends it for coins, broken pieces first.
-    const worn = Object.values(inv.items)
-      .map((it) => ({ it, d: durabilityOf(inv, it), quote: repairQuote(inv, it) }))
-      .filter((x) => x.quote)
-      .sort((a, b) => Number(b.d.broken) - Number(a.d.broken) || a.d.cur / a.d.max - b.d.cur / b.d.max);
-    if (worn.length) {
-      col.append(section('tool', 'Repairs'));
-      for (const { it, d, quote } of worn) {
-        const cost = quote!.coins;
-        col.append(
-          h(
-            'div',
-            { class: 'row fx-repair', 'data-repair': it.itemId, title: `Repairing restores it to full; its most drops to ${quote!.maxAfter}.` },
-            h('span', { class: 'small' }, `${itemDisplayName(it)} `, d.broken ? h('span', { class: 'bad' }, 'broken') : h('span', { class: 'muted' }, `${d.cur}/${d.max}`)),
-            h('span', { class: 'spacer' }),
-            h(
-              'button',
-              {
-                class: 'btn small',
-                disabled: inv.coins < cost || this.busy,
-                title: inv.coins < cost ? `You need ${cost} coins` : '',
-                onclick: () => {
-                  this.busy = true;
-                  void this.onRepair(it.itemId).then(() => {
-                    this.busy = false;
-                    this.render();
-                  });
-                },
-              },
-              `Repair · ${cost} ${cost === 1 ? 'coin' : 'coins'}`,
-            ),
-          ),
-        );
-      }
-    }
     col.append(section('scroll', 'Blueprints'));
     // Category tabs: swords, maces, shields, helmets, body armor.
     col.append(
@@ -439,6 +404,8 @@ export class ForgePanel {
     }
     col.append(mats);
     col.append(h('div', { class: 'small dim', style: 'margin-top:4px' }, 'Best-quality lots are used first. Quality comes from each deposit\'s procedural traits.'));
+    const repairs = this.renderRepairs();
+    if (repairs) col.append(repairs);
     col.append(section('smithing', 'Blacksmithing mastery'));
     const need = smithXpToNext(b.mastery);
     col.append(
@@ -447,6 +414,102 @@ export class ForgePanel {
       h('div', { class: 'small muted' }, `${b.xp}/${need} XP to mastery ${b.mastery + 1}. Open-ended: no hard cap.`),
     );
     return col;
+  }
+
+  /** Repair all, one piece after another: broken pieces first, while the coins last. */
+  private repairAllRunning = false;
+  private async repairAll(ids: string[]): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.repairAllRunning = true;
+    this.render();
+    try {
+      for (const id of ids) {
+        const it = this.session.inventory.items[id];
+        const q = it ? repairQuote(this.session.inventory, it) : null;
+        if (!q || this.session.inventory.coins < q.coins) continue;
+        await this.onRepair(id);
+      }
+    } finally {
+      this.busy = false;
+      this.repairAllRunning = false;
+      this.render();
+    }
+  }
+
+  /**
+   * Worn and broken gear (stage 7): Orla's anvil mends it for coins. One compact line under the materials, with a
+   * Repair all button; the pieces are listed only when it's opened.
+   */
+  private repairsOpen = false;
+  private renderRepairs(): HTMLElement | null {
+    const inv = this.session.inventory;
+    const worn = Object.values(inv.items)
+      .map((it) => ({ it, d: durabilityOf(inv, it), quote: repairQuote(inv, it) }))
+      .filter((x): x is typeof x & { quote: NonNullable<typeof x.quote> } => !!x.quote)
+      .sort((a, b) => Number(b.d.broken) - Number(a.d.broken) || a.d.cur / a.d.max - b.d.cur / b.d.max);
+    if (!worn.length) return null;
+    const broken = worn.filter((x) => x.d.broken).length;
+    const total = worn.reduce((n, x) => n + x.quote.coins, 0);
+    const box = h('div', { class: 'fx-repairs', 'data-testid': 'forge-repairs' });
+    box.append(
+      h(
+        'div',
+        { class: 'row fx-repairs-head' },
+        h(
+          'button',
+          { class: 'fx-repairs-toggle', 'aria-expanded': String(this.repairsOpen), 'data-testid': 'forge-repairs-toggle', title: this.repairsOpen ? 'Hide the list' : 'Show each piece', onclick: () => ((this.repairsOpen = !this.repairsOpen), this.render()) },
+          h('span', { class: 'mi' }, icon('tool')),
+          `Repairs Â· ${worn.length} worn`,
+          broken ? h('span', { class: 'bad' }, ` Â· ${broken} broken`) : null,
+          h('span', { class: 'muted' }, this.repairsOpen ? ' â–´' : ' â–¾'),
+        ),
+        h('span', { class: 'spacer' }),
+        h(
+          'button',
+          {
+            class: 'btn small primary',
+            'data-testid': 'forge-repair-all',
+            disabled: this.busy || inv.coins < Math.min(...worn.map((x) => x.quote.coins)),
+            title: inv.coins < total ? `All of it costs ${total} coins; you have ${inv.coins}. Broken pieces are mended first.` : 'Mend every worn piece',
+            onclick: () => void this.repairAll(worn.map((x) => x.it.itemId)),
+          },
+          this.repairAllRunning ? 'Repairingâ€¦' : `Repair all Â· ${total} ${total === 1 ? 'coin' : 'coins'}`,
+        ),
+      ),
+    );
+    if (this.repairsOpen) {
+      const list = h('div', { class: 'fx-repairs-list' });
+      for (const { it, d, quote } of worn) {
+        const cost = quote.coins;
+        list.append(
+          h(
+            'div',
+            { class: 'row fx-repair', 'data-repair': it.itemId, title: `Repairing restores it to full; its most drops to ${quote.maxAfter}.` },
+            h('span', { class: 'small' }, `${itemDisplayName(it)} `, d.broken ? h('span', { class: 'bad' }, 'broken') : h('span', { class: 'muted' }, `${d.cur}/${d.max}`)),
+            h('span', { class: 'spacer' }),
+            h(
+              'button',
+              {
+                class: 'btn small',
+                disabled: inv.coins < cost || this.busy,
+                title: inv.coins < cost ? `You need ${cost} coins` : '',
+                onclick: () => {
+                  this.busy = true;
+                  void this.onRepair(it.itemId).then(() => {
+                    this.busy = false;
+                    this.render();
+                  });
+                },
+              },
+              `${cost} ${cost === 1 ? 'coin' : 'coins'}`,
+            ),
+          ),
+        );
+      }
+      box.append(list);
+    }
+    return box;
   }
 
   // ---------------- Centre ----------------

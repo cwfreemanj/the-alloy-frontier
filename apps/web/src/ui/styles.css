@@ -660,6 +660,7 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 
 /* Party (docs/parties.md) */
 .party { position: absolute; top: 112px; left: 20px; width: 210px; display: grid; gap: 6px; font-size: 12px; z-index: 5; }
+.party.under-modal { display: none; }
 .prompt-card { background: rgba(14, 15, 18, 0.9); border: 1px solid #4a7a52; border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
 .prompt-card .row { display: flex; gap: 6px; }
 .prompt-card .btn { padding: 3px 8px; font-size: 12px; }
@@ -786,3 +787,11 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .cs-slot.broken { border-color: rgba(217, 83, 79, 0.7); }
 .cs-slot-broken { position: absolute; top: 3px; right: 6px; font-size: 11px; font-weight: 700; color: var(--bad); }
 .cs-slot.broken .cs-slot-art { opacity: 0.45; }
+
+/* The anvil's repairs (stage 7): one line under the materials, the list only when opened. */
+.fx .fx-repairs { margin-top: 8px; padding: 6px 8px; border: 1px solid var(--gold-dim); border-radius: 6px; background: rgba(0, 0, 0, 0.25); }
+.fx .fx-repairs-head { gap: 6px; align-items: center; }
+.fx .fx-repairs-toggle { background: none; border: 0; color: inherit; font: inherit; font-size: 12px; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 4px; }
+.fx .fx-repairs-toggle .mi svg { width: 14px; height: 14px; }
+.fx .fx-repairs-list { margin-top: 6px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 3px; scrollbar-width: thin; }
+.fx .fx-repairs-list .fx-repair { gap: 6px; align-items: center; }
