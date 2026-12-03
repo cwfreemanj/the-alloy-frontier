@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 22:20 — Playtest 2 Dec: trade materials, compact repairs, people list, party frame
+- **Asked for:** Neal passed on playtest notes: streamline trading, friending and party invites; the people list stays open after Trade; materials can't be traded; repairs need compacting and a Repair all; the party frame covers the forge. (Cape, reputation and material seller are separate PRs.)
+- **Done:** Trades carry materials (optional mats on the offer: an amount from a lot, checked by the server, quality and traits kept). The trade window lists lots with an amount box. The people list closes after an action. The anvil's repairs are one line under the materials with Repair all (sequential repair intents, broken first, while coins last). The party frame hides under full screens. docs/playtest-2026-12-02.md records each note.
+- **Not done / deferred:** Streamlining beyond the people list: the note isn't specific yet. Reputation, Bram's shared limited stock and the material seller come in the next PR; the cape in its own PR (cape-weight).
+- **Verified:** npm run typecheck passed; npm test 542 passed (70 files) incl. 2 new server trade tests; npm run build passed; npm run test:e2e on this commit before the last test fixes: 39 passed, 1 failed (the people list test, which expected the list to stay open: updated, then passed alone); the trade browser test extended with a material and passed alone.
+
 ## 2026-12-02 19:58 — Merged #89-#91; frontier handoff closed
 - **PR:** 92
 - **Asked for:** Neal: merge the playtest fixes and stages 7 and 8 when the tests pass, then tidy the handoff list.
