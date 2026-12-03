@@ -2,7 +2,8 @@
  * Trading between two players (docs/trading.md). The server keeps the offers; this checks them against the
  * characters and makes the swap, all at once or not at all.
  */
-import { MAX_SCROLLS, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState } from '@alloy/crafting';
+import { MAX_SCROLLS, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState, type ItemWear } from '@alloy/crafting';
+import { applyCarriedWear, wearToCarry } from './durability';
 import type { GeneratedBlueprint, ItemInstance } from '@alloy/item-gen';
 
 export const TRADE_LIMITS = {
@@ -50,12 +51,19 @@ export function checkOffer(inv: InventoryState, o: TradeOffer): string | null {
 /** What one side hands over: the items and blueprints themselves. */
 export interface TradeGoods {
   items: ItemInstance[];
+  /** Each item's wear (stage 7), by its id in the giver's bag: it travels with the item. */
+  wear?: Record<string, ItemWear>;
   scrolls: GeneratedBlueprint[];
   coins: number;
 }
 
 export function goodsOf(inv: InventoryState, o: TradeOffer): TradeGoods {
-  return { items: o.items.map((id) => inv.items[id]).filter(Boolean), scrolls: o.scrolls.map((id) => inv.scrolls?.[id]).filter((b): b is GeneratedBlueprint => !!b), coins: o.coins };
+  const wear: Record<string, ItemWear> = {};
+  for (const id of o.items) {
+    const w = wearToCarry(inv, id);
+    if (w) wear[id] = w;
+  }
+  return { items: o.items.map((id) => inv.items[id]).filter(Boolean), wear, scrolls: o.scrolls.map((id) => inv.scrolls?.[id]).filter((b): b is GeneratedBlueprint => !!b), coins: o.coins };
 }
 
 /**
@@ -80,7 +88,11 @@ export function executeTrade(a: InventoryState, b: InventoryState, oa: TradeOffe
     if (Object.keys(inv.scrolls ?? {}).length + g.scrolls.length > MAX_SCROLLS) return { ok: false, side, message: `can carry at most ${MAX_SCROLLS} blueprints` };
     let d = inv;
     // An item whose id is taken here (starter tools share ids across characters) arrives under a new one.
-    for (const it of g.items) insertItem(d, arrivingItem(d, it));
+    for (const it of g.items) {
+      const arrived = arrivingItem(d, it);
+      insertItem(d, arrived);
+      applyCarriedWear(d, arrived.itemId, g.wear?.[it.itemId]);
+    }
     for (const bp of g.scrolls) {
       const r = addScroll(d, bp);
       if (!r.ok) return { ok: false, side, message: r.message };

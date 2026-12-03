@@ -36,7 +36,7 @@ import {
   grantItem,
   materialTotals,
   type ForgeRequest,
-  type InventoryState, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
 import { replayBrew, replayCut } from '@alloy/frontier';
@@ -91,6 +91,7 @@ export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
+import { applyCarriedWear } from './durability';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
 
@@ -195,6 +196,8 @@ export class Session {
   gearAttributes(): AttributeLevels {
     const out = normalizeAllocated(undefined);
     for (const { item } of equippedItems(this.data.inventory)) {
+      // Broken gear gives nothing until it's repaired (stage 7).
+      if (isBroken(this.data.inventory, item.itemId)) continue;
       for (const [k, v] of Object.entries(item.result.bonuses?.attributes ?? {})) {
         if (k in out && Number.isFinite(v) && v > 0) out[k as AttributeId] += Math.floor(v);
       }
@@ -584,7 +587,8 @@ export class Session {
     const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), null);
     if (!item) return warn('You don’t have that item.');
     if (slotOf(inv, itemId)) return warn('Unequip it before giving it away.');
-    // A tool's broken state is kept on the character (inv.wear), not on the item, so it would not travel.
+    // A broken item stays until it's repaired. Wear (stage 7) is kept on the character, not the item: the world
+    // server reads it first (wearToCarry) and hands it on with the item (receiveItem).
     if (inv.wear?.[itemId]?.broken) return warn('Repair it at the anvil before giving it away.');
     const r = discardItem(inv, itemId);
     if (!r.ok) return warn(r.message);
@@ -594,7 +598,7 @@ export class Session {
   }
 
   /** An item another player gave (AF-023). It keeps its maker and provenance. Returns its id, or null. */
-  receiveItem(given: ItemInstance, from: string): string | null {
+  receiveItem(given: ItemInstance, from: string, wear?: ItemWear | null): string | null {
     // A clashing id (e.g. a starter tool, whose id every character shares) gets a new one here.
     const item = validateItem(given) ? arrivingItem(this.data.inventory, given) : null;
     if (!item || !validateItem(item)) {
@@ -603,6 +607,7 @@ export class Session {
     }
     const draft = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
     insertItem(draft, item);
+    applyCarriedWear(draft, item.itemId, wear);
     this.setInventory(draft);
     this.emit({ type: 'toast', text: `${from} gave you ${itemDisplayName(item)}. It is in your inventory (I).`, tone: 'good' });
     return item.itemId;
@@ -613,7 +618,7 @@ export class Session {
    * or item back under its old id, even with a full bag; the receiver loses the copy it was given.
    */
   undoGive(
-    side: { returned: GeneratedBlueprint; scrollId: string } | { taken: string } | { returnedItem: ItemInstance } | { takenItem: string },
+    side: { returned: GeneratedBlueprint; scrollId: string } | { taken: string } | { returnedItem: ItemInstance; wear?: ItemWear | null } | { takenItem: string },
     text: string,
   ): void {
     const inv = JSON.parse(JSON.stringify(this.data.inventory)) as InventoryState;
@@ -623,6 +628,7 @@ export class Session {
     } else if ('returnedItem' in side) {
       inv.items[side.returnedItem.itemId] = side.returnedItem;
       if (!inv.itemOrder.includes(side.returnedItem.itemId)) inv.itemOrder.push(side.returnedItem.itemId);
+      applyCarriedWear(inv, side.returnedItem.itemId, side.wear);
     } else {
       delete inv.items[side.takenItem];
       inv.itemOrder = inv.itemOrder.filter((id) => id !== side.takenItem);

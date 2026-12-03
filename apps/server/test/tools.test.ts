@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
 import { FRONTIER_NODES } from '@alloy/frontier';
 import { FORGE_ANVIL } from '@alloy/world';
-import { gatherPlan } from '@alloy/session';
+import { gatherPlan, repairQuote } from '@alloy/session';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
@@ -73,8 +73,10 @@ describe('tools on the server', () => {
     // A malformed repair is dropped by the parser: no reply, nothing repaired.
     expect(act({ k: 'repair', item: 42 })).toBeUndefined();
     expect(s.data.inventory.wear?.[pick]?.broken).toBe(true);
+    const quote = repairQuote(s.data.inventory, s.data.inventory.items[pick])!;
     expect(act({ k: 'repair', item: pick })).toMatchObject({ ok: true });
-    expect(s.data.inventory.wear?.[pick]).toBeUndefined();
-    expect(s.data.inventory.coins).toBe(40);
+    // Stage 7: mended to full (its most a little lower: the forge's 4% a repair), for the server's own price.
+    expect(s.data.inventory.wear?.[pick]).toEqual({ broken: false, cur: quote.maxAfter, max: quote.maxAfter });
+    expect(s.data.inventory.coins).toBe(50 - quote.coins);
   });
 });

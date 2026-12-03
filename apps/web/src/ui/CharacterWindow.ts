@@ -6,7 +6,7 @@
  * - Skills: combat abilities (attacks and weapon abilities).
  * Everything shown comes from the session and the shared rules (no numbers of its own).
  */
-import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot } from '@alloy/crafting';
+import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot, type InventoryState } from '@alloy/crafting';
 import {
   ADVENTURER_RANK_MAX,
   ALLOCATED_MAX,
@@ -42,7 +42,7 @@ import {
   respecFee, TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import { BRANCHES, xpToNext, type BrewEvidence } from '@alloy/frontier';
-import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
+import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, durabilityOf, maxDurabilityOf, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
 import { CharacterPreview } from './CharacterPreview';
@@ -294,6 +294,9 @@ export class CharacterWindow {
       if (item && kind) {
         const broken = isBroken(inv, item.itemId);
         cell.append(h('span', { class: `cs-slot-tier ${broken ? 'bad' : ''}`, 'data-testid': `tier-${id}` }, broken ? 'Broken' : `Tier ${toolTier(item, kind)}`));
+      } else if (item && isBroken(inv, item.itemId)) {
+        cell.classList.add('broken');
+        cell.append(h('span', { class: 'cs-slot-broken', title: "It gives nothing until it's repaired at Orla's anvil", 'aria-label': 'Broken' }, '✕'));
       }
       return cell;
     };
@@ -614,6 +617,7 @@ export class CharacterWindow {
       c,
       h('span', { class: 'cs-tile-rating' }, String(it.result.rating)),
       inSlot ? h('span', { class: 'cs-tile-eq', title: `Equipped (${SLOT_LABEL[inSlot]})` }, 'E') : null,
+      durabilityBar(this.session.inventory, it, 'cs-tile-dur'),
     );
     requestAnimationFrame(() => drawSword(c, it));
     return t;
@@ -670,6 +674,7 @@ export class CharacterWindow {
         h('div', { class: 'cs-item-stage' }, canvas),
         traitsBlock(sel),
         gearLine(sel),
+        durabilityLine(inv, sel),
         isWeapon ? sub(other ? `Compared with ${itemDisplayName(other)}` : 'Statistics') : null,
         isWeapon ? statTable(sel, other) : null,
         sub('Provenance'),
@@ -1014,4 +1019,27 @@ export class CharacterWindow {
       panel('Attacks', 'weapon', h('div', { class: 'cs-note', style: 'margin-bottom:10px' }, `Damage shown is ${type.toLowerCase()} damage before the target's defense and resistances, without critical hits.`), list),
     );
   }
+}
+
+/**
+ * Durability (stage 7) on an inventory tile: a thin bar along the bottom once it has worn (red when broken), nothing
+ * while it's as made.
+ */
+function durabilityBar(inv: InventoryState, item: ItemInstance, cls: string): HTMLElement | null {
+  const d = durabilityOf(inv, item);
+  if (!d.broken && d.cur >= d.max && d.max >= maxDurabilityOf(item)) return null;
+  const k = d.broken ? 1 : d.cur / d.max;
+  return h('span', { class: `${cls} ${d.broken ? 'broken' : k < 0.25 ? 'low' : ''}`, title: d.broken ? 'Broken' : `Durability ${d.cur}/${d.max}` }, h('span', { style: `width:${Math.round(k * 100)}%` }));
+}
+
+/** Durability (stage 7) in an item's details: what's left, or that it's broken and gives nothing until repaired. */
+function durabilityLine(inv: InventoryState, item: ItemInstance): HTMLElement {
+  const d = durabilityOf(inv, item);
+  const own = maxDurabilityOf(item);
+  const note = d.max < own ? ` (most ${d.max} of ${own} after repairs)` : '';
+  return h(
+    'div',
+    { class: `cs-note ${d.broken ? 'bad' : ''}`, 'data-testid': 'item-durability' },
+    d.broken ? `Broken: it gives nothing until it's repaired at Orla's anvil.${note}` : `Durability ${d.cur}/${d.max}${note}`,
+  );
 }

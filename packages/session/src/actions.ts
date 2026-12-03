@@ -5,11 +5,12 @@
  * clock and random numbers); the browser runs the same code locally for guests. Clients
  * only ever send the action (an intent), never its result.
  */
-import { EQUIP_SLOTS, equipInfo, isBroken, toolTier, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
+import { EQUIP_SLOTS, isBroken, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
+import { durabilityClassOf, durabilityOf, repairItem, repairQuote, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
 import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
@@ -125,7 +126,8 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         if (roll.next() < plan.rules.toolBreak) {
           const { events } = captureEvents(s, () => {
             const inv = s.data.inventory;
-            (inv.wear ??= {})[tool.itemId] = { broken: true };
+            const d = durabilityOf(inv, tool);
+            (inv.wear ??= {})[tool.itemId] = { broken: true, cur: 0, max: d.max };
             s.notify({ type: 'toast', text: `Your ${itemDisplayName(tool)} broke on the ${plan.rarity} ${materialName(def.material)}. Repair it at the anvil.`, tone: 'warn' });
           });
           return { ok: true, events, mishap: 'tool_broke' };
@@ -157,6 +159,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         rt.gathers++;
         if (rt.charges <= 0) rt.respawnAt = s.data.playTime + NODE_RESPAWN_SECONDS;
         s.notify({ type: 'toast', text: `+${qty} ${materialName(def.material)} (quality ${Math.round(t.quality * 100)}%)${t.rich ? ' · rich deposit!' : ''}`, tone: 'good' });
+        // Stage 7: each gather wears the tool (more when it's below the node's tier: the frontier rules' wear).
+        if (plan.kind) {
+          const tool = s.tool(plan.kind).item;
+          if (tool && wearItem(s.data.inventory, tool.itemId, plan.rules?.can ? plan.rules.wear : 1) === 'broke') s.notify({ type: 'toast', text: `Your ${itemDisplayName(tool)} wore out and broke. Repair it at the anvil.`, tone: 'warn' });
+        }
         return true;
       });
       if (!ok) return no('inventory', warnText(events, 'Could not gather.'), events);
@@ -167,13 +174,20 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const inv = s.data.inventory;
       const item = inv.items[a.item];
       if (!item) return no('not_owned', 'You don’t have that.');
-      if (!isBroken(inv, item.itemId)) return no('not_broken', 'It isn’t broken.');
-      const kind = equipInfo(item).tool?.kind;
-      const cost = repairCost(kind ? toolTier(item, kind) : 1);
-      if (inv.coins < cost) return no('coins', `Repairing it costs ${cost} coins.`);
+      // Stage 7: anything worn can be repaired, not only what's broken: back to full, and its max drops a little.
+      const quote = repairQuote(inv, item);
+      if (!quote) return no('not_worn', 'It doesn’t need repairing.');
+      const cost = quote.coins;
+      if (inv.coins < cost) return no('coins', `Repairing it costs ${cost} ${cost === 1 ? 'coin' : 'coins'}.`);
+      const wasBroken = isBroken(inv, item.itemId);
       const { events } = captureEvents(s, () => {
-        s.data.inventory = { ...inv, coins: inv.coins - cost, wear: Object.fromEntries(Object.entries(inv.wear ?? {}).filter(([id]) => id !== item.itemId)) };
-        s.notify({ type: 'toast', text: `${itemDisplayName(item)} repaired (${cost} coins).`, tone: 'good' });
+        const draft = { ...inv, coins: inv.coins - cost, wear: { ...(inv.wear ?? {}) } };
+        const d = repairItem(draft, item.itemId)!;
+        s.data.inventory = draft;
+        s.notify({ type: 'toast', text: `${itemDisplayName(item)} repaired (${cost} ${cost === 1 ? 'coin' : 'coins'}). Durability ${d.cur}/${d.max}.`, tone: 'good' });
+        // A repaired weapon or piece of armour counts again.
+        if (wasBroken) s.notify({ type: 'stats' });
+        s.notify({ type: 'inventory' });
       });
       return { ok: true, events };
     }
@@ -388,8 +402,6 @@ export const toolFor = (material: string): ToolKind | null => {
 /** What each kind of tool is called in messages. */
 export const TOOL_NAME: Record<ToolKind, string> = { mining: 'pickaxe', woodcutting: 'axe', herbalism: 'sickle' };
 
-/** Coins to repair a broken tool, by tier (stage 3; durability and full repair come in stage 7). */
-export const repairCost = (tier: number): number => 10 * tier * tier;
 
 /**
  * How gathering a node would go with the character's tools right now: the tool kind it needs,
@@ -422,12 +434,15 @@ export interface CharacterStats {
 /** Derived character stats: one implementation for the server, guests and the character screen. */
 export function characterStats(s: Session): CharacterStats {
   const b = s.bonuses();
-  const base = s.equipped()?.result ?? UNARMED;
+  // Broken gear gives nothing until it's repaired (stage 7): a broken weapon hits bare-handed.
+  const w = s.equipped();
+  const base = w && !isBroken(s.data.inventory, w.itemId) ? w.result : UNARMED;
   let defense = 0;
   let health = 0;
   let stamina = 0;
   const pos = (v: number | undefined) => (Number.isFinite(v) && (v as number) > 0 ? (v as number) : 0);
   for (const { item } of s.gear()) {
+    if (isBroken(s.data.inventory, item.itemId)) continue;
     defense += pos(item.result.defense);
     health += pos(item.result.bonuses?.maxHealth);
     stamina += pos(item.result.bonuses?.maxStamina);
@@ -478,11 +493,37 @@ export function rewardHit(s: Session, enemyType: string, damage: number, attackI
   const atk = attackId ? (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId] : undefined;
   return captureEvents(s, () => {
     s.gainWeaponXp(weaponXpForHit(def.kind, damage));
-    if (def.kind !== 'dummy') s.gainAttributes(ATTRIBUTE_XP.hit(!!atk?.heavy, crit, damage));
+    if (def.kind !== 'dummy') {
+      s.gainAttributes(ATTRIBUTE_XP.hit(!!atk?.heavy, crit, damage));
+      // Stage 7: a hit that lands wears the weapon (a training dummy doesn't).
+      wearGear(s, ['weapon']);
+    }
   }).events;
+}
+
+/**
+ * Wear the equipped gear of these classes by one (stage 7), and say when something breaks. Weapons wear on hits that
+ * land; armour, shields and cloaks when an attack reaches the player.
+ */
+function wearGear(s: Session, classes: string[]): void {
+  const inv = s.data.inventory;
+  for (const { slot, item } of s.gear()) {
+    if (slot === 'tool' || slot === 'tool_wood' || slot === 'tool_herb') continue;
+    if (!classes.includes(durabilityClassOf(item))) continue;
+    if (wearItem(inv, item.itemId, 1) === 'broke') {
+      s.notify({ type: 'toast', text: `Your ${itemDisplayName(item)} broke. It gives nothing until it's repaired at the anvil.`, tone: 'warn' });
+      s.notify({ type: 'stats' });
+      s.notify({ type: 'inventory' });
+    }
+  }
 }
 
 /** Attribute XP for an enemy attack aimed at the player (raw damage, before dodge or block). */
 export function rewardHitTaken(s: Session, rawDamage: number): SessionEvent[] {
-  return captureEvents(s, () => s.gainAttributes(ATTRIBUTE_XP.hitTaken(rawDamage))).events;
+  return captureEvents(s, () => {
+    s.gainAttributes(ATTRIBUTE_XP.hitTaken(rawDamage));
+    // Stage 7: an attack that reaches the player wears their armour, shield and cloak. This is the raw hit, before
+    // the victim's client applies dodge and block, so a dodged hit wears them too (first values, F3).
+    if (rawDamage > 0) wearGear(s, ['armor', 'shield', 'cloth']);
+  }).events;
 }

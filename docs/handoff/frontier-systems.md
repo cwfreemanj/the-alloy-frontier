@@ -1,6 +1,6 @@
 # Handoff: frontier systems (three new paths, rarity, tools, item branches, blueprints, durability)
 
-**Branch:** none in progress (stages 0–5 merged in PRs #54–#61, 6a in #81, 6b in #85; start stage 7 from `main`) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
+**Branch:** `frontier-stage-7` (stages 0–5 merged in PRs #54–#61, 6a in #81, 6b in #85) · **Design record:** [../frontier-systems.md](../frontier-systems.md) · **Owner:** creative director (cwfreemanj), with Neal for the stages marked "needs Neal".
 
 ## Goal
 Bring the systems the creative director designed and reviewed in the Model Workshop's Expedition tab into the game,
@@ -23,10 +23,30 @@ stage by stage, without breaking saves, items, looks or old clients.
 - [x] Stage 6: Cut and Brew puzzles as server-replayed evidence (6a merged in #81, 6b in #85)
   - [x] 6a: Brew (careful brews in Potions, replayed by the authority)
   - [x] 6b: Cut (the workbench's Masterwork step for Crafting pieces)
-- [ ] Stage 7: durability beside items (needs Neal)
+- [x] Stage 7: durability beside items, on `frontier-stage-7` (PR open; Neal to review the save, give, trade and market parts). Details: [../frontier-stage-7.md](../frontier-stage-7.md)
 - [ ] Stage 8: visual proficiency tree, Codex, tool belt; update the vendored generator after the byte-for-byte check
 
 ## Current state (verified)
+Stage 7 (durability) is built on `frontier-stage-7`, branched from `main` at #87. See
+[../frontier-stage-7.md](../frontier-stage-7.md).
+- **What's built:**
+  - `inventory.wear` entries carry `cur` and `max`, validated.
+  - The rules are in `@alloy/session` `durability.ts`.
+  - Weapons wear on hits that land, armour when an attack reaches the player, and tools on each gather.
+  - Broken gear gives no stats.
+  - Anything worn can be repaired at the anvil for coins (its most drops 4%).
+  - Wear travels through gifts, trades and the trading post.
+  - Durability shows on inventory tiles, in the item's details, in the character screen's slots and in the anvil's
+    Repairs list.
+- **Not in 7, for the directors:**
+  - Repair materials. Repairs are coins only, and cheap.
+  - Reforge and refine.
+  - What changes durability when an item is made: stitch, finish, quench and enchantment.
+  - The Toolsmith perk and Lined seams.
+  - Jewellery wear.
+- **Verified on 7:** see the devlog entry.
+- **Next:** stage 8 (screens and looks).
+
 Stage 6b (the Cut puzzle) is merged (#85, live 2026-12-01).
 - **Stage 6b:**
   - `@alloy/frontier` `puzzles.ts`: `CutEvidence { pattern, placed }` and `replayCut(board, evidence)`. The pattern
@@ -58,7 +78,7 @@ Stage 6b (the Cut puzzle) is merged (#85, live 2026-12-01).
   - Masterwork XP for Crafting recipes is the same as Quick in the blueprint table (`masteryXp`); `craftXp` scales it by
     the score. Left for the creative director to tune (F3).
 - Verified on 6b: see the devlog entry for the commands and results.
-- Next: stage 7, durability beside items (needs Neal).
+- Next (after 6b): stage 7, durability beside items (needs Neal).
 
 Stage 6a (the Brew puzzle) is done on `frontier-stage-6`, branched from `main` after #80.
 - **Stage 6a:**

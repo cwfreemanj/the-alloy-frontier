@@ -63,7 +63,17 @@ export interface InventoryState {
 
 export interface ItemWear {
   broken: boolean;
+  /**
+   * Durability (stage 7): what's left of it, and its most. Both missing: as the item was made (full, or 0 when
+   * broken: a stage 3 tool break). Max starts at the item's own (`maxDurabilityOf` in @alloy/session) and drops a
+   * little with each repair.
+   */
+  cur?: number;
+  max?: number;
 }
+
+/** Most durability any item can have (a mythic piece is well under it). */
+export const MAX_DURABILITY = 100_000;
 
 /** Most scrolls a character can carry. */
 export const MAX_SCROLLS = 200;
@@ -491,7 +501,12 @@ export function validateInventory(inv: unknown): { ok: true } | Fail {
   }
   if (s.wear !== undefined) {
     if (!s.wear || typeof s.wear !== 'object' || Array.isArray(s.wear)) return fail('wear', 'Invalid wear');
-    for (const [id, w] of Object.entries(s.wear)) if (!w || typeof w !== 'object' || typeof w.broken !== 'boolean' || id.length > 64) return fail('wear', `Invalid wear for ${id}`);
+    for (const [id, w] of Object.entries(s.wear)) {
+      if (!w || typeof w !== 'object' || typeof w.broken !== 'boolean' || id.length > 64) return fail('wear', `Invalid wear for ${id}`);
+      // Durability: both or neither, whole numbers, 0 <= cur <= max.
+      if ((w.cur === undefined) !== (w.max === undefined)) return fail('wear', `Invalid durability for ${id}`);
+      if (w.cur !== undefined && (!Number.isInteger(w.cur) || !Number.isInteger(w.max) || w.cur < 0 || w.max! < 1 || w.cur > w.max! || w.max! > MAX_DURABILITY)) return fail('wear', `Invalid durability for ${id}`);
+    }
   }
   if (s.learned !== undefined) {
     if (!s.learned || typeof s.learned !== 'object') return fail('learned', 'Invalid learned blueprints');
