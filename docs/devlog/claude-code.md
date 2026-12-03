@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
+- **PR:** 99
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
+- **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
+- **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
 ## 2026-12-03 13:04 — Playtest 3 Dec, part 3: Bram's own shelves, selling him materials, shop overhaul
 - **Asked for:** Merchant shops individual to each player that advance with better gear, resources and blueprints as you trade with Bram (keeping the shared daily blueprints: the creative director chose both); sell materials to the merchant; a visual overhaul of Bram's store.
 - **Done:** packages/session/src/shop.ts: each player's shelves grow with their standing with Bram (iron gear and common frontier materials at Known up to ironglass armour and epic materials at Friend), shop gear plain (Common, mastery 0), materials market grade improving with standing. A second kept-aside blueprint from Trusted. Bram buys materials (new sellMat action, protocol-checked, rules priced): worst lots first, more for quality, never as much as he sells for; flux he doesn't buy. The shop window rebuilt (ui/Merchant.ts): Buy, Sell, Blueprints and Trading post tabs, pictures throughout, the next standing's goods shown locked, the standing as a track. docs/reputation.md updated.
