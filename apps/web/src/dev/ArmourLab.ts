@@ -121,10 +121,14 @@ export function startArmourLab(canvas: HTMLCanvasElement, ui: HTMLElement): void
     for (const f of figures) {
       for (const p of f.pieces) p.removeFromParent();
       f.pieces = [];
+      // The cape comes last (SLOTS), laid over the pauldrons, as the game wears it (Gear.wearArmour).
+      const shoulders: THREE.Object3D[] = [];
       for (const s of SLOTS) {
         if (!state.slots.has(s)) continue;
         const spec = pieceSpec(s);
-        if (spec) n += (f.pieces.push(...(w = wearPiece(f.body, s, spec, { fit: state.fit, girth: state.girth }))), w.length);
+        if (!spec) continue;
+        n += (f.pieces.push(...(w = wearPiece(f.body, s, spec, { fit: state.fit, girth: state.girth, under: s === 'cape' ? shoulders : undefined }))), w.length);
+        if (s === 'pauldrons') shoulders.push(...w);
       }
       // Tuck the body in under what's worn (or put it back when nothing is, or tucking is off).
       f.tucked = tuckBody(f.body, state.tuck ? coversOf(f.pieces) : []);
