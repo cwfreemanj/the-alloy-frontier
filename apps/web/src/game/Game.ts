@@ -839,6 +839,8 @@ export class Game {
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();
+    // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
+    this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
     if (m !== 'forge') this.forgePanel = null;
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
