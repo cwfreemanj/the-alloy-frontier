@@ -118,16 +118,31 @@ export class ShopStock {
  * The blueprint Bram keeps aside for one character on a day, at a standing (Known and up; null below). Better with the
  * standing: a higher level, the foundry's designs from Trusted, and the rarest of one more roll for each standing.
  */
-export function favouredBlueprint(character: string, day: number, tier: number): GeneratedBlueprint | null {
+export function favouredBlueprint(character: string, day: number, tier: number, slot = 0): GeneratedBlueprint | null {
   if (tier < 1) return null;
   const level = 2 + 2 * tier;
   const area = tier >= 3 ? 'foundry' : 'quarry';
   let best: GeneratedBlueprint | null = null;
+  // The first slot keeps its old seeds, so the blueprint a player saw kept aside today stays the same.
+  const tag = slot ? `favour${slot + 1}` : 'favour';
   for (let roll = 0; roll <= tier; roll++) {
-    const bp = generateBlueprint(`shop:bram:favour:${character}:${day}:${roll}`, { area, source: 'trade', sourceId: 'bram', level });
+    const bp = generateBlueprint(`shop:bram:${tag}:${character}:${day}:${roll}`, { area, source: 'trade', sourceId: 'bram', level });
     if (!best || RARITY_ORDER.indexOf(bp.rarity) > RARITY_ORDER.indexOf(best.rarity) || (bp.rarity === best.rarity && bp.worth > best.worth)) best = bp;
   }
   return best;
+}
+
+/**
+ * Every blueprint Bram keeps aside for one character on a day (playtest 3 Dec: his shop grows with the standing): one
+ * from Known, a second from Trusted.
+ */
+export function favouredBlueprints(character: string, day: number, tier: number): GeneratedBlueprint[] {
+  const out: GeneratedBlueprint[] = [];
+  for (let slot = 0; slot < (tier >= 3 ? 2 : tier >= 1 ? 1 : 0); slot++) {
+    const bp = favouredBlueprint(character, day, tier, slot);
+    if (bp) out.push(bp);
+  }
+  return out;
 }
 
 /** What Bram asks for the blueprint he kept aside: less than his shop price (a friend's price). */

@@ -36,7 +36,7 @@ import {
   grantItem,
   materialTotals,
   type ForgeRequest,
-  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS, MERCHANT_STOCK } from '@alloy/crafting';
+  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
 import { replayBrew, replayCut } from '@alloy/frontier';
@@ -91,7 +91,8 @@ export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
-import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprint, orlaDiscount, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
+import { bramShelves, sellMaterial, type ShelfEntry } from './shop';
+import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear, repairQuote } from './durability';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
@@ -469,16 +470,35 @@ export class Session {
     return r;
   }
 
+  /** Bram's shelves for this character: they grow with the standing with him (playtest 3 Dec, shop.ts). */
+  shelves(): ShelfEntry[] {
+    return bramShelves(this.standing('bram').tier);
+  }
+
   buy(stockId: string, quantity: number) {
-    const r = buy(this.data.inventory, { txId: this.nextTxId('buy'), stockId, quantity, createdAt: Date.now() });
+    const shelves = this.shelves();
+    const r = buy(this.data.inventory, { txId: this.nextTxId('buy'), stockId, quantity, createdAt: Date.now() }, shelves);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });
       return r;
     }
     this.setInventory(r.inventory);
-    const entry = MERCHANT_STOCK.find((x) => x.id === stockId);
+    const entry = shelves.find((x) => x.id === stockId);
     if (entry) this.traded('bram', entry.price * quantity);
     return r;
+  }
+
+  /** Sell some of a material to Bram (the worst lots first). */
+  sellMaterial(id: string, qty: number): boolean {
+    const r = sellMaterial(this.data.inventory, id, qty);
+    if (!r.ok) {
+      this.emit({ type: 'toast', text: r.message, tone: 'warn' });
+      return false;
+    }
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `Sold ${qty} ${r.name} to Bram for ${r.coins} ${r.coins === 1 ? 'coin' : 'coins'}.`, tone: 'good' });
+    this.traded('bram', r.coins);
+    return true;
   }
 
   /** Equip an item into its slot (rings: ring1/ring2 may be chosen). */
@@ -657,8 +677,8 @@ export class Session {
     const bought = this.data.world.bramBought?.day === day ? this.data.world.bramBought.ids : [];
     const known = this.shopLeft?.day === day ? this.shopLeft.left : null;
     const shared = shopBlueprints('world', day).map((bp, i) => ({ bp, price: shopPrice(bp), sold: bought.includes(bp.id), shared: true, left: stock ? stock.left(day, i) : (known?.[i] ?? null) }));
-    const favour = favouredBlueprint(String(this.data.createdAt), day, reputationTier(reputationOf(this.data.reputation, 'bram')));
-    return favour ? [...shared, { bp: favour, price: Math.round(favour.worth * FAVOUR_MARKUP), sold: bought.includes(favour.id), shared: false, left: null }] : shared;
+    const favours = favouredBlueprints(String(this.data.createdAt), day, reputationTier(reputationOf(this.data.reputation, 'bram')));
+    return [...shared, ...favours.map((favour) => ({ bp: favour, price: Math.round(favour.worth * FAVOUR_MARKUP), sold: bought.includes(favour.id), shared: false, left: null }))];
   }
 
   /** Points of reputation with someone in the world, and the standing they make. */
@@ -679,7 +699,7 @@ export class Session {
     const name = REPUTATION_TIERS[after].name;
     const text =
       npc === 'bram'
-        ? `Bram now counts you as ${name}. ${after === 1 ? 'He keeps a blueprint aside for you each day.' : 'The blueprint he keeps aside for you gets better.'}`
+        ? `Bram now counts you as ${name}. New goods on his shelves for you${after === 1 ? ', and a blueprint kept aside each day.' : after === 3 ? ', and a second blueprint kept aside.' : '; what he keeps aside gets better.'}`
         : `Orla now counts you as ${name}: ${Math.round(orlaDiscount(after) * 100)}% off her repairs and re-picks.`;
     this.emit({ type: 'toast', text, tone: 'good' });
   }

@@ -31,10 +31,15 @@ PR 2 (branch `playtest-dec3-items`, stacked on PR 1):
       shorter (`ui/Dock.ts`); the blueprint list always keeps at least 240 px.
 - [x] The workbench is a list (with pictures and family filters) and a detail (picture, pictured needs, preview).
 
+PR 3 (branch `playtest-dec3-bram`, stacked on PR 2):
+- [x] Sell materials to Bram (`sellMat` action, `packages/session/src/shop.ts`), worst lots first, never above his
+      selling price. (The trading post already lists material lots: its Sell tab, signed in, online.)
+- [x] Each player's own shelves, growing with their standing (`bramShelves`), the next standing's shown locked;
+      a second kept-aside blueprint from Trusted.
+- [x] The shop's overhaul (`ui/Merchant.ts`): Buy, Sell, Blueprints and Trading post tabs, pictures throughout,
+      the standing as a track. (The workbench's redesign was in PR 2.)
+
 Still to do (later PRs):
-- [ ] #33 Sell materials to Bram; the materials grid in his shop. (The trading post already lists material lots: its
-      Sell tab, signed in, online.)
-- [ ] #34 Bram's personal stock by standing tier; a visual overhaul of the shop and of the workbench menu.
 - [ ] #35 Look at a player and press E: an inspect box (their figure, equipment, stats, trade, party, guild, whisper,
       friend); fix the trade box staying open after a decline; drop items so they show on the ground (server-owned).
 - [ ] #36 A togglable activity log (items received, dropped, traded, and so on).
@@ -45,6 +50,10 @@ Still to do (later PRs):
 - [ ] #39 Check everything against the forge.
 
 ## Current state
+
+PR 3: typecheck, unit tests (76 files, 568) and build pass; Bram's browser test (sell a scroll and ore, buy a
+blueprint, title) passes here.
+
 
 PR 2: typecheck, unit tests (74 files, 561) and build pass; browser tests :277, :538, :582, the workbench (:700) and
 the careful cut pass here. The two-player trade and trading-post tests (accounts.spec.ts:290, :486) time out here, and

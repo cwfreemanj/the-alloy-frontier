@@ -803,16 +803,29 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
     return id;
   })) as string;
   const coins = () => page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins);
+  // Bram's shop has tabs (playtest 3 Dec): his shelves, selling, blueprints.
+  await expect(page.getByTestId('bram-shelves')).toBeVisible();
+  await page.getByTestId('merchant-tab-sell').click();
   const before = await coins();
   await page.getByTestId(`sell-${scroll}`).click();
   await expect.poll(coins).toBeGreaterThan(before);
   await expect(page.getByTestId(`sell-${scroll}`)).toHaveCount(0);
+  // He buys materials too: the whole stack, at his price.
+  await page.evaluate(() => (window as unknown as { __alloy: A }).__alloy.give('iron_ore', 4, 0.8));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
+  await page.getByTestId('merchant-tab-sell').click();
+  const beforeOre = await coins();
+  await page.getByTestId('sell-mat-iron_ore').click();
+  await expect.poll(coins).toBeGreaterThan(beforeOre);
+  await expect(page.getByTestId('sell-mat-iron_ore')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {
     ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins = 100000;
   });
   await page.keyboard.press('Escape');
   await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
+  await page.getByTestId('merchant-tab-blueprints').click();
   await expect(page.getByTestId('blueprint-offers')).toBeVisible();
   // Each offer shows the stats it makes, as a scroll does (the shop's pieces are weapons or armour).
   await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);

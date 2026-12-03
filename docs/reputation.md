@@ -54,6 +54,29 @@ count.
 - **Slow on purpose, for now:** a common piece costs a coin or two to mend, so most of the standing comes from rarer
   gear and re-picks. Tune it with the rest (F3).
 
+## Bram's own shelves and selling him materials (playtest 3 Dec)
+
+The playtest asked for Bram's shop to be each player's own and to get better as they trade with him, and for a way to
+sell materials. Both are rules in `packages/session/src/shop.ts`, checked by the authority like every trade.
+
+- **Each player's shelves grow with their standing** (`bramShelves(tier)`): a Stranger sees his starting goods
+  (`MERCHANT_STOCK`); Known adds iron helm, shield, mace and tools, a stamina tonic and common frontier materials;
+  Valued the rest of the iron armour, a tempered longsword and uncommon materials; Trusted ironglass weapons, shield,
+  helm and tools and rare materials; Friend the ironglass armour and epic materials. The next standing's goods show,
+  locked, at the bottom of the Buy tab (`bramNextShelf`).
+- **Shop gear stays plain:** made at mastery 0 with fixed material quality (Common), so a smith's own work is better.
+  Shop materials are market grade (35% quality, 5% better each standing) at four times their worth (`SHELF_MARKUP`).
+- **Blueprints:** the shared daily ones are unchanged; from Trusted he keeps a second one aside (`favouredBlueprints`).
+- **He buys materials** (`sellMat` action, `sellMaterial`): 60% of half their worth at quality 50%, more for better
+  quality, at least a coin each (`materialBuyPrice`). The frontier materials' worth is their rarity's price; the first
+  materials have their own (`CORE_WORTH`). He takes the worst lots first. He doesn't buy flux (he sells it at a coin).
+  Selling never pays as much as he sells for, so buying and selling back loses coins (tested). Selling raises the
+  standing like any trade.
+- **Protocol:** one new action, `{ k: 'sellMat', mat, qty }`. An older server rejects it as malformed (the browser says
+  so); older clients never send it. No save change: what's on the shelves follows from the standing.
+- **The window** has Buy, Sell, Blueprints and Trading post tabs, with pictures throughout, and the standing as a track
+  of the five standings.
+
 ## Not done yet
 
 - **Reputation with other people.** Only Bram and Orla have one (`REPUTATION_NPCS`). Contracts and the quest chain are

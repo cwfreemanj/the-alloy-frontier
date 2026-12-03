@@ -57,7 +57,8 @@ export interface BuyRequest {
 
 export type BuyResult = { ok: true; inventory: InventoryState; item?: ItemInstance; duplicate: boolean } | Fail;
 
-export function buy(inv: InventoryState, req: BuyRequest): BuyResult {
+/** Buy from a merchant's stock (Bram's own shelves for this player when given; his starting goods otherwise). */
+export function buy(inv: InventoryState, req: BuyRequest, stock: readonly StockEntry[] = MERCHANT_STOCK): BuyResult {
   if (!req || typeof req.txId !== 'string' || !req.txId) return fail('invalid_request', 'A transaction id is required');
   const { createdAt: _c, ...rest } = req;
   const hash = hashHex(stableStringify(rest));
@@ -66,8 +67,8 @@ export function buy(inv: InventoryState, req: BuyRequest): BuyResult {
     if (prior.requestHash !== hash) return fail('tx_conflict', 'Transaction id reused with different contents');
     return { ok: true, inventory: inv, item: prior.itemId ? inv.items[prior.itemId] : undefined, duplicate: true };
   }
-  const entry = MERCHANT_STOCK.find((s) => s.id === req.stockId);
-  if (!entry) return fail('unknown_stock', 'The merchant does not sell that');
+  const entry = stock.find((s) => s.id === req.stockId);
+  if (!entry) return fail('unknown_stock', MERCHANT_STOCK.some((s) => s.id === req.stockId) ? 'The merchant does not sell that' : 'Bram doesn’t sell you that yet: trade with him more.');
   const qty = req.quantity;
   if (!Number.isInteger(qty) || qty <= 0 || qty > (entry.kind === 'item' ? 1 : 999)) return fail('invalid_quantity', 'Invalid quantity');
   const cost = entry.price * qty;

@@ -12,3 +12,4 @@ export * from './market';
 export * from './contracts';
 export * from './reputation';
 export * from './durability';
+export * from './shop';
