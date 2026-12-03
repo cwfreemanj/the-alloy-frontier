@@ -460,9 +460,9 @@ export class ForgePanel {
           'button',
           { class: 'fx-repairs-toggle', 'aria-expanded': String(this.repairsOpen), 'data-testid': 'forge-repairs-toggle', title: this.repairsOpen ? 'Hide the list' : 'Show each piece', onclick: () => ((this.repairsOpen = !this.repairsOpen), this.render()) },
           h('span', { class: 'mi' }, icon('tool')),
-          `Repairs Â· ${worn.length} worn`,
-          broken ? h('span', { class: 'bad' }, ` Â· ${broken} broken`) : null,
-          h('span', { class: 'muted' }, this.repairsOpen ? ' â–´' : ' â–¾'),
+          `Repairs · ${worn.length} worn`,
+          broken ? h('span', { class: 'bad' }, ` · ${broken} broken`) : null,
+          h('span', { class: 'muted' }, this.repairsOpen ? ' ▴' : ' ▾'),
         ),
         h('span', { class: 'spacer' }),
         h(
@@ -474,7 +474,7 @@ export class ForgePanel {
             title: inv.coins < total ? `All of it costs ${total} coins; you have ${inv.coins}. Broken pieces are mended first.` : 'Mend every worn piece',
             onclick: () => void this.repairAll(worn.map((x) => x.it.itemId)),
           },
-          this.repairAllRunning ? 'Repairingâ€¦' : `Repair all Â· ${total} ${total === 1 ? 'coin' : 'coins'}`,
+          this.repairAllRunning ? 'Repairing…' : `Repair all · ${total} ${total === 1 ? 'coin' : 'coins'}`,
         ),
       ),
     );
