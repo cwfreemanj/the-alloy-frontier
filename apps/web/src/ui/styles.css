@@ -963,3 +963,23 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .activity-kind.k-combat .ico { color: #ff8a6a; }
 .activity-kind.k-progress .ico { color: #d6a8ff; }
 .activity-foot { display: flex; padding: 4px 10px 8px; }
+/* ---------- An item branch's path (playtest 3 Dec) ---------- */
+.item-path { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--steel); border-radius: 8px; background: linear-gradient(180deg, rgba(40, 32, 24, 0.7), rgba(14, 13, 12, 0.8)); }
+.path-head { display: flex; align-items: baseline; gap: 10px; }
+.path-head h4 { margin: 0; font-family: var(--display); font-weight: normal; font-size: 18px; color: #f4d9a8; letter-spacing: 0.05em; }
+.path-steps { display: flex; align-items: stretch; gap: 2px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.path-step { flex: 1 0 112px; display: grid; justify-items: center; gap: 2px; padding: 8px 6px; text-align: center; border: 1px solid color-mix(in srgb, var(--rar) 45%, transparent); border-radius: 8px; background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--rar) 18%, transparent), rgba(0, 0, 0, 0.35) 70%); }
+.path-step.locked { opacity: 0.62; }
+.path-step.locked .path-pic { filter: saturate(0.5) brightness(0.8); }
+.path-pic-wrap { position: relative; }
+.path-pic { width: 84px; height: 84px; display: grid; place-items: center; }
+.path-lock { position: absolute; right: -2px; bottom: 2px; color: var(--muted); }
+.path-lock .ico { width: 16px; height: 16px; }
+.path-rar { font-weight: 600; letter-spacing: 0.04em; }
+.path-est { margin-top: 2px; font-family: var(--mono); font-size: 11px; }
+.path-arrow { align-self: center; color: var(--dim); font-size: 20px; padding: 0 1px; }
+.path-arrow.lit { color: var(--ember); }
+.path-none { color: var(--dim); }
+.path-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.path-piece { display: flex; gap: 8px; align-items: center; padding: 5px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 6px; background: rgba(0, 0, 0, 0.25); }
+.path-piece .thumb { width: 52px; height: 52px; }

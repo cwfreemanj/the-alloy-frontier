@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 16:17 — Playtest 3 Dec, part 6: item paths on the proficiency tree
+- **Asked for:** The tree was meant to show the path of the items levelling up: clicking a tree node should show that item's visual path, the kinds of item, their look, estimated stats and info (like 'Can unlock Uncommon at level 3').
+- **Done:** ui/ItemPath.ts: clicking a limb of the proficiency tree shows that branch's path under it: one step per rarity (Common to Mythic) pictured from the forge's own model at that rarity (real blueprints as far as the branch has them, then its shape in richer blends), the branch level each opens at, open or how many levels to go, and estimated base damage or defense at the discipline level that rarity's materials need; then every blueprint in the branch, pictured, with tier, level needed, base stat and where it comes from. The tree's note says to click a limb.
+- **Not done / deferred:** Branches with no blueprints yet (short sword, greatsword, dagger, axe, staff, bow) show their path pictures but no pieces until part 7 adds them.
+- **Verified:** npm run typecheck, npm test (78 files, 574 tests) and npm run build pass; browser test :277 (character window) passes. Clicked the long sword limb in the browser and checked the path by screenshot.
+
 ## 2026-12-03 16:11 — Playtest 3 Dec, part 5: the activity log (H)
 - **Asked for:** A viewable, togglable system log of items received, dropped, traded and overall activity.
 - **Done:** ui/ActivityLog.ts: H opens a log of everything the game tells the player (every toast, every system chat line, and a new activity-only 'log' session event for forging, crafting and buying from Bram), with the time, sorted into Items, Trade, Gathering, Combat and Progress, with filters, search and Clear. Kept per character in this browser (last 400). H is listed in the controls.

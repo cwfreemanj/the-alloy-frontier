@@ -54,6 +54,7 @@ import { provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView'
 import { drawItem, thumb } from './ItemThumbs';
 import { materialsGrid } from './MaterialsGrid';
 import { proficiencyTree, type TreeData } from './ProficiencyTree';
+import { itemPath } from './ItemPath';
 import { codexScreen, type CodexTab } from './Codex';
 
 export type CharacterTab = 'character' | 'inventory' | 'proficiencies' | 'skills' | 'codex';
@@ -830,7 +831,11 @@ export class CharacterWindow {
     const tree = proficiencyTree(
       CRAFT_BRANCHES.map((b) => this.treeData(b)),
       this.treeState,
-      { perk: (id) => void this.onPerk(id).then(() => this.render()), change: () => this.render() },
+      {
+        perk: (id) => void this.onPerk(id).then(() => this.render()),
+        change: () => this.render(),
+        path: (b) => itemPath(b as Parameters<typeof itemPath>[0], this.session.data.progression, branchLevel(this.session.data.progression, this.treeState.tab), BRANCH_INFO[this.treeState.tab].name),
+      },
     );
 
     return h(

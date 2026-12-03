@@ -154,7 +154,7 @@ export function treeSvg(d: TreeData, selected: string | null = null): string {
  * The tree, with a card per discipline to switch between them. Clicking an open perk diamond chooses it; clicking a
  * branch shows what it opens next.
  */
-export function proficiencyTree(trees: TreeData[], state: { tab: TreeData['id']; branch: string | null }, on: { perk: (id: string) => void; change: () => void }): HTMLElement {
+export function proficiencyTree(trees: TreeData[], state: { tab: TreeData['id']; branch: string | null }, on: { perk: (id: string) => void; change: () => void; path?: (branch: string) => HTMLElement }): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'cs-tree';
   wrap.dataset.testid = 'proficiency-tree';
@@ -192,10 +192,12 @@ export function proficiencyTree(trees: TreeData[], state: { tab: TreeData['id'];
   note.className = 'cs-note';
   note.textContent = sel
     ? `${sel.label}: level ${sel.level}, ${tierOf(sel.level).label} designs. ${sel.next ? `Next: ${sel.next}.` : 'Every rarity is open.'} It levels by making ${sel.label.toLowerCase()}.`
-    : `The trunk is ${d.label}, lit to its level, and its root is ${d.root.label}. Each limb is an item branch that levels by making that item. The diamonds are perk choices (click one that's lit to choose it), and the rings are titles.`;
+    : `The trunk is ${d.label}, lit to its level, and its root is ${d.root.label}. Each limb is an item branch that levels by making that item: click one to see its path, from Common to Mythic. The diamonds are perk choices (click one that's lit to choose it), and the rings are titles.`;
   const titles = document.createElement('div');
   titles.className = 'cs-note';
   titles.textContent = d.titles.length ? `Titles on the trunk: ${d.titles.map((t) => `${t.name} at ${t.level}${t.earned ? ' (earned)' : ''}`).join(' · ')}.` : '';
-  wrap.append(cards, art, note, titles);
+  // The branch's item path (playtest 3 Dec): its rarities pictured, levels, estimates and pieces.
+  const path = sel && on.path ? on.path(sel.id) : null;
+  wrap.append(cards, art, note, ...(path ? [path] : []), titles);
   return wrap;
 }
