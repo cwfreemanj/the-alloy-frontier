@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-02 22:28 — Reputation with Bram, his shared daily stock, materials at his counter
+- **PR:** 95
+- **Asked for:** Playtest 2 Dec (from Neal): a reputation system, per player, with each person in the world; Bram's daily stock the same for everyone in limited amounts; at higher reputation he offers that player an extra, better blueprint; someone in town who sells crafting materials, priced high.
+- **Done:** packages/session/src/reputation.ts: standings (Stranger/Known/Valued/Trusted/Friend, a point per 4 coins traded), ShopStock (4 and 2 copies of the day's shared blueprints, world-wide), favouredBlueprint (from Known, per character per day, better with standing). Shared offers seeded by the day only. The world server keeps one ShopStock, passes it in ActionContext.stock, saves it with the world state, and sends an additive shop message. Session adds reputation on buy, buyBlueprint and sellScroll. Bram sells iron ore, ironwood, ironglass and emberleaf at a premium, quality 0.35. Bram's window shows standing, copies left and the kept-aside blueprint. docs/reputation.md.
+- **Not done / deferred:** A separate material merchant (needs a new NPC: the creative director's look and name), reputation with Orla (listed, nothing raises it yet), regional prices (#88 still to agree). All numbers are first values (F3).
+- **Verified:** npm run typecheck passed; npm test 547 passed (72 files) incl. 6 new session tests and 1 new server test; npm run build passed; browser tests for Bram's shop (extended with standing and the kept-aside offer) and the trading post passed.
+
 ## 2026-12-02 19:58 — Merged #89-#91; frontier handoff closed
 - **PR:** 92
 - **Asked for:** Neal: merge the playtest fixes and stages 7 and 8 when the tests pass, then tidy the handoff list.
