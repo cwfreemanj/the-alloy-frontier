@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { getBlueprint, type BlueprintDefinition } from '@alloy/item-gen';
 import type { EquipmentMeta } from '../world/workshop/equipment.js';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
-import { workshopBank } from '../world/WorkshopModels';
+import { gearBank } from '../world/WorkshopModels';
 import { CharacterBody } from './models/Characters';
 import type { Rig } from './Rig';
 
@@ -64,7 +64,7 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
             const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, blend: look.blend, shape: look.shape });
-            const group = optimizeForGame(buildModel(recipe, workshopBank()));
+            const group = optimizeForGame(buildModel(recipe, gearBank()));
             group.traverse((o) => {
               if ((o as THREE.Mesh).isMesh) o.castShadow = true;
             });
@@ -190,10 +190,48 @@ export function forearmTop(body: CharacterBody, t: number): number | null {
         heights.push(v.y - axis.y * v.dot(axis));
       }
     });
+    // The hand under the shield, too (playtest 2026-11-29): a shield's face spans the fist, and in the guard and block
+    // poses the knuckles stand further out than the forearm, so they came through the face. The hand counts by how far
+    // it reaches from the forearm's line in any direction (it turns at the wrist), not just its height.
+    let handReach = 0;
+    if (t >= 0.5) {
+      const handIdx = new Set<number>();
+      const reach: number[] = [];
+      body.root.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh || mesh.userData.worn) return;
+        handIdx.clear();
+        mesh.skeleton.bones.forEach((bn, i) => {
+          const n = bn.name.replace(/^mixamorig:?/, '');
+          if (n === 'LeftHand' || (n.startsWith('LeftHand') && /Index1|Middle1|Ring1|Pinky1|Thumb1/.test(n))) handIdx.add(i);
+        });
+        if (!handIdx.size) return;
+        const at = mesh.skeleton.bones.findIndex((bn) => bn.name.replace(/^mixamorig:?/, '') === 'LeftForeArm');
+        if (at < 0) return;
+        const g = mesh.geometry;
+        const P = g.getAttribute('position');
+        const I = g.getAttribute('skinIndex');
+        const W = g.getAttribute('skinWeight');
+        if (!P || !I || !W) return;
+        const m = toMetres.clone().multiply(mesh.skeleton.boneInverses[at]).multiply(mesh.bindMatrix);
+        for (let i = 0; i < P.count; i++) {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (handIdx.has(I.getComponent(i, k))) w += W.getComponent(i, k);
+          if (w < 0.5) continue;
+          v.fromBufferAttribute(P, i).applyMatrix4(m).sub(a);
+          reach.push(v.clone().sub(axis.clone().multiplyScalar(v.dot(axis))).length());
+        }
+      });
+      if (reach.length >= 10) {
+        reach.sort((x, y) => x - y);
+        const r = reach[Math.floor(reach.length * 0.95)];
+        if (r > 0.015 && r < 0.15) handReach = r;
+      }
+    }
     if (heights.length >= 10) {
       heights.sort((x, y) => x - y);
       const h = heights[Math.floor(heights.length * 0.95)];
-      if (h > 0.015 && h < 0.15) out = h;
+      if (h > 0.015 && h < 0.15) out = Math.max(h, handReach);
     }
   }
   byT.set(t, out);

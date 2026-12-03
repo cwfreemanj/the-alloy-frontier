@@ -89,6 +89,37 @@ export function buildHatchet(): THREE.Group {
   return g;
 }
 
+/**
+ * The tool shown in the hand while gathering (playtest 2026-11-29): a pickaxe, a wood axe or a sickle, held like the
+ * hatchet (grip at the origin, the haft down the hand's -Y). Simple shapes until the workshop's tool looks (stage 8).
+ */
+export function buildTool(kind: 'mining' | 'woodcutting' | 'herbalism'): THREE.Group {
+  if (kind === 'woodcutting') return buildHatchet();
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#4a3626' });
+  const iron = new THREE.MeshStandardMaterial({ color: '#6c6660', metalness: 0.7, roughness: 0.4 });
+  if (kind === 'mining') {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.7, 6), wood);
+    handle.position.y = -0.27;
+    // A curved double point across the end of the haft.
+    const head = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 5, 12, Math.PI * 0.75), iron);
+    head.rotation.z = Math.PI / 2 - (Math.PI * 0.75) / 2;
+    head.position.set(0, -0.42, 0);
+    g.add(handle, head);
+  } else {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.3, 6), wood);
+    handle.position.y = -0.1;
+    // A thin crescent blade from the end of the short grip.
+    const blade = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 4, 14, Math.PI * 1.1), iron);
+    blade.scale.set(1, 1, 0.5);
+    blade.position.set(0.1, -0.26, 0);
+    blade.rotation.z = Math.PI * 0.55;
+    g.add(handle, blade);
+  }
+  g.traverse((o) => ((o as THREE.Mesh).isMesh ? (o.castShadow = true) : null));
+  return g;
+}
+
 export function buildConstructArm(color: string, size = 1): THREE.Group {
   const g = new THREE.Group();
   const ram = new THREE.Mesh(new THREE.BoxGeometry(0.24 * size, 0.5 * size, 0.24 * size), new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.35 }));

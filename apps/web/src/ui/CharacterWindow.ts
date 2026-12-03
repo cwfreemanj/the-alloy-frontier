@@ -46,6 +46,7 @@ import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchO
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
 import { CharacterPreview } from './CharacterPreview';
+import type { WornGear } from '../entities/Gear';
 import { clear, h } from './dom';
 import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
@@ -144,6 +145,8 @@ export class CharacterWindow {
   /** True while a points request is with the authority (buttons are disabled meanwhile). */
   private busy = false;
   private preview: CharacterPreview | null = null;
+  /** What the character wears, as the world shows it (set by the game); dresses the 3D model. */
+  wornGear: (() => WornGear) | null = null;
   private previewWeapon: string | null | undefined = undefined;
   private onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -259,6 +262,7 @@ export class CharacterWindow {
       this.preview = new CharacterPreview(this.character, eq);
       this.previewWeapon = weaponId;
     }
+    if (this.wornGear) this.preview.setGear(this.wornGear());
 
     const slot = (id: EquipSlot, big = false) => {
       const itemId = inv.equipped[id];

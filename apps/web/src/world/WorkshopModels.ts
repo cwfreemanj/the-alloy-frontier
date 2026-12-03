@@ -72,8 +72,76 @@ export function themeMaterial(key: string): THREE.MeshStandardMaterial {
   return bank!.get(key);
 }
 
-/** The shared workshop material bank (forged gear looks use it too: entities/Gear.ts). */
+/** The shared workshop material bank (the world's models). */
 export function workshopBank(): MaterialBank {
   init();
   return bank!;
+}
+
+/** How strongly gear reflects the forge's room (1: as in the forge). */
+const GEAR_ENV = 1;
+let gear: MaterialBank | null = null;
+let room: THREE.Texture | null | undefined;
+
+/**
+ * The forge's studio room, painted: the Model Workshop lights its models with a room's reflections
+ * (three's RoomEnvironment: grey walls, a darker floor and bright light panels overhead and around). An ordinary
+ * equirectangular picture rather than a prefiltered map, so each renderer (the world's and the inventory preview's)
+ * prepares its own copy. Null outside a browser (tests).
+ */
+function forgeRoom(): THREE.Texture | null {
+  if (room !== undefined) return room;
+  if (typeof document === 'undefined') return (room = null);
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return (room = null);
+  const sky = ctx.createLinearGradient(0, 0, 0, c.height);
+  sky.addColorStop(0, '#b4b4b4');
+  sky.addColorStop(0.45, '#8c8c8c');
+  sky.addColorStop(0.55, '#6e6e6e');
+  sky.addColorStop(1, '#3a3a3a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, c.width, c.height);
+  // Light panels: a broad one overhead and softboxes around the walls (x: around, y: down from overhead).
+  const panels: Array<[number, number, number, number]> = [
+    [0, 0, 512, 34],
+    [40, 60, 70, 46],
+    [210, 50, 90, 60],
+    [380, 64, 60, 40],
+  ];
+  ctx.fillStyle = '#ffffff';
+  for (const [x, y, w, h] of panels) ctx.fillRect(x, y, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.name = 'forge_room';
+  return (room = t);
+}
+
+/**
+ * The workshop materials for gear (worn armour, held weapons and shields), lit as the forge lights them. Forged metal
+ * shows mostly what it reflects, and the game's scenes reflect nothing: without the forge's room, chainmail (whose
+ * rings are in its colour) read as dark tubes and plate as black (creative director, 1 Dec). The world's models keep
+ * the scene's own light (workshopBank).
+ */
+export function gearBank(): MaterialBank {
+  init();
+  if (!gear) {
+    const b = new MaterialBank(DEFAULT_MATERIALS);
+    const get = b.get.bind(b);
+    b.get = (key: string, tint?: string | null) => {
+      const m = get(key, tint);
+      const env = forgeRoom();
+      if (env && m.envMap !== env) {
+        m.envMap = env;
+        m.envMapIntensity = GEAR_ENV;
+        m.needsUpdate = true;
+      }
+      return m;
+    };
+    gear = b;
+  }
+  return gear;
 }
