@@ -10,6 +10,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** The coins box redraws the same way; it's set with Enter, so it isn't affected in the same way, and is left as it was.
 - **Verified:** npm run typecheck passed; npm run build passed; the two-player trade browser test passed 3 times in a row (--repeat-each 3). Before the fix the full suite had it failing: B saw 5 × Ironglass Shard where A chose 3.
 
+## 2026-12-02 22:28 — Reputation with Bram, his shared daily stock, materials at his counter
+- **PR:** 95
+- **Asked for:** Playtest 2 Dec (from Neal): a reputation system, per player, with each person in the world; Bram's daily stock the same for everyone in limited amounts; at higher reputation he offers that player an extra, better blueprint; someone in town who sells crafting materials, priced high.
+- **Done:** packages/session/src/reputation.ts: standings (Stranger/Known/Valued/Trusted/Friend, a point per 4 coins traded), ShopStock (4 and 2 copies of the day's shared blueprints, world-wide), favouredBlueprint (from Known, per character per day, better with standing). Shared offers seeded by the day only. The world server keeps one ShopStock, passes it in ActionContext.stock, saves it with the world state, and sends an additive shop message. Session adds reputation on buy, buyBlueprint and sellScroll. Bram sells iron ore, ironwood, ironglass and emberleaf at a premium, quality 0.35. Bram's window shows standing, copies left and the kept-aside blueprint. docs/reputation.md.
+- **Not done / deferred:** A separate material merchant (needs a new NPC: the creative director's look and name), reputation with Orla (listed, nothing raises it yet), regional prices (#88 still to agree). All numbers are first values (F3).
+- **Verified:** npm run typecheck passed; npm test 547 passed (72 files) incl. 6 new session tests and 1 new server test; npm run build passed; browser tests for Bram's shop (extended with standing and the kept-aside offer) and the trading post passed.
+
 ## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
 - **PR:** 94
 - **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.

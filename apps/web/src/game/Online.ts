@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, WorldServerMsg } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg } from '@alloy/protocol';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
 import { WorldClient, type WorldStatus } from '../net/WorldClient';
@@ -38,6 +38,8 @@ export interface OnlineGameHooks {
   despawnEnemy(id: string): void;
   /** A raid started, changed or ended (null: none, e.g. offline). */
   raid(info: RaidInfo | null): void;
+  /** Bram's shared blueprints: copies left in the world today (docs/reputation.md). */
+  shop(left: ShopLeft): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
   /** Our party changed, or someone invited us (docs/parties.md). */
@@ -227,6 +229,7 @@ export class Online {
         this.spawn(m.spawns ?? []);
         for (const s of m.enemies) this.enemy(s.id)?.applyNet(s);
         this.g.raid(m.raid ?? null);
+        if (m.shop) this.g.shop(m.shop);
         {
           const others = m.players.filter((p) => p.id !== m.id).length;
           if (others) this.g.toast(`${others} other player${others > 1 ? 's' : ''} in the world.`, 'info');
@@ -287,6 +290,9 @@ export class Online {
         break;
       case 'raid':
         this.g.raid(m.raid);
+        break;
+      case 'shop':
+        this.g.shop(m.shop);
         break;
       case 'hitResult': {
         const e = this.enemy(m.enemyId);

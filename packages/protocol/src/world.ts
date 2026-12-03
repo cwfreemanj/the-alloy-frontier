@@ -145,8 +145,14 @@ export type WorldClientMsg =
   /** Friend actions (docs/friends.md). Older servers answer 'malformed'. */
   | ({ t: 'friend' } & FriendOp);
 
+/** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
+export interface ShopLeft {
+  day: number;
+  left: number[];
+}
+
 export type WorldServerMsg =
-  | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null }
+  | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null; shop?: ShopLeft }
   | { t: 'joined'; player: WorldPlayerInfo }
   | { t: 'left'; id: string; name: string }
   | { t: 'players'; list: Array<{ id: string; s: AvatarState }> }
@@ -159,6 +165,8 @@ export type WorldServerMsg =
   | { t: 'despawn'; ids: string[] }
   /** A raid started, changed or ended. */
   | { t: 'raid'; raid: RaidInfo }
+  /** Bram's shared blueprints: copies left in the world today, by offer (docs/reputation.md). Older clients ignore it. */
+  | { t: 'shop'; shop: ShopLeft }
   | ({ t: 'hitResult' } & HitVerdict)
   | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean }
   | { t: 'kill'; enemyId: string; type: string; contributors: string[] }

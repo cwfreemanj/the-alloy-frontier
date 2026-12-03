@@ -199,6 +199,8 @@ export class Game {
   private accounts: AccountClient | null = null;
   /** The open inventory/merchant panel, re-rendered when the server's character changes. */
   private panel: { render(): void } | null = null;
+  /** Bram's shared blueprints left in the world, as the server last said (docs/reputation.md). */
+  private shopLeft: { day: number; left: number[] } | null = null;
   /** 'account' = character owned and saved by the server; 'guest' = saved in this browser. */
   mode: 'guest' | 'account' = 'guest';
   private accountView: AccountView = { state: 'checking' };
@@ -266,6 +268,11 @@ export class Game {
         this.enemies.splice(i, 1)[0].dispose(this.scene);
       },
       raid: (r) => this.hud.raid(r),
+      shop: (left) => {
+        this.shopLeft = left;
+        this.session.shopLeft = left;
+        if (this.modal === 'merchant') this.panel?.render();
+      },
       chat: (m) => this.chat.receive(m),
       party: (m) => this.party.receive(m),
       trade: (m) => this.trade.receive(m),
@@ -722,6 +729,7 @@ export class Game {
   // ---------------- Session ----------------
   loadSession(data: SessionData): void {
     this.session = new Session(data);
+    this.session.shopLeft = this.shopLeft;
     this.session.on((e) => {
       switch (e.type) {
         case 'toast':

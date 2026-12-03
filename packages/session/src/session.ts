@@ -36,7 +36,7 @@ import {
   grantItem,
   materialTotals,
   type ForgeRequest,
-  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS, MERCHANT_STOCK } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
 import { replayBrew, replayCut } from '@alloy/frontier';
@@ -91,6 +91,7 @@ export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
+import { FAVOUR_MARKUP, addReputation, favouredBlueprint, reputationFor, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear } from './durability';
 export type { ContractsState, NodeState, SessionData } from '@alloy/save';
 import type { SessionData } from '@alloy/save';
@@ -475,6 +476,8 @@ export class Session {
       return r;
     }
     this.setInventory(r.inventory);
+    const entry = MERCHANT_STOCK.find((x) => x.id === stockId);
+    if (entry) this.traded('bram', entry.price * quantity);
     return r;
   }
 
@@ -638,20 +641,49 @@ export class Session {
     this.emit({ type: 'toast', text, tone: 'warn' });
   }
 
-  /** Bram's blueprints for sale today, with their price and whether this character already bought them. */
-  blueprintOffers(now = Date.now()): { bp: GeneratedBlueprint; price: number; sold: boolean }[] {
+  /**
+   * How many of each of today's shared blueprints are left in the world, as the world server last said (null: not
+   * known, e.g. a guest playing alone). Shown in Bram's window; the server checks it when buying.
+   */
+  shopLeft: { day: number; left: number[] } | null = null;
+
+  /**
+   * Bram's blueprints for sale today (docs/reputation.md): the shared ones, the same for every player, then the one he
+   * keeps aside for this character at a higher standing. With their price, whether this character bought it, and (for
+   * a shared one) how many copies are left in the world when known.
+   */
+  blueprintOffers(now = Date.now(), stock?: ShopStock): { bp: GeneratedBlueprint; price: number; sold: boolean; shared: boolean; left: number | null }[] {
     const day = shopDay(now);
     const bought = this.data.world.bramBought?.day === day ? this.data.world.bramBought.ids : [];
-    return shopBlueprints(String(this.data.createdAt), day).map((bp) => ({ bp, price: shopPrice(bp), sold: bought.includes(bp.id) }));
+    const known = this.shopLeft?.day === day ? this.shopLeft.left : null;
+    const shared = shopBlueprints('world', day).map((bp, i) => ({ bp, price: shopPrice(bp), sold: bought.includes(bp.id), shared: true, left: stock ? stock.left(day, i) : (known?.[i] ?? null) }));
+    const favour = favouredBlueprint(String(this.data.createdAt), day, reputationTier(reputationOf(this.data.reputation, 'bram')));
+    return favour ? [...shared, { bp: favour, price: Math.round(favour.worth * FAVOUR_MARKUP), sold: bought.includes(favour.id), shared: false, left: null }] : shared;
+  }
+
+  /** Points of reputation with someone in the world, and the standing they make. */
+  standing(npc: string): { points: number; tier: number; name: string; next: { name: string; at: number } | null } {
+    const points = reputationOf(this.data.reputation, npc);
+    const tier = reputationTier(points);
+    const next = REPUTATION_TIERS[tier + 1];
+    return { points, tier, name: REPUTATION_TIERS[tier].name, next: next ? { name: next.name, at: next.at } : null };
+  }
+
+  /** Trading with someone raises this character's standing with them; say so when it rises. */
+  private traded(npc: string, coins: number): void {
+    const { before, after } = addReputation((this.data.reputation ??= {}), npc, reputationFor(coins));
+    if (after > before) this.emit({ type: 'toast', text: `Bram now counts you as ${REPUTATION_TIERS[after].name}. ${after === 1 ? 'He keeps a blueprint aside for you each day.' : 'The blueprint he keeps aside for you gets better.'}`, tone: 'good' });
   }
 
   /** Buy one of Bram's blueprints (by its place in today's offers). */
-  buyBlueprint(offer: number): boolean {
+  buyBlueprint(offer: number, stock?: ShopStock): boolean {
     const now = Date.now();
-    const o = this.blueprintOffers(now)[offer];
+    const o = this.blueprintOffers(now, stock)[offer];
     const warn = (text: string) => (this.emit({ type: 'toast', text, tone: 'warn' }), false);
     if (!o) return warn('Bram has no such blueprint.');
     if (o.sold) return warn('You already bought that blueprint today.');
+    // A shared blueprint: the world's copies (the world server keeps the count; a guest has the shop to themselves).
+    if (o.shared && stock && stock.left(shopDay(now), offer) <= 0) return warn('Bram has sold every copy of that blueprint today. New ones tomorrow.');
     if (this.data.inventory.coins < o.price) return warn(`You need ${o.price} coins for that blueprint.`);
     const r = addScroll(this.data.inventory, o.bp);
     if (!r.ok) return warn(r.message);
@@ -660,8 +692,10 @@ export class Session {
     const day = shopDay(now);
     const prev = this.data.world.bramBought?.day === day ? this.data.world.bramBought.ids : [];
     this.data.world.bramBought = { day, ids: [...prev, o.bp.id] };
+    if (o.shared && stock) stock.take(day, offer);
     const known = this.data.inventory.learned?.[o.bp.id] ? ' (already learned)' : '';
     this.emit({ type: 'toast', text: `Bought ${o.bp.name} from Bram for ${o.price} coins${known}. Learn it in your inventory (I).`, tone: 'good' });
+    this.traded('bram', o.price);
     return true;
   }
 
@@ -674,6 +708,7 @@ export class Session {
     }
     this.setInventory(r.inventory);
     this.emit({ type: 'toast', text: `Sold ${r.name} to Bram for ${r.coins} coins.`, tone: 'good' });
+    this.traded('bram', r.coins);
     return true;
   }
 

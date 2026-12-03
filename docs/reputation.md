@@ -1,0 +1,51 @@
+# Reputation, and Bram's shared stock
+
+From the 2 Dec playtest notes ([playtest-2026-12-02.md](playtest-2026-12-02.md)). The aim: a community that competes
+for the same daily stock, and a trader who remembers his regulars.
+
+## What players get
+
+- **Bram's blueprints are the same for everyone on a day,** and there are only so many copies of each for the whole
+  world: 4 of the trail blueprint and 2 of the quarry one. Bram's window says how many are left; when they're gone,
+  they're gone until tomorrow (00:00 UTC). Each player can still buy each one once.
+- **Your standing with Bram is your own.** Buying from him (his goods, materials and blueprints) and selling him
+  blueprints raise it: a point for every 4 coins, at least one a trade. The standings are Stranger, Known (50),
+  Valued (150), Trusted (400) and Friend (1,000). His window shows yours and how far the next one is.
+- **From Known, Bram keeps one more blueprint aside for you each day.** It's yours alone, doesn't come out of the
+  world's copies, and costs less than his shop price (1.5× its worth, not 2×). It gets better with your standing:
+  a higher level, the foundry's designs from Trusted, and the rarest of one more roll for each standing.
+- **Crafting materials at Bram's counter:** iron ore and ironwood (10 coins each), ironglass shards (24) and
+  emberleaf (8). They're several times what they're worth and only market grade (quality 35%), so gathering stays
+  the better way: they're for players who'd rather pay.
+
+A guest plays in their own browser, so they have the shop to themselves: the same blueprints, without the world's
+count.
+
+## How it works
+
+- **Rules:** `packages/session/src/reputation.ts`, shared by the browser and the world server.
+  - `reputationFor(coins)`, `reputationTier(points)`, `addReputation`: the points and standings.
+  - `ShopStock`: copies left of each shared blueprint today. It starts each day afresh.
+  - `favouredBlueprint(character, day, tier)`: the blueprint kept aside.
+- **Authority:** the world server keeps one `ShopStock` and passes it to the actions (`ActionContext.stock`).
+  - `Session.buyBlueprint` refuses a shared blueprint with no copies left, and takes one when it sells.
+  - Reputation is added by the session itself when a sale goes through (`buy`, `buyBlueprint`, `sellScroll`), so the
+    client can't raise it.
+- **Save:**
+  - The character: an optional `SessionData.reputation` (person → points), checked by `validReputation` in
+    `@alloy/save`. Older saves have none.
+  - The world: the stock is saved with the world state (`world:observer`, field `shop`), so a restart or the free
+    host's sleep doesn't hand out new copies.
+- **Protocol:** additive. `welcome` gains an optional `shop`, and a new `{ t: 'shop', shop: { day, left } }` is sent to
+  everyone after each blueprint sale. Older clients ignore both. `WORLD_PROTOCOL` is unchanged.
+- **Client:** Bram's window (`apps/web/src/ui/Panels.ts`) shows the standing, the copies left, and the kept-aside
+  blueprint.
+
+## Not done yet
+
+- **Reputation with other people.** Orla is listed (`REPUTATION_NPCS`), but nothing raises it yet. Contracts and the
+  quest chain are the natural places.
+- **A separate material merchant.** The playtest asked for "another merchant" in town. That needs a new character (a
+  look, a name and a place), which is the creative director's. Until then, the materials are at Bram's counter.
+- **Regional prices:** the design in [economy-regions.md](economy-regions.md) (#88) is still to be agreed.
+- **Tuning (F3):** the copies, prices, points and standings are first values.

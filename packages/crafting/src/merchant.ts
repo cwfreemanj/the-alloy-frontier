@@ -17,6 +17,12 @@ export const MERCHANT_STOCK: StockEntry[] = [
   { id: 'steel_longsword', kind: 'item', name: 'Shop Steel Longsword', price: 35, blueprintId: 'merchant_steel_longsword' },
   { id: 'binding_flux', kind: 'material', name: 'Binding Flux', price: 1, materialId: 'binding_flux', quality: 0.5 },
   { id: 'healing_salve', kind: 'material', name: 'Healing Salve', price: 8, materialId: 'healing_salve', quality: 0.4 },
+  // Crafting materials for players who'd rather pay than gather (playtest, 2 Dec): several times what they're worth,
+  // and only market grade (quality 0.35), so gathering stays the better way. First values to tune (F3).
+  { id: 'iron_ore', kind: 'material', name: 'Iron Ore (market grade)', price: 10, materialId: 'iron_ore', quality: 0.35 },
+  { id: 'ironwood', kind: 'material', name: 'Ironwood (market grade)', price: 10, materialId: 'ironwood', quality: 0.35 },
+  { id: 'ironglass', kind: 'material', name: 'Ironglass Shards (market grade)', price: 24, materialId: 'ironglass', quality: 0.35 },
+  { id: 'emberleaf', kind: 'material', name: 'Emberleaf (market grade)', price: 8, materialId: 'emberleaf', quality: 0.35 },
 ];
 
 const SUPPLIER = { id: 'npc-emberhold-supply', name: 'Emberhold Supply Co.', mastery: 0 };
