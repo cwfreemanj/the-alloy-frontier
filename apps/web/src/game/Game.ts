@@ -875,6 +875,7 @@ export class Game {
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();
+    if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
     // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
     this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
     if (m !== 'forge') this.forgePanel = null;

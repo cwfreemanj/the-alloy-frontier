@@ -765,6 +765,29 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   expect(errors).toEqual([]);
 });
 
+test('the activity log: new entries leave the search box alone, and clicking the game gives the keys back', async ({ page }) => {
+  await newGame(page);
+  const toast = (text: string) => page.evaluate((t) => (window as unknown as { __alloy: { game: { hud: { toast: (x: string, tone: string) => void } } } }).__alloy.game.hud.toast(t, 'info'), text);
+  await toast('Picked up 3 Iron Ore.');
+  await page.keyboard.press('KeyH');
+  const log = page.getByTestId('activity-log');
+  await expect(log).toHaveClass(/open/);
+  const search = page.getByTestId('activity-search');
+  await search.focus();
+  await page.keyboard.type('iron');
+  await toast('Dropped Iron Mace.');
+  await toast('Something else.');
+  await expect(search).toBeFocused();
+  await page.keyboard.type(' mace');
+  await expect(search).toHaveValue('iron mace');
+  await expect(log.locator('.activity-row')).toHaveText([/Dropped Iron Mace\./]);
+  // Back to the game: the keys are the game's again, so H closes the log.
+  await page.locator('canvas#game-canvas').click({ position: { x: 900, y: 300 } });
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('KeyH');
+  await expect(log).not.toHaveClass(/open/);
+});
+
 test('the contract board: take a delivery, turn it in for coins (docs/contracts.md)', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
