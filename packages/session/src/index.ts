@@ -10,3 +10,4 @@ export * from './cutting';
 export * from './trade';
 export * from './market';
 export * from './contracts';
+export * from './durability';

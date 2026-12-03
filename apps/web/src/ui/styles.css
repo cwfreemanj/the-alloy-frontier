@@ -777,3 +777,12 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .fx .fx-left { display: flex; flex-direction: column; }
 .fx .fx-left > * { flex: none; }
 .fx .fx-left > .fx-bp-list { flex: 1 1 0; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }
+/* Durability (stage 7): a thin bar along the bottom of a worn tile. */
+.cs-tile-dur { position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.cs-tile-dur > span { display: block; height: 100%; background: #c9c3b5; }
+.cs-tile-dur.low > span { background: var(--ember); }
+.cs-tile-dur.broken > span { background: #d9534f; }
+/* A broken piece in its slot (stage 7): red edge, a red cross, and its picture faded. */
+.cs-slot.broken { border-color: rgba(217, 83, 79, 0.7); }
+.cs-slot-broken { position: absolute; top: 3px; right: 6px; font-size: 11px; font-weight: 700; color: var(--bad); }
+.cs-slot.broken .cs-slot-art { opacity: 0.45; }

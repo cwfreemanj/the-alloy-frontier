@@ -166,25 +166,48 @@ export class GirthFit {
     const flip = r === 'armR' || r === 'legR' ? -1 : 1;
     const m = [onMannequin.x, onMannequin.y, onMannequin.z];
     const c = [v.x, v.y, v.z];
-    let sM = r === 'armR' ? -m[along] : m[along];
-    let sC = r === 'armR' ? -c[along] : c[along];
+    const sM = r === 'armR' ? -m[along] : m[along];
+    const sC = r === 'armR' ? -c[along] : c[along];
     // Beyond the mannequin's measured rings (a skirt below the hips, a cuff past the wrist), use the last ring
     // there rather than whatever this body has further along: both move to the edge together.
     const tm = this.mannequinTable(r);
-    // The torso from the base of the spine up: at the hips a body's ring takes in the pelvis and the tops of the
-    // thighs, which made belts and skirts flare.
-    const low = r === 'torso' ? Math.max(tm[0][0], this.mannequin.bones.Spine?.[1] ?? tm[0][0]) : tm[0][0];
-    const edge = THREE.MathUtils.clamp(sM, low, tm[tm.length - 1][0]);
-    sC += (edge - sM) * this.k;
-    sM = edge;
-    const ringM = sampleTable(tm, sM);
-    const ringC = sampleTable(mine, sC);
-    if (!ringM || !ringC) return;
-    const ra = THREE.MathUtils.clamp(ringC.h0 / (ringM.h0 * this.k), MIN_RATIO, MAX_RATIO);
-    const rb = THREE.MathUtils.clamp(ringC.h1 / (ringM.h1 * this.k), MIN_RATIO, MAX_RATIO);
-    const ca = ringC.c0 * flip;
-    c[a] = ca + (c[a] - ca) * ra;
-    c[b] = ringC.c1 + (c[b] - ringC.c1) * rb;
+    const ring = (at: number) => {
+      const s = THREE.MathUtils.clamp(at, tm[0][0], tm[tm.length - 1][0]);
+      const ringM = sampleTable(tm, s);
+      const ringC = sampleTable(mine, sC + (s - sM) * this.k);
+      if (!ringM || !ringC) return null;
+      return {
+        ra: THREE.MathUtils.clamp(ringC.h0 / (ringM.h0 * this.k), MIN_RATIO, MAX_RATIO),
+        rb: THREE.MathUtils.clamp(ringC.h1 / (ringM.h1 * this.k), MIN_RATIO, MAX_RATIO),
+        c0: ringC.c0,
+        c1: ringC.c1,
+      };
+    };
+    let fitted = ring(sM);
+    const spine = this.mannequin.bones.Spine?.[1];
+    const hips = this.mannequin.bones.Hips?.[1];
+    if (r === 'torso' && spine !== undefined && hips !== undefined && hips < spine && sM < spine) {
+      // Below the spine, the ring at each height takes in the tops of the thighs (belts and skirts flared), so
+      // nothing there follows its own height. A piece keeps the gap the forge gave it over the mannequin's pelvis:
+      // at the hips it takes this body's pelvis ratio (measured where both are pelvis), blending into the waist's
+      // ratio up to the spine. By the waist alone, a slim body's pelvis (wider than its jointed waist) came
+      // through the seat and sides (creative director, 1 Dec).
+      const atHips = ring(hips);
+      const atSpine = ring(spine);
+      if (atHips && atSpine) {
+        const t = THREE.MathUtils.smoothstep(sM, hips, spine);
+        fitted = {
+          ra: THREE.MathUtils.lerp(atHips.ra, atSpine.ra, t),
+          rb: THREE.MathUtils.lerp(atHips.rb, atSpine.rb, t),
+          c0: THREE.MathUtils.lerp(atHips.c0, atSpine.c0, t),
+          c1: THREE.MathUtils.lerp(atHips.c1, atSpine.c1, t),
+        };
+      }
+    }
+    if (!fitted) return;
+    const ca = fitted.c0 * flip;
+    c[a] = ca + (c[a] - ca) * fitted.ra;
+    c[b] = fitted.c1 + (c[b] - fitted.c1) * fitted.rb;
     v.set(c[0], c[1], c[2]);
   }
 

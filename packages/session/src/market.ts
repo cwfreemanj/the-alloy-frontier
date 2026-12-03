@@ -3,7 +3,8 @@
  * them there, even while the seller is offline. The server holds what is listed; these are the rules for taking
  * goods out of a bag to list them and putting goods (or coins) into one.
  */
-import { MAX_SCROLLS, addMaterial, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, equipInfo, insertItem, type InventoryState } from '@alloy/crafting';
+import { MAX_SCROLLS, addMaterial, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, equipInfo, insertItem, type InventoryState, type ItemWear } from '@alloy/crafting';
+import { applyCarriedWear, wearToCarry } from './durability';
 import { MATERIALS, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId, type Rarity } from '@alloy/item-gen';
 
 export const MARKET_LIMITS = {
@@ -33,7 +34,8 @@ export const MARKET_CATEGORIES: Array<{ id: MarketCategory | 'all'; label: strin
 
 /** What a listing holds. */
 export type MarketGoods =
-  | { kind: 'item'; item: ItemInstance }
+  /** An item, and its wear (stage 7: it travels with the item; none when it's as made). */
+  | { kind: 'item'; item: ItemInstance; wear?: ItemWear }
   | { kind: 'scroll'; bp: GeneratedBlueprint }
   | { kind: 'material'; materialId: MaterialId; quantity: number; quality: number };
 
@@ -78,7 +80,8 @@ export function takeForListing(inv: InventoryState, pick: MarketPick, price: num
     const r = discardItem(inv, pick.id);
     if (!r.ok) return { ok: false, message: r.error === 'equipped' ? 'Unequip it before selling it.' : r.error === 'last_tool' ? 'Keep at least one working tool of each kind for gathering.' : r.message };
     d = r.inventory;
-    goods = { kind: 'item', item };
+    const wear = wearToCarry(inv, pick.id);
+    goods = wear ? { kind: 'item', item, wear } : { kind: 'item', item };
   } else if (pick.kind === 'scroll') {
     const bp = inv.scrolls && Object.prototype.hasOwnProperty.call(inv.scrolls, pick.id) ? inv.scrolls[pick.id] : undefined;
     const r = discardScroll(inv, pick.id);
@@ -110,7 +113,11 @@ export function giveGoods(inv: InventoryState, goods: MarketGoods[], coins = 0):
   if (!canReceive(inv, goods)) return null;
   let d = cloneInventory(inv);
   for (const g of goods) {
-    if (g.kind === 'item') insertItem(d, arrivingItem(d, g.item));
+    if (g.kind === 'item') {
+      const arrived = arrivingItem(d, g.item);
+      insertItem(d, arrived);
+      applyCarriedWear(d, arrived.itemId, g.wear);
+    }
     else if (g.kind === 'scroll') {
       const r = addScroll(d, g.bp);
       if (!r.ok) return null;

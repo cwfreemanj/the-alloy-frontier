@@ -9,7 +9,7 @@
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -373,12 +373,14 @@ export class WorldRoom {
         undoReceiver = (text) => oc.session.undoGive({ taken: newId }, text);
       }
     } else {
+      // Its wear (stage 7) is kept on the giver's character: read it before the item leaves, and hand it on.
+      const wear = wearToCarry(c.session.data.inventory, a.item);
       const g = captureEvents(c.session, () => c.session.giveItem(a.item, other.name));
       given = g;
       if (!g.value) return refuse('cannot_give', (g.events.find((e) => e.type === 'toast') as { text?: string } | undefined)?.text ?? 'You can’t give that item.');
       const item = g.value;
-      undoGiver = (text) => c.session.undoGive({ returnedItem: item }, text);
-      const r = captureEvents(oc.session, () => oc.session.receiveItem(item, me.name));
+      undoGiver = (text) => c.session.undoGive({ returnedItem: item, wear }, text);
+      const r = captureEvents(oc.session, () => oc.session.receiveItem(item, me.name, wear));
       got = r;
       if (r.value) {
         const newId = r.value;

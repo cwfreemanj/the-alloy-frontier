@@ -9,7 +9,8 @@ import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
 import { playableSdf } from '@alloy/world';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, type SwordVisual } from './Weapons';
+import { buildSword, buildTool, type SwordVisual } from './Weapons';
+import type { ToolKind } from '@alloy/item-gen';
 import { GearRack, type WornGear } from './Gear';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, clipMeta, createBody, phaseClipTime, type AnimRequest, type PlayerCharacterId } from './models/Characters';
 import { EMOTE_CLIPS, playerAnims } from './models/animSets';
@@ -27,7 +28,11 @@ export function makePlayerBody(character: PlayerCharacterId, palette?: { body: s
 export interface PlayerAnimInput {
   alive: boolean;
   deadTime: number;
-  gatherK: number | null;
+  /**
+   * Gathering: seconds into the channel, and its length (Infinity when unknown, e.g. another player). Null when not
+   * gathering.
+   */
+  gather: { t: number; total: number } | null;
   phase: string;
   attackId: string | null;
   /** 0..1 within the current phase. */
@@ -43,15 +48,23 @@ export interface PlayerAnimInput {
   emote?: string | null;
 }
 
+/** Seconds of the gather clip one chop plays (from just before the blow to just after it). */
+export const GATHER_CHOP = 0.78;
+
 /** Shared by the local player and remote players: game state -> animation request. */
 export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   const A = playerAnims('maria');
   if (!i.alive) return { kind: 'clip', clip: A.death!, time: i.deadTime, fade: 0.12 };
-  if (i.gatherK !== null) {
-    // One chop per gather; the blow lands as the material is granted.
+  if (i.gather !== null) {
+    // Chop at the clip's own pace for as long as the gather lasts (playtest 2026-11-29: stretching one chop over a
+    // long gather played it in slow motion). A known length is split into whole chops, so the last blow lands as the
+    // material is granted; an unknown one just loops.
     const m = clipMeta(A.gather!);
     const peak = m?.peak ?? 0.8;
-    return { kind: 'clip', clip: A.gather!, time: peak - 0.7 + i.gatherK * 0.78, fade: 0.15 };
+    const chops = Number.isFinite(i.gather.total) ? Math.max(1, Math.round(i.gather.total / GATHER_CHOP)) : 0;
+    const k = chops ? ((i.gather.t / i.gather.total) * chops) % 1 : (i.gather.t / GATHER_CHOP) % 1;
+    const last = chops > 0 && i.gather.t >= i.gather.total;
+    return { kind: 'clip', clip: A.gather!, time: peak - 0.7 + (last ? 1 : k) * GATHER_CHOP, fade: 0.15 };
   }
   if (i.phase === 'dodge') return { kind: 'clip', clip: A.dodge!, time: i.k * (clipMeta(A.dodge!)?.duration ?? 0.5), fade: 0.05 };
   if (i.phase === 'stagger') return { kind: 'clip', clip: A.stagger!, time: i.t, fade: 0.05 };
@@ -102,6 +115,18 @@ export class Player {
   gathering = 0;
   /** How long the current gather channel lasts (stage 3: rarer nodes and weaker tools take longer). */
   gatherTotal = 1;
+  /** The kind of tool the current gather uses: shown in the hand instead of the weapon while gathering. */
+  gatherKind: ToolKind | null = null;
+  private heldTool: { kind: ToolKind; group: THREE.Group } | null = null;
+
+  /** Show a tool in the hand (the weapon hidden) while gathering; put the weapon back after. */
+  private holdTool(kind: ToolKind | null): void {
+    if ((this.heldTool?.kind ?? null) === kind) return;
+    if (this.heldTool) this.body.rHand.remove(this.heldTool.group);
+    this.heldTool = kind ? { kind, group: buildTool(kind) } : null;
+    if (this.heldTool) this.body.rHand.add(this.heldTool.group);
+    this.sword.group.visible = !this.heldTool;
+  }
   hitFlash = 0;
 
   constructor(
@@ -126,6 +151,7 @@ export class Player {
   setCharacter(id: PlayerCharacterId): void {
     if (id === this.character && this.body instanceof CharacterBody) return;
     this.character = id;
+    this.holdTool(null); // the tool goes back to the new body's hand on the next frame of a gather
     this.body.rHand.remove(this.sword.group);
     if (this.body instanceof CharacterBody) this.body.dispose();
     else this.object.remove(this.body.root);
@@ -143,6 +169,7 @@ export class Player {
   setWeapon(item: ItemInstance | null): void {
     this.body.rHand.remove(this.sword.group);
     this.sword = buildSword(item);
+    this.sword.group.visible = !this.heldTool;
     this.body.rHand.add(this.sword.group);
   }
 
@@ -177,6 +204,7 @@ export class Player {
     let move = new THREE.Vector2();
     let speed = 0;
 
+    this.holdTool(alive && this.gathering > 0 ? this.gatherKind : null);
     if (alive && this.gathering > 0) {
       this.gathering = Math.max(0, this.gathering - dt);
     } else if (alive && c.phase === 'idle') {
@@ -280,7 +308,7 @@ export class Player {
         playerAnimRequest({
           alive: c.alive,
           deadTime: this.deadTime,
-          gatherK: this.gathering > 0 ? 1 - this.gathering / this.gatherTotal : null,
+          gather: this.gathering > 0 ? { t: this.gatherTotal - this.gathering, total: this.gatherTotal } : null,
           phase: c.phase,
           attackId: c.attack?.id ?? null,
           k: c.t / Math.max(0.01, dur),
