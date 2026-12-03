@@ -10,7 +10,6 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Reputation with anyone else (contracts and the quest chain are the natural places). Common pieces cost a coin or two to mend, so the standing rises slowly from repairs: tuning (F3). The material merchant needs the creative director's character.
 - **Verified:** npm run typecheck passed; npm test 553 passed (73 files) incl. 4 new in packages/session/test/orla-standing.test.ts; npm run build passed; npm run test:e2e 40 passed. In the browser pane (guest, ?debug): the repairs list read 'Orla counts you as Valued (10% off): 240 more to Trusted.'
 - **Notes:** Found on the way and fixed on #93's branch: the trade window reset a typed material amount when the other side's offer changed (the trade test failed once in the full suite), and the repairs line showed garbled characters (Â·, â–¾) from a wrong-encoding paste. Also deleted .js files a stray 'tsc -b' had written beside the sources (never committed).
-
 ## 2026-12-03 07:21 — Trade window keeps a typed material amount
 - **PR:** 93
 - **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.
@@ -24,6 +23,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** packages/session/src/reputation.ts: standings (Stranger/Known/Valued/Trusted/Friend, a point per 4 coins traded), ShopStock (4 and 2 copies of the day's shared blueprints, world-wide), favouredBlueprint (from Known, per character per day, better with standing). Shared offers seeded by the day only. The world server keeps one ShopStock, passes it in ActionContext.stock, saves it with the world state, and sends an additive shop message. Session adds reputation on buy, buyBlueprint and sellScroll. Bram sells iron ore, ironwood, ironglass and emberleaf at a premium, quality 0.35. Bram's window shows standing, copies left and the kept-aside blueprint. docs/reputation.md.
 - **Not done / deferred:** A separate material merchant (needs a new NPC: the creative director's look and name), reputation with Orla (listed, nothing raises it yet), regional prices (#88 still to agree). All numbers are first values (F3).
 - **Verified:** npm run typecheck passed; npm test 547 passed (72 files) incl. 6 new session tests and 1 new server test; npm run build passed; browser tests for Bram's shop (extended with standing and the kept-aside offer) and the trading post passed.
+
+## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
+- **PR:** 94
+- **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.
+- **Done:** New CapeCloth.ts: a cape hangs from a chain of 4 bones under Spine2, stepped each frame after the animation (CharacterBody.afterUpdate). Joints on the back lie on it; joints below the hips hang towards gravity; damped springs (softer lower down) give weight and lag; forward speed trails it; turns sway it; knees, feet and hip joints are a hard limit. Gear and the Armour Lab wear the cape after the pauldrons and lay it over them (layerOver: pushes cloth behind what's under, spread smoothly). equipment.js untouched (byte-for-byte with the workshop).
+- **Not done / deferred:** Real cloth simulation (sideways folds, wind); capes on remote players use the same code but weren't checked with two browsers by eye. Values are first values for the creative director to tune.
+- **Verified:** npm run typecheck passed; npm test 543 passed (70 files) incl. 3 new tests in armour-worn.test.ts (own chain, no leg weights; lies over iron and ironglass pauldrons on both bodies; cloth stays behind knees and feet running at 4 m/s); npm run build passed. Looked at it in the Armour Lab (idle, walk, run; back and side views).
 
 ## 2026-12-02 22:20 — Playtest 2 Dec: trade materials, compact repairs, people list, party frame
 - **PR:** 93

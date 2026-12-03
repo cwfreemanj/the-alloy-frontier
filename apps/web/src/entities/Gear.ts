@@ -415,11 +415,16 @@ export class GearRack {
     if (!(body instanceof CharacterBody) || !body.isBase) return;
     void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coversOf }]) => {
       if (gen !== this.gen || this.body() !== body) return;
-      for (const { a, look } of list) {
+      // The cape last, laid over the pauldrons (playtest, 2 Dec: they came up through it).
+      const order = [...list].sort((x, y) => Number(x.look.type === 'cape') - Number(y.look.type === 'cape'));
+      const shoulders: THREE.Object3D[] = [];
+      for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          this.pieces.push(...wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }));
+          const worn = wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }, { under: look.type === 'cape' ? shoulders : undefined });
+          if (look.type === 'pauldrons') shoulders.push(...worn);
+          this.pieces.push(...worn);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }
