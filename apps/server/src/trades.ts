@@ -94,7 +94,7 @@ export class TradeDesk {
       case 'offer': {
         if (!tr) return system('You are not trading.');
         if (tr.closing) return system('The trade is being completed.');
-        const offer: TradeOffer = { items: msg.items, scrolls: msg.scrolls, coins: msg.coins };
+        const offer: TradeOffer = { items: msg.items, scrolls: msg.scrolls, coins: msg.coins, mats: msg.mats ?? [] };
         const err = checkOffer(me.char.session.data.inventory, offer);
         if (err) return system(err);
         tr.offers[me.id] = offer;
@@ -176,7 +176,7 @@ export class TradeDesk {
     }
     const before: [InventoryState, InventoryState] = [ca.session.data.inventory, cb.session.data.inventory];
     t.closing = true;
-    const got = (o: TradeOffer, n: number): string => [n ? `${n} item${n > 1 ? 's' : ''}` : '', o.scrolls.length ? `${o.scrolls.length} blueprint${o.scrolls.length > 1 ? 's' : ''}` : '', o.coins ? `${o.coins} coins` : ''].filter(Boolean).join(', ') || 'nothing';
+    const got = (o: TradeOffer, n: number): string => [n ? `${n} item${n > 1 ? 's' : ''}` : '', o.mats?.length ? `${o.mats.reduce((k, m) => k + m.n, 0)} material${o.mats.reduce((k, m) => k + m.n, 0) > 1 ? 's' : ''}` : '', o.scrolls.length ? `${o.scrolls.length} blueprint${o.scrolls.length > 1 ? 's' : ''}` : '', o.coins ? `${o.coins} coins` : ''].filter(Boolean).join(', ') || 'nothing';
     const ea = captureEvents(ca.session, () => ca.session.applyTrade(r.a, `Traded with ${b.name}: you got ${got(t.offers[b.id], t.offers[b.id].items.length)}.`)).events;
     const eb = captureEvents(cb.session, () => cb.session.applyTrade(r.b, `Traded with ${a.name}: you got ${got(t.offers[a.id], t.offers[a.id].items.length)}.`)).events;
     const finish = (saved: boolean): void => {

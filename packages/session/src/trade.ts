@@ -2,14 +2,16 @@
  * Trading between two players (docs/trading.md). The server keeps the offers; this checks them against the
  * characters and makes the swap, all at once or not at all.
  */
-import { MAX_SCROLLS, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState, type ItemWear } from '@alloy/crafting';
+import { MAX_SCROLLS, addMaterial, addScroll, arrivingItem, cloneInventory, discardItem, discardScroll, insertItem, slotOf, type InventoryState, type ItemWear } from '@alloy/crafting';
 import { applyCarriedWear, wearToCarry } from './durability';
-import type { GeneratedBlueprint, ItemInstance } from '@alloy/item-gen';
+import { materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 
 export const TRADE_LIMITS = {
   /** Items and scrolls each side can put in. */
   maxItems: 12,
   maxScrolls: 12,
+  /** Material lots each side can put in. */
+  maxMats: 12,
   maxCoins: 1_000_000,
   /** How close (m) the two players must be to start and to finish a trade. */
   range: 8,
@@ -22,6 +24,14 @@ export interface TradeOffer {
   items: string[];
   scrolls: string[];
   coins: number;
+  /** Materials: an amount from a lot in the giver's bag (optional: older clients send none). */
+  mats?: TradeMat[];
+}
+
+/** An amount of one material lot put into a trade. */
+export interface TradeMat {
+  lot: string;
+  n: number;
 }
 
 export const emptyOffer = (): TradeOffer => ({ items: [], scrolls: [], coins: 0 });
@@ -38,6 +48,14 @@ export function checkOffer(inv: InventoryState, o: TradeOffer): string | null {
     if (inv.wear?.[id]?.broken) return 'Repair it at the anvil before trading it.';
   }
   for (const id of o.scrolls) if (!inv.scrolls || !Object.prototype.hasOwnProperty.call(inv.scrolls, id)) return 'You don’t have that blueprint.';
+  const mats = o.mats ?? [];
+  if (mats.length > TRADE_LIMITS.maxMats) return 'That is too much for one trade.';
+  if (new Set(mats.map((m) => m.lot)).size !== mats.length) return 'A material is in the trade twice.';
+  for (const m of mats) {
+    const lot = inv.lots.find((l) => l.lotId === m.lot);
+    if (!lot) return 'You don’t have that material.';
+    if (!Number.isInteger(m.n) || m.n < 1 || m.n > lot.quantity) return `You have ${lot.quantity} ${materialName(lot.materialId)} in that lot.`;
+  }
   // Giving every tool of a kind away is refused the same way discarding the last one is.
   let draft = inv;
   for (const id of o.items) {
@@ -55,6 +73,8 @@ export interface TradeGoods {
   wear?: Record<string, ItemWear>;
   scrolls: GeneratedBlueprint[];
   coins: number;
+  /** Materials, with their quality and traits. */
+  mats?: Array<{ materialId: MaterialId; quantity: number; quality: number; traits?: Record<string, number> }>;
 }
 
 export function goodsOf(inv: InventoryState, o: TradeOffer): TradeGoods {
@@ -63,7 +83,11 @@ export function goodsOf(inv: InventoryState, o: TradeOffer): TradeGoods {
     const w = wearToCarry(inv, id);
     if (w) wear[id] = w;
   }
-  return { items: o.items.map((id) => inv.items[id]).filter(Boolean), wear, scrolls: o.scrolls.map((id) => inv.scrolls?.[id]).filter((b): b is GeneratedBlueprint => !!b), coins: o.coins };
+  const mats = (o.mats ?? []).flatMap((m) => {
+    const lot = inv.lots.find((l) => l.lotId === m.lot);
+    return lot ? [{ materialId: lot.materialId, quantity: Math.min(m.n, lot.quantity), quality: lot.quality, ...(lot.traits ? { traits: lot.traits } : {}) }] : [];
+  });
+  return { items: o.items.map((id) => inv.items[id]).filter(Boolean), wear, mats, scrolls: o.scrolls.map((id) => inv.scrolls?.[id]).filter((b): b is GeneratedBlueprint => !!b), coins: o.coins };
 }
 
 /**
@@ -81,6 +105,11 @@ export function executeTrade(a: InventoryState, b: InventoryState, oa: TradeOffe
     let d = cloneInventory(inv);
     for (const id of o.items) d = (discardItem(d, id) as { inventory: InventoryState }).inventory;
     for (const id of o.scrolls) d = (discardScroll(d, id) as { inventory: InventoryState }).inventory;
+    for (const m of o.mats ?? []) {
+      const lot = d.lots.find((l) => l.lotId === m.lot)!;
+      lot.quantity -= m.n;
+    }
+    d.lots = d.lots.filter((l) => l.quantity > 0);
     d.coins -= o.coins;
     return d;
   };
@@ -96,6 +125,11 @@ export function executeTrade(a: InventoryState, b: InventoryState, oa: TradeOffe
     for (const bp of g.scrolls) {
       const r = addScroll(d, bp);
       if (!r.ok) return { ok: false, side, message: r.message };
+      d = r.inventory;
+    }
+    for (const m of g.mats ?? []) {
+      const r = addMaterial(d, { materialId: m.materialId, quantity: m.quantity, quality: m.quality, origin: 'trade', traits: m.traits });
+      if (!r.ok) return { ok: false, side, message: r.message === 'Stack limit reached' ? `can’t carry more ${materialName(m.materialId)}` : r.message };
       d = r.inventory;
     }
     d.coins += g.coins;
