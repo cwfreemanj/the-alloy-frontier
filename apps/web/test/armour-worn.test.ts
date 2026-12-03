@@ -315,12 +315,67 @@ describe('worn on a base body', () => {
     }
   });
 
+  it('covers the pelvis: what rides the hips keeps the forge gap over it, on the slim body too (creative director, 1 Dec)', () => {
+    // The slim body's waist is a narrow joint and its pelvis is wider: fitted by the waist alone, the seat and sides
+    // of leg pieces sat inside the pelvis and the body came through.
+    const legs = FORGE.filter((f) => f.type === 'legs');
+    expect(legs.length).toBeGreaterThan(0);
+    for (const b of [body, slim]) {
+      const skin = BodySkin.of(b)!;
+      const names = skin.target.skeleton.bones.map((x) => x.name.replace(/^mixamorig:?/, ''));
+      // Between the hip joints and the hips bone: pelvis, not thighs.
+      const hipsY = (restMetres(b, 'Hips')!.y + restMetres(b, 'LeftUpLeg')!.y) / 2;
+      const xs: number[] = [];
+      const zs: number[] = [];
+      skin.forEachPoint((x, y, z, bone) => {
+        if (names[bone] !== 'Hips' || Math.abs(y - hipsY) > 0.03) return;
+        xs.push(Math.abs(x));
+        zs.push(z);
+      });
+      xs.sort((p, q) => p - q);
+      zs.sort((p, q) => p - q);
+      const side = xs[Math.floor(xs.length * 0.95)];
+      const seat = zs[Math.floor(zs.length * 0.05)];
+      for (const f of legs) {
+        const pieces = wearPiece(b, f.type, f.spec);
+        // The parts across the middle of the body at the hips (not one leg's).
+        const across = coversOf(pieces).filter((c) => Math.abs(c.min.x + c.max.x) < 0.01 && c.min.y < hipsY && c.max.y > hipsY);
+        expect(across.length, `${b.id} ${f.id}`).toBeGreaterThan(0);
+        // Within the tuck depth (BodyTuck pulls the last of the body in under it).
+        expect(Math.max(...across.map((c) => c.max.x)), `${b.id} ${f.id} sides`).toBeGreaterThan(side - 0.02);
+        expect(Math.min(...across.map((c) => c.min.z)), `${b.id} ${f.id} seat`).toBeLessThan(seat + 0.02);
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 30_000);
+
+  it('straps a shield clear of the fist as well as the forearm (playtest 2026-11-29)', () => {
+    for (const b of [body, slim]) {
+      const skin = BodySkin.of(b)!;
+      const names = skin.target.skeleton.bones.map((x) => x.name.replace(/^mixamorig:?/, ''));
+      const elbow = restMetres(b, 'LeftForeArm')!;
+      const axis = restMetres(b, 'LeftHand')!.sub(elbow).normalize();
+      const reach: number[] = [];
+      skin.forEachPoint((x, y, z, bone) => {
+        if (names[bone] !== 'LeftHand') return;
+        const d = new THREE.Vector3(x, y, z).sub(elbow);
+        reach.push(d.sub(axis.clone().multiplyScalar(d.dot(axis))).length());
+      });
+      reach.sort((p, q) => p - q);
+      const fist = reach[Math.floor(reach.length * 0.95)];
+      expect(forearmTop(b, 0.62)!, `${b.id} (fist ${fist.toFixed(3)} m)`).toBeGreaterThan(fist - 0.005);
+      // Short of the hand (a buckler sits on the wrist): the forearm alone.
+      expect(forearmTop(b, 0.3)!, b.id).toBeLessThan(0.055);
+    }
+  });
+
   it('measures the forearm, so a shield is strapped against it', () => {
     for (const b of [body, slim]) {
       const top = forearmTop(b, 0.62);
       expect(top, b.id).not.toBeNull();
       expect(top!, `${b.id} forearm (m)`).toBeGreaterThan(0.025);
-      expect(top!, `${b.id} forearm (m)`).toBeLessThan(0.055);
+      // With the fist under the shield's face (playtest 2026-11-29), still a strap's width from the arm.
+      expect(top!, `${b.id} forearm (m)`).toBeLessThan(0.08);
     }
   });
 });
