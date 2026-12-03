@@ -10,6 +10,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** The coins box redraws the same way; it's set with Enter, so it isn't affected in the same way, and is left as it was.
 - **Verified:** npm run typecheck passed; npm run build passed; the two-player trade browser test passed 3 times in a row (--repeat-each 3). Before the fix the full suite had it failing: B saw 5 × Ironglass Shard where A chose 3.
 
+## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
+- **PR:** 94
+- **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.
+- **Done:** New CapeCloth.ts: a cape hangs from a chain of 4 bones under Spine2, stepped each frame after the animation (CharacterBody.afterUpdate). Joints on the back lie on it; joints below the hips hang towards gravity; damped springs (softer lower down) give weight and lag; forward speed trails it; turns sway it; knees, feet and hip joints are a hard limit. Gear and the Armour Lab wear the cape after the pauldrons and lay it over them (layerOver: pushes cloth behind what's under, spread smoothly). equipment.js untouched (byte-for-byte with the workshop).
+- **Not done / deferred:** Real cloth simulation (sideways folds, wind); capes on remote players use the same code but weren't checked with two browsers by eye. Values are first values for the creative director to tune.
+- **Verified:** npm run typecheck passed; npm test 543 passed (70 files) incl. 3 new tests in armour-worn.test.ts (own chain, no leg weights; lies over iron and ironglass pauldrons on both bodies; cloth stays behind knees and feet running at 4 m/s); npm run build passed. Looked at it in the Armour Lab (idle, walk, run; back and side views).
+
 ## 2026-12-02 22:20 — Playtest 2 Dec: trade materials, compact repairs, people list, party frame
 - **PR:** 93
 - **Asked for:** Neal passed on playtest notes: streamline trading, friending and party invites; the people list stays open after Trade; materials can't be traded; repairs need compacting and a Repair all; the party frame covers the forge. (Cape, reputation and material seller are separate PRs.)

@@ -275,6 +275,8 @@ export class CharacterBody {
   private readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
   private readonly slots = new Map<string, Slot>();
+  /** Run after each frame's animation (worn capes hang from it: CapeCloth). */
+  readonly afterUpdate = new Set<(dt: number) => void>();
 
   constructor(
     readonly id: CharacterId,
@@ -402,6 +404,7 @@ export class CharacterBody {
       if (s.weight === 0 && s.target === 0 && s.action.isRunning()) s.action.stop();
     }
     this.mixer.update(dt);
+    for (const f of this.afterUpdate) f(dt);
   }
 
   private locomotion(speed: number, dx: number, dz: number): void {
