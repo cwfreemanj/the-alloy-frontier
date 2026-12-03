@@ -10,7 +10,7 @@ import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICI
 import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
-import { durabilityClassOf, durabilityOf, repairItem, repairQuote, wearItem } from './durability';
+import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
 import type { ShopStock } from './reputation';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
@@ -184,7 +184,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const item = inv.items[a.item];
       if (!item) return no('not_owned', 'You don’t have that.');
       // Stage 7: anything worn can be repaired, not only what's broken: back to full, and its max drops a little.
-      const quote = repairQuote(inv, item);
+      const quote = s.repairQuote(item);
       if (!quote) return no('not_worn', 'It doesn’t need repairing.');
       const cost = quote.coins;
       if (inv.coins < cost) return no('coins', `Repairing it costs ${cost} ${cost === 1 ? 'coin' : 'coins'}.`);
@@ -197,6 +197,8 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         // A repaired weapon or piece of armour counts again.
         if (wasBroken) s.notify({ type: 'stats' });
         s.notify({ type: 'inventory' });
+        // Orla does the repairs: paying her raises the standing with her (docs/reputation.md).
+        s.traded('orla', cost);
       });
       return { ok: true, events };
     }

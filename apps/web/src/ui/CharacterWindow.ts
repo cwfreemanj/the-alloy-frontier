@@ -39,7 +39,7 @@ import {
   chosenPerks,
   milestones,
   perkById,
-  respecFee, TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
+  TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import { BRANCHES, xpToNext, type BrewEvidence } from '@alloy/frontier';
 import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, durabilityOf, maxDurabilityOf, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
@@ -977,7 +977,7 @@ export class CharacterWindow {
             h('div', { class: 'row' }, h('b', null, `${BRANCH_INFO[b].name} perks`), h('span', { class: 'spacer' }), h('span', { class: 'cs-prof-level' }, `level ${level}`)),
             ...rows,
             taken
-              ? h('div', { class: 'row', style: 'margin-top:4px' }, h('span', { class: 'spacer' }), h('button', { class: 'cs-btn small', 'data-testid': `perk-respec-${b}`, title: 'Talk to Orla at the forge to re-pick', onclick: () => void this.onPerkRespec(b).then(() => this.render()) }, `Re-pick at Orla's (${respecFee(p, b)} c)`))
+              ? h('div', { class: 'row', style: 'margin-top:4px' }, h('span', { class: 'spacer' }), h('button', { class: 'cs-btn small', 'data-testid': `perk-respec-${b}`, title: 'Talk to Orla at the forge to re-pick', onclick: () => void this.onPerkRespec(b).then(() => this.render()) }, `Re-pick at Orla's (${this.session.respecFee(b)} c)`))
               : null,
           ),
         ),

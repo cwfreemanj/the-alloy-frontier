@@ -41,10 +41,23 @@ count.
 - **Client:** Bram's window (`apps/web/src/ui/Panels.ts`) shows the standing, the copies left, and the kept-aside
   blueprint.
 
+## Orla's standing
+
+- **Paying Orla raises your standing with her:** her repairs at the anvil and her perk re-picks, a point for every
+  4 coins (at least one a payment), through the same standings as Bram's.
+- **Each standing takes more off both:** 5% at Known, 10% at Valued, 15% at Trusted and 20% at Friend
+  (`ORLA_DISCOUNT`). The forge's repairs list says where you stand and how far the next standing is; the re-pick
+  button on the character screen shows the discounted fee.
+- **How:** `Session.repairQuote(item)` and `Session.respecFee(branch)` apply the discount; the `repair` action and
+  `Session.respecPerks` charge it and then call `Session.traded('orla', coins)`. The browser shows the same numbers
+  from the same rules. No save or protocol change: the standing is a key in the existing `SessionData.reputation`.
+- **Slow on purpose, for now:** a common piece costs a coin or two to mend, so most of the standing comes from rarer
+  gear and re-picks. Tune it with the rest (F3).
+
 ## Not done yet
 
-- **Reputation with other people.** Orla is listed (`REPUTATION_NPCS`), but nothing raises it yet. Contracts and the
-  quest chain are the natural places.
+- **Reputation with other people.** Only Bram and Orla have one (`REPUTATION_NPCS`). Contracts and the quest chain are
+  the natural places to add more.
 - **A separate material merchant.** The playtest asked for "another merchant" in town. That needs a new character (a
   look, a name and a place), which is the creative director's. Until then, the materials are at Bram's counter.
 - **Regional prices:** the design in [economy-regions.md](economy-regions.md) (#88) is still to be agreed.

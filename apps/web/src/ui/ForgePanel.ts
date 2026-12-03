@@ -54,7 +54,7 @@ import {
   type TemperStrategy,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
-import { branchGate, branchLabel, branchOf, itemBranchLevel, durabilityOf, repairQuote, type Session } from '../state/Session';
+import { branchGate, branchLabel, branchOf, itemBranchLevel, durabilityOf, type Session } from '../state/Session';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
@@ -426,7 +426,7 @@ export class ForgePanel {
     try {
       for (const id of ids) {
         const it = this.session.inventory.items[id];
-        const q = it ? repairQuote(this.session.inventory, it) : null;
+        const q = it ? this.session.repairQuote(it) : null;
         if (!q || this.session.inventory.coins < q.coins) continue;
         await this.onRepair(id);
       }
@@ -445,7 +445,7 @@ export class ForgePanel {
   private renderRepairs(): HTMLElement | null {
     const inv = this.session.inventory;
     const worn = Object.values(inv.items)
-      .map((it) => ({ it, d: durabilityOf(inv, it), quote: repairQuote(inv, it) }))
+      .map((it) => ({ it, d: durabilityOf(inv, it), quote: this.session.repairQuote(it) }))
       .filter((x): x is typeof x & { quote: NonNullable<typeof x.quote> } => !!x.quote)
       .sort((a, b) => Number(b.d.broken) - Number(a.d.broken) || a.d.cur / a.d.max - b.d.cur / b.d.max);
     if (!worn.length) return null;
@@ -480,6 +480,17 @@ export class ForgePanel {
     );
     if (this.repairsOpen) {
       const list = h('div', { class: 'fx-repairs-list' });
+      // Orla's standing (docs/reputation.md): paying her for repairs and re-picks raises it, and it takes a share off.
+      const st = this.session.standing('orla');
+      const off = Math.round(this.session.orlaDiscount() * 100);
+      list.append(
+        h(
+          'div',
+          { class: 'small muted', 'data-testid': 'forge-orla-standing', title: 'Paying Orla for repairs and perk re-picks raises your standing with her. Each standing takes more off.' },
+          `Orla counts you as ${st.name}${off ? ` (${off}% off)` : ''}`,
+          st.next ? `: ${st.next.at - st.points} more to ${st.next.name}.` : '.',
+        ),
+      );
       for (const { it, d, quote } of worn) {
         const cost = quote.coins;
         list.append(
