@@ -712,6 +712,8 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
   await expect(page.locator('[data-recipe]')).toHaveCount(9); // 4 accessories + 5 tools (stage 3)
   await expect(page.locator('[data-recipe="ironglass_ring"]')).toContainText('Crafting 5'); // locked at level 1
+  // Pick the recipe from the list; its detail (picture, needs, Craft) is on the right (playtest 3 Dec).
+  await page.locator('[data-recipe="iron_band"]').click();
   await page.getByTestId('craft-iron_band').click();
   await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');
   await page.getByTestId('equip-crafted').click();
@@ -738,6 +740,7 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   await expect(page.getByTestId('prompt')).toContainText('Use the workbench');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
+  await page.locator('[data-recipe="iron_band"]').click();
   await page.getByTestId('cut-iron_band').click();
   await expect(page.getByTestId('cut-puzzle')).toBeVisible();
   await page.getByTestId('cut-pattern-flowing').click();

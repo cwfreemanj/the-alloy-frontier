@@ -795,3 +795,84 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .fx .fx-repairs-toggle .mi svg { width: 14px; height: 14px; }
 .fx .fx-repairs-list { margin-top: 6px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 3px; scrollbar-width: thin; }
 .fx .fx-repairs-list .fx-repair { gap: 6px; align-items: center; }
+
+/* ---------- Materials grid and item pictures (playtest 3 Dec) ---------- */
+.mat-grid-wrap { display: grid; gap: 6px; }
+.mat-group { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ember); margin-top: 4px; }
+.mat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.mat-tile { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 4px 5px; border: 1px solid color-mix(in srgb, var(--rar, var(--steel)) 45%, var(--steel)); border-radius: 4px; background: radial-gradient(circle at 50% 35%, rgba(255, 170, 90, 0.10), rgba(12, 12, 14, 0.75) 70%); text-align: center; min-width: 0; }
+.mat-tile.needed { border-color: var(--ember); box-shadow: 0 0 0 1px rgba(255, 138, 61, 0.35) inset; }
+.mat-pic { width: 52px; height: 52px; display: block; }
+.mat-name { font-size: 11px; line-height: 1.2; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mat-meta { display: flex; gap: 6px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.mat-meta b { color: var(--text); font-weight: 600; }
+.mat-tile button { margin-top: 3px; font-size: 11px; padding: 2px 8px; }
+.thumb { width: 56px; height: 56px; display: block; flex: none; }
+.thumb-lg { width: 96px; height: 96px; display: block; flex: none; }
+.cs-scroll > .scroll-pic { float: left; margin: 0 10px 4px 0; }
+.cs-scroll::after { content: ''; display: block; clear: both; }
+/* A resizable sub-panel under a list (Dock.ts). */
+.dock { flex: none; display: flex; flex-direction: column; margin-top: 6px; border: 1px solid var(--gold-dim, var(--steel)); border-radius: 6px; background: rgba(0, 0, 0, 0.28); min-height: 0; }
+.dock-handle { height: 9px; cursor: ns-resize; display: grid; place-items: center; touch-action: none; }
+.dock-handle::before { content: ''; width: 46px; height: 3px; border-radius: 2px; background: var(--steel-light); opacity: 0.7; }
+.dock-handle:hover::before { background: var(--ember); opacity: 1; }
+.dock-tabs { display: flex; align-items: center; gap: 4px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.dock-tab { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 3px 9px; border-radius: 4px; font-size: 12px; letter-spacing: 0.06em; cursor: pointer; }
+.dock-tab.on { color: var(--ember); border-color: rgba(255, 138, 61, 0.45); background: rgba(255, 138, 61, 0.08); }
+.dock-tab .bad { color: var(--bad); }
+.dock-body { overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 8px; scrollbar-width: thin; min-height: 0; }
+.dock-body .mat-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.dock-body .mat-pic { width: 42px; height: 42px; }
+.repair-row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.repair-row .thumb { width: 40px; height: 40px; }
+.repair-row .dur { height: 4px; margin-top: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.repair-row .dur > div { height: 100%; background: linear-gradient(90deg, var(--bad), var(--stamina), var(--good)); background-size: 300% 100%; }
+.repair-row.broken .dur > div { background: var(--bad); }
+.fx-mastery-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }
+.fx-mastery-line b { font-family: var(--display); font-size: 22px; color: var(--ember); line-height: 1; }
+.fx-mastery-line .meter { flex: 1; }
+.bp-thumb canvas.thumb { width: 100%; height: 100%; }
+/* ---------- Workbench (playtest 3 Dec: a list and a detail, with pictures) ---------- */
+.panel.wb { width: min(1120px, 96vw); height: min(780px, 92vh); display: flex; flex-direction: column; overflow: hidden; }
+.wb-intro { padding: 0 16px 8px; }
+.wb-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 12px; padding: 0 16px 14px; }
+.wb-left { display: flex; flex-direction: column; min-height: 0; }
+.wb-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.wb-filter { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--steel); color: var(--muted); border-radius: 14px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.wb-filter .ico { width: 14px; height: 14px; }
+.wb-filter.on { color: var(--ember); border-color: var(--ember); background: rgba(255, 138, 61, 0.1); }
+.wb-list { flex: 1 1 0; min-height: 160px; overflow-y: auto; display: grid; align-content: start; gap: 5px; padding-right: 4px; scrollbar-width: thin; }
+.wb-card { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 10px; text-align: left; padding: 6px 8px; border: 1px solid var(--steel); border-radius: 5px; background: linear-gradient(180deg, rgba(40, 36, 32, 0.6), rgba(16, 15, 14, 0.7)); color: var(--text); cursor: pointer; }
+.wb-card:hover { border-color: var(--steel-light); }
+.wb-card.selected { border-color: var(--ember); box-shadow: 0 0 0 1px rgba(255, 138, 61, 0.35) inset, 0 0 14px rgba(255, 138, 61, 0.12); }
+.wb-card.locked { opacity: 0.6; }
+.wb-card-body { display: grid; gap: 2px; min-width: 0; }
+.wb-card-body b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-ico { display: grid; place-items: center; color: var(--muted); }
+.wb-ico .ico { width: 30px; height: 30px; }
+.wb-right { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding-right: 4px; scrollbar-width: thin; }
+.wb-detail { display: grid; gap: 8px; }
+.wb-hero { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--steel); border-radius: 6px; background: radial-gradient(ellipse at 22% 55%, rgba(255, 130, 50, 0.22), transparent 55%), linear-gradient(180deg, #221c17, #121110); }
+.wb-hero-pic { width: 170px; height: 170px; display: block; }
+.wb-hero-text { display: grid; gap: 5px; }
+.wb-hero-text h3 { margin: 0; font-family: var(--display); font-weight: normal; font-size: 22px; letter-spacing: 0.03em; }
+.wb-sub { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ember); }
+.wb-needs { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-need { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--steel); border-radius: 22px; background: rgba(0, 0, 0, 0.3); font-size: 12px; }
+.wb-need .thumb { width: 34px; height: 34px; }
+.wb-need b { font-family: var(--mono); }
+.wb-need.ok b { color: var(--good); }
+.wb-need.no { border-color: rgba(255, 107, 90, 0.5); }
+.wb-need.no b { color: var(--bad); }
+.wb-actions { gap: 8px; }
+.wb-made { display: flex; align-items: center; gap: 10px; }
+.wb-made .thumb { width: 64px; height: 64px; }
+.trade-row { padding: 2px 0; }
+.trade-row .trade-pic { width: 36px; height: 36px; margin-right: 6px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 4px; background: radial-gradient(circle, rgba(255, 150, 70, 0.12), transparent 70%); }
+.post-row .post-pic { width: 40px; height: 40px; flex: none; }
+.post-name-pic { display: grid; grid-template-columns: 40px 1fr; column-gap: 8px; align-items: center; }
+.post-name-pic > .post-pic { grid-row: span 2; }
+.fx .fx-left > .fx-bp-list { align-content: start; }
+.fx .bp-thumb { width: 54px; height: 54px; }
+.dock-tab { white-space: nowrap; }
+.dock-tabs .btn.small { white-space: nowrap; padding: 3px 8px; font-size: 11px; }

@@ -46,6 +46,7 @@ import {
   type ForgeProcess,
   bufferFactor,
   itemDisplayName,
+  blueprintOf,
   materialName,
   smithFactor,
   type HeatLevel,
@@ -58,6 +59,9 @@ import { branchGate, branchLabel, branchOf, itemBranchLevel, durabilityOf, type 
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
+import { drawShowcase, thumb } from './ItemThumbs';
+import { materialsGrid } from './MaterialsGrid';
+import { Dock } from './Dock';
 
 type Stage = 'setup' | 'heat' | 'hammer' | 'temper' | 'done';
 /** Feedback the game plays for the forge (sound). */
@@ -76,7 +80,6 @@ const DESIGN_H = 900;
 const SPEC_ICON: Record<Specialization, string> = { balanced: 'scales', keen: 'slash', heavy: 'guard', agile: 'feather' };
 const HEAT_COLOR: Record<string, string> = { dull: '#b0442a', cherry: '#ff6a2a', bright: '#ffd36a' };
 const TEMPER_ICON: Record<string, string> = { oil: 'quench', water: 'quench', air: 'feather' };
-const MAT_ICON: Record<string, string> = { iron_ore: 'ore', ironwood: 'log', ironglass: 'crystal', binding_flux: 'flask' };
 
 /** Forge categories (forge expansion, phase 1): which blueprint families each tab lists. */
 const CATEGORIES = [
@@ -297,7 +300,14 @@ export class ForgePanel {
     this.el.append(panel);
     this.fit();
     const canvas = this.el.querySelector<HTMLCanvasElement>('canvas.sword');
-    if (canvas) requestAnimationFrame(() => drawSword(canvas, this.result ?? (this.preview().ok ? (this.preview() as { ok: true; plan: { item: ItemInstance } }).plan.item : null), this.blueprintId, this.bp(this.blueprintId)));
+    if (canvas)
+      requestAnimationFrame(() => {
+        // The piece as it will be made (or was), from the forge's own model; the flat drawing until it's ready.
+        const item = this.result ?? (this.preview().ok ? (this.preview() as { ok: true; plan: { item: ItemInstance } }).plan.item : null);
+        if (item) drawShowcase(canvas, { item });
+        else if (this.bp(this.blueprintId)?.look) drawShowcase(canvas, { blueprint: this.blueprintId });
+        else drawSword(canvas, null, this.blueprintId, this.bp(this.blueprintId));
+      });
   }
 
   /** Scale the screen to the window: everything visible at once, never a scrollbar. */
@@ -346,7 +356,7 @@ export class ForgePanel {
         ),
       ),
     );
-    const list = h('div', { class: 'list fx-bp-list', 'data-testid': 'forge-blueprints' });
+    const list = h('div', { class: 'list fx-bp-list dock-grow', 'data-testid': 'forge-blueprints' });
     for (const bp of this.allBlueprints().filter((b) => categoryOf(b).id === this.category)) {
       const lock = this.lockOf(bp);
       const locked = lock !== null;
@@ -373,7 +383,7 @@ export class ForgePanel {
               this.render();
             },
           },
-          h('div', { class: `bp-thumb ${glass ? 'glass' : ''}` }, icon(categoryOf(bp).icon)),
+          h('div', { class: `bp-thumb ${glass ? 'glass' : ''}` }, bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common' }, 'thumb', bp.name) : icon(categoryOf(bp).icon)),
           h(
             'div',
             { class: 'bp-body' },
@@ -387,31 +397,48 @@ export class ForgePanel {
       );
     }
     col.append(list);
-    col.append(section('box', 'Materials'));
-    const mats = h('div', { class: 'fx-mats' });
-    for (const id of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux'] as const) {
-      const q = averageQuality(inv, id);
-      mats.append(
-        h(
-          'div',
-          { class: `fx-mat m-${id}`, title: 'Quality comes from where it was gathered. Better material makes stronger steel.' },
-          h('span', { class: 'mi' }, icon(MAT_ICON[id])),
-          h('span', null, materialName(id)),
-          h('b', null, String(materialTotal(inv, id))),
-          h('span', { class: 'q' }, q === null ? '—' : `q ${Math.round(q * 100)}%`),
-        ),
-      );
-    }
-    col.append(mats);
-    col.append(h('div', { class: 'small dim', style: 'margin-top:4px' }, 'Best-quality lots are used first. Quality comes from each deposit\'s procedural traits.'));
-    const repairs = this.renderRepairs();
-    if (repairs) col.append(repairs);
-    col.append(section('smithing', 'Blacksmithing mastery'));
+    // Materials and repairs share one sub-panel under the list, which can be dragged taller or shorter; the
+    // blueprints keep their room (playtest 3 Dec).
+    const worn = this.wornPieces();
+    const broken = worn.filter((x) => x.d.broken).length;
+    const needed = new Set<string>([...(this.bp(this.blueprintId)?.materials.map((m) => m.materialId) ?? []), this.bp(this.blueprintId)?.buffer.materialId ?? '']);
+    const carried = new Set(inv.lots.filter((l) => l.quantity > 0).map((l) => l.materialId)).size;
+    col.append(
+      this.dock.render([
+        {
+          id: 'materials',
+          label: `Materials ${carried}`,
+          body: () =>
+            h(
+              'div',
+              null,
+              materialsGrid(inv, { needed, testid: 'forge-mat', empty: 'No materials carried. Gather ore, timber and glass along the trails, or buy them from Bram.' }),
+              h('div', { class: 'small dim', style: 'margin-top:6px' }, 'Outlined: what the selected blueprint uses. Best-quality lots are used first.'),
+            ),
+        },
+        ...(worn.length
+          ? [
+              {
+                id: 'repairs',
+                label: h('span', { 'data-testid': 'forge-repairs-toggle', title: `${worn.length} worn${broken ? `, ${broken} broken` : ''}` }, `Repairs ${worn.length}`, broken ? h('span', { class: 'bad' }, ` (${broken}!)`) : null),
+                body: () => this.renderRepairs(worn),
+                extra: () => this.repairAllButton(worn),
+              },
+            ]
+          : []),
+      ]),
+    );
     const need = smithXpToNext(b.mastery);
     col.append(
-      h('div', { class: 'fx-mastery', title: `Every piece you forge trains this. Your smith factor multiplies the damage or defense of everything you make (×${smithFactor(b.mastery).toFixed(3)} now).` }, h('b', null, String(b.mastery)), h('span', null, `Smith factor ×${smithFactor(b.mastery).toFixed(3)}`)),
-      h('div', { class: 'meter ember-meter', style: 'margin-top:6px' }, h('div', { style: `width:${Math.min(100, (b.xp / need) * 100)}%` })),
-      h('div', { class: 'small muted' }, `${b.xp}/${need} XP to mastery ${b.mastery + 1}. Open-ended: no hard cap.`),
+      h(
+        'div',
+        { class: 'fx-mastery-line', title: `Blacksmithing mastery. Every piece you forge trains this. Your smith factor multiplies the damage or defense of everything you make (×${smithFactor(b.mastery).toFixed(3)} now). ${b.xp}/${need} XP to mastery ${b.mastery + 1}; open-ended, no hard cap.` },
+        icon('smithing'),
+        h('b', null, String(b.mastery)),
+        h('span', null, `Smithing · ×${smithFactor(b.mastery).toFixed(3)}`),
+        h('div', { class: 'meter ember-meter' }, h('div', { style: `width:${Math.min(100, (b.xp / need) * 100)}%` })),
+        h('span', { class: 'small muted' }, `${b.xp}/${need}`),
+      ),
     );
     return col;
   }
@@ -437,90 +464,83 @@ export class ForgePanel {
     }
   }
 
-  /**
-   * Worn and broken gear (stage 7): Orla's anvil mends it for coins. One compact line under the materials, with a
-   * Repair all button; the pieces are listed only when it's opened.
-   */
-  private repairsOpen = false;
-  private renderRepairs(): HTMLElement | null {
+  /** Worn and broken gear (stage 7): Orla's anvil mends it for coins. Broken first, then the most worn. */
+  private wornPieces() {
     const inv = this.session.inventory;
-    const worn = Object.values(inv.items)
+    return Object.values(inv.items)
       .map((it) => ({ it, d: durabilityOf(inv, it), quote: this.session.repairQuote(it) }))
       .filter((x): x is typeof x & { quote: NonNullable<typeof x.quote> } => !!x.quote)
       .sort((a, b) => Number(b.d.broken) - Number(a.d.broken) || a.d.cur / a.d.max - b.d.cur / b.d.max);
-    if (!worn.length) return null;
-    const broken = worn.filter((x) => x.d.broken).length;
+  }
+
+  /** The materials and repairs sub-panel (kept across re-renders, with its tab and height). */
+  private readonly dock = new Dock('forge', [], 'materials', { height: 170, keep: 240 });
+
+  private repairAllButton(worn: ReturnType<ForgePanel['wornPieces']>): HTMLElement {
+    const inv = this.session.inventory;
     const total = worn.reduce((n, x) => n + x.quote.coins, 0);
-    const box = h('div', { class: 'fx-repairs', 'data-testid': 'forge-repairs' });
-    box.append(
+    return h(
+      'button',
+      {
+        class: 'btn small primary',
+        'data-testid': 'forge-repair-all',
+        disabled: this.busy || inv.coins < Math.min(...worn.map((x) => x.quote.coins)),
+        title: inv.coins < total ? `All of it costs ${total} coins; you have ${inv.coins}. Broken pieces are mended first.` : 'Mend every worn piece',
+        onclick: () => void this.repairAll(worn.map((x) => x.it.itemId)),
+      },
+      this.repairAllRunning ? 'Repairing…' : `Repair all · ${total} c`,
+    );
+  }
+
+  /** Each worn piece, pictured, with its wear and what mending it costs. */
+  private renderRepairs(worn: ReturnType<ForgePanel['wornPieces']>): HTMLElement {
+    const inv = this.session.inventory;
+    const list = h('div', { class: 'fx-repairs-list', 'data-testid': 'forge-repairs' });
+    // Orla's standing (docs/reputation.md): paying her for repairs and re-picks raises it, and it takes a share off.
+    const st = this.session.standing('orla');
+    const off = Math.round(this.session.orlaDiscount() * 100);
+    list.append(
       h(
         'div',
-        { class: 'row fx-repairs-head' },
-        h(
-          'button',
-          { class: 'fx-repairs-toggle', 'aria-expanded': String(this.repairsOpen), 'data-testid': 'forge-repairs-toggle', title: this.repairsOpen ? 'Hide the list' : 'Show each piece', onclick: () => ((this.repairsOpen = !this.repairsOpen), this.render()) },
-          h('span', { class: 'mi' }, icon('tool')),
-          `Repairs · ${worn.length} worn`,
-          broken ? h('span', { class: 'bad' }, ` · ${broken} broken`) : null,
-          h('span', { class: 'muted' }, this.repairsOpen ? ' ▴' : ' ▾'),
-        ),
-        h('span', { class: 'spacer' }),
-        h(
-          'button',
-          {
-            class: 'btn small primary',
-            'data-testid': 'forge-repair-all',
-            disabled: this.busy || inv.coins < Math.min(...worn.map((x) => x.quote.coins)),
-            title: inv.coins < total ? `All of it costs ${total} coins; you have ${inv.coins}. Broken pieces are mended first.` : 'Mend every worn piece',
-            onclick: () => void this.repairAll(worn.map((x) => x.it.itemId)),
-          },
-          this.repairAllRunning ? 'Repairing…' : `Repair all · ${total} ${total === 1 ? 'coin' : 'coins'}`,
-        ),
+        { class: 'small muted', 'data-testid': 'forge-orla-standing', title: 'Paying Orla for repairs and perk re-picks raises your standing with her. Each standing takes more off.' },
+        `Orla counts you as ${st.name}${off ? ` (${off}% off)` : ''}`,
+        st.next ? `: ${st.next.at - st.points} more to ${st.next.name}.` : '.',
       ),
     );
-    if (this.repairsOpen) {
-      const list = h('div', { class: 'fx-repairs-list' });
-      // Orla's standing (docs/reputation.md): paying her for repairs and re-picks raises it, and it takes a share off.
-      const st = this.session.standing('orla');
-      const off = Math.round(this.session.orlaDiscount() * 100);
+    for (const { it, d, quote } of worn) {
+      const cost = quote.coins;
+      const frac = d.max ? d.cur / d.max : 0;
       list.append(
         h(
           'div',
-          { class: 'small muted', 'data-testid': 'forge-orla-standing', title: 'Paying Orla for repairs and perk re-picks raises your standing with her. Each standing takes more off.' },
-          `Orla counts you as ${st.name}${off ? ` (${off}% off)` : ''}`,
-          st.next ? `: ${st.next.at - st.points} more to ${st.next.name}.` : '.',
-        ),
-      );
-      for (const { it, d, quote } of worn) {
-        const cost = quote.coins;
-        list.append(
+          { class: `repair-row ${d.broken ? 'broken' : ''}`, 'data-repair': it.itemId, title: `Repairing restores it to full; its most drops to ${quote.maxAfter}.` },
+          thumb({ item: it }, 'thumb', itemDisplayName(it)),
           h(
             'div',
-            { class: 'row fx-repair', 'data-repair': it.itemId, title: `Repairing restores it to full; its most drops to ${quote.maxAfter}.` },
-            h('span', { class: 'small' }, `${itemDisplayName(it)} `, d.broken ? h('span', { class: 'bad' }, 'broken') : h('span', { class: 'muted' }, `${d.cur}/${d.max}`)),
-            h('span', { class: 'spacer' }),
-            h(
-              'button',
-              {
-                class: 'btn small',
-                disabled: inv.coins < cost || this.busy,
-                title: inv.coins < cost ? `You need ${cost} coins` : '',
-                onclick: () => {
-                  this.busy = true;
-                  void this.onRepair(it.itemId).then(() => {
-                    this.busy = false;
-                    this.render();
-                  });
-                },
-              },
-              `${cost} ${cost === 1 ? 'coin' : 'coins'}`,
-            ),
+            null,
+            h('div', { class: 'small' }, `${itemDisplayName(it)} `, d.broken ? h('span', { class: 'bad' }, 'broken') : h('span', { class: 'muted' }, `${d.cur}/${d.max}`)),
+            h('div', { class: 'dur' }, h('div', { style: `width:${Math.round(frac * 100)}%;background-position:${Math.round((1 - frac) * 100)}% 0` })),
           ),
-        );
-      }
-      box.append(list);
+          h(
+            'button',
+            {
+              class: 'btn small',
+              disabled: inv.coins < cost || this.busy,
+              title: inv.coins < cost ? `You need ${cost} coins` : '',
+              onclick: () => {
+                this.busy = true;
+                void this.onRepair(it.itemId).then(() => {
+                  this.busy = false;
+                  this.render();
+                });
+              },
+            },
+            `${cost} ${cost === 1 ? 'coin' : 'coins'}`,
+          ),
+        ),
+      );
     }
-    return box;
+    return list;
   }
 
   // ---------------- Centre ----------------
@@ -1000,7 +1020,7 @@ export class ForgePanel {
       h(
         'div',
         { class: 'fx-proj-item' },
-        h('div', { class: 'bp-thumb' }, icon(categoryOf(this.bp(this.blueprintId)).icon)),
+        h('div', { class: 'bp-thumb' }, blueprintOf(item)?.look ? thumb({ item }, 'thumb', item.displayName) : icon(categoryOf(this.bp(this.blueprintId)).icon)),
         h('div', null, h('b', null, item.displayName), h('div', { class: 'small', style: `color:${RARITY_COLORS[item.result.rarity]}` }, `${RARITY_LABEL[item.result.rarity]} (projected)`)),
       ),
       this.toolLine(item) ?? '',

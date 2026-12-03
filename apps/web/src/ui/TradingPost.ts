@@ -5,6 +5,7 @@
  */
 import { MARKET_CATEGORIES, MARKET_LIMITS, listingFee, type MarketCategory } from '@alloy/session';
 import { slotOf, type InventoryState } from '@alloy/crafting';
+import { thumb } from './ItemThumbs';
 import { RARITY_LABEL, itemDisplayName, materialName, type Rarity } from '@alloy/item-gen';
 import type { MarketListingView, MarketQuery, MarketReply } from '@alloy/protocol';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -86,6 +87,7 @@ export class TradingPost {
     return h(
       'div',
       { class: 'post-row', 'data-listing': l.id, title: tip },
+      thumb(g.kind === 'item' ? { item: g.item } : g.kind === 'scroll' ? { scroll: g.bp } : { material: g.materialId }, 'thumb post-pic', l.name),
       h('div', { class: 'post-name' }, h('span', { style: `color:${color(l.rarity)}` }, l.name), h('div', { class: 'small muted' }, `${detail} · ${l.mine ? 'yours' : l.seller} · ${timeLeft(l.expiresAt - now)} left`)),
       h('span', { class: 'ember mono post-price' }, `${l.price} c`),
       action,
@@ -149,13 +151,13 @@ export class TradingPost {
     for (const id of inv.itemOrder) {
       const it = inv.items[id];
       if (!it || slotOf(inv, id) || inv.wear?.[id]?.broken) continue;
-      list.append(row(h('div', { class: 'post-name' }, h('span', { style: `color:${color(it.result.rarity)}` }, itemDisplayName(it)), h('div', { class: 'small muted' }, `${RARITY_LABEL[it.result.rarity]} · rating ${Math.round(it.result.rating)}`)), id, (price) => ({ op: 'list', pick: { kind: 'item', id }, price })));
+      list.append(row(h('div', { class: 'post-name post-name-pic' }, thumb({ item: it }, 'thumb post-pic', itemDisplayName(it)), h('span', { style: `color:${color(it.result.rarity)}` }, itemDisplayName(it)), h('div', { class: 'small muted' }, `${RARITY_LABEL[it.result.rarity]} · rating ${Math.round(it.result.rating)}`)), id, (price) => ({ op: 'list', pick: { kind: 'item', id }, price })));
     }
-    for (const [sid, bp] of Object.entries(inv.scrolls ?? {})) list.append(row(h('div', { class: 'post-name' }, h('span', { style: `color:${color(bp.rarity)}` }, `Blueprint: ${bp.name}`), h('div', { class: 'small muted' }, `worth ${bp.worth}`)), sid, (price) => ({ op: 'list', pick: { kind: 'scroll', id: sid }, price })));
+    for (const [sid, bp] of Object.entries(inv.scrolls ?? {})) list.append(row(h('div', { class: 'post-name post-name-pic' }, thumb({ scroll: bp }, 'thumb post-pic', bp.name), h('span', { style: `color:${color(bp.rarity)}` }, `Blueprint: ${bp.name}`), h('div', { class: 'small muted' }, `worth ${bp.worth}`)), sid, (price) => ({ op: 'list', pick: { kind: 'scroll', id: sid }, price })));
     for (const lot of inv.lots)
       list.append(
         row(
-          h('div', { class: 'post-name' }, h('span', null, `${materialName(lot.materialId)} ×${lot.quantity}`), h('div', { class: 'small muted' }, `quality ${Math.round(lot.quality * 100)}%`)),
+          h('div', { class: 'post-name post-name-pic' }, thumb({ material: lot.materialId }, 'thumb post-pic', materialName(lot.materialId)), h('span', null, `${materialName(lot.materialId)} ×${lot.quantity}`), h('div', { class: 'small muted' }, `quality ${Math.round(lot.quality * 100)}%`)),
           lot.lotId,
           (price, qty) => ({ op: 'list', pick: { kind: 'material', lotId: lot.lotId, quantity: qty }, price }),
           lot.quantity,

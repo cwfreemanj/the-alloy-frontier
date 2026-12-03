@@ -8,7 +8,8 @@ import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
 import { clear, h } from './dom';
-import { drawSword, itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
+import { drawShowcase } from './ItemThumbs';
+import { itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
 
 export const panelHead = (title: string, onClose: () => void, extra?: Node) =>
   h('div', { class: 'panel-head' }, h('h2', null, title), extra ?? null, h('button', { class: 'close-x', onclick: onClose, 'aria-label': 'Close', title: 'Close (Esc)' }, '✕'));
@@ -565,6 +566,6 @@ export function summaryPanel(session: Session, onClose: () => void): HTMLElement
     item ? h('details', null, h('summary', { class: 'small muted' }, 'Full item provenance record'), h('div', { class: 'prov' }, provenanceText(item))) : null,
     h('div', { class: 'row' }, h('span', { class: 'small dim' }, `${QUEST_EDGE_YOU_MAKE.name} complete. The forge stays open: try another recipe, specialization, or a hotter heat.`), h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: onClose }, 'Continue exploring')),
   );
-  if (item) requestAnimationFrame(() => drawSword(canvas, item));
+  if (item) requestAnimationFrame(() => drawShowcase(canvas, { item }));
   return h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Quest complete' }, h('div', { class: 'panel summary' }, panelHead('Quest complete — The Edge You Made', onClose), body));
 }
