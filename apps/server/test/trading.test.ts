@@ -274,4 +274,45 @@ describe('executeTrade', () => {
     const last = executeTrade(inv, b.data.inventory, { items: [pick], scrolls: [], coins: 0 }, { items: [], scrolls: [], coins: 0 });
     expect(last).toMatchObject({ ok: false, side: 'a', message: 'Keep at least one tool of each kind for gathering.' });
   });
+
+  it('trades materials: an amount from a lot, checked by the server, quality kept', async () => {
+    const ctx = setup();
+    const a = await player(ctx, 'Neal');
+    const b = await player(ctx, 'Freeman');
+    a.char.session.gather('test', 'iron_ore', 10, 0.8, {});
+    const lot = a.inv().lots.find((l) => l.materialId === 'iron_ore' && l.quality === 0.8)!;
+    const beforeB = b.inv().lots.filter((l) => l.materialId === 'iron_ore').reduce((n, l) => n + l.quantity, 0);
+    open(a, b);
+    // More than the lot holds, a lot that isn't theirs, and a bad amount are refused.
+    a.trade({ op: 'offer', items: [], scrolls: [], coins: 0, mats: [{ lot: lot.lotId, n: 11 }] });
+    expect(a.system().at(-1)).toMatch(/You have 10 Iron Ore/);
+    a.trade({ op: 'offer', items: [], scrolls: [], coins: 0, mats: [{ lot: 'lot-nope', n: 1 }] });
+    expect(a.system().at(-1)).toBe('You don’t have that material.');
+    const malformed = ctx.room.stats.malformed;
+    a.trade({ op: 'offer', items: [], scrolls: [], coins: 0, mats: [{ lot: lot.lotId, n: 0 }] });
+    expect(ctx.room.stats.malformed).toBe(malformed + 1);
+    a.trade({ op: 'offer', items: [], scrolls: [], coins: 0, mats: [{ lot: lot.lotId, n: 4 }] });
+    expect(b.view()!.them.goods.mats).toMatchObject([{ materialId: 'iron_ore', quantity: 4, quality: 0.8 }]);
+    const v = b.view()!.v;
+    a.trade({ op: 'confirm', v });
+    b.trade({ op: 'confirm', v });
+    await flush();
+    expect(a.inv().lots.find((l) => l.lotId === lot.lotId)?.quantity).toBe(6);
+    const got = b.inv().lots.filter((l) => l.materialId === 'iron_ore');
+    expect(got.reduce((n, l) => n + l.quantity, 0)).toBe(beforeB + 4);
+    expect(got.find((l) => l.origin === 'trade')).toMatchObject({ quantity: 4, quality: 0.8 });
+    expect(JSON.stringify(b.inbox)).toMatch(/you got 4 materials/);
+  });
+
+  it('an offer without materials (an older client) still works', () => {
+    const a = new Session(newSessionData(1));
+    const b = new Session(newSessionData(2));
+    a.gather('test', 'ironwood', 3, 0.5, {});
+    const lot = a.data.inventory.lots.find((l) => l.materialId === 'ironwood')!;
+    const r = executeTrade(a.data.inventory, b.data.inventory, { items: [], scrolls: [], coins: 0, mats: [{ lot: lot.lotId, n: 3 }] }, { items: [], scrolls: [], coins: 0 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.a.lots.find((l) => l.lotId === lot.lotId)).toBeUndefined();
+    expect(executeTrade(a.data.inventory, b.data.inventory, { items: [], scrolls: [], coins: 0, mats: [{ lot: lot.lotId, n: 2 }, { lot: lot.lotId, n: 1 }] }, { items: [], scrolls: [], coins: 0 })).toMatchObject({ ok: false, message: 'A material is in the trade twice.' });
+  });
 });
