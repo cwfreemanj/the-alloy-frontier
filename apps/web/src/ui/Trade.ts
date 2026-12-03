@@ -5,7 +5,7 @@
 import { TRADE_LIMITS } from '@alloy/session';
 import { slotOf } from '@alloy/crafting';
 import type { TradeOp, TradeView, WorldServerMsg } from '@alloy/protocol';
-import { RARITY_LABEL, itemDisplayName, type GeneratedBlueprint, type ItemInstance } from '@alloy/item-gen';
+import { RARITY_LABEL, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { InventoryState } from '@alloy/crafting';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { clear, h } from './dom';
@@ -27,6 +27,11 @@ export interface TradeHooks {
 export class TradeUI {
   readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Trade', 'data-testid': 'trade' });
   view: TradeView | null = null;
+  /**
+   * Amounts typed for each material lot, kept across redraws: the window redraws whenever the other player changes
+   * their offer, which would otherwise reset a half-typed amount to the whole lot.
+   */
+  private typed = new Map<string, string>();
 
   constructor(private hooks: TradeHooks) {}
 
@@ -47,6 +52,7 @@ export class TradeUI {
     }
     const was = this.view;
     this.view = m.trade;
+    if (!was || !m.trade) this.typed.clear();
     if (!m.trade) {
       if (was) this.hooks.hide();
       return;
@@ -69,9 +75,9 @@ export class TradeUI {
     return true;
   }
 
-  private offer(change: (o: { items: string[]; scrolls: string[]; coins: number }) => void): void {
+  private offer(change: (o: { items: string[]; scrolls: string[]; coins: number; mats: Array<{ lot: string; n: number }> }) => void): void {
     if (!this.view) return;
-    const o = { items: [...this.view.me.offer.items], scrolls: [...this.view.me.offer.scrolls], coins: this.view.me.offer.coins };
+    const o = { items: [...this.view.me.offer.items], scrolls: [...this.view.me.offer.scrolls], coins: this.view.me.offer.coins, mats: (this.view.me.offer.mats ?? []).map((m) => ({ ...m })) };
     change(o);
     this.hooks.send({ op: 'offer', ...o });
   }
@@ -99,6 +105,16 @@ export class TradeUI {
         h('span', { class: 'spacer' }),
         action ? h('button', { class: 'party-btn', 'data-testid': action.testid, onclick: action.run }, action.label) : null,
       );
+    const matRow = (m: { materialId: MaterialId; quantity: number; quality: number }, action?: { label: string; testid: string; run: () => void }, amount?: HTMLInputElement) =>
+      h(
+        'div',
+        { class: 'trade-row', title: 'Quality comes from where it was gathered.' },
+        h('span', null, `${m.quantity} × ${materialName(m.materialId)}`),
+        h('span', { class: 'small muted' }, ` quality ${Math.round(m.quality * 100)}%`),
+        h('span', { class: 'spacer' }),
+        amount ?? null,
+        action ? h('button', { class: 'party-btn', 'data-testid': action.testid, onclick: action.run }, action.label) : null,
+      );
 
     // What I put in (with Remove), and what I could add from my bag.
     const mine = h(
@@ -107,6 +123,7 @@ export class TradeUI {
       h('h4', null, 'You offer'),
       ...v.me.goods.items.map((it) => itemRow(it, { label: 'Remove', testid: `trade-remove-${it.itemId}`, run: () => this.offer((o) => (o.items = o.items.filter((x) => x !== it.itemId))) })),
       ...v.me.offer.scrolls.map((sid, i) => (v.me.goods.scrolls[i] ? scrollRow(v.me.goods.scrolls[i], { label: 'Remove', testid: `trade-remove-${sid}`, run: () => this.offer((o) => (o.scrolls = o.scrolls.filter((x) => x !== sid))) }) : null)),
+      ...(v.me.offer.mats ?? []).map((m, i) => (v.me.goods.mats?.[i] ? matRow(v.me.goods.mats[i], { label: 'Remove', testid: `trade-remove-${m.lot}`, run: () => this.offer((o) => (o.mats = o.mats.filter((x) => x.lot !== m.lot))) }) : null)),
       h(
         'div',
         { class: 'trade-row' },
@@ -130,13 +147,31 @@ export class TradeUI {
     const bagItems = inv.itemOrder.map((id) => inv.items[id]).filter((it) => it && !offered.has(it.itemId) && !slotOf(inv, it.itemId) && !inv.wear?.[it.itemId]?.broken);
     const bagScrolls = Object.entries(inv.scrolls ?? {}).filter(([sid]) => !offered.has(sid));
     const full = v.me.offer.items.length >= TRADE_LIMITS.maxItems;
+    // Material lots not yet offered: choose how many (all of the lot to start) and Add.
+    const offeredLots = new Set((v.me.offer.mats ?? []).map((m) => m.lot));
+    const matsFull = (v.me.offer.mats ?? []).length >= TRADE_LIMITS.maxMats;
+    const bagLots = inv.lots.filter((l) => l.quantity > 0 && !offeredLots.has(l.lotId));
     const bag = h(
       'div',
       { class: 'trade-bag', 'data-testid': 'trade-bag' },
-      h('h4', null, 'Your bag ', h('span', { class: 'small muted' }, '(equipped and broken things stay)')),
-      bagItems.length || bagScrolls.length ? null : h('div', { class: 'small muted' }, 'Nothing to trade.'),
+      h('h4', null, 'Your bag ', h('span', { class: 'small muted' }, '(equipped and broken things stay; choose how many of a material)')),
+      bagItems.length || bagScrolls.length || bagLots.length ? null : h('div', { class: 'small muted' }, 'Nothing to trade.'),
       ...bagItems.map((it) => itemRow(it, full ? undefined : { label: 'Add', testid: `trade-add-${it.itemId}`, run: () => this.offer((o) => o.items.push(it.itemId)) })),
       ...bagScrolls.map(([sid, bp]) => scrollRow(bp, v.me.offer.scrolls.length >= TRADE_LIMITS.maxScrolls ? undefined : { label: 'Add', testid: `trade-add-${sid}`, run: () => this.offer((o) => o.scrolls.push(sid)) })),
+      ...bagLots.map((l) => {
+        const amount = h('input', {
+          class: 'trade-coins trade-amount',
+          type: 'number',
+          min: '1',
+          max: String(l.quantity),
+          value: this.typed.get(l.lotId) ?? String(l.quantity),
+          'data-testid': `trade-amount-${l.lotId}`,
+          title: 'How many',
+          oninput: () => this.typed.set(l.lotId, amount.value),
+        }) as HTMLInputElement;
+        const n = () => Math.max(1, Math.min(l.quantity, Math.floor(Number(amount.value) || l.quantity)));
+        return matRow(l, matsFull ? undefined : { label: 'Add', testid: `trade-add-${l.lotId}`, run: () => this.offer((o) => o.mats.push({ lot: l.lotId, n: n() })) }, matsFull ? undefined : amount);
+      }),
     );
     const theirs = h(
       'div',
@@ -144,8 +179,9 @@ export class TradeUI {
       h('h4', null, `${v.them.name} offers`),
       ...v.them.goods.items.map((it) => itemRow(it)),
       ...v.them.goods.scrolls.map((bp) => scrollRow(bp)),
+      ...(v.them.goods.mats ?? []).map((m) => matRow(m)),
       h('div', { class: 'trade-row' }, `Coins: ${v.them.offer.coins}`),
-      v.them.goods.items.length || v.them.goods.scrolls.length || v.them.offer.coins ? null : h('div', { class: 'small muted' }, 'Nothing yet.'),
+      v.them.goods.items.length || v.them.goods.scrolls.length || v.them.goods.mats?.length || v.them.offer.coins ? null : h('div', { class: 'small muted' }, 'Nothing yet.'),
     );
     const status = (s: { accepted: boolean; name: string }, you: boolean) => h('span', { class: `tag ${s.accepted ? 'good' : 'dim'}`, 'data-testid': you ? 'trade-me-status' : 'trade-them-status' }, s.accepted ? `${you ? 'You' : s.name}: accepted` : `${you ? 'You' : s.name}: not yet`);
     const foot = h(

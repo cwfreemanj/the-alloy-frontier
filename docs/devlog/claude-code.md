@@ -3,12 +3,33 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 07:21 — Trade window keeps a typed material amount
+- **PR:** 93
+- **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.
+- **Done:** apps/web/src/ui/Trade.ts: the amount typed for a material lot is kept across redraws (the window redraws whenever the other player changes their offer, which reset it to the whole lot). Cleared when a trade starts or ends.
+- **Not done / deferred:** The coins box redraws the same way; it's set with Enter, so it isn't affected in the same way, and is left as it was.
+- **Verified:** npm run typecheck passed; npm run build passed; the two-player trade browser test passed 3 times in a row (--repeat-each 3). Before the fix the full suite had it failing: B saw 5 × Ironglass Shard where A chose 3.
+
 ## 2026-12-02 22:28 — Reputation with Bram, his shared daily stock, materials at his counter
 - **PR:** 95
 - **Asked for:** Playtest 2 Dec (from Neal): a reputation system, per player, with each person in the world; Bram's daily stock the same for everyone in limited amounts; at higher reputation he offers that player an extra, better blueprint; someone in town who sells crafting materials, priced high.
 - **Done:** packages/session/src/reputation.ts: standings (Stranger/Known/Valued/Trusted/Friend, a point per 4 coins traded), ShopStock (4 and 2 copies of the day's shared blueprints, world-wide), favouredBlueprint (from Known, per character per day, better with standing). Shared offers seeded by the day only. The world server keeps one ShopStock, passes it in ActionContext.stock, saves it with the world state, and sends an additive shop message. Session adds reputation on buy, buyBlueprint and sellScroll. Bram sells iron ore, ironwood, ironglass and emberleaf at a premium, quality 0.35. Bram's window shows standing, copies left and the kept-aside blueprint. docs/reputation.md.
 - **Not done / deferred:** A separate material merchant (needs a new NPC: the creative director's look and name), reputation with Orla (listed, nothing raises it yet), regional prices (#88 still to agree). All numbers are first values (F3).
 - **Verified:** npm run typecheck passed; npm test 547 passed (72 files) incl. 6 new session tests and 1 new server test; npm run build passed; browser tests for Bram's shop (extended with standing and the kept-aside offer) and the trading post passed.
+
+## 2026-12-02 22:21 — Capes hang with their weight and lie over the pauldrons
+- **PR:** 94
+- **Asked for:** Playtest 2 Dec (from Neal): pauldrons rise through the cloak instead of lying under it, and the cloak sticks to the legs and seat instead of flowing with its weight.
+- **Done:** New CapeCloth.ts: a cape hangs from a chain of 4 bones under Spine2, stepped each frame after the animation (CharacterBody.afterUpdate). Joints on the back lie on it; joints below the hips hang towards gravity; damped springs (softer lower down) give weight and lag; forward speed trails it; turns sway it; knees, feet and hip joints are a hard limit. Gear and the Armour Lab wear the cape after the pauldrons and lay it over them (layerOver: pushes cloth behind what's under, spread smoothly). equipment.js untouched (byte-for-byte with the workshop).
+- **Not done / deferred:** Real cloth simulation (sideways folds, wind); capes on remote players use the same code but weren't checked with two browsers by eye. Values are first values for the creative director to tune.
+- **Verified:** npm run typecheck passed; npm test 543 passed (70 files) incl. 3 new tests in armour-worn.test.ts (own chain, no leg weights; lies over iron and ironglass pauldrons on both bodies; cloth stays behind knees and feet running at 4 m/s); npm run build passed. Looked at it in the Armour Lab (idle, walk, run; back and side views).
+
+## 2026-12-02 22:20 — Playtest 2 Dec: trade materials, compact repairs, people list, party frame
+- **PR:** 93
+- **Asked for:** Neal passed on playtest notes: streamline trading, friending and party invites; the people list stays open after Trade; materials can't be traded; repairs need compacting and a Repair all; the party frame covers the forge. (Cape, reputation and material seller are separate PRs.)
+- **Done:** Trades carry materials (optional mats on the offer: an amount from a lot, checked by the server, quality and traits kept). The trade window lists lots with an amount box. The people list closes after an action. The anvil's repairs are one line under the materials with Repair all (sequential repair intents, broken first, while coins last). The party frame hides under full screens. docs/playtest-2026-12-02.md records each note.
+- **Not done / deferred:** Streamlining beyond the people list: the note isn't specific yet. Reputation, Bram's shared limited stock and the material seller come in the next PR; the cape in its own PR (cape-weight).
+- **Verified:** npm run typecheck passed; npm test 542 passed (70 files) incl. 2 new server trade tests; npm run build passed; npm run test:e2e on this commit before the last test fixes: 39 passed, 1 failed (the people list test, which expected the list to stay open: updated, then passed alone); the trade browser test extended with a material and passed alone.
 
 ## 2026-12-02 19:58 — Merged #89-#91; frontier handoff closed
 - **PR:** 92

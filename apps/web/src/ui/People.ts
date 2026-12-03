@@ -112,7 +112,7 @@ export class PeopleList {
           p.inParty ? h('span', { class: 'tag good' }, 'Party') : null,
           this.hooks.isFriend(p.name) ? h('span', { class: 'tag' }, 'Friend') : null,
           h('span', { class: 'spacer' }),
-          ...personButtons(p, this.hooks, 'party-btn'),
+          ...personButtons(p, this.hooks, 'party-btn', () => this.close()),
         ),
       );
     }

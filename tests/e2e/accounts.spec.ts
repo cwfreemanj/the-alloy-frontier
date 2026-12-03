@@ -290,7 +290,7 @@ test('give a blueprint scroll and an item to another signed-in player standing n
 test('trade with another signed-in player: request, Y to accept, offers, a change un-accepts, both accept (docs/trading.md)', async ({ browser }) => {
   test.setTimeout(150_000);
   type W = { world: { id: string; others: { id: string; name: string }[] } };
-  type Inv = { data: { inventory: { coins: number; items: Record<string, { blueprintId: string; itemId: string }>; scrolls?: object } } };
+  type Inv = { data: { inventory: { coins: number; items: Record<string, { blueprintId: string; itemId: string }>; scrolls?: object; lots: { lotId: string; materialId: string; quantity: number }[] } } };
   const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
   const swords = async (p: Page) => Object.values((await inv(p)).items).filter((i) => i.blueprintId === 'worn_longsword').map((i) => i.itemId);
   // Trader A: a guest with a found blueprint and a spare longsword, brought into a new account.
@@ -300,9 +300,10 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await a.evaluate(() => {
     const x = (window as unknown as { __alloy: { blueprint: (area: string, seed: string, level: number) => string; save: () => string } }).__alloy;
     x.blueprint('trail', 'e2e-trade', 3);
-    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean } }).session();
+    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean; gather: (src: string, m: string, q: number, quality: number, t: object) => boolean } }).session();
     s.grantStarterWeapon();
     s.unequip('weapon');
+    s.gather('e2e', 'ironglass', 5, 0.7, {}); // materials to trade (playtest, 2 Dec)
     x.save();
   });
   await a.reload();
@@ -312,7 +313,8 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
   const [scroll] = Object.keys((await inv(a)).scrolls ?? {});
   const [sword] = await swords(a);
-  expect(scroll && sword).toBeTruthy();
+  const glass = (await inv(a)).lots.find((l) => l.materialId === 'ironglass')!;
+  expect(scroll && sword && glass).toBeTruthy();
   // Trader B: another account, next to A.
   const b = await freshBrowser(browser);
   await signIn(b, uniq(), 'trade-for-coins', true);
@@ -337,6 +339,10 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await a.getByTestId(`trade-add-${scroll}`).click();
   await expect(b.getByTestId('trade-theirs')).toContainText('Blueprint:');
   await expect(b.getByTestId('trade-theirs')).toContainText('Longsword');
+  // Materials too: choose how many of a lot (playtest, 2 Dec).
+  await a.getByTestId(`trade-amount-${glass.lotId}`).fill('3');
+  await a.getByTestId(`trade-add-${glass.lotId}`).click();
+  await expect(b.getByTestId('trade-theirs')).toContainText('3 × Ironglass');
   await b.getByTestId('trade-coins').fill('15');
   await b.getByTestId('trade-coins').press('Enter');
   await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 15');
@@ -357,6 +363,8 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   expect(await swords(a)).toEqual([]);
   expect(Object.keys((await inv(a)).scrolls ?? {})).toHaveLength(0);
   expect(Object.keys((await inv(b)).scrolls ?? {})).toHaveLength(1);
+  expect((await inv(a)).lots.find((l) => l.lotId === glass.lotId)?.quantity).toBe(2);
+  expect((await inv(b)).lots.filter((l) => l.materialId === 'ironglass').reduce((n, l) => n + l.quantity, 0)).toBe(3);
   expect((await inv(a)).coins).toBe(coinsA + 12);
   expect((await inv(b)).coins).toBe(coinsB - 12);
   await a.context().close();

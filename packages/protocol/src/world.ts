@@ -476,8 +476,11 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
           return str(o.from, 32) ? { t: 'trade', op: o.op, from: o.from as string } : null;
         case 'offer': {
           const ids = (v: unknown, max: number, len: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((x) => str(x, len));
-          return ids(o.items, TRADE_LIMITS.maxItems, 128) && ids(o.scrolls, TRADE_LIMITS.maxScrolls, 64) && int(o.coins, 0, TRADE_LIMITS.maxCoins)
-            ? { t: 'trade', op: 'offer', items: o.items, scrolls: o.scrolls, coins: o.coins }
+          // Materials are optional (older clients send none): at most maxMats lots, each an id and a whole amount.
+          const mats = o.mats === undefined ? [] : o.mats;
+          const matsOk = Array.isArray(mats) && mats.length <= TRADE_LIMITS.maxMats && mats.every((m) => !!m && typeof m === 'object' && str((m as { lot?: unknown }).lot, 64) && int((m as { n?: unknown }).n, 1, 1_000_000));
+          return ids(o.items, TRADE_LIMITS.maxItems, 128) && ids(o.scrolls, TRADE_LIMITS.maxScrolls, 64) && int(o.coins, 0, TRADE_LIMITS.maxCoins) && matsOk
+            ? { t: 'trade', op: 'offer', items: o.items, scrolls: o.scrolls, coins: o.coins, mats: (mats as Array<{ lot: string; n: number }>).map((m) => ({ lot: m.lot, n: m.n })) }
             : null;
         }
         case 'confirm':
