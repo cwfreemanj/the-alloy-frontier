@@ -5,13 +5,13 @@
  *
  * Click a limb of the proficiency tree and this shows, under it:
  * - **The path:** one step per rarity (Common, then Uncommon at branch level 3, Rare at 8 …): what such a piece looks
- *   like at that rarity (the forge's own model), the branch level it opens at, whether it's open yet, and the
- *   estimated base damage or defense at the discipline level that rarity's materials need.
+ *   like at that rarity (the forge's own model), the branch level it opens at, whether it's open yet, the discipline
+ *   level a found blueprint of it needs, and its estimated base damage or defense made at that level.
  * - **The pieces in it:** every blueprint that trains this branch, pictured, with its tier, the level it needs, its
  *   base damage or defense, and where it comes from (the anvil, the workbench, found, Bram).
  */
 import { RARITY } from '@alloy/frontier';
-import { BLUEPRINTS, estimateStats, type BlueprintDefinition } from '@alloy/item-gen';
+import { BLUEPRINTS, estimateStats, patternAtTier, type BlueprintDefinition, type StatEstimate } from '@alloy/item-gen';
 import { BRANCHES } from '@alloy/frontier';
 import { BREW_BRANCH, branchOf, itemBranchLevel, type BranchId } from '@alloy/session';
 import type { ProgressionState } from '@alloy/game-rules';
@@ -37,16 +37,42 @@ function source(bp: BlueprintDefinition): string {
   return bp.branch === 'crafting' ? 'Workbench' : 'Anvil';
 }
 
-/** What to picture at a step: a real blueprint for as far as the branch has them, then the last one's shape in richer blends. */
-function stepLook(branch: string, bps: BlueprintDefinition[], i: number): { id: string; look: Look | undefined; bp: BlueprintDefinition | null } {
-  const real = bps.filter((b) => b.look);
-  if (i < real.length) return { id: real[i].id, look: real[i].look, bp: real[i] };
-  const last = real[real.length - 1];
+/** One rarity of a branch: its picture, the discipline level it needs, and what it gives. */
+export interface PathStep {
+  look: Look | undefined;
+  /** The pattern this rarity's found blueprints are built on (null: the branch has none to make). */
+  piece: BlueprintDefinition | null;
+  /** The discipline level it needs (null: unknown). */
+  need: number | null;
+  est: StatEstimate | null;
+}
+
+/**
+ * The branch's plainest pattern a player can make, at each rarity as found blueprints have it. Every standard pattern
+ * is common (no branch level): the better ones are in the list of pieces, not on the rarity steps.
+ */
+export function pathSteps(branch: BranchId): PathStep[] {
+  const bps = branchBlueprints(branch);
+  const base = bps.find((b) => b.craftable) ?? null;
+  const pictured = base?.look ? base : bps.find((b) => b.look);
   const def = BRANCHES[branch];
-  const type = last?.look?.type ?? def?.type;
-  if (!type || ['potion', 'food', 'oil', 'refine'].includes(type)) return { id: `path:${branch}:${i}`, look: undefined, bp: last ?? null };
-  const shape = last?.look?.shape ?? def?.shapes?.[i % def.shapes.length];
-  return { id: `path:${branch}:${i}`, look: { type, ...(shape ? { shape } : {}), blend: STEP_BLEND[i] } as Look, bp: last ?? null };
+  const brewed = Object.values(BREW_BRANCH).includes(branch);
+  const type = pictured?.look?.type ?? def?.type;
+  return RARITY.map((_, i) => {
+    const piece = base ? patternAtTier(base, i) : null;
+    const shape = pictured?.look?.shape ?? def?.shapes?.[i % def.shapes.length];
+    const drawn = type && !['potion', 'food', 'oil', 'refine'].includes(type);
+    const look = i === 0 && pictured?.look ? pictured.look : drawn ? ({ type, ...(shape ? { shape } : {}), blend: STEP_BLEND[i] } as Look) : undefined;
+    // Found brewing recipes need Alchemy 1, and 3 more a rarity (convertDesign in @alloy/frontier).
+    return { look, piece, need: piece ? piece.masteryRequirement : brewed ? 1 + 3 * i : null, est: piece ? estimateStats(piece, Math.max(1, piece.masteryRequirement)) : null };
+  });
+}
+
+/** What a piece gives, in a few words (rings and necklaces have bonuses; their damage is a placeholder). */
+export function pieceText(bp: BlueprintDefinition): string {
+  if (bp.baseDefense !== undefined) return `${bp.baseDefense} base defense`;
+  if (bp.baseBonuses === undefined && bp.baseDamage) return `${bp.baseDamage} base damage`;
+  return bp.description ?? '';
 }
 
 export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel: number, disciplineName: string): HTMLElement {
@@ -54,13 +80,11 @@ export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel:
   const level = itemBranchLevel(p, branch);
   const bps = branchBlueprints(branch);
   const brew = Object.entries(BREW_BRANCH).find(([, b]) => b === branch)?.[0] ?? null;
+  const path = pathSteps(branch);
   const steps = RARITY.map((r, i) => {
     const open = level >= r.branchLevel;
-    const s = stepLook(branch, bps, i);
-    // The estimate at the discipline level that rarity's materials need (or the blueprint's own, if higher).
-    const at = Math.max(r.treeLevel, s.bp?.masteryRequirement ?? 1, 1);
-    const est = s.bp ? estimateStats(s.bp, at) : null;
-    const pic = brew ? thumb({ material: brew }, 'path-pic', r.label) : s.look ? thumb({ blueprint: s.id, rarity: r.id, look: s.look }, 'path-pic', `${def.label}, ${r.label}`) : h('div', { class: 'path-pic path-none' }, icon('scroll'));
+    const { look, piece, need, est } = path[i];
+    const pic = brew ? thumb({ material: brew }, 'path-pic', r.label) : look ? thumb({ blueprint: `path:${branch}:${i}`, rarity: r.id, look }, 'path-pic', `${def.label}, ${r.label}`) : h('div', { class: 'path-pic path-none' }, icon('scroll'));
     return h(
       'div',
       { class: `path-step ${open ? 'open' : 'locked'}`, style: `--rar:${r.color}`, 'data-path-step': r.id },
@@ -68,7 +92,8 @@ export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel:
       h('div', { class: 'path-rar', style: `color:${r.color}` }, r.label),
       h('div', { class: 'small muted' }, r.branchLevel ? `${def.label} ${r.branchLevel}` : 'From the start'),
       h('div', { class: 'small' }, open ? h('span', { class: 'good' }, 'Open') : `${r.branchLevel - level} more ${r.branchLevel - level === 1 ? 'level' : 'levels'}`),
-      est ? h('div', { class: 'small path-est', title: `Base ${est.stat} of a ${s.bp!.name} made at ${disciplineName} ${est.level}, from the worst craft to the best, before rarity affixes and perks.` }, `${est.low}–${est.high} ${est.stat}`, h('span', { class: 'dim' }, ` · ${disciplineName} ${est.level}`)) : null,
+      need ? h('div', { class: 'small dim' }, `${disciplineName} ${need}`) : null,
+      est && piece ? h('div', { class: 'small path-est', title: `Base ${est.stat} of ${r.label.toLowerCase()} ${piece.name} work made at ${disciplineName} ${est.level}, from the worst craft to the best, before rarity affixes and perks. Blueprints built on better patterns need more and give more.` }, `${est.low}–${est.high} ${est.stat}`) : null,
     );
   });
   const arrows: HTMLElement[] = [];
@@ -90,7 +115,7 @@ export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel:
               null,
               h('b', null, bp.name),
               h('div', { class: 'small muted' }, `${bp.tier} · needs ${disciplineName} ${bp.masteryRequirement} · ${source(bp)}`),
-              h('div', { class: 'small' }, bp.baseDefense !== undefined ? `${bp.baseDefense} base defense` : bp.baseDamage ? `${bp.baseDamage} base damage` : (bp.description ?? '')),
+              h('div', { class: 'small' }, pieceText(bp)),
             ),
           ),
         ),
@@ -105,9 +130,9 @@ export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel:
       h('h4', null, `${def.label} path`),
       h('span', { class: 'small muted' }, `Level ${level} · ${disciplineName} ${disciplineLevel}`),
       h('span', { class: 'spacer' }),
-      h('span', { class: 'small ember', title: 'The bonus every piece of this kind gets as the branch grows (the workshop design).' }, def.perk),
+      h('span', { class: 'small muted', title: 'A bonus planned for this branch. It isn’t in the game yet.' }, `Coming later: ${def.perk}`),
     ),
-    h('div', { class: 'small muted' }, `Making ${def.label.toLowerCase()} trains this branch. Each rarity of found blueprint needs the branch level below it, and its materials need the ${disciplineName} level shown.`),
+    h('div', { class: 'small muted' }, `Making ${def.label.toLowerCase()} trains this branch. Found blueprints of each rarity need the ${def.label} level under it, and about the ${disciplineName} level shown. Standard patterns need only their own ${disciplineName} level.`),
     h('div', { class: 'path-steps' }, ...arrows),
     h('div', { class: 'insp-sub' }, `${def.label} pieces`),
     pieces,

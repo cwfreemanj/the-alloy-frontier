@@ -225,6 +225,20 @@ const SETS: Record<LegacyArea, { id: string; name: string; pieces: number; blend
 const pickOf = <T>(r: Rng, a: readonly T[]): T => a[Math.floor(r.next() * a.length) % a.length];
 const hashPick = <T>(key: string, a: readonly T[]): T => a[parseInt(hashHex(key).slice(0, 8), 16) % a.length];
 
+/**
+ * A standard pattern as a found blueprint of a rarity (0 common ... 5 mythic) has it: what both found-blueprint
+ * generators do to its numbers (tested against them). For showing what such a piece needs and gives.
+ */
+export function patternAtTier(base: BlueprintDefinition, tier: number): BlueprintDefinition {
+  const armor = base.baseDefense !== undefined;
+  return {
+    ...base,
+    ...(armor ? { baseDefense: Math.round(base.baseDefense! * (1 + 0.06 * tier)) } : { baseDamage: Math.round(base.baseDamage * (1 + 0.05 * tier)) }),
+    buffer: { ...base.buffer, min: base.buffer.min + Math.floor(tier / 2), standardBatch: base.buffer.standardBatch + Math.floor(tier / 2) },
+    masteryRequirement: base.masteryRequirement + 3 * tier,
+  };
+}
+
 const GENERATOR = { name: 'frontier', version: 1 };
 
 /**

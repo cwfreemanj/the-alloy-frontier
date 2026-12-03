@@ -689,6 +689,10 @@ test('the drawn proficiency tree chooses a perk, and the Codex names what was ga
   await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
   await page.locator('[data-tree-tab="crafting"]').click();
   await expect(page.locator('[data-tree-branch="ring"]')).toHaveCount(1);
+  // A limb shows its path: the rarities, and what a ring gives (not its placeholder damage).
+  await page.locator('[data-tree-branch="ring"]').dispatchEvent('click');
+  await expect(page.getByTestId('item-path-ring').locator('[data-path-step]')).toHaveCount(6);
+  await expect(page.locator('[data-path-piece="iron_band"]')).not.toContainText('base damage');
   await page.getByRole('tab', { name: 'Codex' }).click();
   await expect(page.locator('[data-codex-material="iron_ore"]')).toContainText('4 gathered');
   await page.locator('[data-codex-tab="bestiary"]').click();
