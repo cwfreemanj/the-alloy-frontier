@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 07:34 — Orla's standing: repairs and re-picks raise it, and it takes a share off
+- **PR:** 96
+- **Asked for:** Neal: continue developing. Next from the 2 Dec playtest: reputation with each person in the world (Bram's was #95).
+- **Done:** packages/session/src/reputation.ts: ORLA_DISCOUNT (0/5/10/15/20% by standing), orlaDiscount, discounted. durability.ts: repairQuote takes a discount. Session: traded() is public with per-person toasts; repairQuote(item) and respecFee(branch) apply Orla's discount; respecPerks charges it and credits her. actions.ts: the repair action charges the discounted price, then credits Orla. ForgePanel: the repairs list shows the standing with Orla, the discount and the points to the next standing; CharacterWindow: the re-pick button shows the discounted fee. docs/reputation.md and the playtest notes updated. No save or protocol change (a key in SessionData.reputation). Branch includes #93 and #95 (merged in).
+- **Not done / deferred:** Reputation with anyone else (contracts and the quest chain are the natural places). Common pieces cost a coin or two to mend, so the standing rises slowly from repairs: tuning (F3). The material merchant needs the creative director's character.
+- **Verified:** npm run typecheck passed; npm test 553 passed (73 files) incl. 4 new in packages/session/test/orla-standing.test.ts; npm run build passed; npm run test:e2e 40 passed. In the browser pane (guest, ?debug): the repairs list read 'Orla counts you as Valued (10% off): 240 more to Trusted.'
+- **Notes:** Found on the way and fixed on #93's branch: the trade window reset a typed material amount when the other side's offer changed (the trade test failed once in the full suite), and the repairs line showed garbled characters (Â·, â–¾) from a wrong-encoding paste. Also deleted .js files a stray 'tsc -b' had written beside the sources (never committed).
+
 ## 2026-12-03 07:21 — Trade window keeps a typed material amount
 - **PR:** 93
 - **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.
