@@ -116,7 +116,9 @@ export type SessionEvent =
   /** A container was searched (the browser opens its lid / plays a sound). */
   | { type: 'searched'; id: string; found: boolean }
   /** The main-hand weapon changed (null: empty hand). */
-  | { type: 'equip'; item: ItemInstance | null };
+  | { type: 'equip'; item: ItemInstance | null }
+  /** A line for the player's activity log only (no toast): what was made or bought (playtest 3 Dec). */
+  | { type: 'log'; text: string };
 
 export function newSessionData(now: number): SessionData {
   let inventory = createInventory(PLAYER_ID, 40);
@@ -460,6 +462,7 @@ export class Session {
       if (g.levelsGained > 0) this.announcePerkChoices('smithing');
     }
     this.gainAttributes(ATTRIBUTE_XP.forge());
+    this.emit({ type: 'log', text: `${crafting ? 'Crafted' : 'Forged'} ${itemDisplayName(r.item)} (${RARITY_LABEL[r.item.result.rarity]}).` });
     const branch = branchOf(bp);
     const bxp = branch ? Math.round(xp * BRANCH_XP_SCALE) : 0;
     this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good' });
@@ -486,7 +489,10 @@ export class Session {
     }
     this.setInventory(r.inventory);
     const entry = shelves.find((x) => x.id === stockId);
-    if (entry) this.traded('bram', entry.price * quantity);
+    if (entry) {
+      this.emit({ type: 'log', text: `Bought ${quantity > 1 ? `${quantity} × ` : ''}${entry.name} from Bram for ${entry.price * quantity} coins.` });
+      this.traded('bram', entry.price * quantity);
+    }
     return r;
   }
 

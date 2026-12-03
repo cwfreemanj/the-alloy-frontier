@@ -26,6 +26,7 @@ export type Action =
   | 'lock'
   | 'interact'
   | 'inventory'
+  | 'log'
   | 'camLeft'
   | 'camRight'
   | 'camUp'
@@ -60,6 +61,8 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   lock: ['Tab', 'KeyT'],
   interact: ['KeyE'],
   inventory: ['KeyI'],
+  /** The activity log (playtest 3 Dec). */
+  log: ['KeyH'],
   camLeft: ['ArrowLeft'],
   camRight: ['ArrowRight'],
   camUp: ['ArrowUp'],
