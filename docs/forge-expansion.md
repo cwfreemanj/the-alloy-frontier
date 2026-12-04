@@ -33,7 +33,7 @@ and every number here may change.
   show damage. Each type has its own 2D preview drawing.
 
 **Looks.** The 3D looks come from the creative director's Model Workshop generator, vendored into
-`apps/web/src/world/workshop/` (`equipment.js`, `resources.js`, `body.js`, and the updated `core.js`).
+`apps/web/src/world/workshop/` (`equipment.js`, `resources.js` (since 4 Dec it re-exports `frontierResources.js`), `body.js`, and the updated `core.js`).
 - It loads on demand as its own 48 KB (compressed) file, the first time someone has such an item.
 - Each blueprint is built once per rarity and shared by everyone who has it.
 - **The mace** is held in the right hand.

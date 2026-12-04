@@ -1,4 +1,4 @@
-// Vendored from the Model Workshop (resources.js, 82 resources) for the frontier deposits only: see ore.js.
+// Vendored from the Model Workshop (resources.js, 82 resources). Used by the deposits (ore.js) and, through resources.js, the forge's generator.
 // Resources: the raw ingredients equipment is smithed from, and the maths that blends them.
 //
 // Every resource has a role (core stock, shards, crystal, infusion), a colour pair and a trait
