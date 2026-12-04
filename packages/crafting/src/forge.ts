@@ -17,6 +17,7 @@ import {
   processFor,
   generateItem,
   hashHex,
+  materialName,
   seedFrom,
   stableStringify,
   type BlueprintDefinition,
@@ -202,7 +203,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   const all = planAll(inv, [...needs, { materialId: bp.buffer.materialId, quantity: buffer }]);
   if (!all.ok) {
     const short = needs[all.short];
-    return short ? fail('insufficient_materials', `Not enough ${short.materialId} (need ${short.quantity})`) : fail('insufficient_buffer', `Not enough ${bp.buffer.materialId} (need ${buffer})`);
+    return short ? fail('insufficient_materials', `Not enough ${materialName(short.materialId)} (need ${short.quantity})`) : fail('insufficient_buffer', `Not enough ${materialName(bp.buffer.materialId)} (need ${buffer})`);
   }
   const consumed = all.taken.slice(0, needs.length).flat();
   const bufferConsumed = all.taken[needs.length];

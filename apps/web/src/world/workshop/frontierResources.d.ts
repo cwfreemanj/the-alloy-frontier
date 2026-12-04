@@ -10,3 +10,5 @@ export interface WorkshopResource {
 }
 export const RESOURCES: Record<string, WorkshopResource>;
 export function hashSeed(s: string): number;
+/** A blend's four resources, their proportions and the seed of their samples (Emberhold Smithy's for an unknown one). */
+export function recipeFromBlend(id: string): { metal: string; shards: string; crystal: string; infusion: string; parts: Record<WorkshopResource['role'], number>; resourceSeed: string };

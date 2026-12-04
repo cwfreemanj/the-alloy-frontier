@@ -1,8 +1,8 @@
 # The forge's rules: choosing what goes into a piece
 
-**Status:** built, 4 Dec 2026. This is phase 2 of the design in PR 104 (`docs/forge-ingredients.md`, the creative
-director's). **The anvil screen can't pick materials yet:** that's phase 3. Until then every piece is made from its
-recipe as written, by these rules.
+**Status:** built, 4 Dec 2026. These are phases 2 (the rules) and 3 (the anvil screen and the looks) of the design in
+PR 104 (`docs/forge-ingredients.md`, the creative director's). Phase 4, what makes found blueprints special, and phase 5,
+the workbench and alchemy, are not started.
 
 **The numbers are stand-ins for the creative director to set.** They are all in
 [`packages/item-gen/src/slots.ts`](../packages/item-gen/src/slots.ts).
@@ -90,16 +90,41 @@ Those need new combat rules, so nothing here promises them.
   there's nothing to store or leak.
 - **The anvil and the workbench show a middling roll,** without the affixes the roll adds.
 
-## 7. In the code and in saves
+## 7. The anvil screen
+
+- **Under the picture, one card per part:** what's in it, how many you carry of how many it takes, and what it adds.
+  Parts the recipe leaves empty say "Optional".
+- **Clicking a part shows the materials you carry that fit it,** the best you can use first. A core says the damage or
+  defense it would give, and the others say what they add.
+- **What you can't use yet is greyed, with the reason:** "Needs Smithing 30", "Needs an uncommon pattern or better",
+  "Needs 3".
+- **"Back to the recipe"** undoes every change. Forging another keeps the same materials.
+- **Both modes have it.** In Masterwork, the materials are chosen in step 1 and can't change after that.
+
+## 8. Looks and names
+
+- **A piece made as written keeps the designer's look.** Change or add a material and the forge draws the piece with it,
+  keeping the rest of the blueprint's blend and its proportions. The frame isn't drawn from its own material, because
+  the workshop's generator has no part for it.
+- **Other players see it too.** A look's short code has a fourth part for the swapped materials
+  (`long_sword:leaf:emberhold_smithy:starsteel,,ember_opal,`). The design had a separate field; one code means every
+  place that already carries a look works (worn gear, dropped items, the player box). Browsers from before ignore it.
+- **A standard piece is named for its core:** an iron longsword made of starsteel is a "Starsteel Longsword". Found
+  patterns keep their names.
+- **Most shards barely show** on a sword at the size of an item picture. Metals and infusions are easy to tell apart.
+
+## 9. In the code and in saves
 
 - **The forge request** has an optional `slots` (`{ core: 'starsteel' }`). A slot left out keeps the recipe's
   material. Requests without it work as before, so the protocol version is the same.
 - **A piece records** its slots, item level and power in `forge`. Older pieces don't have them and keep their stats:
   a piece's stats are never worked out again. The balance version is now `balance-0.3`.
 
-## 8. For the creative director to look at
+## 10. For the creative director to look at
 
 - **Epic, legendary and mythic cores are no stronger than rare ones** while the cap is 30. Rarer shards, crystals and
   infusions still add more. Should a rarer core give something of its own until the cap rises?
 - **The shares, the effects and their names** (`FAMILY_SHARE`, `CRYSTAL_EFFECT`, `INFUSION_EFFECT`).
 - **Tools:** should a better core make a better pickaxe?
+- **Looks:** should shards show more? Should a frame be drawn in its own material? Both are the workshop generator's.
+- **Names:** is "Starsteel Longsword" right for an iron pattern made of starsteel?

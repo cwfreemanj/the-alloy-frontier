@@ -307,6 +307,15 @@ test('worn armour shows on a base body, and the other player receives it', async
   const a = await open('Wearer', 'ybot');
   const b = await open('Watcher', 'xbot');
   await expect.poll(async () => (await state(b.p)).world.others.map((o) => o.name), { timeout: 15_000 }).toContain('Wearer (guest)');
+  // A sword made of other materials than its recipe's: the watcher is sent what it looks like.
+  await a.p.evaluate(() => {
+    const g = (window as unknown as { __alloy: { give: (m: string, n: number, q: number) => void; session: () => { forge: (r: unknown) => { item: { itemId: string } }; equip: (id: string) => boolean; data: { progression: { professions: { blacksmithing: { mastery: number } } } } } } }).__alloy;
+    for (const m of ['starsteel', 'ironwood', 'binding_flux', 'ember_opal']) g.give(m, 12, 0.6);
+    const s = g.session();
+    s.data.progression.professions.blacksmithing.mastery = 20;
+    s.equip(s.forge({ txId: 'e2e-made', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, slots: { core: 'starsteel', crystal: 'ember_opal' } }).item.itemId);
+  });
+  await expect.poll(async () => ((await state(b.p)).world.others as Array<{ name: string; lk?: string | null }>).find((o) => o.name.startsWith('Wearer'))?.lk ?? '', { timeout: 15_000 }).toMatch(/^long_sword:.*:starsteel,,ember_opal,$/);
   for (const bp of ['iron_chestplate', 'iron_platelegs', 'emberleaf_cloak']) expect(await a.p.evaluate((x) => (window as unknown as { __alloy: { wear: (b: string) => Promise<boolean> } }).__alloy.wear(x), bp)).toBe(true);
   // The wearer's own body: skinned armour pieces added under its skeleton.
   type Skinned = { skinnedArmour: () => number };

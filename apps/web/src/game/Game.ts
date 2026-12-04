@@ -32,14 +32,14 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower } from '@alloy/crafting';
-import { IMBUEMENTS, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
+import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
 import { foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
 import { Enemy } from '../entities/Enemy';
 import { PLAYER_RADIUS, Player } from '../entities/Player';
-import { lookToNet, wornFromNet } from '../entities/Gear';
+import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { SaveSystem } from '../state/Save';
@@ -673,8 +673,8 @@ export class Game {
       pr: r(Math.min(1, c.t / Math.max(0.01, dur))),
       hp: Math.round(c.health),
       mhp: c.maxHealth,
-      // lk: a found weapon's look, so other players can draw it (they don't have its blueprint).
-      wpn: w ? { bp: w.blueprintId, spec: w.forge.specialization, imb: w.result.imbuements.includes('storm_arc'), rar: w.result.rarity, ...(w.blueprint?.look ? { lk: lookToNet(w.blueprint.look) } : {}) } : null,
+      // lk: the look of a weapon other players can't draw from its id: a found one, or one made of other materials.
+      wpn: w ? { bp: w.blueprintId, spec: w.forge.specialization, imb: w.result.imbuements.includes('storm_arc'), rar: w.result.rarity, ...(sentLook(w) ? { lk: sentLook(w) } : {}) } : null,
       mdl: this.character,
       gr: this.wornGear(),
       ...(this.wornArmour().length ? { ar: this.wornArmour() } : {}),
@@ -1298,14 +1298,14 @@ export class Game {
     };
     const o = at('offhand');
     const hd = at('head');
-    // Found pieces also send their look (other players don't have their blueprints).
+    // Found pieces, and ones made of other materials than their recipe's, also send their look (others can't work it out).
     return {
-      ...(o ? { o: o.blueprintId, or: o.result.rarity, ...(o.blueprint?.look ? { ol: lookToNet(o.blueprint.look) } : {}) } : {}),
-      ...(hd ? { h: hd.blueprintId, hr: hd.result.rarity, ...(hd.blueprint?.look ? { hl: lookToNet(hd.blueprint.look) } : {}) } : {}),
+      ...(o ? { o: o.blueprintId, or: o.result.rarity, ...(sentLook(o) ? { ol: sentLook(o) } : {}) } : {}),
+      ...(hd ? { h: hd.blueprintId, hr: hd.result.rarity, ...(sentLook(hd) ? { hl: sentLook(hd) } : {}) } : {}),
     };
   }
 
-  /** Worn body armour that shows (base bodies), in the network form: found pieces also send their look. */
+  /** Worn body armour that shows (base bodies), in the network form. */
   private wornArmour(): NonNullable<AvatarState['ar']> {
     const inv = this.session.inventory;
     const out: NonNullable<AvatarState['ar']> = [];
@@ -1313,7 +1313,7 @@ export class Game {
       const id = inv.equipped[slot];
       const it = id ? inv.items[id] : undefined;
       if (!it) continue;
-      out.push({ b: it.blueprintId, r: it.result.rarity, ...(it.blueprint?.look ? { l: lookToNet(it.blueprint.look) } : {}) });
+      out.push({ b: it.blueprintId, r: it.result.rarity, ...(sentLook(it) ? { l: sentLook(it) } : {}) });
     }
     return out;
   }
@@ -2192,7 +2192,7 @@ export class Game {
           zone: this.zone.id,
           audio: this.audio.debug(),
           lock: this.lockTarget?.id ?? null,
-          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null })) },
+          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null, lk: r.state?.wpn?.lk ?? null })) },
           character: this.character,
           enemies: this.enemies.map((e) => ({ id: e.id, type: e.spawn.type, state: e.brain.state, hp: +e.brain.health.toFixed(1), x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1) })),
         };

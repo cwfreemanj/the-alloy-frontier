@@ -11,7 +11,6 @@ import {
   HEAT_LEVELS,
   MERCHANT_STOCK,
   applyStrike,
-  averageQuality,
   boardFor,
   materialTotal,
   merchantPreview,
@@ -48,9 +47,14 @@ import {
   itemDisplayName,
   blueprintOf,
   materialName,
+  MATERIALS,
+  patternOf,
   smithFactor,
   type HeatLevel,
   type ItemInstance,
+  type MaterialId,
+  type SlotChoice,
+  type SlotId,
   type Specialization,
   type TemperStrategy,
 } from '@alloy/item-gen';
@@ -62,6 +66,7 @@ import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
 import { drawShowcase, thumb } from './ItemThumbs';
 import { materialsGrid } from './MaterialsGrid';
 import { Dock } from './Dock';
+import { slotPicker } from './SlotPicker';
 
 type Stage = 'setup' | 'heat' | 'hammer' | 'temper' | 'done';
 /** Feedback the game plays for the forge (sound). */
@@ -119,6 +124,10 @@ export class ForgePanel {
   private strikeKind: StrikeKind = 'spread';
   private cells: HTMLElement[] = [];
   private result: ItemInstance | null = null;
+  /** Materials chosen instead of the recipe's, by part (SlotPicker). Kept while forging the same blueprint again. */
+  private choice: SlotChoice = {};
+  /** The part whose materials are showing. */
+  private picking: SlotId | null = null;
   private txId: string;
   private busy = false;
   /** Why the last finish was refused (shown beside the button: a toast hides behind this screen). */
@@ -211,7 +220,43 @@ export class ForgePanel {
     const bp = this.bp(id)!;
     // Default to the required minimum; extra buffer is an explicit, previewed choice.
     this.buffer = bp.buffer.min;
+    this.choice = {};
+    this.picking = null;
     this.resetMasterwork();
+  }
+
+  /** Put a material in a part (null: back to what the recipe has there). */
+  private choose(slot: SlotId, id: MaterialId | null): void {
+    if (this.busy || this.stage !== 'setup') return;
+    const { [slot]: _was, ...rest } = this.choice;
+    this.setChoice(id ? { ...rest, [slot]: id } : rest);
+    this.el.querySelector<HTMLElement>(`[data-testid="slot-${slot}"]`)?.focus();
+  }
+
+  private setChoice(choice: SlotChoice): void {
+    this.choice = choice;
+    this.picking = null;
+    this.refused = null;
+    this.txId = this.session.nextTxId('forge');
+    this.render();
+  }
+
+  /** What the piece will be made of, as chosen now: the recipe with the swaps, and what was added. */
+  private makings(): Array<{ materialId: MaterialId; quantity: number; added: boolean }> {
+    const bp = this.bp(this.blueprintId);
+    const pattern = bp ? patternOf(bp) : null;
+    if (!bp || !pattern) return (bp?.materials ?? []).map((m) => ({ ...m, added: false }));
+    const parts = pattern.slots.flatMap((s) => {
+      const materialId = this.choice[s.slot] ?? s.recipe;
+      return materialId ? [{ materialId, quantity: s.quantity, added: !s.recipe }] : [];
+    });
+    return [...parts, ...pattern.extras.map((m) => ({ ...m, added: false }))];
+  }
+
+  /** Flux the piece itself takes (as an infusion), on top of the buffer. */
+  private fluxInside(): number {
+    const flux = this.bp(this.blueprintId)?.buffer.materialId;
+    return this.makings().reduce((n, m) => n + (m.materialId === flux ? m.quantity : 0), 0);
   }
 
   private resetMasterwork(): void {
@@ -234,6 +279,7 @@ export class ForgePanel {
       blueprintId: this.blueprintId,
       mode: this.mode,
       bufferQuantity: this.buffer,
+      ...(Object.keys(this.choice).length ? { slots: this.choice } : {}),
       specialization: this.mode === 'masterwork' ? this.spec : undefined,
       temper: this.mode === 'masterwork' ? this.temper : undefined,
       evidence: this.mode === 'masterwork' && this.hammer ? { heat: this.heat, strikes: this.hammer.log } : undefined,
@@ -279,9 +325,10 @@ export class ForgePanel {
     );
   }
 
-  private preview(mastery = this.mastery, scoreOverride?: number, bufferOverride?: number) {
+  private preview(mastery = this.mastery, scoreOverride?: number, bufferOverride?: number, choice?: SlotChoice) {
     const req: ForgeRequest = { ...this.request(), maker: { id: 'preview', name: 'You', mastery, perks: chosenPerks(this.session.data.progression) }, createdAt: Date.now() };
     if (bufferOverride !== undefined) req.bufferQuantity = bufferOverride;
+    if (choice) req.slots = choice;
     const score = scoreOverride ?? this.currentScore() ?? 0.75;
     // The piece's roll is the world server's, so this shows a middling one, without the affixes the roll adds.
     return planForge(this.session.inventory, req, { forecast: true, ...(this.mode === 'masterwork' ? { previewScore: score } : {}) });
@@ -406,7 +453,7 @@ export class ForgePanel {
     // blueprints keep their room (playtest 3 Dec).
     const worn = this.wornPieces();
     const broken = worn.filter((x) => x.d.broken).length;
-    const needed = new Set<string>([...(this.bp(this.blueprintId)?.materials.map((m) => m.materialId) ?? []), this.bp(this.blueprintId)?.buffer.materialId ?? '']);
+    const needed = new Set<string>([...this.makings().map((m) => m.materialId), this.bp(this.blueprintId)?.buffer.materialId ?? '']);
     const carried = new Set(inv.lots.filter((l) => l.quantity > 0).map((l) => l.materialId)).size;
     col.append(
       this.dock.render([
@@ -418,7 +465,7 @@ export class ForgePanel {
               'div',
               null,
               materialsGrid(inv, { needed, testid: 'forge-mat', empty: 'No materials carried. Gather ore, timber and glass along the trails, or buy them from Bram.' }),
-              h('div', { class: 'small dim', style: 'margin-top:6px' }, 'Outlined: what the selected blueprint uses. Best-quality lots are used first.'),
+              h('div', { class: 'small dim', style: 'margin-top:6px' }, 'Outlined: what this piece uses. Best-quality lots are used first.'),
             ),
         },
         ...(worn.length
@@ -573,7 +620,7 @@ export class ForgePanel {
 
     const body = h('div', { class: 'fx-body' });
     if (this.result) body.append(this.renderResult());
-    else if (this.mode === 'quick') body.append(this.renderBuffer(), this.renderQuickConfirm());
+    else if (this.mode === 'quick') body.append(...this.renderSlots(), ...(this.picking ? [] : [this.renderBuffer(), this.renderQuickConfirm()]));
     else body.append(this.renderMasterwork());
     col.append(body);
     return col;
@@ -649,9 +696,36 @@ export class ForgePanel {
     this.render();
   }
 
+  /** The piece's parts and what's in them, if its materials can be chosen. While one is being chosen it has the space to itself. */
+  private renderSlots(): HTMLElement[] {
+    const bp = this.bp(this.blueprintId)!;
+    const pattern = patternOf(bp);
+    if (!pattern) return [];
+    const armor = isArmorBp(bp);
+    return [
+      slotPicker({
+        inv: this.session.inventory,
+        pattern,
+        choice: this.choice,
+        skill: this.mastery,
+        rarity: knownBlueprint(this.session.inventory, bp.id)?.rarity ?? 'common',
+        armor,
+        open: this.picking,
+        disabled: this.busy,
+        stat: (slot, id) => {
+          const r = this.preview(this.mastery, undefined, undefined, { ...this.choice, [slot]: id });
+          return r.ok ? `${mainStat(r.plan.item)} ${armor ? 'defense' : 'damage'}` : null;
+        },
+        onOpen: (slot) => ((this.picking = slot), this.render()),
+        onChoose: (slot, id) => this.choose(slot, id),
+        onReset: () => this.setChoice({}),
+      }),
+    ];
+  }
+
   private renderBuffer(): HTMLElement {
     const bp = this.bp(this.blueprintId)!;
-    const owned = materialTotal(this.session.inventory, bp.buffer.materialId);
+    const owned = materialTotal(this.session.inventory, bp.buffer.materialId) - this.fluxInside();
     const max = Math.max(bp.buffer.min, Math.min(owned, bp.buffer.min + 30));
     const bf = bufferFactor(this.buffer, bp.buffer.standardBatch);
     const bfMin = bufferFactor(bp.buffer.min, bp.buffer.standardBatch);
@@ -721,6 +795,8 @@ export class ForgePanel {
   private renderMasterwork(): HTMLElement {
     const wrap = h('div', { style: 'display:grid;gap:10px' });
     if (this.stage === 'setup') {
+      wrap.append(...this.renderSlots());
+      if (this.picking) return wrap;
       wrap.append(this.renderBuffer());
       wrap.append(h('div', { class: 'fx-sub-h' }, `→ ${this.process.patternLabel}`));
       const bp = this.bp(this.blueprintId)!;
@@ -824,6 +900,16 @@ export class ForgePanel {
     );
   }
 
+  /** The quality of the shards and crystals the recipe asks for, as the forge will take them (generate.ts). */
+  private catalystQuality(): number {
+    const r = this.preview();
+    if (!r.ok) return 0;
+    const added = new Set(this.makings().filter((m) => m.added).map((m) => m.materialId));
+    const used = r.plan.consumed.filter((c) => MATERIALS[c.materialId].kind === 'catalyst' && !added.has(c.materialId));
+    const n = used.reduce((a, c) => a + c.quantity, 0);
+    return n ? used.reduce((a, c) => a + c.quality * c.quantity, 0) / n : r.plan.item.materialQuality;
+  }
+
   /** What the current structure quality means for the finished weapon. */
   private qualityEffects(score: number): HTMLElement {
     const ff = 0.95 + 0.3 * score;
@@ -831,14 +917,14 @@ export class ForgePanel {
     const lines: Array<HTMLElement> = [h('div', { title: 'Structure quality 0% gives ×0.950, 100% gives ×1.250.' }, `${isArmorBp(this.bp(this.blueprintId)) ? 'Defense' : 'Damage'} ×${ff.toFixed(3)} `, h('span', { class: 'dim' }, '(up to ×1.250 at 100%)'))];
     const imb = bp?.potentialImbuements[0];
     if (imb) {
-      const catalyst = bp!.materials.some((r) => r.materialId === 'ironglass') ? averageQuality(this.session.inventory, 'ironglass') ?? 0 : 0;
+      const catalyst = this.catalystQuality();
       const resonance = score * 0.7 + catalyst * 0.3;
       const needed = Math.max(0, Math.min(1, (0.6 - catalyst * 0.3) / 0.7));
       const name = IMBUEMENTS[imb]?.name ?? imb;
       lines.push(
         h(
           'div',
-          { class: resonance >= 0.6 ? 'good' : 'bad', title: 'Resonance = structure quality × 0.7 + ironglass quality × 0.3. It awakens at 60%.' },
+          { class: resonance >= 0.6 ? 'good' : 'bad', title: 'Resonance = structure quality × 0.7 + crystal quality × 0.3. It awakens at 60%.' },
           resonance >= 0.6 ? `⚡ ${name} will awaken (${Math.round(resonance * 100)}% resonance)` : `${name} dormant: reach about ${Math.ceil(needed * 100)}% quality to awaken it`,
         ),
       );
@@ -1036,7 +1122,7 @@ export class ForgePanel {
       const hi = this.preview(this.mastery, 1);
       if (lo.ok && hi.ok) col.append(h('div', { class: 'small muted', style: 'margin-top:4px' }, `Forge quality range: ${mainStat(lo.plan.item)}–${mainStat(hi.plan.item)} ${armor ? 'defense' : 'damage'} (0%–100%).`));
       if (item.potentialImbuements.length) {
-        col.append(h('div', { class: item.result.imbuements.length ? 'small cyan' : 'small dim' }, item.result.imbuements.length ? '⚡ Storm Arc would awaken at this quality.' : '⚡ Storm Arc needs ≥60% resonance (forge quality × 0.7 + ironglass quality × 0.3).'));
+        col.append(h('div', { class: item.result.imbuements.length ? 'small cyan' : 'small dim' }, item.result.imbuements.length ? '⚡ Storm Arc would awaken at this quality.' : '⚡ Storm Arc needs ≥60% resonance (forge quality × 0.7 + crystal quality × 0.3).'));
       }
     }
     const f = item.forge;

@@ -8,6 +8,8 @@ export interface EquipmentIngredients {
   crystal: string;
   infusion: string;
   parts?: Record<'metal' | 'shards' | 'crystal' | 'infusion', number>;
+  /** The seed of the resources' samples (their colour drift and grain). */
+  resourceSeed?: string;
 }
 export interface EquipmentMeta {
   ingredients: EquipmentIngredients;

@@ -39,7 +39,7 @@ export interface DropView {
   y: number;
   z: number;
   k: 'item' | 'mat';
-  /** Item: blueprint id, rarity and found look ("type:shape:blend"). */
+  /** Item: blueprint id, rarity and look (lookCode in @alloy/item-gen). */
   bp?: string;
   rar?: string;
   lk?: string;

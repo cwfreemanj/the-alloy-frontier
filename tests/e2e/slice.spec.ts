@@ -579,6 +579,71 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
   expect(errors).toEqual([]);
 });
 
+test('choosing materials at the anvil: what each adds, what is locked, the piece made of them, and the recipe again', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 20;
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'starsteel', 'obsidian_alloy', 'storm_quartz']) a.give(m, 12, 0.6);
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+  });
+  const core = page.getByTestId('slot-core');
+  const damage = async () => Number(await page.locator('.forge-col').last().locator('.stat-table').first().locator('tr', { hasText: 'Damage' }).locator('td').nth(1).textContent());
+  await expect(core).toContainText('Iron Ore');
+  await expect(page.getByTestId('slot-shards')).toContainText('Optional');
+  const iron = await damage();
+  // The core: rarer metal says how much better it is; what can't be used yet says why, and doesn't go in.
+  await core.click();
+  await expect(page.getByTestId('pick-obsidian_alloy')).toContainText('Needs Smithing 30');
+  await page.getByTestId('pick-obsidian_alloy').click({ force: true }); // greyed: the click does nothing
+  await expect(core).toContainText('Iron Ore');
+  await expect(page.getByTestId('pick-storm_quartz')).toHaveCount(0); // shards don't make a blade
+  await page.getByTestId('pick-starsteel').click();
+  await expect(page.getByTestId('slot-tray')).toHaveCount(0);
+  await expect(core).toContainText('Starsteel');
+  expect(await damage()).toBeGreaterThan(iron * 1.5);
+  // An optional part: in, out, and in again.
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-storm_quartz').click();
+  await expect(page.getByTestId('slot-effect')).toContainText('+2.5% critical chance');
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-none').click();
+  await expect(page.getByTestId('slot-effect')).toHaveCount(0);
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-storm_quartz').click();
+  // None carried: the tray says so.
+  await page.getByTestId('slot-crystal').click();
+  await expect(page.getByTestId('slot-none')).toContainText('You carry no crystals');
+  await page.getByTestId('slot-tray-close').click();
+  await page.getByTestId('quick-forge-confirm').click();
+  const made = page.getByTestId('forge-result');
+  await expect(made).toContainText('Starsteel Longsword');
+  await expect(made).toContainText('Starsteel core');
+  await expect(made.getByTestId('made-of')).toHaveText('Made of Starsteel, Ironwood, Storm-quartz slivers');
+  // The next one starts with the same materials; one click goes back to the recipe.
+  await made.getByRole('button', { name: 'Forge another' }).click();
+  await expect(core).toContainText('9/3');
+  await page.getByTestId('slots-reset').click();
+  await expect(core).toContainText('Iron Ore');
+  expect(await damage()).toBe(iron);
+  // Masterwork has the same parts, and carries the choice through its steps.
+  await page.locator('[data-mode="masterwork"]').click();
+  await core.click();
+  await page.getByTestId('pick-starsteel').click();
+  await page.getByTestId('mw-begin').click();
+  await page.getByTestId('mw-heat-confirm').click();
+  await page.getByTestId('mw-hammer-done').click();
+  await page.getByTestId('mw-finish').click();
+  await expect(made).toContainText('Starsteel Longsword');
+  // Tools are made as written: no parts to choose.
+  await page.locator('[data-category="tools"]').click();
+  await expect(page.getByTestId('forge-slots')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a bow: forge one, shoot the training post from afar, and see its attacks on the Skills screen', async ({ page }) => {
   const errors = await newGame(page);
   await page.evaluate(() => {

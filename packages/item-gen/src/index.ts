@@ -6,6 +6,7 @@ export * from './blueprints';
 export * from './formulas';
 export * from './rating';
 export * from './generate';
+export * from './looks';
 export * from './found';
 export * from './estimate';
 export * from './processes';

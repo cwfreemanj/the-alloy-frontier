@@ -61,9 +61,10 @@ Most important first. When an item is done, remove it here in the same pull requ
    stage 4 the deep zones' patterns need high item branches. Say whether that's right, and check the names
    ("Thornveil Mace", "Sunken Wood Axe") and the recipe bonuses. See [frontier-stage-5.md](frontier-stage-5.md).
    About 10 minutes.
-14. **The forge's new rules** (choosing materials, your design's phase 2): set the family shares, the effects and their
-   names, and say whether a better core should do more for epic and rarer materials while gear is capped at level 30,
-   and for pickaxes. See section 8 of [forge-rules.md](forge-rules.md). About 15 minutes.
+14. **Choosing materials at the forge** (your design's phases 2 and 3): try it at the anvil, then set the family shares,
+   the effects and their names, and say whether a better core should do more for epic and rarer materials while gear is
+   capped at level 30, and for pickaxes. Say too whether the looks and names are right. See section 10 of
+   [forge-rules.md](forge-rules.md). About 20 minutes.
 
 ## Technical director (git name `Neal`)
 

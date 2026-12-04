@@ -7,7 +7,7 @@
  */
 import { EQUIP_SLOTS, isBroken, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, lookCode, lookOfPiece, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
 import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
@@ -109,11 +109,8 @@ export interface ActionContext {
 
 export const RANGE_SLACK = 1.5;
 
-/** A found or forge look as the network carries it ("type:shape:blend"). */
-const lookOfItem = (item: ItemInstance): string | undefined => {
-  const l = blueprintOf(item)?.look;
-  return l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined;
-};
+/** A piece's look as the network carries it (lookCode in @alloy/item-gen). */
+const lookOfItem = (item: ItemInstance): string | undefined => lookCode(lookOfPiece(item));
 
 export type ActionResult =
   | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number }; mishap?: 'tool_broke' | 'node_lost'; dropped?: DropView }
