@@ -73,7 +73,7 @@ export class Dock {
       };
       const up = () => {
         handle.removeEventListener('pointermove', move);
-        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('lostpointercapture', up);
         try {
           localStorage.setItem(KEY(this.id), String(this.height));
         } catch {
@@ -81,7 +81,8 @@ export class Dock {
         }
       };
       handle.addEventListener('pointermove', move);
-      handle.addEventListener('pointerup', up);
+      // However the drag ends: let go, cancelled, or the window lost the pointer (alt-tab).
+      handle.addEventListener('lostpointercapture', up);
     });
     const bar = h(
       'div',

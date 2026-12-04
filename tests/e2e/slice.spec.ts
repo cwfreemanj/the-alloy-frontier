@@ -613,6 +613,7 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
   await expect(card).toContainText('Found');
+  await expect(card.locator('canvas[data-picture="forge"]')).toBeVisible(); // its own picture, not a blank card
   const learnNeed = ({ common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 } as Record<string, number>)[bp.rarity];
   await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`Learning 0/${learnNeed}`);
   // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).
