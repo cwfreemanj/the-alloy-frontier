@@ -7,6 +7,7 @@
  * (computed from the server-side weapon). Client-owned: the player's own movement
  * (sanity-checked), and a guest's character (kept in their browser).
  */
+import { randomBytes } from 'node:crypto';
 import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
@@ -349,7 +350,7 @@ export class WorldRoom {
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
     if (!r.ok) {
       // A pickup the bag refused went back on the ground: everyone sees it again.
       this.sendDrops();

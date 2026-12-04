@@ -171,7 +171,9 @@ export class ForgePanel {
 
   private canAfford(bpId: string): boolean {
     const bp = this.bp(bpId)!;
-    return bp.materials.every((m) => materialTotal(this.session.inventory, m.materialId) >= m.quantity) && materialTotal(this.session.inventory, bp.buffer.materialId) >= bp.buffer.min;
+    // Flux can be in the recipe too (an infusion): the buffer is on top of it.
+    const flux = bp.materials.reduce((n, m) => n + (m.materialId === bp.buffer.materialId ? m.quantity : 0), bp.buffer.min);
+    return bp.materials.every((m) => materialTotal(this.session.inventory, m.materialId) >= m.quantity) && materialTotal(this.session.inventory, bp.buffer.materialId) >= flux;
   }
 
   /** A blueprint this smith can use: a learned found blueprint, or a standard pattern. */
@@ -281,7 +283,8 @@ export class ForgePanel {
     const req: ForgeRequest = { ...this.request(), maker: { id: 'preview', name: 'You', mastery, perks: chosenPerks(this.session.data.progression) }, createdAt: Date.now() };
     if (bufferOverride !== undefined) req.bufferQuantity = bufferOverride;
     const score = scoreOverride ?? this.currentScore() ?? 0.75;
-    return planForge(this.session.inventory, req, this.mode === 'masterwork' ? { previewScore: score } : {});
+    // The piece's roll is the world server's, so this shows a middling one, without the affixes the roll adds.
+    return planForge(this.session.inventory, req, { forecast: true, ...(this.mode === 'masterwork' ? { previewScore: score } : {}) });
   }
 
   render(): void {
@@ -1023,7 +1026,7 @@ export class ForgePanel {
         'div',
         { class: 'fx-proj-item' },
         h('div', { class: 'bp-thumb' }, blueprintOf(item)?.look ? thumb({ item }, 'thumb', item.displayName) : icon(categoryOf(this.bp(this.blueprintId)).icon)),
-        h('div', null, h('b', null, item.displayName), h('div', { class: 'small', style: `color:${RARITY_COLORS[item.result.rarity]}` }, `${RARITY_LABEL[item.result.rarity]} (projected)`)),
+        h('div', null, h('b', null, item.displayName), h('div', { class: 'small', style: `color:${RARITY_COLORS[item.result.rarity]}` }, `${RARITY_LABEL[item.result.rarity]} on a middling roll`)),
       ),
       this.toolLine(item) ?? '',
       statTable(item, eq),
@@ -1044,14 +1047,18 @@ export class ForgePanel {
         'table',
         { class: 'stat-table fx-breakdown' },
         armor ? row('Base defense', String(r.plan.blueprint.baseDefense), 'How well the blueprint protects before any craftsmanship.') : row('Base material damage', String(r.plan.blueprint.baseDamage), 'What the blueprint deals before any craftsmanship.'),
-        row(`Smith (mastery ${f.mastery})`, `×${f.smithFactor.toFixed(3)}`, 'Your blacksmithing mastery. It grows with every piece you forge.'),
+        // The slot rules: your mastery carries a piece as far as its core material goes.
+        f.level !== undefined && (f.power ?? 0) > f.smithFactor
+          ? row(`Smith & core (item level ${f.level})`, `×${f.power!.toFixed(3)}`, 'Your blacksmithing mastery, as far as the core material can carry it. Rarer cores go further.')
+          : row(`Smith (mastery ${f.mastery})`, `×${f.smithFactor.toFixed(3)}`, 'Your blacksmithing mastery. It grows with every piece you forge.'),
         row(`Material (q ${Math.round(item.materialQuality * 100)}%)`, `×${f.materialFactor.toFixed(3)}`, 'The average quality of the ore and wood used. Rich deposits make better steel.'),
         row(`Buffer (${item.buffer.quantity} flux)`, `×${f.bufferFactor.toFixed(4)}`, 'Binding Flux used. More helps a little, less each time.'),
         row(`Forge (${this.mode === 'quick' ? 'Quick' : `${Math.round(f.forgeScore * 100)}%`})`, `×${f.forgeFactor.toFixed(3)}`, 'How well the hammering went (Masterwork), or the fixed Quick Forge result.'),
         armor && this.mode === 'masterwork' ? row(`${this.process.patternLabel} & finish`, `×${armorChoiceFactor(f.specialization, f.temper).toFixed(3)}`, 'What the plate layout (step 1) and the hardening (step 4) do to defense.') : null,
-        row(armor ? 'Defense' : 'Formula damage', String(f.formulaDamage), armor ? 'All of the above multiplied together, with any rarity affixes.' : 'All of the above multiplied together.', true),
+        row(armor ? 'Defense' : 'Formula damage', String(f.formulaDamage), armor ? 'All of the above multiplied together, with what the materials add.' : 'All of the above multiplied together.', true),
       ),
-      h('div', { class: 'small dim' }, `The ${this.process.patternLabel.toLowerCase()}, the finish and rarity affixes then modify the formula result.`),
+      h('div', { class: 'small dim' }, `${armor ? '' : `The ${this.process.patternLabel.toLowerCase()}, the finish and the materials then change the result. `}The roll as you forge it decides its rarity and any affixes.`),
+      ...item.result.affixes.map((a) => h('div', { class: 'small', 'data-testid': 'slot-effect' }, h('span', { class: 'ember' }, '◆ '), h('b', null, a.name), h('span', { class: 'muted' }, ` ${a.description}`))),
     );
     // Novice vs master comparison with the same materials (GDD 5.6 required).
     const master = this.preview(100);

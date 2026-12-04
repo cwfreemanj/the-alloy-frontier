@@ -3,9 +3,9 @@
  * accepts. item-gen's generated list must match this package's data, and old inventories still load.
  */
 import { describe, expect, it } from 'vitest';
-import { FRONTIER_MATERIALS, MATERIALS, RESOURCE_RARITY, isMaterialId } from '@alloy/item-gen';
+import { FRONTIER_MATERIALS, MATERIALS, MATERIAL_LEVEL, RESOURCE_RARITY, forgeMaterial, isMaterialId, type MaterialId } from '@alloy/item-gen';
 import { addMaterial, createInventory, validateInventory } from '@alloy/crafting';
-import { ALL_MATERIALS, GATHERABLES, RESOURCES, RESOURCE_RARITY as FRONTIER_RARITY } from '../src';
+import { ALL_MATERIALS, GATHERABLES, RESOURCES, RARITY, RIDX, RESOURCE_RARITY as FRONTIER_RARITY } from '../src';
 
 describe('frontier materials in the game (stage 1)', () => {
   it('knows every frontier resource and gatherable, by its own id or the game id it maps onto', () => {
@@ -29,6 +29,16 @@ describe('frontier materials in the game (stage 1)', () => {
     }
     const expected = ALL_MATERIALS.filter((id) => !RESOURCES[id]?.game && !['emberleaf'].includes(id));
     expect(Object.keys(FRONTIER_MATERIALS).sort()).toEqual(expected.sort());
+  });
+
+  it('gives the forge each resource’s role, rarity and leading trait, and the same smith levels', () => {
+    for (const [id, r] of Object.entries(RESOURCES)) {
+      const m = forgeMaterial((r.game ?? id) as MaterialId);
+      expect(m, id).toMatchObject({ role: r.role, tier: RIDX[FRONTIER_RARITY[id]] });
+      expect(r.traits[m!.lead], id).toBe(Math.max(...Object.values(r.traits).map((v) => v ?? 0)));
+    }
+    for (const id of Object.keys(GATHERABLES)) expect(forgeMaterial(id as MaterialId), id).toBeNull();
+    for (const r of RARITY) expect(MATERIAL_LEVEL[r.id]).toBe(r.treeLevel);
   });
 
   it('keeps the first slice unchanged', () => {

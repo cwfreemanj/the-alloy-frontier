@@ -512,7 +512,7 @@ export class CharacterWindow {
       const where = bp.brew ? 'brew it under Potions' : bp.piece.branch === 'crafting' ? 'make it at the workbench' : 'forge it at the anvil';
       const p = bp.piece;
       // The range this blueprint makes at the level it needs, from the worst craft to the best.
-      const est = bp.brew ? null : estimateStats(p, bp.requirement.level);
+      const est = bp.brew ? null : estimateStats(p, bp.requirement.level, bp.rarity);
       // An Alchemy blueprint (frontier stage 5) teaches a recipe: what it makes instead of a stat range.
       const recipe = bp.brew
         ? h('div', { class: 'cs-scroll-est', 'data-testid': `recipe-${id}` }, `Brews ${BREWS[bp.brew.output].name} from ${bp.brew.inputs.map((m) => `${m.quantity} ${materialName(m.materialId)}`).join(', ')} · +${Math.round(bp.brew.quality * 100)}% quality${bp.brew.extra ? `, +${bp.brew.extra} a batch` : ''}`)

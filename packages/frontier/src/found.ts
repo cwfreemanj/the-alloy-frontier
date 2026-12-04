@@ -34,6 +34,7 @@ import {
   type MaterialId,
 } from '@alloy/item-gen';
 import { generateBlueprint as frontierDesign, type BlueprintSource as DesignSource, type FrontierBlueprint } from './blueprints';
+import { RESOURCES } from './data';
 import { BIOME } from './layout';
 import { BRANCHES } from './progression';
 import { hashSeed } from './rng';
@@ -125,7 +126,11 @@ export function designFor(seed: string, ctx: BlueprintContext): FrontierBlueprin
 
 function materialsOf(d: FrontierBlueprint): { materialId: MaterialId; quantity: number }[] {
   const out = new Map<MaterialId, number>();
-  for (const m of d.materials) if (isMaterialId(m.id)) out.set(m.id, Math.min(BLUEPRINT_LIMITS.quantity, (out.get(m.id) ?? 0) + Math.max(1, Math.round(m.qty))));
+  for (const m of d.materials) {
+    // The workshop's Emberhold iron is the game's iron ore. (Until 4 Dec 2026 it was dropped, leaving 1 in 60 recipes with no metal.)
+    const id = RESOURCES[m.id]?.game ?? m.id;
+    if (isMaterialId(id)) out.set(id, Math.min(BLUEPRINT_LIMITS.quantity, (out.get(id) ?? 0) + Math.max(1, Math.round(m.qty))));
+  }
   return [...out].slice(0, BLUEPRINT_LIMITS.materials).map(([materialId, quantity]) => ({ materialId, quantity }));
 }
 

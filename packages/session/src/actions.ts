@@ -80,6 +80,11 @@ export interface ActionContext {
    */
   rng?: () => number;
   /**
+   * A fresh, unpredictable seed for a forged piece's rolls (rarity, affixes). The world server passes it; a guest's
+   * browser is its own authority and has none, so its seed comes from the inventory.
+   */
+  itemSeed?: () => string;
+  /**
    * Bram's shared blueprints: how many copies are left in the world today (docs/reputation.md). The world server passes
    * its own; a guest, playing alone, has the shop to themselves.
    */
@@ -284,7 +289,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const atBench = resolveBlueprint(s.data.inventory, a.req.blueprintId)?.branch === 'crafting';
       if (atBench ? !near(ctx, WORKBENCH, RANGE.workbench) : !near(ctx, FORGE_ANVIL, RANGE.anvil)) return no('out_of_range', atBench ? 'Move closer to the workbench.' : 'Move closer to the forge.');
       if (!s.passed('commission')) return no('quest_gate', 'Speak with Master Smith Orla first.');
-      const { value: r, events } = captureEvents(s, () => s.forge(a.req));
+      const { value: r, events } = captureEvents(s, () => s.forge(a.req, ctx.itemSeed?.()));
       return r.ok ? { ok: true, events, item: r.item } : no(r.error, r.message, events);
     }
     case 'equip': {

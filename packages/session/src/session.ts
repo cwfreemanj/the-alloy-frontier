@@ -414,7 +414,11 @@ export class Session {
     if (eq) this.emit({ type: 'equip', item: eq });
   }
 
-  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>): ReturnType<typeof executeForge> {
+  /**
+   * Forge or craft a piece. `rollSeed` is the authority's own (the world server's), never the request's: with it, a
+   * player can't work out a piece's rarity and affixes before making it.
+   */
+  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>, rollSeed?: string): ReturnType<typeof executeForge> {
     // The maker, perks included, comes from this character, never from the request. A Crafting recipe
     // (workbench) is made at the character's Crafting level, a Smithing one at blacksmithing mastery.
     const def = resolveBlueprint(this.data.inventory, req.blueprintId);
@@ -430,7 +434,7 @@ export class Session {
     }
     // A score is never taken from the request: a Crafting Masterwork's cut is replayed here, on this character's hide
     // (frontier stage 6b). A repeated transaction is answered from the journal, so it isn't replayed on a newer hide.
-    const { cutScore: _sent, ...asked } = req;
+    const { cutScore: _sent, rollSeed: _seed, ...asked } = req;
     let cutScore: number | undefined;
     if (crafting && req.mode === 'masterwork' && req.cut && !this.data.inventory.journal.some((j) => j.txId === req.txId)) {
       const board = cutBoardFor(this.data.inventory, req.blueprintId, req.cut.pattern);
@@ -442,7 +446,7 @@ export class Session {
       }
       cutScore = replay.score;
     }
-    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
+    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), ...(rollSeed ? { rollSeed } : {}), maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
     const r = executeForge(this.data.inventory, full);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });

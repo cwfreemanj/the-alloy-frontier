@@ -11,7 +11,7 @@
  */
 import type { SessionData } from '@alloy/save';
 import type { CharAction, DropView, InspectView, SessionEvent } from '@alloy/session';
-import type { ItemInstance } from '@alloy/item-gen';
+import { SLOT_IDS, type ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
 import { MARKET_CATEGORIES, MARKET_LIMITS } from '@alloy/session';
@@ -320,11 +320,22 @@ function charAction(v: unknown): CharAction | null {
         }
         cut = { pattern: c.pattern, placed };
       }
+      // Chosen materials, by slot (slots.ts). What may go where is the forge's to check.
+      let slots: Record<string, string> | undefined;
+      if (r.slots !== undefined) {
+        if (!obj(r.slots)) return null;
+        slots = {};
+        for (const [k, m] of Object.entries(r.slots)) {
+          if (!(SLOT_IDS as readonly string[]).includes(k) || !str(m, 32)) return null;
+          slots[k] = m;
+        }
+      }
       const req = {
         txId: r.txId,
         blueprintId: r.blueprintId,
         mode: r.mode,
         bufferQuantity: r.bufferQuantity,
+        ...(slots ? { slots } : {}),
         ...(r.specialization !== undefined ? { specialization: r.specialization } : {}),
         ...(r.temper !== undefined ? { temper: r.temper } : {}),
         ...(evidence ? { evidence } : {}),

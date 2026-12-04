@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 16:54 — The forge's rules for choosing materials
+- **PR:** 107
+- **Asked for:** Neal: yes to all three changes to cwfreemanj's ingredient design (PR 104), start building the crafting rules. This is its phase 2.
+- **Done:** packages/item-gen/src/slots.ts: slots read from each recipe, what may go in them (smith level, two rarities above the pattern), the 28 Nov power curve capped at item level 30 with the old skill formula as the floor, and one small effect per added material, from stats the game already has. The forge request takes optional slots; pieces record their slots, level and power. The world server draws a fresh random seed for each signed-in player's piece, instead of one a browser could work out; the anvil and workbench show a middling roll. Two fixes on the way: path blueprints designed in Emberhold iron lost their metal (1 in 60 smithing recipes), and a recipe using flux twice could fail at the last step. docs/forge-rules.md has the rules.
+- **Not done / deferred:** The anvil can't pick materials yet (phase 3). Differs from the design: a fresh random seed instead of a stored secret per character; a slot the recipe fills can be swapped but not emptied; the pattern limit covers every slot; no thorns, piercing or fire and frost damage, which need new combat rules; tools have no slots. While the cap is 30, epic and rarer cores are no stronger than rare ones. All numbers are stand-ins for the creative director (NEEDED.md, item 14). Path blueprints already found without their iron stay as they are.
+- **Verified:** Typecheck, 633 unit tests (32 new) and the build pass; 42 of 42 browser tests pass locally, and the 8 forge and workbench ones again after a last wording change. A test checks every pattern at levels 0 to 100: power is never below the old formula. Looked at screenshots of the anvil with a path blueprint in both modes. Not played through by hand, and not tried against live accounts.
+
 ## 2026-12-04 10:20 — The forge can draw every resource
 - **PR:** 106
 - **Asked for:** Neal: merge #105 and continue developing from there. This is phase 1 of cwfreemanj's ingredient design (PR 104, section 5).
