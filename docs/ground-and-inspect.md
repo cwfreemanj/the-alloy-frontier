@@ -34,10 +34,18 @@ another screen was opened meanwhile, and Cancel or ✕ closes it at once instead
   - Signed in: the world server (`Ground` in `packages/session/src/drops.ts`, held by `WorldRoom`). Everyone sees the
     drop (`{ t: 'drops', list }`, sent whenever it changes and on joining), and anyone signed in can pick it up.
   - A guest: their own browser, so only they see their drops; a guest can't pick up what signed-in players drop.
-- **How long:** ten minutes (`DROP_LIFETIME_MS`), then it's gone, like discarding. At most 200 things lie on the ground
-  at once (the oldest go first).
+- **How long:** ten minutes (`DROP_LIFETIME_MS`), then it's gone, like discarding.
+- **How much:** at most 20 things from one player (`MAX_DROPS_PER_PLAYER`) and 200 in all (`MAX_GROUND_DROPS`). Past
+  either, nothing more can be dropped until something is picked up or goes; nobody's drop is ever pushed off by
+  someone else's.
+- **Saved before it shows:** on the world server a drop stays hidden, and can't be picked up, until the dropper's
+  character has been saved without it. Otherwise someone could pick it up and be saved with it while a crash lost the
+  dropper's save, and both would have it. If that save fails, it goes back in the dropper's bag. While it saves (a
+  moment) the dropper's next action is refused as busy.
 - **Rules:** new actions `drop`, `dropMat` and `pickup`, checked by the rules (ownership, reach of 2.6 m). A pickup the
-  bag can't take goes back on the ground.
+  bag can't take goes back on the ground where it was, as it was.
+- **E and other players:** E looks at the player in front of you only when nothing else is in reach, so someone
+  standing at Bram's stall can't block his shop. Alt and a click opens a player anywhere.
 - **Not kept across a restart:** the server keeps the ground in memory. A restart clears it (what was on it is lost,
   as if discarded). Saving the ground with the world state is a possible follow-up for Neal.
 
