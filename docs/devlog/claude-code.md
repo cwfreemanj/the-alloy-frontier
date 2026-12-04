@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:12 — Review fixes for PR 102: the item path shows the real levels
+- **PR:** 102
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** The rarity steps now show the branch's plainest makeable pattern as found blueprints of each rarity have it (patternAtTier), with the discipline level the forge checks, so nothing a new player can make looks locked. Rings and necklaces show what they do, not a placeholder damage. Branch perks, which aren't in the game yet, say Coming later.
+- **Verified:** Typecheck and unit tests on this branch, with 3 new tests, one comparing the numbers with blueprints from both generators. The tree's browser test now opens a path; it is run on the tip of the chain (#103).
+
 ## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
 - **PR:** 101
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
