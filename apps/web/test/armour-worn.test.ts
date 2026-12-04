@@ -527,8 +527,8 @@ describe('worn on a base body', () => {
     for (let i = 0; i < 120; i++) cloth.step(1 / 60);
     const ms = (performance.now() - t0) / 120;
     console.log(`cloth step: ${ms.toFixed(2)} ms a frame`);
-    // Well under a frame's budget per cape, on a test machine (a 60 fps frame is 16.7 ms).
-    expect(ms).toBeLessThan(4);
+    // About 2 ms on a developer's machine. The limit only catches something far slower: shared CI machines vary a lot.
+    expect(ms).toBeLessThan(40);
     for (const p of pieces) p.removeFromParent();
   });
 

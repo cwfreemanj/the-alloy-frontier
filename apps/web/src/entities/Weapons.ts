@@ -30,7 +30,12 @@ export function buildSword(item: ItemInstance | null): SwordVisual {
   const bp = (item ? blueprintOf(item) : undefined) ?? getBlueprint(item?.blueprintId ?? 'worn_longsword') ?? getBlueprint('iron_longsword')!;
   // Every weapon with a forge look is held as that look (longswords too since playtest 3 Dec: the same as in the
   // forge); it loads on demand. The drawn sword below is for anything without one.
-  if (bp.look) return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', bp.look, !!item?.result.imbuements.includes('storm_arc'));
+  if (bp.look) return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', bp.look, !!item?.result.imbuements.includes('storm_arc'), () => drawnSword(item, bp));
+  return drawnSword(item, bp);
+}
+
+/** A sword drawn from simple shapes: for anything without a forge look, and when a look can't be loaded. */
+function drawnSword(item: ItemInstance | null, bp: BlueprintDefinition): SwordVisual {
   const v = bp.visual;
   const spec = item?.forge.specialization ?? 'balanced';
   const width = spec === 'heavy' ? 0.085 : spec === 'agile' ? 0.05 : spec === 'keen' ? 0.06 : 0.065;
@@ -136,7 +141,7 @@ export function buildTool(kind: ToolKind): THREE.Group {
  */
 export function toolVisual(kind: ToolKind, item: ItemInstance | null): THREE.Group {
   const bp = item ? blueprintOf(item) : undefined;
-  if (item && bp?.look) return buildWorkshopWeapon(bp.id, item.result.rarity, bp.look).group;
+  if (item && bp?.look) return buildWorkshopWeapon(bp.id, item.result.rarity, bp.look, false, () => ({ group: buildTool(kind) })).group;
   return buildTool(kind);
 }
 
@@ -162,9 +167,10 @@ export function buildShield(): THREE.Group {
 
 /**
  * A weapon with a Model Workshop look (entities/Gear.ts): an empty hand frame at once, filled when
- * the look has been built. The tip starts at a typical one-handed reach and moves to the real one.
+ * the look has been built. The tip starts at a typical one-handed reach and moves to the real one. If the look can't
+ * be had (its code is gone from the server after a redeploy, say), `fallback` is held instead: never an empty hand.
  */
-export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: BlueprintDefinition['look'], stormArc = false): SwordVisual {
+export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: BlueprintDefinition['look'], stormArc = false, fallback: () => { group: THREE.Group; tip?: THREE.Object3D } = () => drawnSword(null, getBlueprint(blueprintId) ?? getBlueprint('iron_longsword')!)): SwordVisual {
   const g = new THREE.Group();
   const tip = new THREE.Object3D();
   tip.position.y = -0.7;
@@ -173,7 +179,12 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
   // A Storm Arc imbuement crackles along the blade, as on the drawn sword.
   const glow = stormArc ? new THREE.MeshStandardMaterial({ color: '#45e0ff', emissive: '#45e0ff', emissiveIntensity: 1.8, transparent: true, opacity: 0.85 }) : undefined;
   void gearLook(blueprintId, rarity, look).then((built) => {
-    if (!built) return;
+    if (!built) {
+      const drawn = fallback();
+      g.add(drawn.group);
+      if (drawn.tip) tip.position.copy(drawn.tip.position);
+      return;
+    }
     const held = holdable(built);
     g.add(held.group);
     tip.position.y = -held.reach;
