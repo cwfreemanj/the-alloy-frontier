@@ -305,7 +305,7 @@ export class ForgePanel {
         // The piece as it will be made (or was), from the forge's own model; the flat drawing until it's ready.
         const item = this.result ?? (this.preview().ok ? (this.preview() as { ok: true; plan: { item: ItemInstance } }).plan.item : null);
         if (item) drawShowcase(canvas, { item });
-        else if (this.bp(this.blueprintId)?.look) drawShowcase(canvas, { blueprint: this.blueprintId });
+        else if (this.bp(this.blueprintId)?.look) drawShowcase(canvas, { blueprint: this.blueprintId, rarity: knownBlueprint(this.session.inventory, this.blueprintId)?.rarity, def: this.bp(this.blueprintId) });
         else drawSword(canvas, null, this.blueprintId, this.bp(this.blueprintId));
       });
   }
@@ -383,7 +383,7 @@ export class ForgePanel {
               this.render();
             },
           },
-          h('div', { class: `bp-thumb ${glass ? 'glass' : ''}` }, bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common' }, 'thumb', bp.name) : icon(categoryOf(bp).icon)),
+          h('div', { class: `bp-thumb ${glass ? 'glass' : ''}` }, bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common', def: bp }, 'thumb', bp.name) : icon(categoryOf(bp).icon)),
           h(
             'div',
             { class: 'bp-body' },

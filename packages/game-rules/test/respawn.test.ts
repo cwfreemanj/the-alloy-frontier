@@ -14,5 +14,6 @@ describe('respawns', () => {
     expect(respawnSecondsOf(ENEMIES.warden)).toBe(BOSS_RESPAWN_SECONDS);
     expect(respawnSecondsOf(ENEMIES.dummy)).toBeNull();
     expect(respawnSecondsOf(ENEMIES.raider)).toBeNull();
+    expect(respawnSecondsOf(ENEMIES.raider_captain)).toBeNull();
   });
 });
