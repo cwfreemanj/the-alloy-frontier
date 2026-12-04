@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-04 17:24 — Choosing materials at the anvil
+- **PR:** 108
 - **Asked for:** Neal: merge PR 107 and start the anvil screen. This is phase 3 of cwfreemanj's ingredient design (PR 104).
 - **Done:** PR 107 merged and live. The anvil has a card for each part of a piece (apps/web/src/ui/SlotPicker.ts): click one to see the materials carried that fit it, what each gives, and why a greyed one can't be used. Works in Quick and Masterwork. A piece is drawn from the materials chosen (packages/item-gen/src/looks.ts): in the preview, the item pictures, the hand, worn, on the ground and for other players, through a fourth part on the look code that older browsers ignore. A standard piece is named for its core ('Starsteel Longsword'), and item details say what it's made of. Also: other players now see Storm Arc's glow on found weapons, the Storm Arc hint uses the crystals really used (it only knew ironglass), and the number of cached looks and pictures is capped.
 - **Not done / deferred:** Design phases 4 (found blueprints' extras, sets) and 5 (workbench, alchemy). The frame isn't drawn in its own material, and most shards barely show in a small picture: both are the workshop generator's. Tools still have no parts to choose. Looks, names and numbers are for the creative director to judge (NEEDED.md, item 14).
