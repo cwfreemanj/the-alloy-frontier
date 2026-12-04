@@ -9,6 +9,8 @@ describe('activity log kinds', () => {
     expect(activityKind('Trade done: you got Iron Mace')).toBe('trade');
     expect(activityKind('+3 Iron Ore')).toBe('gather');
     expect(activityKind('+40 health')).not.toBe('gather');
+    expect(activityKind('+40 blacksmithing XP · +10 adventurer XP')).toBe('progress');
+    expect(activityKind('+3 Iron Ore · +5 mining XP')).toBe('gather');
     expect(activityKind('Dropped Iron Mace.')).toBe('items');
     expect(activityKind('Picked up 3 Iron Ore.')).toBe('items');
     expect(activityKind('Scavenger defeated · +6 coins')).toBe('combat');

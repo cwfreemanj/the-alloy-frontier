@@ -689,6 +689,10 @@ test('the drawn proficiency tree chooses a perk, and the Codex names what was ga
   await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
   await page.locator('[data-tree-tab="crafting"]').click();
   await expect(page.locator('[data-tree-branch="ring"]')).toHaveCount(1);
+  // A limb shows its path: the rarities, and what a ring gives (not its placeholder damage).
+  await page.locator('[data-tree-branch="ring"]').dispatchEvent('click');
+  await expect(page.getByTestId('item-path-ring').locator('[data-path-step]')).toHaveCount(6);
+  await expect(page.locator('[data-path-piece="iron_band"]')).not.toContainText('base damage');
   await page.getByRole('tab', { name: 'Codex' }).click();
   await expect(page.locator('[data-codex-material="iron_ore"]')).toContainText('4 gathered');
   await page.locator('[data-codex-tab="bestiary"]').click();
@@ -763,6 +767,29 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   });
   expect(made).toEqual([['masterwork_forge', 1]]);
   expect(errors).toEqual([]);
+});
+
+test('the activity log: new entries leave the search box alone, and clicking the game gives the keys back', async ({ page }) => {
+  await newGame(page);
+  const toast = (text: string) => page.evaluate((t) => (window as unknown as { __alloy: { game: { hud: { toast: (x: string, tone: string) => void } } } }).__alloy.game.hud.toast(t, 'info'), text);
+  await toast('Picked up 3 Iron Ore.');
+  await page.keyboard.press('KeyH');
+  const log = page.getByTestId('activity-log');
+  await expect(log).toHaveClass(/open/);
+  const search = page.getByTestId('activity-search');
+  await search.focus();
+  await page.keyboard.type('iron');
+  await toast('Dropped Iron Mace.');
+  await toast('Something else.');
+  await expect(search).toBeFocused();
+  await page.keyboard.type(' mace');
+  await expect(search).toHaveValue('iron mace');
+  await expect(log.locator('.activity-row')).toHaveText([/Dropped Iron Mace\./]);
+  // Back to the game: the keys are the game's again, so H closes the log.
+  await page.locator('canvas#game-canvas').click({ position: { x: 900, y: 300 } });
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('KeyH');
+  await expect(log).not.toHaveClass(/open/);
 });
 
 test('the contract board: take a delivery, turn it in for coins (docs/contracts.md)', async ({ page }) => {
