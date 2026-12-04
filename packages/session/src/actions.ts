@@ -88,7 +88,14 @@ export interface ActionContext {
    * The ground (drops.ts): the world server's for signed-in players, the browser's for a guest. Without one, nothing
    * can be dropped or picked up.
    */
-  drops?: DropTable & { put(goods: GroundGoods, pos: { x: number; y: number; z: number }, by: string, view: Omit<DropView, 'id' | 'x' | 'y' | 'z' | 'by'>): DropView };
+  drops?: DropTable & {
+    put(goods: GroundGoods, pos: { x: number; y: number; z: number }, by: string, view: Omit<DropView, 'id' | 'x' | 'y' | 'z' | 'by'>): DropView;
+    /** Why this player can't drop more right now (null: they can). */
+    refusal?(by: string): string | null;
+    /** A drop as players see it, and putting one back exactly as it was (a pickup the bag refused). */
+    view?(id: string): DropView | null;
+    restore?(id: string, goods: GroundGoods, view: DropView): void;
+  };
   /** Who is acting (the name others see on a drop). */
   who?: string;
   /** Which way they face (radians; forward is (sin, cos)): a drop lands a step ahead of them. */
@@ -234,6 +241,8 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
     case 'dropMat': {
       const ground = ctx.drops;
       if (!ground || !ctx.pos) return no('no_ground', 'There’s nowhere to drop that here.');
+      const full = ground.refusal?.(ctx.who ?? 'Someone');
+      if (full) return no('ground_full', full);
       // A step ahead of them, so it isn't hidden under their feet.
       const ahead = Number.isFinite(ctx.yaw) ? 0.7 : 0;
       const pos = { x: ctx.pos.x + Math.sin(ctx.yaw ?? 0) * ahead, y: ctx.y ?? 0, z: ctx.pos.z + Math.cos(ctx.yaw ?? 0) * ahead };
@@ -248,11 +257,16 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
     case 'pickup': {
       const ground = ctx.drops;
       if (!ground || !ctx.pos) return no('no_ground', 'There’s nothing to pick up here.');
+      const was = ground.view?.(a.drop) ?? null;
       const goods = ground.take(a.drop, ctx.pos, ctx.slack);
       if (!goods) return no('gone', 'It’s gone, or out of reach.');
       const { value: ok, events } = captureEvents(s, () => s.pickUp(goods));
       if (!ok) {
-        // The bag couldn't take it: back on the ground where it was.
+        // The bag couldn't take it: back on the ground where it was, as it was.
+        if (was && ground.restore) {
+          ground.restore(a.drop, goods, was);
+          return no('pickup', warnText(events, 'Could not pick that up.'), events);
+        }
         const at = { x: ctx.pos.x, y: ctx.y ?? 0, z: ctx.pos.z };
         ground.put(goods, at, ctx.who ?? 'Someone', goods.kind === 'item' ? { k: 'item', bp: goods.item.blueprintId, rar: goods.item.result.rarity, name: itemDisplayName(goods.item) } : { k: 'mat', mat: goods.materialId, n: goods.quantity, name: `${goods.quantity} ${materialName(goods.materialId)}` });
         return no('pickup', warnText(events, 'Could not pick that up.'), events);

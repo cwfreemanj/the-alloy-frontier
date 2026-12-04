@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
-import { Session, DROP_LIFETIME_MS } from '@alloy/session';
+import { Session, DROP_LIFETIME_MS, MAX_DROPS_PER_PLAYER } from '@alloy/session';
+import type { SessionData } from '@alloy/save';
 import { grantItem, materialTotal } from '@alloy/crafting';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
@@ -17,9 +18,25 @@ const spareSword = (s: Session, tx: string): string => {
   return r.item.itemId;
 };
 
+/** A store whose saves of several characters together wait for the test to let them through (or fail). */
+class GatedStore extends MemoryCharacterStore {
+  gate: Promise<void> | null = null;
+  fail = false;
+  override async saveMany(entries: { key: string; data: SessionData }[], extra: [string, unknown][] = []) {
+    if (this.gate) await this.gate;
+    if (this.fail) throw new Error('save failed (test)');
+    return super.saveMany(entries, extra);
+  }
+}
+
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((res) => setTimeout(res, 0));
+};
+
 function setup() {
   let now = 1_000_000;
-  const host = new CharacterHost(new MemoryCharacterStore(), () => now);
+  const store = new GatedStore();
+  const host = new CharacterHost(store, () => now);
   const room = new WorldRoom(() => now, host, () => 0.99, true);
   const player = async (acct: string | null) => {
     const inbox: WorldServerMsg[] = [];
@@ -32,7 +49,10 @@ function setup() {
       send({ t: 'act', id: rid, a });
       for (let i = 0; i < 50; i++) {
         const r = inbox.find((m) => m.t === 'actResult' && m.id === rid);
-        if (r) return r as Extract<WorldServerMsg, { t: 'actResult' }>;
+        if (r) {
+          await settle(); // a drop shows once the dropper's save is through
+          return r as Extract<WorldServerMsg, { t: 'actResult' }>;
+        }
         await new Promise((res) => setTimeout(res, 0));
       }
       return undefined;
@@ -40,7 +60,7 @@ function setup() {
     const lastDrops = () => [...inbox].reverse().find((m) => m.t === 'drops') as Extract<WorldServerMsg, { t: 'drops' }> | undefined;
     return { id, char, inbox, send, act, lastDrops };
   };
-  return { room, player, advance: (ms: number) => (now += ms) };
+  return { room, player, store, advance: (ms: number) => (now += ms) };
 }
 
 describe('dropping on the ground', () => {
@@ -83,6 +103,53 @@ describe('dropping on the ground', () => {
     advance(DROP_LIFETIME_MS + 61_000);
     room.step(61);
     expect(a.lastDrops()!.list).toEqual([]);
+  });
+
+  it('keeps a drop hidden until the dropper is saved without it, and gives it back if that save fails', async () => {
+    const { player, store } = setup();
+    const a = await player('acct-held-a');
+    const b = await player('acct-held-b');
+    const s = a.char!.session;
+    const sword = spareSword(s, 'held-1');
+    a.send({ t: 'state', s: avatar(10, 10) });
+    b.send({ t: 'state', s: avatar(10.5, 10) });
+    let open!: () => void;
+    store.gate = new Promise((res) => (open = res));
+    expect(await a.act({ k: 'drop', item: sword })).toMatchObject({ ok: true });
+    // Saving: nobody sees it yet, and the dropper waits.
+    expect(b.lastDrops()?.list ?? []).toEqual([]);
+    expect(await a.act({ k: 'dropMat', mat: 'iron_ore', qty: 1 })).toMatchObject({ ok: false, error: 'busy' });
+    open();
+    store.gate = null;
+    await settle();
+    const seen = b.lastDrops()!.list;
+    expect(seen).toHaveLength(1);
+    expect(await b.act({ k: 'pickup', drop: seen[0].id })).toMatchObject({ ok: true });
+
+    // A save that fails: the drop never shows, and it's back in the bag.
+    const other = spareSword(s, 'held-2');
+    store.fail = true;
+    expect(await a.act({ k: 'drop', item: other })).toMatchObject({ ok: true });
+    await settle();
+    store.fail = false;
+    expect(b.lastDrops()!.list).toEqual([]);
+    expect(Object.values(s.data.inventory.items).some((i) => i.blueprintId === 'iron_longsword')).toBe(true);
+  });
+
+  it('limits what one player can have on the ground, without touching anyone else’s', async () => {
+    const { player } = setup();
+    const a = await player('acct-cap-a');
+    const b = await player('acct-cap-b');
+    a.char!.session.gather('n1', 'iron_ore', 40, 0.5, {});
+    b.char!.session.gather('n1', 'iron_ore', 5, 0.5, {});
+    a.send({ t: 'state', s: avatar(0, 5) });
+    b.send({ t: 'state', s: avatar(20, 5) });
+    expect(await b.act({ k: 'dropMat', mat: 'iron_ore', qty: 1 })).toMatchObject({ ok: true });
+    for (let i = 0; i < MAX_DROPS_PER_PLAYER; i++) expect(await a.act({ k: 'dropMat', mat: 'iron_ore', qty: 1 })).toMatchObject({ ok: true });
+    expect(await a.act({ k: 'dropMat', mat: 'iron_ore', qty: 1 })).toMatchObject({ ok: false, error: 'ground_full' });
+    const list = b.lastDrops()!.list;
+    expect(list).toHaveLength(MAX_DROPS_PER_PLAYER + 1);
+    expect(list.filter((d) => d.by === 'acct-cap-b')).toHaveLength(1);
   });
 
   it('won’t let a guest drop through the server (a guest’s ground is in their browser)', async () => {

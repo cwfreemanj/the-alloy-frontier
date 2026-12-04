@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
+- **PR:** 101
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** A new entry redraws only the list, so the search box keeps the keyboard and a reader keeps their place. Clicking outside the box, Enter or Esc gives the keys back to the game. Forging and crafting XP is filed under Progress instead of Gathering. Opening another window closes the log, which used to draw over it.
+- **Not done / deferred:** Two equal messages within a second are still one entry, trades still don't list the items, and a new guest with the same name keeps the old log.
+- **Verified:** Typecheck and unit tests on this branch. A new browser test covers search, new entries and giving the keys back; it is run on the tip of the chain (#103).
+
+## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
+- **PR:** 100
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** A drop stays hidden on the world server until the dropper's character is saved without it, and goes back in their bag if that save fails, so a crash can't leave two players with it. One player can have at most 20 things on the ground, and a full ground (200) refuses new drops instead of deleting the oldest. A pickup the bag refuses goes back where it was. E looks at another player only when nothing else is in reach: before, someone standing at Bram's stall blocked his shop (the trading post browser test found it). The scroll-selling browser test no longer depends on the day's blueprint prices.
+- **Not done / deferred:** A crash between a pickup and the picker's next save (about 5 s) loses the item rather than duplicating it. Dropped materials still lose their traits and merge their lots, and the ground is still cleared by a restart.
+- **Verified:** Typecheck, unit tests and build pass on this branch, with 2 new server tests (held drops and failed saves, the limit per player). Browser tests: 39 of 40 passed; the 40th (selling a scroll) failed because of the day's prices and passed 2 of 2 after the test was fixed.
+
+## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
+- **PR:** 99
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
+- **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
+- **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
 ## 2026-12-03 16:17 — Playtest 3 Dec, part 6: item paths on the proficiency tree
 - **Asked for:** The tree was meant to show the path of the items levelling up: clicking a tree node should show that item's visual path, the kinds of item, their look, estimated stats and info (like 'Can unlock Uncommon at level 3').
 - **Done:** ui/ItemPath.ts: clicking a limb of the proficiency tree shows that branch's path under it: one step per rarity (Common to Mythic) pictured from the forge's own model at that rarity (real blueprints as far as the branch has them, then its shape in richer blends), the branch level each opens at, open or how many levels to go, and estimated base damage or defense at the discipline level that rarity's materials need; then every blueprint in the branch, pictured, with tier, level needed, base stat and where it comes from. The tree's note says to click a limb.

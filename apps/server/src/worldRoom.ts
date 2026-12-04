@@ -324,7 +324,7 @@ export class WorldRoom {
       me.send({ t: 'actResult', id, ok: false, error, message });
     };
     if (!c) return refuse('guest', 'Guests keep their character in their browser.');
-    if (c.saving) return refuse('busy', 'Saving a blueprint gift: try again in a moment.');
+    if (c.saving) return refuse('busy', 'Saving: try again in a moment.');
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
     if (a.k === 'gather') {
@@ -342,12 +342,13 @@ export class WorldRoom {
       return refuse(r.error, r.message);
     }
     if (a.k === 'buyBlueprint') this.broadcast({ t: 'shop', shop: this.shopLeft() });
+    if (r.dropped && this.host) this.saveDrop(c, r.dropped.id);
     this.sendDrops();
     this.stats.acts++;
     if (a.k === 'gather') c.lastGatherAt = t;
     if ((a.k === 'gather' || a.k === 'search') && pos) this.observer.activity(pos, a.k);
     if (VILLAGE_ACTIVITY.has(a.k) && pos && this.observer.areaAt(pos) === 'village') this.raids.villageActivity();
-    this.host?.changed(c);
+    if (!r.dropped) this.host?.changed(c);
     me.send({ t: 'actResult', id, ok: true, ...(r.item ? { item: r.item } : {}), ...(r.mishap ? { mishap: r.mishap } : {}) });
     this.pushChar(me, r.events, true);
   }
@@ -992,6 +993,29 @@ export class WorldRoom {
 
   /** What's left of Bram's shared blueprints today. */
   /** Tell everyone what's on the ground, if it changed. */
+  /**
+   * A drop stays hidden until the dropper's character is saved without it: were it picked up and the picker saved
+   * first, a crash before the dropper's save would leave both with it. If the save fails it goes back in their bag.
+   */
+  private saveDrop(c: LiveCharacter, dropId: string): void {
+    const host = this.host;
+    if (!host) return;
+    this.ground.hold(dropId);
+    void host.saveTogether([c]).then((ok) => {
+      if (ok) this.ground.release(dropId);
+      else {
+        const goods = this.ground.remove(dropId);
+        if (goods) {
+          const { events } = captureEvents(c.session, () => c.session.pickUp(goods));
+          const m = [...this.members.values()].find((x) => x.char === c);
+          if (m) this.pushChar(m, [...events, { type: 'toast', text: 'Could not save just now: what you dropped is back in your bag.', tone: 'warn' }], true);
+        }
+      }
+      host.endSaving([c], !ok);
+      this.sendDrops();
+    });
+  }
+
   private sendDrops(): void {
     if (!this.ground.dirty) return;
     this.ground.dirty = false;
