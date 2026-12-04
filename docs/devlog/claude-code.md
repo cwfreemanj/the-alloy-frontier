@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 09:41 — Every material can be found
+- **Asked for:** The directors agreed (chat, 3 Dec) that Claude places the 28 materials no one could gather; cwfreemanj asked for our side to take this PR. It is phase 0 of their design in PR 104 (docs/forge-ingredients.md).
+- **Done:** packages/frontier/src/added.ts: the design's placement table, as 51 nodes (two of each material, or one guarded one from epic up) and 5 guards. Placed after the plan and its scenery instead of inside the planner: the scenery scatter re-rolls around planned nodes, so the design's 'append to the plan' would have renumbered the choppable trees that saves refer to. Lumen slag also drops from Slaghounds (20%), orichalcum from the Magma Warden and memory crystal from the Frost Colossus (15% each). Tests (packages/session/test/findable.test.ts): every material has a source without a standing with Bram, 10,000 path blueprints can all be made, existing ids and positions are unchanged, and each new node can be walked to from the village.
+- **Not done / deferred:** The rest of the design (slots, stats, server rolls, the forge screen, the renderer's 20 missing resources). Drop chances and spots are first values for the creative director to tune.
+- **Verified:** typecheck, 598 unit tests and the build pass; 42 of 42 browser tests pass locally. A before/after snapshot of the 165 nodes, 35 trees, 69 enemies and 1,410 scenery pieces is identical. Removing one material from the table makes the new tests fail. Looked at screenshots in eight places: the deposits, frostpine trees and beams draw, with no page errors. Not played through by hand.
+
 ## 2026-12-03 19:31 — Review fixes for PR 98: found blueprints are pictured, the dock's handle lets go
 - **PR:** 98
 - **Asked for:** Neal asked me to fix the #97 and #98 bugs from my review, then merge #97-#103.

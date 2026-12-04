@@ -113,8 +113,8 @@ function elite(id: string, name: string, drops: Drop[], resist: EnemyArchetype['
 export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   // Ashfall Rift
   cinder_scavenger: biped('cinder_scavenger', 'Cinder Scavenger', [['scav_leather', 0.6, 1, 2], ['iron_ore', 0.4, 1, 2], ['binding_flux', 0.3, 1, 1]], { pierce: 1.2, blunt: 0.9 }),
-  slaghound: hound('slaghound', 'Slaghound', [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2]], { slash: 0.9, magic: 1.15 }),
-  magma_warden: elite('magma_warden', 'Magma Warden', [['magma_scale', 1, 2, 3], ['obsidian_alloy', 0.8, 1, 2], ['dusk_ruby', 0.25, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }),
+  slaghound: hound('slaghound', 'Slaghound', [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2], ['lumen_slag', 0.2, 1, 1]], { slash: 0.9, magic: 1.15 }),
+  magma_warden: elite('magma_warden', 'Magma Warden', [['magma_scale', 1, 2, 3], ['obsidian_alloy', 0.8, 1, 2], ['dusk_ruby', 0.25, 1, 1], ['orichalcum', 0.15, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }),
   // Rimeglass Hollow
   rime_stalker: hound('rime_stalker', 'Rime Stalker', [['stalker_pelt', 0.55, 1, 1], ['frost_glass', 0.4, 1, 2]], { slash: 1.1, blunt: 0.95 }),
   glass_wisp: {
@@ -146,7 +146,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     resist: { slash: 0.8, pierce: 0.7, blunt: 1.35, magic: 1.1 },
     drops: [['ironglass', 0.5, 1, 2], ['glowcap', 0.3, 1, 1]],
   },
-  frost_colossus: elite('frost_colossus', 'Frost Colossus', [['colossus_hide', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['rift_sapphire', 0.25, 1, 1]], { slash: 0.85, blunt: 1.2 }),
+  frost_colossus: elite('frost_colossus', 'Frost Colossus', [['colossus_hide', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['rift_sapphire', 0.25, 1, 1], ['memory_crystal', 0.15, 1, 1]], { slash: 0.85, blunt: 1.2 }),
   // Thornveil Deepwood
   thorn_scavenger: biped('thorn_scavenger', 'Thorn Scavenger', [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]], { pierce: 1.2, blunt: 0.9 }),
   bramble_beast: hound('bramble_beast', 'Bramble Beast', [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]], { slash: 1.2, pierce: 0.85 }),

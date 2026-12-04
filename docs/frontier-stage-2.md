@@ -18,13 +18,16 @@ What's out there:
 
 - **Gathering.** There are 108 deposits and 57 gather patches, and the 35 ironwood trees that stand on walkable ground can be
   chopped.
+  - **Every material can be found (4 Dec 2026).** The random plan never placed 28 of the 108 materials, though path
+    blueprints asked for them. Another 51 nodes (49 deposits and trees, 2 patches) cover them: two of each, or one
+    guarded one from epic up. The table is `ADDED_MATERIALS` in `packages/frontier/src/added.ts`.
   - Ores come in veins of two or three related ores, whose colours cascade along each resource's palette. Rarity
     rises with depth.
   - Each path's rarest vein, a mythic seam, sits on the ledge at the end of its deepest trail.
   - Everything goes into the inventory as the stage 1 materials. The right tool is still needed: a pickaxe for ore,
     a hatchet for timber, and your hands for herbs (from stage 3, a sickle: [frontier-stage-3.md](frontier-stage-3.md)).
-- **Enemies.** There are 69 in all: scavengers, hounds and glass wisps, guards beside the rare veins, and one elite
-  per path (the Magma Warden, the Frost Colossus and the Grove Matriarch) guarding the mythic seam.
+- **Enemies.** There are 74 in all (five of them guard the added epic and legendary deposits): scavengers, hounds
+  and glass wisps, guards beside the rare veins, and one elite per path (the Magma Warden, the Frost Colossus and the Grove Matriarch) guarding the mythic seam.
   - Each enemy has its own level. The adaptive world can still raise an area by up to 3.
   - Kills drop what the enemy is made of: hides, ores and crystals (the workshop's drop table).
 - **The look**, ported from the workshop:
@@ -37,7 +40,7 @@ What's out there:
 
 ## 2. How it fits the game we have
 
-- **One shared world.** The server runs the 69 enemies and checks every gather and kill, as it does for the first
+- **One shared world.** The server runs the 74 enemies and checks every gather and kill, as it does for the first
   slice (hard rule 5).
   - The paths' shape (`packages/world/src/frontierGeometry.ts`) and their contents (`packages/frontier/src/game.ts`)
     are pure, seeded data, so the server and every browser build the same terrain, nodes, enemies and colliders.

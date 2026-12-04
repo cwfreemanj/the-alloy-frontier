@@ -125,7 +125,7 @@ export class Enemy {
     return this.sim.brain;
   }
 
-  /** Far from the player (stage 2: the new paths add 69 enemies): hidden, and not animated. */
+  /** Far from the player (stage 2: the new paths add over 70 enemies): hidden, and not animated. */
   private far = false;
   setFar(far: boolean): void {
     if (far === this.far) return;

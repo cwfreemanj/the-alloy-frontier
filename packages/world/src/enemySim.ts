@@ -75,7 +75,7 @@ export class EnemySim {
     if (!b.alive) this.deadFor += dt;
     const d = dist2(this.pos2, target.pos);
     // Dormant: standing guard at home, unhurt, with nobody anywhere near. Nothing would change this
-    // step, so skip the work (the three new paths keep 69 enemies waiting for visitors).
+    // step, so skip the work (the three new paths keep over 70 enemies waiting for visitors).
     if (b.alive && b.state === 'idle' && this.patrol.length === 0 && this.speedNow < 0.01 && d > this.def.detectRange + 15 && b.health >= this.def.maxHealth && dist2(this.pos2, this.home) < 0.5) return;
     const ang = Math.abs(angleDelta(this.yaw, yawTo(this.pos2, target.pos)));
     const wp = this.patrol.length > 0 ? this.patrol[b.waypointIndex % this.patrol.length] : this.home;
