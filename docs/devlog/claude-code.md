@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:23 — Review fixes for PR 103: shots stop at walls and take their time, others' arrows show
+- **PR:** 103
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** The world server refuses a shot through something solid (ColliderWorld.clearLine; where the shooter stood up to 1.8 s before counts too) and shots faster than their attack can be made. The browser aims only along a clear line. Other players' shots are drawn as arrows and bolts instead of a slash up to 28 m wide. The Skills screen lists only the attacks of the weapon in hand, with keys and text for the ranged ones. Arrows and bolts share their geometry and materials, and bolts no longer add a light.
+- **Not done / deferred:** Hills don't stop shots. Guests still report their own damage, and their weapon isn't checked. Left for cwfreemanj: masterworking a bow or staff uses the sword steps, the dagger and short sword texts promise crit and reach differences that don't exist, and found blueprints never give the new weapon families. How other players' arrows look was not checked by eye with two players.
+- **Verified:** On this branch, the tip of the chain with all the review fixes for #99-#103: typecheck, 591 unit tests, the build and all 42 browser tests pass. Three browser tests are new or extended: the activity log, an item path, and forging and shooting a bow.
+
 ## 2026-12-03 19:12 — Review fixes for PR 102: the item path shows the real levels
 - **PR:** 102
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
