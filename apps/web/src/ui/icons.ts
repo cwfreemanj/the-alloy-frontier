@@ -68,11 +68,25 @@ const P: Record<string, string> = {
   ore: 'M5 16l2-7 5-4 6 3 2 7-5 4H9z M9 10l3 2 3-2 M12 12v5',
   log: 'M7 6h11a3 6 0 0 1 0 12H7 M7 6a3 6 0 1 0 0.01 0z M7 10a1 2 0 1 0 0.01 0z',
   crystal: 'M12 2l5 7-5 13-5-13z M7 9h10 M12 2v20',
+  // Menus
+  grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  drop: 'M12 3v11 M7 10l5 5 5-5 M4 20h16',
+  give: 'M3 14h4l4-3h4a1.5 1.5 0 0 1 0 3h-4 M15 12l5-3a1.5 1.5 0 0 1 1 3l-6 6H7l-4 1 M12 3v5 M9.5 5.5L12 3l2.5 2.5',
+  trash: 'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13 M10 11v5 M14 11v5',
+  check: 'M5 12l5 5L19 7',
+  up: 'M12 19V6 M6 12l6-6 6 6',
+  repick: 'M19 8a8 8 0 1 0 1 6 M20 3v6h-6',
+  back: 'M15 5l-7 7 7 7',
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0.01 0z',
+  crown: 'M4 18h16 M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z',
+  pick: 'M4 20l9-9 M10 4c4-1 8 1 10 5-3-2-6-2-8 0 M12 9l3 3',
   flask: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M7 15h10',
   rating: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M12 8l1.2 2.6 2.8.3-2.1 1.9.6 2.8L12 14.2 9.5 15.6l.6-2.8L8 10.9l2.8-.3z',
 };
 
 export type IconName = keyof typeof P;
+/** Whether there is an icon of this name (otherwise `icon` draws an "i"). */
+export const hasIcon = (name: string): boolean => Object.prototype.hasOwnProperty.call(P, name);
 
 export function icon(name: string, cls = ''): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';

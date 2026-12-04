@@ -268,6 +268,7 @@ test('give a blueprint scroll and an item to another signed-in player standing n
   // Give it from the inventory.
   await a.keyboard.press('KeyI');
   await a.getByRole('tab', { name: 'Inventory' }).click();
+  await a.locator(`[data-scroll="${scroll}"]`).click();
   await a.getByTestId(`give-${scroll}`).click();
   await a.getByTestId(`give-to-${bId}`).click();
   await expect.poll(async () => (await scrolls(a)).length, { timeout: 15_000 }).toBe(0);

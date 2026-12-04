@@ -293,10 +293,16 @@ test('character window: tabs, attributes that grow by use, derived stats', async
   await expect(win).toHaveAttribute('data-tab', 'proficiencies');
   // The proficiency tree: three branches (Smithing is blacksmithing mastery), each with its gathering root.
   await expect(page.getByTestId('branch-smithing')).toContainText('Smithing');
-  await expect(page.getByTestId('branch-alchemy')).toContainText('Root: Herbalism');
+  await expect(page.getByTestId('branch-alchemy')).toContainText('Alchemy');
+  await expect(page.getByTestId('prof-herbalism')).toContainText('Herbalism');
   await expect(page.getByTestId('branch-crafting')).toContainText('Crafting');
-  await expect(page.getByTestId('skill-longsword')).toContainText('Longsword mastery');
   await expect(page.getByTestId('prof-mining')).toContainText('Mining');
+  // The words are in the tooltips: pointing at a weapon says what its mastery does, and moving away hides it.
+  await expect(page.getByTestId('skill-longsword')).toContainText('Longsword');
+  await page.getByTestId('skill-longsword').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Longsword mastery 1');
+  await page.mouse.move(3, 3);
+  await expect(page.getByTestId('tooltip')).toBeHidden();
   await page.getByTestId('tab-skills').click();
   await expect(win).toHaveAttribute('data-tab', 'skills');
   await expect(win.locator('[data-attack="guardbreaker"]')).toContainText('Guardbreaker');
@@ -365,7 +371,7 @@ test('character window: tabs, attributes that grow by use, derived stats', async
 
   // Stat points: none at rank 1; 3 per rank after. Spending adds to the total; Reset refunds.
   await expect(page.getByTestId('unspent-points')).toHaveText('0');
-  await expect(page.getByTestId('add-strength')).toBeDisabled();
+  await expect(page.getByTestId('add-strength')).toHaveCount(0); // no points, no button
   await page.evaluate(() => (window as unknown as { __alloy: { session: () => { gainAdventurer: (xp: number) => void } } }).__alloy.session().gainAdventurer(100));
   // Reopen the window so it shows the new points (wait for the close: two quick presses can land in one frame).
   await page.keyboard.press('KeyI');
@@ -398,7 +404,7 @@ test('skills: learned at a mastery milestone, used from the skill bar, rearrange
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-skills').click();
   await expect(page.getByTestId('skill-status-lunging_thrust')).toContainText('Learned');
-  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Longsword mastery 6');
+  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Longsword 6');
   await page.getByTestId('assign-lunging_thrust-3').click();
   await page.keyboard.press('KeyI');
   await expect(page.getByTestId('skill-slot-3')).toContainText('Lunging');
@@ -439,6 +445,7 @@ test('herbs and potions: pick Emberleaf, brew a salve, heal with key 5', async (
   await call(page, 'give', 'emberleaf', 4, 0.6);
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
   await page.getByTestId('brew-healing_salve-1').click();
   await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
   await page.keyboard.press('KeyI');
@@ -453,11 +460,49 @@ test('herbs and potions: pick Emberleaf, brew a salve, heal with key 5', async (
   expect(errors).toEqual([]);
 });
 
+test('the bag: one kind at a time, details of what is chosen, a tooltip, and double-click to wear', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    (a.session() as { talk: (n: string) => void }).talk('orla');
+    for (const m of ['iron_ore', 'ironwood', 'emberleaf']) a.give(m, 6, 0.6);
+  });
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-inventory').click();
+  const card = page.getByTestId('bag-card');
+  // Everything at once, then only the materials.
+  await expect(page.locator('[data-item]').first()).toBeVisible();
+  await page.getByTestId('bag-materials').click();
+  await expect(page.getByTestId('bag-materials')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-item]')).toHaveCount(0);
+  await expect(page.locator('[data-brew]')).toHaveCount(0);
+  await page.getByTestId('inv-mat-ironwood').click();
+  await expect(card).toContainText('Ironwood');
+  await expect(card).toContainText('×6');
+  await expect(card).toContainText('60%');
+  // A tooltip says what it is without choosing it.
+  await page.getByTestId('inv-mat-iron_ore').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Iron Ore');
+  await expect(card).toContainText('Ironwood');
+  // Double-click takes the longsword off, and puts it back on.
+  const worn = () => page.evaluate(() => (window as unknown as { __alloy: { session: () => { inventory: { equipped: Record<string, string | null> } } } }).__alloy.session().inventory.equipped.weapon ?? null);
+  const sword = await worn();
+  expect(sword).toBeTruthy();
+  await page.getByTestId('bag-weapons').click();
+  await page.locator(`[data-item="${sword}"]`).dblclick();
+  await expect.poll(worn).toBeNull();
+  await expect(page.getByTestId('inv-equip')).toBeVisible();
+  await page.locator(`[data-item="${sword}"]`).dblclick();
+  await expect.poll(worn).toBe(sword);
+  expect(errors).toEqual([]);
+});
+
 test('careful brew: steer the Brew puzzle into the target for a better potion (frontier stage 6)', async ({ page }) => {
   const errors = await newGame(page);
   await call(page, 'give', 'emberleaf', 6, 0.6);
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
   await page.getByTestId('brew-careful-healing_salve').click();
   await expect(page.getByTestId('brew-chart').locator('svg')).toBeVisible();
   await expect(page.getByTestId('brew-bottle-1')).toBeDisabled(); // no herb added yet
@@ -474,7 +519,7 @@ test('careful brew: steer the Brew puzzle into the target for a better potion (f
   await page.getByTestId('brew-bottle-1').click();
   await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
   // The authority replayed the moves to the same result the chart showed: 60% herbs + the brew's bonus.
-  const q = Number(/q (\d+)%/.exec(await page.locator('[data-brew="healing_salve"]').first().innerText())![1]);
+  const q = Number(/(\d+)%/.exec(await page.getByTestId('bag-card').locator('.bag-stat', { hasText: 'Quality' }).innerText())![1]);
   expect(Math.abs(q - (60 + bonus))).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
@@ -611,13 +656,17 @@ test('sets: the scroll says what a set gives, and the character screen counts th
   await page.keyboard.press('KeyI');
   const set = page.getByTestId('set-set_emberhold_watch');
   await expect(set).toContainText('Emberhold Watch');
-  await expect(page.getByTestId('set-count-set_emberhold_watch')).toHaveText('2 of 4 worn');
-  await expect(set.locator('.good', { hasText: '2 worn: +5% defense' })).toBeVisible();
-  await expect(set.locator('.dim', { hasText: '4 worn: +20 max health' })).toBeVisible();
+  await expect(page.getByTestId('set-count-set_emberhold_watch')).toHaveText('2/4');
+  await expect(set.locator('.set-pieces .on')).toHaveCount(2);
+  await expect(set.locator('.good', { hasText: '+5% defense' })).toBeVisible();
+  await expect(set.locator('.dim', { hasText: '+20 max health' })).toBeVisible();
   await page.getByRole('tab', { name: 'Inventory' }).click();
-  const scroll = page.locator('[data-scroll]').last();
-  await expect(scroll).toContainText('One piece of the Emberhold Watch set. 2 worn: +5% defense');
-  await expect(scroll.locator('[data-testid^="pattern-"]')).toContainText('when made as written');
+  await page.locator('[data-scroll]').last().click();
+  const scroll = page.getByTestId('bag-card');
+  await expect(scroll.locator('[data-testid^="scroll-set-"]')).toContainText('Emberhold Watch set');
+  await scroll.locator('[data-testid^="scroll-set-"]').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('2 worn: +5% defense');
+  await expect(scroll.locator('[data-testid^="pattern-"]')).toContainText('To the letter');
   expect(errors).toEqual([]);
 });
 
@@ -736,10 +785,11 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   // The Inventory screen shows how far it is learned: it is learned by making it, not by reading it.
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Inventory' }).click();
-  await expect(page.locator(`[data-scroll="${scroll}"]`)).toBeVisible();
-  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText(/^Learning 0\/\d+: forge it at the anvil$/);
+  await page.locator(`[data-scroll="${scroll}"]`).click();
+  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText(/^Learning 0\/\d+$/);
+  await expect(page.getByTestId('bag-card')).toContainText('Forge it at the anvil');
   // The scroll shows the range of stats it makes (the creative director's yes, 28 Nov).
-  await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
+  await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^(Damage|Defense)\d+–\d+$/);
   await page.keyboard.press('Escape');
   // Forge it: it is listed under its category, marked Found.
   const bp = await page.evaluate(() => {
@@ -794,11 +844,17 @@ test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next s
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Proficiencies' }).click();
   // A new smith starts at Smithing 10: the first choice is waiting.
-  await expect(page.getByTestId('perk-smithing-10')).toContainText('choose one');
-  await expect(page.getByTestId('perk-crafting-10')).toContainText('Jeweler or Tailor');
-  await expect(page.getByTestId('perk-crafting-20')).toContainText('coming soon');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveClass(/waiting/);
+  await expect(page.locator('[data-perk]')).toHaveCount(2);
+  // One discipline at a time: Crafting's perks are on its own screen.
+  await page.getByTestId('branch-crafting').click();
+  await expect(page.getByTestId('perk-crafting-10')).toHaveText(/Jeweler.*Tailor/);
+  await expect(page.getByTestId('perk-crafting-20')).toContainText('Coming soon');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveCount(0);
+  await page.getByTestId('branch-smithing').click();
   await page.locator('[data-perk="weaponsmith"]').click();
-  await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveClass(/taken/);
+  await expect(page.getByTestId('perk-smithing-10').locator('.on')).toContainText('Weaponsmith');
   await expect(page.getByTestId('perk-respec-smithing')).toContainText('50');
   await page.keyboard.press('Escape');
   const perks = await page.evaluate(() => {
@@ -825,20 +881,23 @@ test('the drawn proficiency tree chooses a perk, and the Codex names what was ga
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Proficiencies' }).click();
   await expect(page.getByTestId('proficiency-tree')).toBeVisible();
-  // A new smith starts at Smithing 10: the tree's diamond chooses the perk, as the list's button does.
+  // A new smith starts at Smithing 10: the tree's button chooses the perk, as the list's does.
   await page.locator('[data-tree-perk="weaponsmith"]').click();
-  await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
+  await expect(page.getByTestId('perk-smithing-10').locator('.on')).toContainText('Weaponsmith');
   await page.locator('[data-tree-tab="crafting"]').click();
   await expect(page.locator('[data-tree-branch="ring"]')).toHaveCount(1);
   // A limb shows its path: the rarities, and what a ring gives (not its placeholder damage).
-  await page.locator('[data-tree-branch="ring"]').dispatchEvent('click');
+  await page.locator('[data-tree-branch="ring"]').click();
   await expect(page.getByTestId('item-path-ring').locator('[data-path-step]')).toHaveCount(6);
   await expect(page.locator('[data-path-piece="iron_band"]')).not.toContainText('base damage');
   await page.getByRole('tab', { name: 'Codex' }).click();
-  await expect(page.locator('[data-codex-material="iron_ore"]')).toContainText('4 gathered');
+  await expect(page.locator('[data-codex-material="iron_ore"]')).toHaveText('4');
+  await expect(page.getByTestId('codex-card')).toContainText('Iron Ore');
   await page.locator('[data-codex-tab="bestiary"]').click();
-  await expect(page.locator('[data-codex-enemy="scavenger"]')).toContainText('2 defeated');
-  await expect(page.locator('[data-codex-enemy="warden"]')).toContainText('???');
+  await expect(page.locator('[data-codex-enemy="scavenger"]')).toHaveText('2');
+  await expect(page.locator('[data-codex-enemy="scavenger"] canvas[data-picture="forge"]')).toBeVisible(); // its portrait
+  await expect(page.getByTestId('codex-card')).toContainText('Ironwood Scavenger');
+  await expect(page.locator('[data-codex-enemy="warden"]')).toHaveText('?');
   expect(errors).toEqual([]);
 });
 
@@ -1018,7 +1077,7 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Proficiencies' }).click();
   await page.getByTestId('title-journeyman_smith').click();
-  await expect(page.getByTestId('titles')).toContainText('Shown above your name: Journeyman Smith');
+  await expect(page.getByTestId('title-journeyman_smith')).toHaveText(/Journeyman Smith.*Shown/);
   await expect(page.getByTestId('title-forgewright')).toHaveCount(0); // not earned yet
   expect(errors).toEqual([]);
 });

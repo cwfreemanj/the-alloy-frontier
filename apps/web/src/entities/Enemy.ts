@@ -50,6 +50,55 @@ function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   return ENEMY_POSES.overhead;
 }
 
+/** An enemy's body, with what it carries. */
+function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleAnims | null; shield?: THREE.Group } {
+  const anims = ENEMY_ANIMS[type] ?? null;
+  const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
+  if (model) {
+    if (HATCHET.has(type)) model.rHand.add(buildHatchet());
+    if (GREAT_BLADE.has(type)) {
+      // A furnace-forged great blade sized to the Warden.
+      const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
+      blade.group.scale.setScalar(1.7);
+      model.rHand.add(blade.group);
+    }
+    return { body: model, anims };
+  }
+  const rig = new Rig(STYLES[type]);
+  rig.snapshotEmissive();
+  if (HATCHET.has(type)) rig.rHand.add(buildHatchet());
+  let shield: THREE.Group | undefined;
+  if (type === 'sentinel') {
+    rig.rHand.add(buildConstructArm('#6c747c', 1));
+    shield = buildShield();
+    rig.lHand.add(shield);
+  }
+  if (type === 'warden') {
+    rig.rHand.add(buildConstructArm('#7a6a5a', 1.6));
+    rig.lHand.add(buildConstructArm('#7a6a5a', 1.3));
+  }
+  return { body: rig, anims: null, shield };
+}
+
+/**
+ * An enemy standing as it does in the world, for its picture in the Codex. Null when there's nothing to draw it from yet.
+ * The caller disposes of it.
+ */
+export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
+  if (!ENEMY_ANIMS[type] && !STYLES[type]) return null;
+  const { body, anims } = buildEnemyBody(type);
+  const tint = TINTS[type];
+  if (tint) body.setTint(tint[0], tint[1]);
+  if (body instanceof CharacterBody) {
+    // Long enough for the standing pose to have faded all the way in.
+    for (let i = 0; i < 3; i++) body.update(0.2, { kind: 'loco', speed: 0 });
+    return { object: body.root, height: anims!.heightM, dispose: () => body.dispose() };
+  }
+  body.apply({ rShoulder: [-0.4, 0, -0.1], rElbow: [-0.6, 0, 0] }, 1);
+  const size = new THREE.Box3().setFromObject(body.root).getSize(new THREE.Vector3());
+  return { object: body.root, height: size.y, dispose: () => body.root.removeFromParent() };
+}
+
 export class Enemy {
   readonly id: string;
   readonly sim: EnemySim;
@@ -73,33 +122,10 @@ export class Enemy {
     this.sim = new EnemySim(spawn, colliders);
     this.id = spawn.id;
     const def = this.sim.def;
-    const roleAnims = ENEMY_ANIMS[spawn.type] ?? null;
-    const model = roleAnims ? createBody(roleAnims.model, roleAnims.heightM, roleAnims.loco) : null;
-    this.anims = model ? roleAnims : null;
-    if (model) {
-      this.body = model;
-      if (HATCHET.has(spawn.type)) this.body.rHand.add(buildHatchet());
-      if (GREAT_BLADE.has(spawn.type)) {
-        // A furnace-forged great blade sized to the Warden.
-        const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
-        blade.group.scale.setScalar(1.7);
-        this.body.rHand.add(blade.group);
-      }
-    } else {
-      const rig = new Rig(STYLES[spawn.type]);
-      rig.snapshotEmissive();
-      this.body = rig;
-      if (HATCHET.has(spawn.type)) rig.rHand.add(buildHatchet());
-      if (spawn.type === 'sentinel') {
-        rig.rHand.add(buildConstructArm('#6c747c', 1));
-        this.shield = buildShield();
-        rig.lHand.add(this.shield);
-      }
-      if (spawn.type === 'warden') {
-        rig.rHand.add(buildConstructArm('#7a6a5a', 1.6));
-        rig.lHand.add(buildConstructArm('#7a6a5a', 1.3));
-      }
-    }
+    const built = buildEnemyBody(spawn.type);
+    this.body = built.body;
+    this.anims = built.anims;
+    this.shield = built.shield;
     this.object.add(this.body.root);
     if (spawn.type === 'dummy') {
       // A post: hide legs by planting the rig in a stake.

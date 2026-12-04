@@ -3,21 +3,21 @@
  * of items, look, estimated stat values, info on the items ... when you click on a tree node for that item, it can
  * show the visual path of that item").
  *
- * Click a limb of the proficiency tree and this shows, under it:
- * - **The path:** one step per rarity (Common, then Uncommon at branch level 3, Rare at 8 …): what such a piece looks
- *   like at that rarity (the forge's own model), the branch level it opens at, whether it's open yet, the discipline
- *   level a found blueprint of it needs, and its estimated base damage or defense made at that level.
- * - **The pieces in it:** every blueprint that trains this branch, pictured, with its tier, the level it needs, its
- *   base damage or defense, and where it comes from (the anvil, the workbench, found, Bram).
+ * Click a branch on the proficiency tree and this opens beside it:
+ * - **A step for each rarity** (Common, then Uncommon at branch level 3, Rare at 8 …): what such a piece looks like (the
+ *   forge's own model), its estimated base damage or defense, and whether it's open or the branch level it opens at.
+ * - **The patterns:** every blueprint that trains this branch, pictured. What it gives, the level it needs and where it
+ *   comes from are in its tooltip.
  */
 import { RARITY } from '@alloy/frontier';
 import { BLUEPRINTS, estimateStats, patternAtTier, type BlueprintDefinition, type StatEstimate } from '@alloy/item-gen';
-import { BRANCHES } from '@alloy/frontier';
+import { BRANCHES, xpToNext } from '@alloy/frontier';
 import { BREW_BRANCH, branchOf, itemBranchLevel, type BranchId } from '@alloy/session';
 import type { ProgressionState } from '@alloy/game-rules';
 import { h } from './dom';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
+import { tip, tipBox } from './Tip';
 
 type Look = NonNullable<BlueprintDefinition['look']>;
 
@@ -75,66 +75,63 @@ export function pieceText(bp: BlueprintDefinition): string {
   return bp.description ?? '';
 }
 
-export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel: number, disciplineName: string): HTMLElement {
+/** The picture of a branch at a rarity, or null when the forge draws nothing for it. */
+export function branchPicture(branch: BranchId, tier: number, cls: string): HTMLElement {
+  const def = BRANCHES[branch];
+  const brew = Object.entries(BREW_BRANCH).find(([, b]) => b === branch)?.[0];
+  if (brew) return thumb({ material: brew }, cls, def.label);
+  const look = pathSteps(branch)[tier]?.look;
+  return look ? thumb({ blueprint: `path:${branch}:${tier}`, rarity: RARITY[tier].id, look }, cls, def.label) : h('span', { class: `${cls} path-none` }, icon(def.type === 'food' ? 'flame' : def.type === 'potion' || def.type === 'oil' ? 'flask' : 'scroll'));
+}
+
+/**
+ * A branch's path, down the side of the tree: its level, a step for each rarity (what it looks like, when it opens, what it
+ * gives) and the patterns there are to make. The details are in the tooltips.
+ */
+export function itemPath(branch: BranchId, p: ProgressionState, disciplineLevel: number, disciplineName: string, onBack: () => void): HTMLElement {
   const def = BRANCHES[branch];
   const level = itemBranchLevel(p, branch);
+  const xp = p.itemBranches?.[branch]?.xp ?? 0;
+  const next = xpToNext.branch(level);
   const bps = branchBlueprints(branch);
-  const brew = Object.entries(BREW_BRANCH).find(([, b]) => b === branch)?.[0] ?? null;
   const path = pathSteps(branch);
   const steps = RARITY.map((r, i) => {
     const open = level >= r.branchLevel;
-    const { look, piece, need, est } = path[i];
-    const pic = brew ? thumb({ material: brew }, 'path-pic', r.label) : look ? thumb({ blueprint: `path:${branch}:${i}`, rarity: r.id, look }, 'path-pic', `${def.label}, ${r.label}`) : h('div', { class: 'path-pic path-none' }, icon('scroll'));
-    return h(
-      'div',
-      { class: `path-step ${open ? 'open' : 'locked'}`, style: `--rar:${r.color}`, 'data-path-step': r.id },
-      h('div', { class: 'path-pic-wrap' }, pic, open ? null : h('span', { class: 'path-lock' }, icon('lock'))),
-      h('div', { class: 'path-rar', style: `color:${r.color}` }, r.label),
-      h('div', { class: 'small muted' }, r.branchLevel ? `${def.label} ${r.branchLevel}` : 'From the start'),
-      h('div', { class: 'small' }, open ? h('span', { class: 'good' }, 'Open') : `${r.branchLevel - level} more ${r.branchLevel - level === 1 ? 'level' : 'levels'}`),
-      need ? h('div', { class: 'small dim' }, `${disciplineName} ${need}`) : null,
-      est && piece ? h('div', { class: 'small path-est', title: `Base ${est.stat} of ${r.label.toLowerCase()} ${piece.name} work made at ${disciplineName} ${est.level}, from the worst craft to the best, before rarity affixes and perks. Blueprints built on better patterns need more and give more.` }, `${est.low}–${est.high} ${est.stat}`) : null,
+    const { piece, need, est } = path[i];
+    return tip(
+      h(
+        'div',
+        { class: `path-step ${open ? 'open' : 'locked'}`, style: `--rar:${r.color}`, 'data-path-step': r.id },
+        branchPicture(branch, i, 'path-pic'),
+        h('div', { class: 'path-words' }, h('b', null, r.label), est ? h('span', null, `${est.low}–${est.high} ${est.stat}`) : null),
+        h('span', { class: 'path-at' }, open ? icon('check') : h('span', null, icon('lock'), String(r.branchLevel))),
+      ),
+      () =>
+        tipBox(
+          `${r.label} ${def.label.toLowerCase()}`,
+          open ? 'Open' : `Opens at ${def.label} ${r.branchLevel}: ${r.branchLevel - level} more ${r.branchLevel - level === 1 ? 'level' : 'levels'}`,
+          need ? h('div', { class: disciplineLevel >= need ? 'good' : 'bad' }, `Found blueprints need about ${disciplineName} ${need} (yours: ${disciplineLevel})`) : null,
+          est && piece ? h('div', { class: 'muted' }, `${est.low}–${est.high} base ${est.stat} at ${disciplineName} ${est.level}, from the worst craft to the best`) : null,
+        ),
     );
   });
-  const arrows: HTMLElement[] = [];
-  steps.forEach((s, i) => {
-    arrows.push(s);
-    if (i < steps.length - 1) arrows.push(h('div', { class: `path-arrow ${level >= RARITY[i + 1].branchLevel ? 'lit' : ''}` }, '›'));
-  });
-  const pieces = bps.length
-    ? h(
-        'div',
-        { class: 'path-pieces' },
-        ...bps.map((bp) =>
-          h(
-            'div',
-            { class: 'path-piece', 'data-path-piece': bp.id },
-            bp.look ? thumb({ blueprint: bp.id }, 'thumb', bp.name) : h('div', { class: 'thumb path-none' }, icon('scroll')),
-            h(
-              'div',
-              null,
-              h('b', null, bp.name),
-              h('div', { class: 'small muted' }, `${bp.tier} · needs ${disciplineName} ${bp.masteryRequirement} · ${source(bp)}`),
-              h('div', { class: 'small' }, pieceText(bp)),
-            ),
-          ),
-        ),
-      )
-    : h('div', { class: 'small muted' }, brew ? `Brewed at the alchemy table: ${branch === 'potion' ? 'healing salves' : 'stamina tonics'}, and found recipes.` : `No ${def.label.toLowerCase()} blueprints yet: found blueprints of this kind will train it.`);
   return h(
     'div',
     { class: 'item-path', 'data-testid': `item-path-${branch}` },
-    h(
-      'div',
-      { class: 'path-head' },
-      h('h4', null, `${def.label} path`),
-      h('span', { class: 'small muted' }, `Level ${level} · ${disciplineName} ${disciplineLevel}`),
-      h('span', { class: 'spacer' }),
-      h('span', { class: 'small muted', title: 'A bonus planned for this branch. It isn’t in the game yet.' }, `Coming later: ${def.perk}`),
-    ),
-    h('div', { class: 'small muted' }, `Making ${def.label.toLowerCase()} trains this branch. Found blueprints of each rarity need the ${def.label} level under it, and about the ${disciplineName} level shown. Standard patterns need only their own ${disciplineName} level.`),
-    h('div', { class: 'path-steps' }, ...arrows),
-    h('div', { class: 'insp-sub' }, `${def.label} pieces`),
-    pieces,
+    h('div', { class: 'path-head' }, tip(h('button', { class: 'cs-btn bag-icon', 'aria-label': 'Back to the perks', 'data-testid': 'path-back', onclick: onBack }, icon('back')), 'Back to the perks'), h('h3', null, def.label), h('b', { class: 'path-level', 'data-testid': `branch-level-${branch}` }, String(level))),
+    tip(h('div', { class: 'thin-bar' }, h('span', { style: `width:${Math.min(100, Math.round((100 * xp) / next))}%` })), `${Math.floor(xp)} / ${next} XP. Making ${def.label.toLowerCase()} trains it.`),
+    h('div', { class: 'path-steps' }, ...steps),
+    h('h4', { class: 'bag-h' }, 'Patterns'),
+    bps.length
+      ? h(
+          'div',
+          { class: 'path-pieces' },
+          ...bps.map((bp) =>
+            tip(h('span', { class: `path-piece ${disciplineLevel >= bp.masteryRequirement || !bp.craftable ? '' : 'locked'}`, 'data-path-piece': bp.id, 'aria-label': bp.name, role: 'img' }, bp.look ? thumb({ blueprint: bp.id }, 'path-piece-pic', bp.name) : icon('scroll')), () =>
+              tipBox(bp.name, pieceText(bp), h('div', { class: 'muted' }, `${source(bp)}${bp.craftable ? ` · ${disciplineName} ${bp.masteryRequirement}` : ''}`)),
+            ),
+          ),
+        )
+      : h('div', { class: 'cs-note' }, Object.values(BREW_BRANCH).includes(branch) ? 'Brewed from herbs, in the bag.' : 'Only found blueprints make these.'),
   );
 }

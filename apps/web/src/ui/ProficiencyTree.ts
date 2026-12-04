@@ -1,15 +1,16 @@
 /**
- * The drawn proficiency tree (frontier stage 8): the Model Workshop's tree view (expui.js treeSvg), fed by the
- * game's own progression. One tree per discipline:
- * - the trunk is the discipline, lit up to its level;
- * - the root below it is the gathering proficiency it grows from;
- * - the limbs are its item branches;
- * - the diamonds on the trunk are the perk choices, every 10 levels;
- * - the rings on the trunk are the titles.
+ * The drawn proficiency tree (redrawn in the menu pass, 4 Dec 2026). One tree per discipline, filling its panel:
+ * - the crest at the top is the discipline and its level; the root at the bottom is the gathering it grows from;
+ * - each bough carries item branches, shown as the item itself, with its level and how far it is to the next;
+ * - on the trunk, the perk choices (a pair of icons every 10 levels) and the titles.
  *
- * Choosing a perk here does the same as the list's buttons.
+ * Only the wood is drawn as SVG. Everything you can point at is a button over it, with its words in a tooltip, so it works
+ * from the keyboard, and all of it is sized by the tree's own width (menus.css), so it scales with the panel.
  */
 import { RARITY } from '@alloy/frontier';
+import { h } from './dom';
+import { icon } from './icons';
+import { tip, tipBox } from './Tip';
 
 export interface TreeBranch {
   id: string;
@@ -19,6 +20,12 @@ export interface TreeBranch {
   frac: number;
   /** "Rare designs at 8", or null at the top. */
   next: string | null;
+  /** Which side of the trunk it grows on. */
+  side: 'left' | 'right';
+  /** Not in the game yet: shown as a shadow. */
+  soon: boolean;
+  /** The item's picture (made when the tree is drawn). */
+  picture: () => HTMLElement;
 }
 export interface TreePerk {
   level: number;
@@ -35,169 +42,203 @@ export interface TreeData {
   level: number;
   frac: number;
   max: number;
-  root: { label: string; level: number; frac: number };
+  /** "15 / 124 XP", for the crest. */
+  xp: string;
+  root: { id: string; label: string; level: number; frac: number; xp: string };
+  sides: { left: string; right: string };
   branches: TreeBranch[];
   perks: TreePerk[];
-  titles: Array<{ level: number; name: string; earned: boolean }>;
+  titles: Array<{ id: string; level: number; name: string; earned: boolean }>;
 }
 
-const ICON: Record<TreeData['id'], string> = { smithing: '⚒', crafting: '✂', alchemy: '⚗' };
-const ROOT_ICON: Record<TreeData['id'], string> = { smithing: '⛏', crafting: '🪓', alchemy: '☘' };
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-function ringArc(cx: number, cy: number, r: number, f: number): string {
-  f = Math.max(0, Math.min(0.999, f));
-  if (f <= 0) return '';
-  const a = -Math.PI / 2 + f * Math.PI * 2;
-  return `M${cx} ${cy - r} A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
-}
+export const DISCIPLINE_ICON: Record<TreeData['id'], string> = { smithing: 'smithing', crafting: 'ring', alchemy: 'flask' };
+/** An icon for each perk. */
+export const PERK_ICON: Record<string, string> = {
+  weaponsmith: 'weapon',
+  armorsmith: 'chest',
+  flux_saver: 'flask',
+  masterwork_eye: 'eye',
+  ironglass_adept: 'crystal',
+  steady_hands: 'hammer',
+  jeweler: 'ring',
+  tailor: 'cape',
+  setwright: 'crown',
+  engraver: 'feather',
+  dyer: 'quench',
+  salvager: 'gear',
+  brewer: 'flask',
+  distiller: 'quench',
+  quick_hands: 'speed',
+  herbal_lore: 'herbalism',
+  cook: 'flame',
+  enchanter: 'storm',
+};
 
 /** The rarest designs a branch level opens (the frontier's branch gates: Uncommon 3, Rare 8 …). */
-function tierOf(level: number): (typeof RARITY)[number] {
+export function tierOf(level: number): (typeof RARITY)[number] {
   let t = RARITY[0];
   for (const r of RARITY) if (level >= r.branchLevel) t = r;
   return t;
 }
 
-/** The tree as an SVG string. */
-export function treeSvg(d: TreeData, selected: string | null = null): string {
-  const W = 920;
-  const H = 600;
-  const cx = W / 2;
-  const yTop = 70;
-  const yBase = 520;
-  const yOf = (lv: number) => yBase - (Math.min(lv, d.max) / d.max) * (yBase - yTop);
-  const fill = yOf(d.level + d.frac);
-  const id = d.id;
-  let out = `<svg viewBox="0 0 ${W} ${H}" class="cs-treesvg" role="img" aria-label="${esc(d.label)} proficiency tree">
-    <defs>
-      <linearGradient id="trunk-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${yBase}" x2="0" y2="${yTop}"><stop offset="0" stop-color="#6a4a2a"/><stop offset="1" stop-color="#9a7444"/></linearGradient>
-      <linearGradient id="lit-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${yBase}" x2="0" y2="${yTop}"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#5fd6f5"/></linearGradient>
-      <filter id="glow-${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <radialGradient id="bg-${id}" cx="50%" cy="90%" r="80%"><stop offset="0" stop-color="#2a2414"/><stop offset="1" stop-color="#101216"/></radialGradient>
-    </defs>
-    <rect width="${W}" height="${H}" rx="12" fill="url(#bg-${id})"/>`;
-  // Roots spreading below the base.
-  for (let i = 0; i < 7; i++) {
-    const dx = (i - 3) * 46;
-    out += `<path d="M${cx} ${yBase} C ${cx + dx * 0.3} ${yBase + 26}, ${cx + dx * 0.8} ${yBase + 34}, ${cx + dx} ${yBase + 62}" stroke="#4a3620" stroke-width="${6 - Math.abs(i - 3)}" fill="none" stroke-linecap="round"/>`;
-  }
-  // Limbs: alternate sides, two columns a side, from low to high.
-  const sides = [d.branches.filter((_, i) => i % 2 === 0), d.branches.filter((_, i) => i % 2 === 1)];
-  const limbs = sides.flatMap((items, si) => {
-    const side = si ? 1 : -1;
-    const m = items.length;
-    const lo = yBase - 60;
-    const hi = yTop + 50;
-    return items.map((b, j) => {
-      const y = m === 1 ? (lo + hi) / 2 : lo - (j * (lo - hi)) / (m - 1);
-      const outer = j % 2 === 1;
-      const x = cx + side * (outer ? 350 : 215);
-      return { b, side, x, y, ty: Math.min(yBase - 20, y + (outer ? 34 : 22)) };
-    });
-  });
-  for (const L of limbs) {
-    const lit = L.b.level > 1 || L.b.frac > 0;
-    const path = `M${cx + L.side * 6} ${L.ty} C ${cx + L.side * 70} ${L.ty - 6}, ${L.x - L.side * 70} ${L.y + 18}, ${L.x - L.side * 20} ${L.y}`;
-    out += `<path d="${path}" stroke="url(#trunk-${id})" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-    if (lit) out += `<path d="${path}" stroke="#d9b45a" stroke-opacity="${Math.min(1, 0.25 + L.b.level / 30).toFixed(2)}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  }
-  // The trunk, and its lit part up to the discipline's level.
-  out += `<path d="M${cx} ${yBase} L${cx} ${yTop}" stroke="url(#trunk-${id})" stroke-width="16" stroke-linecap="round"/>`;
-  out += `<path d="M${cx} ${yBase} L${cx} ${fill.toFixed(1)}" stroke="url(#lit-${id})" stroke-width="6" stroke-linecap="round" filter="url(#glow-${id})"/>`;
-  // Titles: rings on the trunk.
-  // (A title at the top level is the crest itself.)
-  for (const t of d.titles.filter((x) => x.level < d.max)) {
-    const y = yOf(t.level);
-    out += `<g><circle cx="${cx}" cy="${y}" r="7" fill="${t.earned ? '#ffd27a' : '#1c1f25'}" stroke="#8a7448" stroke-width="2"/><title>${esc(`${d.label} ${t.level}: the title “${t.name}”${t.earned ? ' (earned)' : ''}`)}</title></g>`;
-    // Just the level beside the ring (perk names sit either side); the titles are named under the tree.
-    out += `<text x="${cx + 12}" y="${y + 4}" class="cs-tmark" fill="#c8a860">${t.level}</text>`;
-  }
-  // Perk forks: two diamonds at each milestone.
-  for (const p of d.perks) {
-    const y = yOf(p.level);
-    p.options.slice(0, 2).forEach((o, j) => {
-      const side = j ? 1 : -1;
-      const x = cx + side * 64;
-      const on = p.chosen === o.id;
-      const open = p.open && p.ready;
-      out += `<path d="M${cx} ${y} Q ${cx + side * 30} ${y - 14} ${x} ${y - 18}" stroke="${on ? '#ffd27a' : '#4a4030'}" stroke-width="2.5" fill="none"/>`;
-      out += `<g class="cs-tperk ${open ? 'open' : ''}" ${open ? `data-tree-perk="${esc(o.id)}"` : ''} data-perk-id="${esc(o.id)}"><polygon points="${x},${y - 30} ${x + 12},${y - 18} ${x},${y - 6} ${x - 12},${y - 18}" fill="${on ? '#ffd27a' : open ? '#3a2f12' : '#1c1f25'}" stroke="${on ? '#fff0b8' : open ? '#ffd27a' : '#4a4030'}" stroke-width="2"/>
-        <text x="${x + side * 18}" y="${y - 14}" class="cs-tperk-label" text-anchor="${j ? 'start' : 'end'}" fill="${on ? '#ffd27a' : open ? '#f6dc93' : '#7a7468'}">${esc(o.name)}</text><title>${esc(`${o.name} (level ${p.level}): ${o.text}${on ? ' (chosen)' : open ? ' (click to choose)' : !p.ready ? ' (coming soon)' : p.chosen ? '' : ' (locked)'}`)}</title></g>`;
-    });
-  }
-  // Branch nodes: level, a ring of progress, coloured by the rarest designs they open.
-  for (const L of limbs) {
-    const tier = tierOf(L.b.level);
-    const col = tier.color;
-    const r = 20;
-    const sel = selected === L.b.id;
-    out += `<g class="cs-tbranch" data-tree-branch="${esc(L.b.id)}">
-      <circle cx="${L.x}" cy="${L.y}" r="${r + 7}" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="7"/>
-      <path d="${ringArc(L.x, L.y, r + 7, L.b.frac)}" stroke="${col}" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <circle cx="${L.x}" cy="${L.y}" r="${r}" fill="#15181d" stroke="${sel ? '#5fd6f5' : col}" stroke-width="${sel ? 3 : 2}"/>
-      <text x="${L.x}" y="${L.y + 5}" text-anchor="middle" class="cs-tlvl" fill="${col}">${L.b.level}</text>
-      <text x="${L.x}" y="${L.y - r - 14}" text-anchor="middle" class="cs-tname">${esc(L.b.label)}</text>
-      <title>${esc(`${L.b.label}: level ${L.b.level}, ${tier.label} designs${L.b.next ? ` · next: ${L.b.next}` : ''}`)}</title></g>`;
-  }
-  // The root (gathering) and the discipline's crest.
-  out += `<g class="cs-troot"><circle cx="${cx}" cy="${yBase + 8}" r="30" fill="#1a1d22" stroke="#9fd07a" stroke-width="2.5"/><path d="${ringArc(cx, yBase + 8, 36, d.root.frac)}" stroke="#9fd07a" stroke-width="4" fill="none"/>
-    <text x="${cx}" y="${yBase + 4}" text-anchor="middle" font-size="16">${ROOT_ICON[id]}</text><text x="${cx}" y="${yBase + 24}" text-anchor="middle" class="cs-tlvl" fill="#9fd07a">${d.root.level}</text>
-    <text x="${cx + 44}" y="${yBase + 14}" class="cs-tmark" fill="#9fd07a">${esc(d.root.label)} (its gathering root)</text></g>`;
-  out += `<g><circle cx="${cx}" cy="${yTop - 18}" r="30" fill="#1a1d22" stroke="#ffd27a" stroke-width="2.5" filter="url(#glow-${id})"/><path d="${ringArc(cx, yTop - 18, 36, d.frac)}" stroke="#5fd6f5" stroke-width="4" fill="none"/>
-    <text x="${cx}" y="${yTop - 22}" text-anchor="middle" font-size="16">${ICON[id]}</text><text x="${cx}" y="${yTop - 2}" text-anchor="middle" class="cs-tlvl" fill="#ffd27a">${d.level}</text></g>`;
-  return out + '</svg>';
+/** A progress ring as SVG, for round things. */
+export function ring(frac: number, color: string, cls = 'pt-ring'): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('class', cls);
+  svg.setAttribute('aria-hidden', 'true');
+  const c = (f: number, stroke: string) => {
+    const e = document.createElementNS(ns, 'circle');
+    const r = 18;
+    const len = 2 * Math.PI * r;
+    for (const [k, v] of Object.entries({ cx: 20, cy: 20, r, fill: 'none', stroke, 'stroke-width': 2.6, 'stroke-dasharray': `${(len * f).toFixed(2)} ${len.toFixed(2)}`, transform: 'rotate(-90 20 20)', 'stroke-linecap': 'round' })) e.setAttribute(k, String(v));
+    return e;
+  };
+  svg.append(c(1, 'rgba(255, 235, 200, 0.12)'));
+  const f = Math.max(0, Math.min(1, frac));
+  if (f > 0.005) svg.append(c(f, color));
+  return svg;
 }
 
-/**
- * The tree, with a card per discipline to switch between them. Clicking an open perk diamond chooses it; clicking a
- * branch shows what it opens next.
- */
-export function proficiencyTree(trees: TreeData[], state: { tab: TreeData['id']; branch: string | null }, on: { perk: (id: string) => void; change: () => void; path?: (branch: string) => HTMLElement }): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'cs-tree';
-  wrap.dataset.testid = 'proficiency-tree';
-  const cards = document.createElement('div');
-  cards.className = 'cs-treecards';
-  for (const t of trees) {
-    const b = document.createElement('button');
-    b.className = 'cs-treecard';
-    b.dataset.treeTab = t.id;
-    b.setAttribute('aria-pressed', String(t.id === state.tab));
-    b.innerHTML = `<svg viewBox="0 0 60 60" width="46" height="46"><circle cx="30" cy="30" r="24" fill="none" stroke="#2a2e36" stroke-width="5"/><path d="${ringArc(30, 30, 24, t.frac)}" stroke="#5fd6f5" stroke-width="5" fill="none" stroke-linecap="round"/><text x="30" y="27" text-anchor="middle" font-size="14">${ICON[t.id]}</text><text x="30" y="44" text-anchor="middle" fill="#ffd27a" font-size="13" font-weight="700">${t.level}</text></svg><span><b>${esc(t.label)}</b><small>${esc(t.root.label)} ${t.root.level}</small></span>`;
-    b.onclick = () => {
-      state.tab = t.id;
-      state.branch = null;
-      on.change();
-    };
-    cards.append(b);
+const W = 1000;
+const H = 780;
+const CX = W / 2;
+const BASE = 706;
+const TOP = 96;
+/** Where the boughs can grow, top to bottom, and which of them a side with so many uses. */
+const ROWS = [112, 238, 364, 490, 616];
+const USE: Record<number, number[]> = { 0: [], 1: [2], 2: [1, 3], 3: [1, 2, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4] };
+const INNER = 196;
+const OUTER = 362;
+/** Where a level sits on the trunk: the choices are spread out, not to scale (three of them are in the first 30 levels). */
+const MARKS: Array<[level: number, y: number]> = [
+  [0, BASE],
+  [10, 613],
+  [20, 487],
+  [25, 424],
+  [30, 361],
+  [50, 235],
+  [100, TOP],
+];
+export function trunkY(level: number): number {
+  for (let i = 1; i < MARKS.length; i++) {
+    const [a, ya] = MARKS[i - 1];
+    const [b, yb] = MARKS[i];
+    if (level <= b) return ya + ((yb - ya) * (Math.max(a, level) - a)) / (b - a);
   }
-  const d = trees.find((t) => t.id === state.tab) ?? trees[0];
-  const art = document.createElement('div');
-  art.className = 'cs-treewrap';
-  art.innerHTML = treeSvg(d, state.branch);
-  art.addEventListener('click', (e) => {
-    const el = e.target as Element;
-    const perk = el.closest('[data-tree-perk]')?.getAttribute('data-tree-perk');
-    if (perk) return on.perk(perk);
-    const branch = el.closest('[data-tree-branch]')?.getAttribute('data-tree-branch');
-    if (branch) {
-      state.branch = state.branch === branch ? null : branch;
-      on.change();
-    }
-  });
-  const sel = d.branches.find((b) => b.id === state.branch);
-  const note = document.createElement('div');
-  note.className = 'cs-note';
-  note.textContent = sel
-    ? `${sel.label}: level ${sel.level}, ${tierOf(sel.level).label} designs. ${sel.next ? `Next: ${sel.next}.` : 'Every rarity is open.'} It levels by making ${sel.label.toLowerCase()}.`
-    : `The trunk is ${d.label}, lit to its level, and its root is ${d.root.label}. Each limb is an item branch that levels by making that item: click one to see its path, from Common to Mythic. The diamonds are perk choices (click one that's lit to choose it), and the rings are titles.`;
-  const titles = document.createElement('div');
-  titles.className = 'cs-note';
-  titles.textContent = d.titles.length ? `Titles on the trunk: ${d.titles.map((t) => `${t.name} at ${t.level}${t.earned ? ' (earned)' : ''}`).join(' · ')}.` : '';
-  // The branch's item path (playtest 3 Dec): its rarities pictured, levels, estimates and pieces.
-  const path = sel && on.path ? on.path(sel.id) : null;
-  wrap.append(cards, art, note, ...(path ? [path] : []), titles);
-  return wrap;
+  return TOP;
 }
+
+/** Where each branch goes: two to a bough, from the bottom up, so nothing crosses. */
+export function placeBranches(branches: readonly TreeBranch[]): Array<{ b: TreeBranch; x: number; y: number; row: number; outer: boolean }> {
+  return (['left', 'right'] as const).flatMap((side) => {
+    const list = branches.filter((b) => b.side === side).slice(0, 10);
+    const rows = USE[Math.ceil(list.length / 2)];
+    const dir = side === 'left' ? -1 : 1;
+    return list.map((b, i) => {
+      const row = rows[rows.length - 1 - Math.floor(i / 2)];
+      const outer = i % 2 === 1;
+      return { b, row, outer, x: CX + dir * (outer ? OUTER : INNER), y: ROWS[row] - (outer ? 16 : 0) };
+    });
+  });
+}
+
+/** The trunk, roots and boughs. */
+function wood(d: TreeData, spots: ReturnType<typeof placeBranches>): string {
+  const lit = trunkY(d.level + d.frac);
+  const id = d.id;
+  let out = `<defs>
+    <linearGradient id="pt-bark-${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#3a2817"/><stop offset="0.45" stop-color="#80592f"/><stop offset="1" stop-color="#2d1f12"/></linearGradient>
+    <linearGradient id="pt-lit-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE}" x2="0" y2="${TOP}"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffd98f"/></linearGradient>
+  </defs>`;
+  for (let i = 0; i < 7; i++) {
+    const dx = (i - 3) * 58;
+    out += `<path d="M${CX + dx * 0.06} ${BASE - 10} C ${CX + dx * 0.3} ${BASE + 24}, ${CX + dx * 0.8} ${BASE + 30}, ${CX + dx} ${BASE + 58}" stroke="#4d361f" stroke-width="${9 - Math.abs(i - 3) * 1.6}" fill="none" stroke-linecap="round"/>`;
+  }
+  // Boughs: one to a row and side, out to its farthest branch. Lit as far as something on it has been trained.
+  for (const side of [-1, 1]) {
+    for (const row of new Set(spots.filter((s) => Math.sign(s.x - CX) === side).map((s) => s.row))) {
+      const on = spots.filter((s) => s.row === row && Math.sign(s.x - CX) === side);
+      const far = on.some((s) => s.outer);
+      const y = ROWS[row];
+      const trained = on.some((s) => !s.b.soon && (s.b.level > 1 || s.b.frac > 0));
+      const inner = `M${CX + side * 4} ${y + 60} C ${CX + side * 70} ${y + 52}, ${CX + side * 110} ${y + 8}, ${CX + side * INNER} ${y}`;
+      const outer = far ? ` C ${CX + side * (INNER + 60)} ${y - 6}, ${CX + side * (OUTER - 50)} ${y - 8}, ${CX + side * OUTER} ${y - 16}` : '';
+      out += `<path d="${inner}${outer}" stroke="#2d1f12" stroke-width="13" fill="none" stroke-linecap="round"/><path d="${inner}${outer}" stroke="#6e4c29" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+      if (trained) out += `<path d="${inner}${on.some((s) => s.outer && (s.b.level > 1 || s.b.frac > 0)) ? outer : ''}" stroke="#ffb866" stroke-opacity="0.75" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    }
+  }
+  out += `<path d="M${CX - 22} ${BASE + 6} C ${CX - 15} ${BASE - 190}, ${CX - 11} ${TOP + 180}, ${CX - 7} ${TOP} L ${CX + 7} ${TOP} C ${CX + 11} ${TOP + 180}, ${CX + 15} ${BASE - 190}, ${CX + 22} ${BASE + 6} Z" fill="url(#pt-bark-${id})"/>`;
+  out += `<path d="M${CX} ${BASE} L${CX} ${lit.toFixed(1)}" stroke="url(#pt-lit-${id})" stroke-width="5" stroke-linecap="round" class="pt-sap"/>`;
+  return `<svg class="pt-wood" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+}
+
+const at = (x: number, y: number) => `left:${((100 * x) / W).toFixed(2)}%;top:${((100 * y) / H).toFixed(2)}%`;
+
+/** The tree. Choosing an open perk here does the same as the list's button; a branch opens its path beside the tree. */
+export function proficiencyTree(d: TreeData, selected: string | null, on: { perk: (id: string) => void; branch: (id: string) => void }): HTMLElement {
+  const spots = placeBranches(d.branches);
+  const stage = h('div', { class: 'pt-stage', 'data-testid': 'proficiency-tree', role: 'group', 'aria-label': `${d.label} tree` });
+  stage.innerHTML = wood(d, spots);
+  stage.append(h('span', { class: 'pt-side left' }, d.sides.left), h('span', { class: 'pt-side right' }, d.sides.right));
+
+  for (const s of spots) {
+    const tier = tierOf(s.b.level);
+    const node = h(
+      'button',
+      {
+        class: `pt-node ${s.b.soon ? 'soon' : ''} ${selected === s.b.id ? 'selected' : ''}`,
+        style: `${at(s.x, s.y)};--rar:${tier.color}`,
+        'data-tree-branch': s.b.id,
+        'aria-pressed': String(selected === s.b.id),
+        'aria-disabled': String(s.b.soon),
+        'aria-label': s.b.soon ? `${s.b.label}: not in the game yet` : `${s.b.label}, level ${s.b.level}`,
+        onclick: () => {
+          if (!s.b.soon) on.branch(s.b.id);
+        },
+      },
+      s.b.soon ? null : ring(s.b.frac, tier.color),
+      h('span', { class: 'pt-pic' }, s.b.picture()),
+      h('span', { class: 'pt-level' }, s.b.soon ? icon('lock') : String(s.b.level)),
+      h('span', { class: 'pt-name' }, s.b.label),
+    );
+    stage.append(tip(node, () => (s.b.soon ? tipBox(s.b.label, 'Comes with new blueprints') : tipBox(s.b.label, `Level ${s.b.level} · ${Math.round(s.b.frac * 100)}% to ${s.b.level + 1}`, `Opens ${tier.label.toLowerCase()} designs`, s.b.next ? h('div', { class: 'muted' }, `Next: ${s.b.next.toLowerCase()}`) : null, h('div', { class: 'tip-key' }, 'Grows by making them')))));
+  }
+
+  for (const t of d.titles.filter((x) => x.level < d.max)) stage.append(tip(h('span', { class: `pt-title ${t.earned ? 'earned' : ''}`, style: at(CX, trunkY(t.level)) }, icon('crown')), tipBoxLater(t.name, `Title at ${d.label} ${t.level}${t.earned ? ' (earned)' : ''}`)));
+
+  for (const p of d.perks) {
+    const y = trunkY(p.level);
+    p.options.slice(0, 2).forEach((o, j) => {
+      const open = p.open && p.ready;
+      const state = p.chosen === o.id ? 'chosen' : open ? 'open' : p.chosen ? 'passed' : 'locked';
+      const b = h(
+        'button',
+        {
+          class: `pt-perk ${state}`,
+          style: at(CX + (j ? 1 : -1) * 52, y),
+          'data-perk-id': o.id,
+          'data-tree-perk': open ? o.id : undefined,
+          'aria-disabled': String(!open),
+          'aria-label': `${o.name}, perk at level ${p.level}: ${o.text} ${state}`,
+          onclick: () => {
+            if (open) on.perk(o.id);
+          },
+        },
+        icon(PERK_ICON[o.id] ?? 'proficiencies'),
+      );
+      stage.append(tip(b, tipBoxLater(o.name, o.text, state === 'chosen' ? 'Chosen' : open ? 'Click to choose it' : !p.ready ? 'Coming soon' : p.chosen ? 'You chose the other one' : `Opens at ${d.label} ${p.level}`)));
+    });
+    stage.append(h('span', { class: `pt-mark ${d.level >= p.level ? 'on' : ''}`, style: at(CX, y), 'aria-hidden': 'true' }, String(p.level)));
+  }
+
+  stage.append(
+    tip(h('span', { class: 'pt-crest', style: at(CX, 50) }, ring(d.frac, '#ffd98f'), icon(DISCIPLINE_ICON[d.id]), h('b', null, String(d.level))), tipBoxLater(`${d.label} ${d.level}`, d.xp)),
+    tip(h('span', { class: 'pt-root', style: at(CX, 724) }, ring(d.root.frac, '#9fd07a'), icon(d.root.id), h('b', null, String(d.root.level))), tipBoxLater(`${d.root.label} ${d.root.level}`, d.root.xp, `${d.label} grows from what ${d.root.label.toLowerCase()} brings in`)),
+  );
+  // The frame gives the stage the room there is; the stage keeps the tree's shape in it.
+  return h('div', { class: 'pt-frame' }, stage);
+}
+
+const tipBoxLater = (title: string, ...lines: string[]) => () => tipBox(title, ...lines);
