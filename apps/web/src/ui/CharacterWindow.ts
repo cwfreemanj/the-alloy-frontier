@@ -51,7 +51,8 @@ import { clear, h } from './dom';
 import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
 import { provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
-import { drawItem } from './ItemThumbs';
+import { drawItem, thumb } from './ItemThumbs';
+import { materialsGrid } from './MaterialsGrid';
 import { proficiencyTree, type TreeData } from './ProficiencyTree';
 import { codexScreen, type CodexTab } from './Codex';
 
@@ -445,13 +446,8 @@ export class CharacterWindow {
     for (const it of sorted) grid.append(this.tile(it));
     for (let i = sorted.length; i < Math.max(MIN_GRID_CELLS, Math.ceil(sorted.length / 6) * 6); i++) grid.append(h('div', { class: 'cs-tile empty', 'aria-hidden': 'true' }));
 
-    const mats = h('div', { class: 'cs-stats' });
-    for (const id of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux', 'emberleaf'] as const) {
-      const q = averageQuality(inv, id);
-      mats.append(
-        h('div', { class: 'cs-stat' }, icon(id === 'ironwood' ? 'woodcutting' : id === 'binding_flux' ? 'storm' : id === 'emberleaf' ? 'herbalism' : 'mining'), h('span', { class: 'cs-stat-label' }, materialName(id)), h('span', { class: 'cs-stat-val' }, String(materialTotal(inv, id))), h('span', { class: 'cs-stat-q' }, q === null ? '—' : `q ${Math.round(q * 100)}%`)),
-      );
-    }
+    // Every material carried, pictured (playtest 3 Dec: the frontier's were missing here).
+    const mats = materialsGrid(inv, { testid: 'inv-mat' });
     const lots = inv.lots.map((l) => h('div', { class: 'cs-note' }, `${l.quantity}× ${materialName(l.materialId)} · quality ${Math.round(l.quality * 100)}% · from ${l.origin}`));
     return h(
       'div',
@@ -498,6 +494,7 @@ export class CharacterWindow {
         h(
           'div',
           { class: 'cs-brew cs-scroll', 'data-scroll': id },
+          thumb({ scroll: bp }, 'thumb scroll-pic', bp.name),
           h('div', { class: 'row' }, h('b', { style: `color:${RARITY_COLORS[bp.rarity]}` }, bp.name), h('span', { class: 'spacer' }), h('span', { class: 'cs-note' }, `${RARITY_LABEL[bp.rarity]} · worth ${bp.worth} c`)),
           est
             ? h('div', { class: 'cs-scroll-est', 'data-testid': `estimate-${id}`, title: `From the worst craft to the best at ${branch} ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)

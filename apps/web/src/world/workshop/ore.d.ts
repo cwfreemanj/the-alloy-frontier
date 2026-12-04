@@ -16,3 +16,5 @@ export interface ResourceNodeSpec {
 export function generateResourceNode(spec: ResourceNodeSpec): THREE.Group;
 export function resourcePalette(id: string): string[];
 export function paletteAt(id: string, t: number): string;
+/** The refined ingredient: ingots (core stock), splinters (shards), a crystal cluster, or a flux vial (infusion). */
+export function generateSpecimen(id: string, seed?: string): THREE.Group;

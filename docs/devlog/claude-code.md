@@ -3,12 +3,25 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:31 — Review fixes for PR 98: found blueprints are pictured, the dock's handle lets go
+- **PR:** 98
+- **Asked for:** Neal asked me to fix the #97 and #98 bugs from my review, then merge #97-#103.
+- **Done:** Found blueprints show their own picture in the forge's list, over the anvil and at the workbench; they were blank because the picture looked them up in the table of standard patterns. Dragging the dock's handle ends however the drag does (alt-tab included), instead of the dock following the mouse afterwards.
+- **Not done / deferred:** Pictures still don't free their models after drawing (bounded by the number of different pictures), and the workbench's large picture is a little soft on sharp screens.
+- **Verified:** Typecheck and unit tests pass on this branch (a new one for found blueprints' pictures). The found-blueprint browser test now checks the card's picture; it runs on the tip of the chain. The handle fix has no automated test.
+
 ## 2026-12-03 19:30 — Review fixes for PR 97: no invisible weapons, the raid Captain's respawn
 - **PR:** 97
 - **Asked for:** Neal asked me to fix the #97 and #98 bugs from my review, then merge #97-#103.
 - **Done:** A weapon or tool whose forge look can't be loaded (an open tab after a redeploy, say) is drawn from simple shapes instead of leaving an empty hand, and a failed download is tried again next time. respawnSecondsOf no longer gives the raid Captain a boss respawn. The cape timing test only catches something far slower (40 ms, was 4), so shared CI machines don't fail it.
 - **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
 - **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
+
+## 2026-12-03 12:53 — Playtest 3 Dec, part 2: item and material pictures, materials grid, forge repairs dock, workbench
+- **Asked for:** Item visuals for every item everywhere (inventory, smithing, merchant, trade); repairs no longer crowding the forge's blueprints (a resizable sub-panel, blueprints first); every material shown wherever it's needed; a better crafting menu.
+- **Done:** Pictures from the real 3D models for items, blueprints (before they're made), found scrolls (on a parchment) and every material: the forge's own refined specimens for ores, timber, shards, crystals and infusions, and new matching models for herbs, fibre, hides, food and potions (MaterialModels.ts). Shown in the inventory, the forge (blueprint cards, the showcase strip over the anvil, the projected result, repairs), the workbench, the trade window, the trading post and the quest summary. A materials grid of everything carried, grouped by kind, in the inventory, the forge and the workbench (the frontier's materials were missing before). The forge's materials and repairs now share one tabbed sub-panel under the blueprints that can be dragged taller or shorter, remembered per browser; the blueprint list keeps at least 240 px. The workbench is now a list with pictures and family filters plus a detail pane. Rings are turned to face the camera in pictures.
+- **Not done / deferred:** Bram's shop (pictures, selling materials, personal stock, overhaul) comes in part 3; then the rest of the list (docs/handoff/playtest-dec3.md).
+- **Verified:** npm run typecheck, npm test (74 files, 561 tests) and npm run build pass. Browser tests pass here: character window, forge expansion, found blueprints, the workbench, and the careful cut (the two workbench tests now pick the recipe first). The two-player trade and trading-post tests time out here; the trading-post one also times out on part 1's code (two browsers on 2 CPUs). Checked the inventory, forge, repairs tab and workbench by screenshot.
 
 ## 2026-12-03 12:20 — Playtest 3 Dec, part 1: tools, dodge roll, boss respawns, shields, cloth capes
 - **Asked for:** The creative director's playtest list of 3 Dec: tools held backwards, a dodge roll instead of a slide, boss respawns, elbows through shields, stiff capes (and much more, in later PRs).

@@ -9,6 +9,7 @@ import { RARITY_LABEL, itemDisplayName, materialName, type GeneratedBlueprint, t
 import type { InventoryState } from '@alloy/crafting';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { clear, h } from './dom';
+import { thumb } from './ItemThumbs';
 import { panelHead } from './Panels';
 import type { Prompts } from './Prompts';
 
@@ -91,6 +92,7 @@ export class TradeUI {
       h(
         'div',
         { class: 'trade-row', title: it.result.affixes.map((a) => `${a.name}: ${a.description}`).join('\n') },
+        thumb({ item: it }, 'thumb trade-pic', itemDisplayName(it)),
         h('span', { style: `color:${RARITY_COLORS[it.result.rarity]}` }, itemDisplayName(it)),
         h('span', { class: 'small muted' }, ` ${RARITY_LABEL[it.result.rarity]} · rating ${Math.round(it.result.rating)}`),
         h('span', { class: 'spacer' }),
@@ -100,6 +102,7 @@ export class TradeUI {
       h(
         'div',
         { class: 'trade-row', title: bp.lore },
+        thumb({ scroll: bp }, 'thumb trade-pic', bp.name),
         h('span', { style: `color:${RARITY_COLORS[bp.rarity]}` }, `Blueprint: ${bp.name}`),
         h('span', { class: 'small muted' }, ` ${RARITY_LABEL[bp.rarity]} · worth ${bp.worth}`),
         h('span', { class: 'spacer' }),
@@ -109,6 +112,7 @@ export class TradeUI {
       h(
         'div',
         { class: 'trade-row', title: 'Quality comes from where it was gathered.' },
+        thumb({ material: m.materialId }, 'thumb trade-pic', materialName(m.materialId)),
         h('span', null, `${m.quantity} × ${materialName(m.materialId)}`),
         h('span', { class: 'small muted' }, ` quality ${Math.round(m.quality * 100)}%`),
         h('span', { class: 'spacer' }),

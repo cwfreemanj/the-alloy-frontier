@@ -22,10 +22,18 @@ PR 1 (branch `playtest-dec3-fixes`):
 - [x] Capes are cloth: a verlet sheet hung from the upper spine with the forge's numbers (`ClothCape.ts`), colliding
       with the torso and limbs; it keeps behind the legs, and starting or stopping doesn't fling it up.
 
+PR 2 (branch `playtest-dec3-items`, stacked on PR 1):
+- [x] Pictures for every item, blueprint, scroll and material (`ItemThumbs.picture`, `entities/MaterialModels.ts`):
+      inventory, forge (blueprint cards, the showcase over the anvil, the projected result, repairs), workbench,
+      trade window, trading post, quest summary. Bram's shop gets them in its overhaul (PR 3).
+- [x] A materials grid of everything carried, grouped by kind (`ui/MaterialsGrid.ts`): inventory, forge, workbench.
+- [x] The forge's materials and repairs share one tabbed sub-panel under the blueprints that can be dragged taller or
+      shorter (`ui/Dock.ts`); the blueprint list always keeps at least 240 px.
+- [x] The workbench is a list (with pictures and family filters) and a detail (picture, pictured needs, preview).
+
 Still to do (later PRs):
-- [ ] #32 Item pictures for every item in every menu (inventory, forge, workbench, merchant, trade, trading post),
-      materials included; repairs in a resizable sub-panel that gives the blueprints priority.
-- [ ] #33 A materials panel wherever it's needed; sell materials to Bram; list them at the trading post (server-checked).
+- [ ] #33 Sell materials to Bram; the materials grid in his shop. (The trading post already lists material lots: its
+      Sell tab, signed in, online.)
 - [ ] #34 Bram's personal stock by standing tier; a visual overhaul of the shop and of the workbench menu.
 - [ ] #35 Look at a player and press E: an inspect box (their figure, equipment, stats, trade, party, guild, whisper,
       friend); fix the trade box staying open after a decline; drop items so they show on the ground (server-owned).
@@ -37,6 +45,11 @@ Still to do (later PRs):
 - [ ] #39 Check everything against the forge.
 
 ## Current state
+
+PR 2: typecheck, unit tests (74 files, 561) and build pass; browser tests :277, :538, :582, the workbench (:700) and
+the careful cut pass here. The two-player trade and trading-post tests (accounts.spec.ts:290, :486) time out here, and
+the trading-post one times out on PR 1's code as well (two browsers on 2 CPUs).
+
 
 PR 1 is pushed. Verified: `npm run typecheck`, `npm test` (74 files, 561 tests) and `npm run build` pass. On this
 machine (2 CPUs, software rendering), these browser tests pass: slice.spec.ts:58, :72 and :111, plus the forge
