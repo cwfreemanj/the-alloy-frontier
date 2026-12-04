@@ -160,7 +160,7 @@ export class WorkbenchPanel {
             style: hidden ? 'display:none' : '',
             onclick: () => ((this.selected = bp.id), (this.made = null), this.render()),
           },
-          bp.look ? thumb({ blueprint: bp.id, rarity: i.found?.rarity ?? 'common' }, 'thumb', bp.name) : h('span', { class: 'thumb wb-ico' }, icon(FAMILY_ICON[bp.family] ?? 'ring')),
+          bp.look ? thumb({ blueprint: bp.id, rarity: i.found?.rarity ?? 'common', def: bp }, 'thumb', bp.name) : h('span', { class: 'thumb wb-ico' }, icon(FAMILY_ICON[bp.family] ?? 'ring')),
           h(
             'span',
             { class: 'wb-card-body' },
@@ -220,7 +220,7 @@ export class WorkbenchPanel {
       h(
         'div',
         { class: 'wb-hero' },
-        bp.look ? thumb({ blueprint: bp.id, rarity: i.found?.rarity ?? 'common' }, 'wb-hero-pic', bp.name) : h('div', { class: 'wb-hero-pic wb-ico' }, icon(FAMILY_ICON[bp.family] ?? 'ring')),
+        bp.look ? thumb({ blueprint: bp.id, rarity: i.found?.rarity ?? 'common', def: bp }, 'wb-hero-pic', bp.name) : h('div', { class: 'wb-hero-pic wb-ico' }, icon(FAMILY_ICON[bp.family] ?? 'ring')),
         h(
           'div',
           { class: 'wb-hero-text' },
