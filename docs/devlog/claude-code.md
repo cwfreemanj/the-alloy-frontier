@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
+- **PR:** 100
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** A drop stays hidden on the world server until the dropper's character is saved without it, and goes back in their bag if that save fails, so a crash can't leave two players with it. One player can have at most 20 things on the ground, and a full ground (200) refuses new drops instead of deleting the oldest. A pickup the bag refuses goes back where it was. E looks at another player only when nothing else is in reach: before, someone standing at Bram's stall blocked his shop (the trading post browser test found it). The scroll-selling browser test no longer depends on the day's blueprint prices.
+- **Not done / deferred:** A crash between a pickup and the picker's next save (about 5 s) loses the item rather than duplicating it. Dropped materials still lose their traits and merge their lots, and the ground is still cleared by a restart.
+- **Verified:** Typecheck, unit tests and build pass on this branch, with 2 new server tests (held drops and failed saves, the limit per player). Browser tests: 39 of 40 passed; the 40th (selling a scroll) failed because of the day's prices and passed 2 of 2 after the test was fixed.
+
+## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
+- **PR:** 99
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
+- **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
+- **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
 ## 2026-12-03 16:11 — Playtest 3 Dec, part 5: the activity log (H)
 - **Asked for:** A viewable, togglable system log of items received, dropped, traded and overall activity.
 - **Done:** ui/ActivityLog.ts: H opens a log of everything the game tells the player (every toast, every system chat line, and a new activity-only 'log' session event for forging, crafting and buying from Bram), with the time, sorted into Items, Trade, Gathering, Combat and Progress, with filters, search and Clear. Kept per character in this browser (last 400). H is listed in the controls.
