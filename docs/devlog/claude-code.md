@@ -17,6 +17,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
 - **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
 
+## 2026-12-03 19:12 — Review fixes for PR 102: the item path shows the real levels
+- **PR:** 102
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** The rarity steps now show the branch's plainest makeable pattern as found blueprints of each rarity have it (patternAtTier), with the discipline level the forge checks, so nothing a new player can make looks locked. Rings and necklaces show what they do, not a placeholder damage. Branch perks, which aren't in the game yet, say Coming later.
+- **Verified:** Typecheck and unit tests on this branch, with 3 new tests, one comparing the numbers with blueprints from both generators. The tree's browser test now opens a path; it is run on the tip of the chain (#103).
+
 ## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
 - **PR:** 101
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
@@ -37,6 +43,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
 - **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
 - **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
+## 2026-12-03 16:17 — Playtest 3 Dec, part 6: item paths on the proficiency tree
+- **Asked for:** The tree was meant to show the path of the items levelling up: clicking a tree node should show that item's visual path, the kinds of item, their look, estimated stats and info (like 'Can unlock Uncommon at level 3').
+- **Done:** ui/ItemPath.ts: clicking a limb of the proficiency tree shows that branch's path under it: one step per rarity (Common to Mythic) pictured from the forge's own model at that rarity (real blueprints as far as the branch has them, then its shape in richer blends), the branch level each opens at, open or how many levels to go, and estimated base damage or defense at the discipline level that rarity's materials need; then every blueprint in the branch, pictured, with tier, level needed, base stat and where it comes from. The tree's note says to click a limb.
+- **Not done / deferred:** Branches with no blueprints yet (short sword, greatsword, dagger, axe, staff, bow) show their path pictures but no pieces until part 7 adds them.
+- **Verified:** npm run typecheck, npm test (78 files, 574 tests) and npm run build pass; browser test :277 (character window) passes. Clicked the long sword limb in the browser and checked the path by screenshot.
 
 ## 2026-12-03 16:11 — Playtest 3 Dec, part 5: the activity log (H)
 - **Asked for:** A viewable, togglable system log of items received, dropped, traded and overall activity.

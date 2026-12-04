@@ -49,9 +49,11 @@ PR 5 (branch `playtest-dec3-log`, stacked on PR 4):
 - [x] The activity log (H): every toast, system chat line and a new activity-only `log` event (forged, crafted,
       bought), sorted into kinds with filters and search, kept per character in the browser (`ui/ActivityLog.ts`).
 
+PR 6 (branch `playtest-dec3-paths`, stacked on PR 5):
+- [x] Item paths (`ui/ItemPath.ts`): click a limb of the tree to see Common → Mythic pictured, the branch level for
+      each, open or locked, estimated base stats at the discipline level for that rarity, and every piece in the branch.
+
 Still to do (later PRs):
-- [ ] #37 Item paths: clicking a proficiency-tree node shows that branch's path (levels, rarity unlocks, pictures,
-      estimated stats).
 - [ ] #38 New weapons: short sword, greatsword, dagger, axe, staff and bow. Blueprints, branches, crafting and combat
       (ranged attacks for the bow and staff).
 - [ ] #39 Check everything against the forge.

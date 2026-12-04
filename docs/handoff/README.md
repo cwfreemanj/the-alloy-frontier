@@ -5,7 +5,7 @@ Tasks that are partly done, so another agent can continue them. See "Handoffs be
 
 | Task | Branch | Handoff file | Status |
 | --- | --- | --- | --- |
-| Playtest list of 3 Dec 2026 (several PRs) | `playtest-dec3-fixes` (PR 1), `playtest-dec3-items` (PR 2), `playtest-dec3-bram` (PR 3), `playtest-dec3-social` (PR 4), `playtest-dec3-log` (PR 5) | [playtest-dec3.md](playtest-dec3.md) | PRs 1–5 open; items #37–#39 to do |
+| Playtest list of 3 Dec 2026 (several PRs) | `playtest-dec3-fixes` (PR 1), `playtest-dec3-items` (PR 2), `playtest-dec3-bram` (PR 3), `playtest-dec3-social` (PR 4), `playtest-dec3-log` (PR 5), `playtest-dec3-paths` (PR 6) | [playtest-dec3.md](playtest-dec3.md) | PRs 1–6 open; items #38–#39 to do |
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).
