@@ -86,11 +86,11 @@ export interface EnemyArchetype {
 }
 
 /**
- * How long an enemy stays dead before it returns: its own time, else a boss's; null for those that don't (raiders,
- * which the raid brings, and the training post).
+ * How long an enemy stays dead before it returns; null for those that don't (raiders and their Captain, which the raid
+ * brings, and the training post). Every boss has its own time set (BOSS_RESPAWN_SECONDS; tested).
  */
-export function respawnSecondsOf(def: { kind: string; respawnSeconds: number | null }): number | null {
-  return def.respawnSeconds ?? (def.kind === 'elite' ? BOSS_RESPAWN_SECONDS : null);
+export function respawnSecondsOf(def: { respawnSeconds: number | null }): number | null {
+  return def.respawnSeconds;
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
