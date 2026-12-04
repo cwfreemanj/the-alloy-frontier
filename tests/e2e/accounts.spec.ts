@@ -491,7 +491,7 @@ test('the trading post: list binding flux at Bram’s stall, another player find
     await p.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(9.5, 4));
     await p.waitForTimeout(1200); // the server learns the position
     await p.keyboard.press('KeyE');
-    await expect(p.getByText("Bram's Frontier Goods")).toBeVisible();
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
     await p.getByTestId('merchant-tab-post').click();
     await expect(p.getByTestId('trading-post')).toBeVisible();
   };

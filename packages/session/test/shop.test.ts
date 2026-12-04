@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NPCS } from '@alloy/world';
 import { MERCHANT_STOCK, materialTotal } from '@alloy/crafting';
 import { BLUEPRINTS, MATERIALS } from '@alloy/item-gen';
-import { REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, materialBuyPrice, newSessionData, quoteMaterialSale, reputationFor } from '../src';
+import { REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, materialBuyPrice, newSessionData, quoteMaterialSale, reputationForSale } from '../src';
 
 const atBram = { pos: { x: NPCS.bram.pos.x, z: NPCS.bram.pos.z } };
 const fresh = (coins = 0) => {
@@ -72,9 +72,21 @@ describe('selling materials to Bram', () => {
     expect(s.data.inventory.coins).toBe(quote.coins);
     // The good ore stayed.
     expect(s.data.inventory.lots.filter((l) => l.materialId === 'iron_ore').map((l) => [l.quantity, l.quality])).toEqual([[5, 0.9]]);
-    expect(s.standing('bram').points).toBe(reputationFor(quote.coins));
+    expect(s.standing('bram').points).toBe(reputationForSale(quote.coins));
     expect(applyAction(s, { k: 'sellMat', mat: 'starsteel', qty: 2 }, atBram).ok).toBe(true);
     expect(materialTotal(s.data.inventory, 'starsteel')).toBe(0);
+  });
+
+  it('earns no more standing sold one at a time than all at once', () => {
+    const whole = fresh(0);
+    const split = fresh(0);
+    for (const s of [whole, split]) s.gather('a', 'iron_ore', 50, 0.2, {});
+    expect(applyAction(whole, { k: 'sellMat', mat: 'iron_ore', qty: 50 }, atBram).ok).toBe(true);
+    for (let i = 0; i < 50; i++) expect(applyAction(split, { k: 'sellMat', mat: 'iron_ore', qty: 1 }, atBram).ok).toBe(true);
+    expect(split.data.inventory.coins).toBe(whole.data.inventory.coins);
+    expect(split.standing('bram').points).toBeLessThanOrEqual(whole.standing('bram').points);
+    expect(reputationForSale(1)).toBe(0);
+    expect(reputationForSale(7)).toBe(1);
   });
 
   it('refuses what you don’t have, flux, far from him, and odd amounts', () => {

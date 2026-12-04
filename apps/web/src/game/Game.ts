@@ -1805,11 +1805,9 @@ export class Game {
       const d = dist2(it.pos, p);
       if (d < 1.4 && Math.abs(this.player.position.y - it.floor) < 1) consider('inspect', it.id, it.label, d - 0.5);
     }
-    // Playtest 3 Dec: something on the ground, and the player you're looking straight at (E to see them).
+    // Playtest 3 Dec: something on the ground.
     const drop = this.ground.nearest(p);
     if (drop) consider('pickup', drop.local ? `local:${drop.id}` : drop.id, drop.local || this.mode === 'account' ? `Pick up ${drop.view.name}` : `${drop.view.name} · sign in to pick it up`, drop.d - 0.3);
-    const seen = this.started ? lookedAtPlayer(this.camera, [...this.online.remotes.values()].filter((r) => r.state), this.player.position) : null;
-    if (seen) consider('player', seen.id, `View ${seen.name}`, 0.5);
     for (const n of this.nodes) {
       const d = dist2(n.pos2, p);
       if (d < 2.6) {
@@ -1817,6 +1815,11 @@ export class Game {
         const label = rt.charges > 0 ? `Gather · ${n.traits.label}${this.toolNote(n)}` : `Depleted · regrows in ${Math.max(0, Math.ceil(rt.respawnAt - this.session.data.playTime))}s`;
         consider('node', n.def.id, label, d, n);
       }
+    }
+    // The player you're looking straight at, only when nothing else is in reach: someone at Bram's stall mustn't block it.
+    if (!best && this.started) {
+      const seen = lookedAtPlayer(this.camera, [...this.online.remotes.values()].filter((r) => r.state), this.player.position);
+      if (seen) consider('player', seen.id, `View ${seen.name}`, 0.5);
     }
     return best;
   }

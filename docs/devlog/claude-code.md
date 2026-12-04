@@ -3,6 +3,33 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:12 — Review fixes for PR 102: the item path shows the real levels
+- **PR:** 102
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** The rarity steps now show the branch's plainest makeable pattern as found blueprints of each rarity have it (patternAtTier), with the discipline level the forge checks, so nothing a new player can make looks locked. Rings and necklaces show what they do, not a placeholder damage. Branch perks, which aren't in the game yet, say Coming later.
+- **Verified:** Typecheck and unit tests on this branch, with 3 new tests, one comparing the numbers with blueprints from both generators. The tree's browser test now opens a path; it is run on the tip of the chain (#103).
+
+## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
+- **PR:** 101
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** A new entry redraws only the list, so the search box keeps the keyboard and a reader keeps their place. Clicking outside the box, Enter or Esc gives the keys back to the game. Forging and crafting XP is filed under Progress instead of Gathering. Opening another window closes the log, which used to draw over it.
+- **Not done / deferred:** Two equal messages within a second are still one entry, trades still don't list the items, and a new guest with the same name keeps the old log.
+- **Verified:** Typecheck and unit tests on this branch. A new browser test covers search, new entries and giving the keys back; it is run on the tip of the chain (#103).
+
+## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
+- **PR:** 100
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** A drop stays hidden on the world server until the dropper's character is saved without it, and goes back in their bag if that save fails, so a crash can't leave two players with it. One player can have at most 20 things on the ground, and a full ground (200) refuses new drops instead of deleting the oldest. A pickup the bag refuses goes back where it was. E looks at another player only when nothing else is in reach: before, someone standing at Bram's stall blocked his shop (the trading post browser test found it). The scroll-selling browser test no longer depends on the day's blueprint prices.
+- **Not done / deferred:** A crash between a pickup and the picker's next save (about 5 s) loses the item rather than duplicating it. Dropped materials still lose their traits and merge their lots, and the ground is still cleared by a restart.
+- **Verified:** Typecheck, unit tests and build pass on this branch, with 2 new server tests (held drops and failed saves, the limit per player). Browser tests: 39 of 40 passed; the 40th (selling a scroll) failed because of the day's prices and passed 2 of 2 after the test was fixed.
+
+## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
+- **PR:** 99
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
+- **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
+- **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
 ## 2026-12-03 16:31 — Playtest 3 Dec, part 7: short swords, greatswords, daggers, axes, staves and bows
 - **Asked for:** Staffs, bows, daggers, short swords and greatswords (and axes) weren't in any blueprint: add them so they can be crafted, each with its own smithing level and tree branch, with their crafting paths; bows and staves with real ranged attacks checked by the server (the creative director chose this).
 - **Done:** 12 blueprints (an iron or timber and an ironglass of each family) with forge looks and the workshop's base damage and speed; branchOf maps each family to its branch; two-handed greatsword, staff and bow. Forge tabs: Swords, Axes & maces, Bows & staves. Combat: shot, drawn shot, bolt and blast attacks (game-rules), chosen with a bow or staff in hand; the client lets an arrow or bolt fly to the locked or aimed-at enemy and lands the hit when it arrives (game/Projectiles.ts); the HUD names the buttons Shoot/Drawn shot or Bolt/Blast. The world server refuses a shot unless the signed-in character holds the bow or staff, and sword swings with one. docs/weapon-families.md.
