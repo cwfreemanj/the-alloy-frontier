@@ -288,7 +288,11 @@ export class ChatBox {
     if (id) this.emotes.delete(id);
   }
 
+  /** Every system line, for the activity log (playtest 3 Dec: trades, invites, friends coming online). */
+  onSystem: ((text: string) => void) | null = null;
+
   private add(ch: ChatChannel | 'system' | 'emote', m: Line | null, text: string, who?: string): void {
+    if (ch === 'system') this.onSystem?.(text);
     const name = who ?? (m && m.t === 'chat' && ch !== 'emote' ? m.name : null);
     const nameEl = name
       ? h(

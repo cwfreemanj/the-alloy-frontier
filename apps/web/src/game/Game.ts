@@ -54,6 +54,7 @@ import { GuildUI } from '../ui/Guild';
 import { FriendsUI } from '../ui/Friends';
 import { PlayerMenu } from '../ui/PlayerMenu';
 import { InspectPanel } from '../ui/InspectPanel';
+import { ActivityLog } from '../ui/ActivityLog';
 import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
 import { TradingPost } from '../ui/TradingPost';
@@ -138,6 +139,7 @@ export class Game {
   readonly cam: CameraRig;
   readonly perf: PerfMonitor;
   readonly effects: Effects;
+  readonly activity: ActivityLog;
   /** Things dropped on the ground (playtest 3 Dec). */
   readonly ground: GroundItems;
   readonly hud: Hud;
@@ -229,6 +231,11 @@ export class Game {
     this.ground = new GroundItems(this.scene);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
+    // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
+    this.activity = new ActivityLog();
+    uiRoot.append(this.activity.el);
+    const show = this.hud.toast.bind(this.hud);
+    this.hud.toast = (text, tone) => (show(text, tone), this.activity.add(text, tone));
     this.applySettings();
 
     this.player = new Player(this.world.colliders, null, this.character);
@@ -322,6 +329,7 @@ export class Game {
         isFriend: (name) => this.friends.isFriend(name),
       },
     });
+    this.chat.onSystem = (text) => this.activity.add(text, 'info');
     const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
     this.party = new PartyFrame({
       prompts,
@@ -539,6 +547,8 @@ export class Game {
     this.mode = mode;
     this.loadSession(data);
     this.started = true;
+    // Each character's own activity log (kept in this browser), by account and name.
+    this.activity.setOwner(`${mode === 'account' ? `${this.accounts?.username ?? ''}:${this.slot}` : 'guest'}:${this.characterName}`);
     this.closeModal();
     this.hud.zoneBanner(banner === 'new' ? ZONES[0] : this.zone);
     if (banner === 'new') {
@@ -746,6 +756,9 @@ export class Game {
         case 'toast':
           this.hud.toast(e.text, e.tone);
           break;
+        case 'log':
+          this.activity.add(e.text, 'info');
+          break;
         case 'equip':
           this.player.setWeapon(e.item);
           break;
@@ -862,6 +875,7 @@ export class Game {
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();
+    if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
     // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
     this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
     if (m !== 'forge') this.forgePanel = null;
@@ -1245,6 +1259,7 @@ export class Game {
     }
     // I opens the character screens (on Character) and closes them again.
     // Inside, the top tabs (or Q / E) switch screens.
+    if (this.input.pressed('log') && this.started && this.modal === null) this.activity.toggle();
     if (this.input.pressed('inventory') && this.started) {
       if (this.modal === 'inventory') this.closeModal();
       else if (this.modal === null) this.openInventory('character');

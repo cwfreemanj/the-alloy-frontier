@@ -17,6 +17,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
 - **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
 
+## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
+- **PR:** 101
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** A new entry redraws only the list, so the search box keeps the keyboard and a reader keeps their place. Clicking outside the box, Enter or Esc gives the keys back to the game. Forging and crafting XP is filed under Progress instead of Gathering. Opening another window closes the log, which used to draw over it.
+- **Not done / deferred:** Two equal messages within a second are still one entry, trades still don't list the items, and a new guest with the same name keeps the old log.
+- **Verified:** Typecheck and unit tests on this branch. A new browser test covers search, new entries and giving the keys back; it is run on the tip of the chain (#103).
+
 ## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
 - **PR:** 100
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
@@ -30,6 +37,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
 - **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
 - **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
+## 2026-12-03 16:11 — Playtest 3 Dec, part 5: the activity log (H)
+- **Asked for:** A viewable, togglable system log of items received, dropped, traded and overall activity.
+- **Done:** ui/ActivityLog.ts: H opens a log of everything the game tells the player (every toast, every system chat line, and a new activity-only 'log' session event for forging, crafting and buying from Bram), with the time, sorted into Items, Trade, Gathering, Combat and Progress, with filters, search and Clear. Kept per character in this browser (last 400). H is listed in the controls.
+- **Not done / deferred:** The log is the player's own record in their browser, not synced between devices (the server's records are unchanged).
+- **Verified:** npm run typecheck, npm test (78 files, 574 tests, 1 new) and npm run build pass; browser test :58 passes. In the browser: sold ore, bought salves and dropped ore, then H showed all three (and they were still there after a reload).
 
 ## 2026-12-03 13:22 — Playtest 3 Dec, part 4: look at a player (E), the trade box, dropping things on the ground
 - **Asked for:** Look directly at another player and press E for their information box (a visual of them, all equipped gear, stats, and trade/party/guild/whisper/friend); fix the trading box staying after a decline; drop any item so it shows on the ground.

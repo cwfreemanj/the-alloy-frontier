@@ -68,6 +68,7 @@ export function controlsGrid(): HTMLElement {
     ['Tab / T', 'Target lock (again to release)'],
     ['E', 'Interact / gather'],
     ['I', 'Character, inventory, proficiencies, skills (Q / E switch)'],
+    ['H', 'Activity log: what you got, dropped, traded and did'],
     ['Esc / P', 'Pause menu'],
     ['F3 / `', 'Performance overlay'],
     ['Mouse wheel', 'Camera zoom'],

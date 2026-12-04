@@ -45,8 +45,11 @@ PR 4 (branch `playtest-dec3-social`, stacked on PR 3; docs/ground-and-inspect.md
 - [x] Drop items and materials; they lie on the ground (server's ground for signed-in players, the browser's for a
       guest) and can be picked up.
 
+PR 5 (branch `playtest-dec3-log`, stacked on PR 4):
+- [x] The activity log (H): every toast, system chat line and a new activity-only `log` event (forged, crafted,
+      bought), sorted into kinds with filters and search, kept per character in the browser (`ui/ActivityLog.ts`).
+
 Still to do (later PRs):
-- [ ] #36 A togglable activity log (items received, dropped, traded, and so on).
 - [ ] #37 Item paths: clicking a proficiency-tree node shows that branch's path (levels, rarity unlocks, pictures,
       estimated stats).
 - [ ] #38 New weapons: short sword, greatsword, dagger, axe, staff and bow. Blueprints, branches, crafting and combat
