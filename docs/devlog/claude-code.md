@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 22:04 — Design: choosing what goes into each piece (for review)
+- **Asked for:** Neal's review of the ingredient-choice idea: write the design first (no code), covering stats from the game's rules not the forge's, the 28 Nov tier/quality/trait rule, optional slots and where ironwood and flux fit, what makes found blueprints special, the 20 resources the renderer lacks, server-side rolls, and first making the 28 unfindable materials findable (Claude to decide where).
+- **Done:** docs/forge-ingredients.md. Checked against the code: all 82 forge resources are already in an area palette, but the seeded planner never places 23 of them (5 more only from Bram), so phase 0 adds a vein for every uncovered palette material in the zone that suits its rarity (placement table for all 28, appended so node ids don't change). Slots: core, frame (ironwood), optional shards, crystal, infusion; flux stays the buffer. Stats from the 28 Nov power curve with family shares fitted to today's iron pieces; core tier gates the item level band; quality ×0.8–1.2; optional slots add one trait each. Found blueprints: a tier ceiling, better shares, a pattern trait, unique shapes, sets. Renderer: point equipment.js at frontierResources.js (82). Server rolls with a per-character secret salt; one small save field. Ten decisions listed with recommendations.
+- **Not done / deferred:** No code: Neal asked for the design first. My earlier '5 of 108 materials used' was wrong (it missed path blueprints and brews); the design uses Neal's corrected picture.
+- **Verified:** Counts rerun on main: 85 of 108 materials obtainable, 23 nowhere, 5 Bram-only; 59% of 7,200 simulated path blueprints need an unfindable material (66% counting Bram-only); equipment.js imports resources.js (62 resources) while frontierResources.js has 82; the table's numbers recomputed from P(L).
+
 ## 2026-12-03 19:31 — Review fixes for PR 98: found blueprints are pictured, the dock's handle lets go
 - **PR:** 98
 - **Asked for:** Neal asked me to fix the #97 and #98 bugs from my review, then merge #97-#103.
