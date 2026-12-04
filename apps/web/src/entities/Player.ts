@@ -9,9 +9,10 @@ import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
 import { playableSdf } from '@alloy/world';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, buildTool, type SwordVisual } from './Weapons';
+import { buildSword, toolVisual, type SwordVisual } from './Weapons';
 import type { ToolKind } from '@alloy/item-gen';
 import { GearRack, type WornGear } from './Gear';
+import { rollBody } from './DodgeRoll';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, clipMeta, createBody, phaseClipTime, type AnimRequest, type PlayerCharacterId } from './models/Characters';
 import { EMOTE_CLIPS, playerAnims } from './models/animSets';
 
@@ -112,18 +113,23 @@ export class Player {
   sword: SwordVisual;
   private lungeRemaining = 0;
   private dodgeDir = new THREE.Vector2();
+  /** A dodge with no direction rolls backward (the player keeps facing ahead). */
+  private dodgeBack = false;
   gathering = 0;
   /** How long the current gather channel lasts (stage 3: rarer nodes and weaker tools take longer). */
   gatherTotal = 1;
   /** The kind of tool the current gather uses: shown in the hand instead of the weapon while gathering. */
   gatherKind: ToolKind | null = null;
-  private heldTool: { kind: ToolKind; group: THREE.Group } | null = null;
+  /** The tool item the gather uses: shown with its own forge look (playtest 3 Dec: the same as in the forge). */
+  gatherTool: ItemInstance | null = null;
+  private heldTool: { kind: ToolKind; id: string | null; group: THREE.Group } | null = null;
 
   /** Show a tool in the hand (the weapon hidden) while gathering; put the weapon back after. */
   private holdTool(kind: ToolKind | null): void {
-    if ((this.heldTool?.kind ?? null) === kind) return;
+    const id = kind ? (this.gatherTool?.itemId ?? null) : null;
+    if ((this.heldTool?.kind ?? null) === kind && (this.heldTool?.id ?? null) === id) return;
     if (this.heldTool) this.body.rHand.remove(this.heldTool.group);
-    this.heldTool = kind ? { kind, group: buildTool(kind) } : null;
+    this.heldTool = kind ? { kind, id, group: toolVisual(kind, kind ? this.gatherTool : null) } : null;
     if (this.heldTool) this.body.rHand.add(this.heldTool.group);
     this.sword.group.visible = !this.heldTool;
   }
@@ -195,6 +201,7 @@ export class Player {
 
   beginDodge(dir: THREE.Vector2): void {
     this.dodgeDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.forward().multiplyScalar(-1));
+    this.dodgeBack = dir.lengthSq() <= 0.01;
     if (dir.lengthSq() > 0.01) this.yaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.y);
   }
 
@@ -321,6 +328,7 @@ export class Player {
           emote: this.emote,
         }),
       );
+      rollBody(this.body.root, c.alive && c.phase === 'dodge' ? c.t / DODGE.duration : -1, this.dodgeBack);
       this.flash(dt);
       return;
     }

@@ -10,6 +10,7 @@ import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUAR
 import { buildSword, buildTool, buildWorkshopWeapon, type SwordVisual } from './Weapons';
 import { GearRack, lookFromNet, wornFromNet } from './Gear';
 import { makePlayerBody, playerAnimRequest } from './Player';
+import { rollBody } from './DodgeRoll';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, isPlayerCharacter, type PlayerCharacterId } from './models/Characters';
 
 const PALETTES = [
@@ -220,6 +221,8 @@ export class RemotePlayer {
           emote: this.emote,
         }),
       );
+      // The dodge roll: backward when they move against the way they face.
+      rollBody(this.body.root, s.ph === 'dodge' ? Math.max(0, Math.min(0.999, s.pr)) : -1, this.moveLocal.z < -0.3);
       if (this.sword.glow) this.sword.glow.emissiveIntensity = 1.2 + Math.sin(performance.now() / 160) * 0.4;
       return;
     }

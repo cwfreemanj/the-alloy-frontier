@@ -10,6 +10,7 @@ import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
 import { GirthFit } from './ArmourFit';
 import { layerOver, liftCapeShoulders, restPoints, skinCape } from './CapeCloth';
+import { clothCape } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN } from '../world/workshop/equipment.js';
@@ -146,7 +147,8 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
       // Over what's worn under it (pauldrons): behind the shoulder joints' depth, the cape lies behind them.
       const arm = restMetres(body, 'LeftArm');
       if (under?.length && arm) layerOver(parts.map((m) => m.geometry), restPoints(body, under), arm.z);
-      const capes = skinCape(body, parts);
+      // As cloth, the forge's way (playtest 3 Dec); the chain of bones if it can't be.
+      const capes = clothCape(body, parts) ?? skinCape(body, parts);
       if (capes) return capes;
     }
   }

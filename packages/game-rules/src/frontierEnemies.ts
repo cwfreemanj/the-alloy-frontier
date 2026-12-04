@@ -9,6 +9,9 @@
  */
 import type { EnemyArchetype, EnemyAttackDef } from './enemy';
 
+/** How long a boss (an elite) stays down before it returns (playtest 3 Dec: every boss has a respawn time). */
+export const BOSS_RESPAWN_SECONDS = 300;
+
 type Drop = [material: string, chance: number, min: number, max: number];
 
 const bite = (damage: number): EnemyAttackDef => ({ id: 'slash', name: 'Bite', windup: 0.45, active: 0.14, recovery: 0.55, damage, range: 2.1, shape: 'arc', arcDeg: 70, lunge: 0.9, heavy: false, weight: 3 });
@@ -98,7 +101,7 @@ function elite(id: string, name: string, drops: Drop[], resist: EnemyArchetype['
     phase2: { healthFraction: 0.5, windupMult: 0.8, speedMult: 1.15 },
     xp: 260,
     coins: [50, 60],
-    respawnSeconds: 600,
+    respawnSeconds: BOSS_RESPAWN_SECONDS,
     radius: 1.1,
     scale: 1.8,
     attributes: { strength: 6, dexterity: 3, vitality: 8, endurance: 6 },

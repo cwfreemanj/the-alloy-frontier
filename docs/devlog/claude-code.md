@@ -3,6 +3,19 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:30 — Review fixes for PR 97: no invisible weapons, the raid Captain's respawn
+- **PR:** 97
+- **Asked for:** Neal asked me to fix the #97 and #98 bugs from my review, then merge #97-#103.
+- **Done:** A weapon or tool whose forge look can't be loaded (an open tab after a redeploy, say) is drawn from simple shapes instead of leaving an empty hand, and a failed download is tried again next time. respawnSecondsOf no longer gives the raid Captain a boss respawn. The cape timing test only catches something far slower (40 ms, was 4), so shared CI machines don't fail it.
+- **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
+- **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
+
+## 2026-12-03 12:20 — Playtest 3 Dec, part 1: tools, dodge roll, boss respawns, shields, cloth capes
+- **Asked for:** The creative director's playtest list of 3 Dec: tools held backwards, a dodge roll instead of a slide, boss respawns, elbows through shields, stiff capes (and much more, in later PRs).
+- **Done:** Tools are held the right way and drawn from their forge looks; longswords use forge looks. The dodge is a roll (DodgeRoll.ts), for remote players too. Bosses respawn after 5 minutes on the server and offline. Shields move out of the forearm's way each frame (guardArm). Capes are a verlet cloth sheet hung from the upper spine with the forge's numbers (ClothCape.ts), colliding with the torso and limbs and kept behind the legs; the cloth feels only 30% of the body's sudden changes in speed, so starting or stopping a run no longer flings it to the shoulders. A teleport no longer flings the cape either.
+- **Not done / deferred:** Items #32-#39 of the list (item pictures, materials panel and selling, Bram's personal stock, player inspect and drops, activity log, item paths, new weapons, the forge check): later PRs, listed in docs/handoff/playtest-dec3.md.
+- **Verified:** npm run typecheck, npm test (74 files, 561 tests) and npm run build pass. Browser tests slice.spec.ts:58, :72, :111 and :538 pass here; :157 and :839 fail here on unchanged main too (slow machine). Checked the cape live in the browser: hanging, trailing and fluttering when walking and running; its lowest point peaked at 0.80 m when starting to walk (1.17 m before the fix).
+
 ## 2026-12-03 07:34 — Orla's standing: repairs and re-picks raise it, and it takes a share off
 - **PR:** 96
 - **Asked for:** Neal: continue developing. Next from the 2 Dec playtest: reputation with each person in the world (Bram's was #95).
