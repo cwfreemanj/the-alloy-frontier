@@ -33,6 +33,19 @@ export function branchOf(bp: Pick<BlueprintDefinition, 'family' | 'branch' | 'it
       return 'long_sword';
     case 'mace':
       return 'mace';
+    // Playtest 3 Dec: the other weapon families each train their own branch.
+    case 'shortsword':
+      return 'short_sword';
+    case 'greatsword':
+      return 'greatsword';
+    case 'dagger':
+      return 'dagger';
+    case 'axe':
+      return 'axe';
+    case 'staff':
+      return 'staff';
+    case 'bow':
+      return 'bow';
     case 'shield':
       return 'shield';
     case 'helmet':

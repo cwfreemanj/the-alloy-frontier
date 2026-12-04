@@ -39,6 +39,12 @@ const PLAYER_ATTACKS: Record<string, AttackAnim> = {
   // Skills reuse existing clips until dedicated animations exist.
   lunging_thrust: { clip: 'p_light3', shape: { lead: 0.55, after: 0.12, tail: 0.5 } }, // leaping lunge
   final_slash: { clip: 'p_heavy', shape: { lead: 0.65, after: 0.12, tail: 0.55 } }, // big two-handed slash
+  // Ranged (playtest 3 Dec) reuse clips until bow and casting animations exist: arms raised forward to loose an arrow,
+  // a forward thrust for a bolt, the overhead finisher for a blast.
+  shot: { clip: 'p_block', shape: { lead: 0.7, after: 0.1, tail: 0.4 } },
+  power_shot: { clip: 'p_block', shape: { lead: 0.8, after: 0.1, tail: 0.45 } },
+  bolt: { clip: 'p_light1', shape: { lead: 0.55, after: 0.12, tail: 0.45 } },
+  blast: { clip: 'p_light3', shape: { lead: 0.7, after: 0.12, tail: 0.5 } },
 };
 
 /**

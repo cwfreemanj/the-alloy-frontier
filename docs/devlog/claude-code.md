@@ -17,6 +17,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
 - **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
 
+## 2026-12-03 19:23 — Review fixes for PR 103: shots stop at walls and take their time, others' arrows show
+- **PR:** 103
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** The world server refuses a shot through something solid (ColliderWorld.clearLine; where the shooter stood up to 1.8 s before counts too) and shots faster than their attack can be made. The browser aims only along a clear line. Other players' shots are drawn as arrows and bolts instead of a slash up to 28 m wide. The Skills screen lists only the attacks of the weapon in hand, with keys and text for the ranged ones. Arrows and bolts share their geometry and materials, and bolts no longer add a light.
+- **Not done / deferred:** Hills don't stop shots. Guests still report their own damage, and their weapon isn't checked. Left for cwfreemanj: masterworking a bow or staff uses the sword steps, the dagger and short sword texts promise crit and reach differences that don't exist, and found blueprints never give the new weapon families. How other players' arrows look was not checked by eye with two players.
+- **Verified:** On this branch, the tip of the chain with all the review fixes for #99-#103: typecheck, 591 unit tests, the build and all 42 browser tests pass. Three browser tests are new or extended: the activity log, an item path, and forging and shooting a bow.
+
 ## 2026-12-03 19:12 — Review fixes for PR 102: the item path shows the real levels
 - **PR:** 102
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
@@ -43,6 +50,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
 - **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
 - **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
+## 2026-12-03 16:31 — Playtest 3 Dec, part 7: short swords, greatswords, daggers, axes, staves and bows
+- **Asked for:** Staffs, bows, daggers, short swords and greatswords (and axes) weren't in any blueprint: add them so they can be crafted, each with its own smithing level and tree branch, with their crafting paths; bows and staves with real ranged attacks checked by the server (the creative director chose this).
+- **Done:** 12 blueprints (an iron or timber and an ironglass of each family) with forge looks and the workshop's base damage and speed; branchOf maps each family to its branch; two-handed greatsword, staff and bow. Forge tabs: Swords, Axes & maces, Bows & staves. Combat: shot, drawn shot, bolt and blast attacks (game-rules), chosen with a bow or staff in hand; the client lets an arrow or bolt fly to the locked or aimed-at enemy and lands the hit when it arrives (game/Projectiles.ts); the HUD names the buttons Shoot/Drawn shot or Bolt/Blast. The world server refuses a shot unless the signed-in character holds the bow or staff, and sword swings with one. docs/weapon-families.md.
+- **Not done / deferred:** No bow or casting animations exist yet (shots reuse the guard pose and sword swings); the bow is held in the right hand; no arrow ammunition; no line-of-sight check. Noted in the doc.
+- **Verified:** npm run typecheck, npm test (80 files, 580 tests; new: ranged attacks, new weapon blueprints and forging, two hands, and a server test for bow shots) and npm run build pass. Browser tests :58, :72, :111 and :538 (forge tabs, count updated to 7) pass here. In the browser, a bow and a staff each shot the training post from 12 m and damaged it.
 
 ## 2026-12-03 16:17 — Playtest 3 Dec, part 6: item paths on the proficiency tree
 - **Asked for:** The tree was meant to show the path of the items levelling up: clicking a tree node should show that item's visual path, the kinds of item, their look, estimated stats and info (like 'Can unlock Uncommon at level 3').

@@ -7,11 +7,11 @@
  * (computed from the server-side weapon). Client-owned: the player's own movement
  * (sanity-checked), and a guest's character (kept in their browser).
  */
-import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -55,6 +55,9 @@ interface Member {
   lastCorrectAt: number;
   /** When each cooldown attack was last used (server time, ms). */
   lastUse: Map<string, number>;
+  /** Shots: the time (ms) their attacks add up to, and where the player stood lately (a shot lands after they move). */
+  shotsUntil: number;
+  trail: Array<{ t: number; x: number; y: number; z: number }>;
   /** Chat flood control. */
   chat: ChatBucket;
 }
@@ -63,6 +66,15 @@ interface Member {
 const USE_WINDOW_MS = 1200;
 /** Latency slack on cooldowns. */
 const COOLDOWN_SLACK_MS = 1000;
+/**
+ * Shots land after a flight, so a later, closer one can arrive right behind an earlier, farther one: they may run this
+ * far ahead of the time their attacks take (about the longest flight, and some latency).
+ */
+const SHOT_AHEAD_MS = 1500;
+/** How long a shooter's earlier positions count as where a shot came from. */
+const SHOT_TRAIL_MS = 1800;
+/** The attack speed a guest's shots are timed by (their weapon is in their browser; bows and staves are about 1). */
+const GUEST_SHOT_SPEED = 1.5;
 
 export interface WorldStats {
   malformed: number;
@@ -234,6 +246,8 @@ export class WorldRoom {
       msg.s = { ...msg.s, ...(ttl ? { ttl } : {}) };
       if (!ttl) delete msg.s.ttl;
       me.state = msg.s;
+      while (me.trail.length && t - me.trail[0].t > SHOT_TRAIL_MS) me.trail.shift();
+      me.trail.push({ t, x: msg.s.x, y: msg.s.y, z: msg.s.z });
       if (me.char) this.trackAvatar(me.char, msg.s, wasDead);
       // Players appear to others once they are actually in the world (not on the title screen).
       if (first) this.broadcast({ t: 'joined', player: { id: me.id, name: me.name, state: me.state } }, me.id);
@@ -465,7 +479,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), chat: newChatBucket(this.now()) };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()) };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // What lies on the ground (playtest 3 Dec).
@@ -500,6 +514,19 @@ export class WorldRoom {
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
   }
 
+  /** A shot: no faster than its attack can be made, and with nothing solid between the shooter and the enemy. */
+  private shotAllowed(me: Member, p: AvatarState, e: WorldRoom['enemies'][number], atk: (typeof ATTACKS)[AttackId]): boolean {
+    const t = this.now();
+    if (me.shotsUntil - t > SHOT_AHEAD_MS) return false;
+    const aim = { x: e.x, y: e.y + AIM_HEIGHT * e.def.scale, z: e.z };
+    const sees = (s: { x: number; y: number; z: number }) => worldColliders().clearLine({ x: s.x, y: s.y + SHOT_HEIGHT, z: s.z }, aim);
+    // From where they stand, or stood while it flew (they may have stepped behind something since).
+    if (!sees(p) && !me.trail.some((s) => t - s.t <= SHOT_TRAIL_MS && sees(s))) return false;
+    const speed = me.char ? characterStats(me.char.session).weapon.attackSpeed : GUEST_SHOT_SPEED;
+    me.shotsUntil = Math.max(me.shotsUntil, t) + leastAttackSeconds(atk, speed) * 1000;
+    return true;
+  }
+
   private hit(me: Member, enemyId: string, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {
     const e = this.enemies.find((x) => x.id === enemyId);
     const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
@@ -514,6 +541,13 @@ export class WorldRoom {
       return reject();
     }
     if (dist2({ x: p.x, z: p.z }, e.pos2) > atk.range + e.def.radius + HIT_SLACK) return reject();
+    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
+    // with one (checked on the server's own copy of a signed-in character's weapon).
+    if (me.char) {
+      const ranged = rangedOf(me.char.session.weaponFamily);
+      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return reject();
+    }
+    if (atk.projectile && !this.shotAllowed(me, p, e, atk)) return reject();
     // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of
     // the same use land within a short window; a new use before the cooldown is refused.
     if (atk.cooldown) {

@@ -7,7 +7,7 @@ import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
 import * as THREE from 'three';
-import {
+import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
   finisherMultiplier,
@@ -24,7 +24,9 @@ import {
   inCircle,
   mitigate,
   yawTo,
+  type AttackDefinition,
   type CombatContext,
+  rangedOf,
   type CombatEvent,
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
@@ -57,6 +59,7 @@ import { InspectPanel } from '../ui/InspectPanel';
 import { ActivityLog } from '../ui/ActivityLog';
 import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
+import { Projectiles } from './Projectiles';
 import { TradingPost } from '../ui/TradingPost';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
@@ -142,6 +145,8 @@ export class Game {
   readonly activity: ActivityLog;
   /** Things dropped on the ground (playtest 3 Dec). */
   readonly ground: GroundItems;
+  /** Arrows and bolts in flight (playtest 3 Dec). */
+  readonly projectiles: Projectiles;
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
@@ -229,6 +234,7 @@ export class Game {
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene);
     this.ground = new GroundItems(this.scene);
+    this.projectiles = new Projectiles(this.scene);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
     // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
@@ -547,6 +553,7 @@ export class Game {
     this.mode = mode;
     this.loadSession(data);
     this.started = true;
+    this.hud.setRanged(rangedOf(this.session.weaponFamily));
     // Each character's own activity log (kept in this browser), by account and name.
     this.activity.setOwner(`${mode === 'account' ? `${this.accounts?.username ?? ''}:${this.slot}` : 'guest'}:${this.characterName}`);
     this.closeModal();
@@ -688,6 +695,15 @@ export class Game {
       this.effects.lightning(r.position, a.range);
       return;
     }
+    if (a.projectile) {
+      // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
+      const dir = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
+      const from = r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
+      const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
+      const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
+      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
+      return;
+    }
     const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
     this.effects.slash(r.position, r.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : r.state?.wpn?.imb ? '#7ff0ff' : '#ffe6c8' });
   }
@@ -761,6 +777,7 @@ export class Game {
           break;
         case 'equip':
           this.player.setWeapon(e.item);
+          this.hud.setRanged(rangedOf(this.session.weaponFamily));
           break;
         case 'skill_learned': {
           const sk = SKILLS[e.skill];
@@ -1214,6 +1231,7 @@ export class Game {
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
     this.ground.update(rawDt);
+    this.projectiles.update(rawDt);
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1317,6 +1335,8 @@ export class Game {
       // Imbued abilities plus learned skills usable with the weapon in hand.
       abilities: [...(w?.result.imbuements ?? []), ...this.session.usableSkills()],
       abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown },
+      // A bow or staff shoots instead of swinging (playtest 3 Dec).
+      ranged: rangedOf(this.session.weaponFamily),
     };
   }
 
@@ -1452,13 +1472,17 @@ export class Game {
   private onCombatEvent(e: CombatEvent, dir: THREE.Vector2): void {
     if (e.type === 'attack_start') {
       this.aimAttack(dir, e.attack.range + 2);
+      // A shot with nothing locked on goes where the camera looks (playtest 3 Dec).
+      if (e.attack.projectile && !this.lockTarget) this.player.yaw = this.cam.yaw;
       this.player.beginLunge(e.attack.lunge);
     } else if (e.type === 'active_start') {
       const a = e.attack;
       this.audio.sfx(a.heavy ? 'swingHeavy' : 'swing');
       const w = this.weapon();
       const col = w?.result.imbuements.length ? '#7ff0ff' : '#ffe6c8';
-      if (a.id === 'storm_arc') {
+      if (a.projectile) {
+        // A shot: the arrow or bolt is the effect (loose()).
+      } else if (a.id === 'storm_arc') {
         this.effects.lightning(this.player.position, a.range);
         this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.25);
       } else if (a.id === 'lunging_thrust') {
@@ -1545,11 +1569,65 @@ export class Game {
     const c = this.player.combat;
     if (!c.hitWindowOpen() || !c.attack) return;
     const a = c.attack;
+    // A bow or staff lets one shot go per attack (playtest 3 Dec); it lands when it arrives.
+    if (a.projectile) {
+      if (c.tryRegisterHit('loose')) this.loose(a);
+      return;
+    }
     for (const e of this.enemies) {
       if (!e.brain.alive) continue;
       if (Math.abs(e.position.y - this.player.position.y) > 2.5) continue;
       if (!inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)) continue;
       if (!c.tryRegisterHit(e.id)) continue;
+      this.landHit(e, a);
+    }
+  }
+
+  /**
+   * Let a shot go (playtest 3 Dec): at the locked-on enemy if there is one in range, else the enemy nearest the middle
+   * of the view (within a few degrees), else straight ahead into the open.
+   */
+  private loose(a: AttackDefinition): void {
+    const p = a.projectile!;
+    const from = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+    const eyes = this.player.position.clone().setY(this.player.position.y + SHOT_HEIGHT);
+    // In reach, with nothing solid in the way (the world server checks both).
+    const inRange = (e: Enemy) => e.brain.alive && dist2(e.pos2, this.player.pos2) <= a.range + e.def.radius && Math.abs(e.position.y - this.player.position.y) < 6 && this.world.colliders.clearLine(eyes, e.position.clone().setY(e.position.y + AIM_HEIGHT * e.def.scale));
+    let target: Enemy | null = this.lockTarget && inRange(this.lockTarget) ? this.lockTarget : null;
+    if (!target) {
+      const eye = new THREE.Vector3().setFromMatrixPosition(this.camera.matrixWorld);
+      const fwd = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      let best = THREE.MathUtils.degToRad(7);
+      for (const e of this.enemies) {
+        if (!inRange(e)) continue;
+        const ang = e.position.clone().setY(e.position.y + 1.1 * e.def.scale).sub(eye).angleTo(fwd);
+        if (ang < best) ((best = ang), (target = e));
+      }
+    }
+    if (!target) {
+      // Nothing aimed at: anything in a narrow cone straight ahead of the player.
+      let bestD = Infinity;
+      for (const e of this.enemies) if (inRange(e) && inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius) && dist2(e.pos2, this.player.pos2) < bestD) ((bestD = dist2(e.pos2, this.player.pos2)), (target = e));
+    }
+    const colour = this.weapon()?.result.imbuements.length ? '#7ff0ff' : p.kind === 'bolt' ? '#c9a2ff' : '#ffe6c8';
+    if (target) {
+      const t = target;
+      const aimAt = () => (t.brain.alive ? t.position.clone().setY(t.position.y + 1.1 * t.def.scale) : null);
+      const dir = aimAt()!.sub(from);
+      this.projectiles.launch(p.kind, from, dir, p.speed, a.range + 4, aimAt, () => {
+        // Still in reach when it lands (it may have moved off): the rules' range, as the server checks it.
+        if (t.brain.alive && dist2(t.pos2, this.player.pos2) <= a.range + t.def.radius + 1) this.landHit(t, a);
+      }, colour);
+    } else {
+      const dir = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      dir.y = Math.max(-0.2, Math.min(0.35, dir.y));
+      this.projectiles.launch(p.kind, from, dir, p.speed, a.range, null, null, colour);
+    }
+  }
+
+  /** One enemy struck by an attack (a swing or a shot that arrived): the rules' damage, shown and sent. */
+  private landHit(e: Enemy, a: AttackDefinition): void {
+    {
       const out = hitAgainst(this.session, a, Math.random(), e.def.attributes);
       const landed = damageAgainst(this.session, out.damage, e.def, a.id);
       const dmg = landed.damage * finisherMultiplier(a.id, { staggered: e.brain.state === 'stagger', healthFraction: e.brain.health / e.def.maxHealth });
@@ -1562,10 +1640,10 @@ export class Game {
         this.effects.sparks(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12);
         this.hitstop = a.heavy ? 0.085 : 0.05;
         this.cam.addShake(this.settings.reducedShake ? 0.02 : a.heavy ? 0.18 : 0.08);
-        continue;
+        return;
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak });
-      if (res.ignored) continue;
+      if (res.ignored) return;
       e.hitFlash = 0.12;
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;

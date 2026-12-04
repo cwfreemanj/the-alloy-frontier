@@ -7,7 +7,7 @@
  * Everything shown comes from the session and the shared rules (no numbers of its own).
  */
 import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, isBroken, materialTotal, slotOf, slotsFor, toolTier, type EquipSlot, type InventoryState } from '@alloy/crafting';
-import {
+import { rangedOf,
   ADVENTURER_RANK_MAX,
   ALLOCATED_MAX,
   ATTACKS,
@@ -94,12 +94,16 @@ const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet'];
 /** The tool belt (stage 3): one slot per kind of gathering. */
 const TOOL_SLOTS: EquipSlot[] = ['tool', 'tool_wood', 'tool_herb'];
 
-const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G' };
+const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
 const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
   light1: { icon: 'slash', text: 'A quick opening cut. Chains into Light II.' },
   light2: { icon: 'slash', text: 'A second cut, a little stronger. Chains into Light III.' },
   light3: { icon: 'slash', text: 'The finishing swing of the combo: more damage and stagger, a longer lunge.' },
   heavy: { icon: 'heavy', text: 'A slow, committed blow that staggers hard.' },
+  shot: { icon: 'slash', text: 'An arrow at what you aim at, up to 24 m away. Walls stop it.' },
+  power_shot: { icon: 'heavy', text: 'Draw longer for a harder, farther shot (28 m).' },
+  bolt: { icon: 'storm', text: 'A bolt from the staff at what you aim at, up to 18 m away. Walls stop it.' },
+  blast: { icon: 'heavy', text: 'A slow, heavy bolt that staggers hard.' },
   guardbreaker: { icon: 'guard', text: "Breaks an enemy's guard and staggers them badly." },
   storm_arc: { icon: 'storm', text: 'Discharge the ironglass edge in a ring of lightning around you. Needs a weapon imbued with Storm Arc.' },
 };
@@ -1034,9 +1038,12 @@ export class CharacterWindow {
     const st = characterStats(s);
     const imbued = s.equipped()?.result.imbuements ?? [];
     const type = DAMAGE_TYPE_NAMES[weaponDamageType(s)];
+    const ranged = rangedOf(s.weaponFamily);
     const list = h('div', { class: 'cs-list' });
     for (const a of Object.values(ATTACKS)) {
       if (isSkill(a.id)) continue; // weapon skills have their own panel
+      // Light and heavy are the weapon's in hand: a bow or staff shoots, anything else swings.
+      if (a.projectile ? a.projectile.weapon !== ranged : ranged && ['light1', 'light2', 'light3', 'heavy'].includes(a.id)) continue;
       const known = a.id !== 'storm_arc' || imbued.includes('storm_arc');
       const info = ATTACK_INFO[a.id] ?? { icon: 'slash', text: '' };
       list.append(
