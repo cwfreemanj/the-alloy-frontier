@@ -40,6 +40,12 @@ The forge's blueprint tabs are now Swords, Axes & maces, Bows & staves, Shields,
 - **The world server checks** a shot like any hit (range from the attack, its own copy of the weapon's damage). It also
   refuses a shot unless the signed-in character holds the bow or staff it comes from, and refuses sword swings made
   with a bow or staff in hand.
+  - **Walls stop shots** (`ColliderWorld.clearLine`): nothing solid may stand between the shooter and the enemy. Where
+    the shooter stood up to 1.8 s before counts too, so stepping behind cover while the arrow flies is fine. Trunks and
+    posts under 0.6 m don't count. The browser only aims at enemies with a clear line. Hills aren't checked.
+  - **Shots take their time:** each adds its attack's windup and active time (at the weapon's speed; 1.5 for guests) to
+    the player's clock, which may run at most 1.5 s ahead (shots of different flights can land close together).
+- **Other players' shots** are drawn as arrows and bolts too (for show: they decide nothing).
 
 ## Not done
 
@@ -47,4 +53,4 @@ The forge's blueprint tabs are now Swords, Axes & maces, Bows & staves, Shields,
   overhead swings (staff). Dedicated clips are for the creative director's animation pass.
 - **Grip:** the bow is held in the right hand like the other weapons.
 - **Arrows:** none are needed and none are used up.
-- **Line of sight** isn't checked.
+- **Guests** still report their own damage, as with melee; only their range, line and pace are checked.

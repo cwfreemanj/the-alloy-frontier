@@ -3,7 +3,7 @@
  * its own position, clock and random numbers; kill rewards, weapon XP and hit damage come
  * from the server's copy of the character; characters are saved and reloaded by the server.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { equipItem, grantItem } from '@alloy/crafting';
@@ -11,7 +11,7 @@ import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, n
 import { replayBrew, replayCut } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, SAVE_DELAY_MS } from '../src/characters';
-import { WorldRoom } from '../src/worldRoom';
+import { WorldRoom, worldColliders } from '../src/worldRoom';
 
 const avatar = (x: number, z: number, extra: Partial<AvatarState> = {}): AvatarState => ({ x, y: 0, z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null, ...extra });
 const ore = RESOURCE_NODES.find((n) => n.material === 'iron_ore')!;
@@ -221,6 +221,55 @@ describe('server-owned characters', () => {
     p.at(e.x + 1.2, e.z);
     p.hit(e.id, 'light1', 10);
     expect(ctx.room.stats.rejectedHits).toBe(before + 2);
+  });
+
+  it('spaces shots by the time they take, and stops them at walls (but not for stepping behind one after)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-bow-rate');
+    const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
+    const s = p.char.session;
+    const g = grantItem(s.data.inventory, 'bow-2', 'ironwood_bow', 1);
+    if (!g.ok || !g.item) throw new Error('grant');
+    const eq = equipItem(g.inventory, g.item.itemId, 1, 'weapon');
+    if (!eq.ok) throw new Error(eq.message);
+    s.data.inventory = eq.inventory;
+    const landed = (): boolean => {
+      const before = ctx.room.stats.rejectedHits;
+      e.brain.health = e.def.maxHealth;
+      p.hit(e.id, 'power_shot', 10);
+      return ctx.room.stats.rejectedHits === before;
+    };
+    p.at(e.x + 15, e.z);
+    // A client sending 5 drawn shots a second for 10 s lands about one per 0.78 s, and the few that may be in the air.
+    let n = 0;
+    for (let i = 0; i < 50; i++) {
+      if (landed()) n++;
+      ctx.clock.advance(200);
+    }
+    expect(n).toBeGreaterThanOrEqual(10);
+    expect(n).toBeLessThanOrEqual(17);
+    // Shots at their real pace all land.
+    ctx.clock.advance(5000);
+    for (let i = 0; i < 10; i++) {
+      expect(landed(), `shot ${i}`).toBe(true);
+      ctx.clock.advance(1200);
+    }
+    // A wall between them.
+    ctx.clock.advance(5000);
+    const line = vi.spyOn(worldColliders(), 'clearLine').mockImplementation((from) => from.x !== e.x + 12);
+    try {
+      p.at(e.x + 12, e.z);
+      expect(landed()).toBe(false);
+      // Seen a moment ago, then behind it while the arrow flew: it lands. Not long after.
+      p.at(e.x + 15, e.z);
+      ctx.clock.advance(400);
+      p.at(e.x + 12, e.z);
+      expect(landed()).toBe(true);
+      ctx.clock.advance(4000);
+      expect(landed()).toBe(false);
+    } finally {
+      line.mockRestore();
+    }
   });
 
   it('computes hit damage from the server-side weapon, ignoring the reported damage', async () => {

@@ -86,6 +86,16 @@ export interface CombatContext {
   ranged?: RangedKind | null;
 }
 
+/**
+ * The least time (s) one attack takes before the next can start: its windup and active time (a buffered input cancels
+ * the recovery). The world server spaces a player's shots by it.
+ */
+export const leastAttackSeconds = (a: AttackDefinition, attackSpeed: number): number => (a.windup + a.active) / Math.max(0.25, attackSpeed || 1);
+
+/** Where a shot leaves the shooter, and where it's aimed on a target, above their feet (m). */
+export const SHOT_HEIGHT = 1.45;
+export const AIM_HEIGHT = 1.1;
+
 /** The attack a request makes with a ranged weapon (light: shot or bolt; heavy: drawn shot or blast). */
 export function rangedAttackFor(kind: ActionKind, ranged: RangedKind | null | undefined): RangedAttackId | null {
   if (!ranged) return null;

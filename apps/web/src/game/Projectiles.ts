@@ -16,7 +16,16 @@ interface Flying {
   left: number;
   onArrive: (() => void) | null;
   kind: 'arrow' | 'bolt';
-  light?: THREE.PointLight;
+}
+
+// Built once and cloned (clones share geometry and materials), so shooting leaves nothing behind on the GPU.
+let arrowModel: THREE.Group | null = null;
+const boltModels = new Map<string, THREE.Group>();
+function model(kind: 'arrow' | 'bolt', colour: string): THREE.Group {
+  if (kind === 'arrow') return (arrowModel ??= arrow()).clone();
+  let b = boltModels.get(colour);
+  if (!b) boltModels.set(colour, (b = bolt(colour)));
+  return b.clone();
 }
 
 function arrow(): THREE.Group {
@@ -58,13 +67,9 @@ export class Projectiles {
    * flies `range` along `dir` and fades.
    */
   launch(kind: 'arrow' | 'bolt', from: THREE.Vector3, dir: THREE.Vector3, speed: number, range: number, target: (() => THREE.Vector3 | null) | null, onArrive: (() => void) | null, colour = '#7fdcff'): void {
-    const mesh = kind === 'arrow' ? arrow() : bolt(colour);
+    const mesh = model(kind, colour);
     mesh.position.copy(from);
     const f: Flying = { mesh, target, dir: dir.clone().normalize(), speed, left: range, onArrive, kind };
-    if (kind === 'bolt') {
-      f.light = new THREE.PointLight(colour, 2.2, 5, 2);
-      mesh.add(f.light);
-    }
     mesh.lookAt(from.clone().add(f.dir));
     this.scene.add(mesh);
     this.flying.push(f);

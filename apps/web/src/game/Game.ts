@@ -7,7 +7,7 @@ import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
 import * as THREE from 'three';
-import {
+import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
   finisherMultiplier,
@@ -693,6 +693,15 @@ export class Game {
     if (!a || dist2(r.pos2, this.player.pos2) > 60) return;
     if (a.id === 'storm_arc') {
       this.effects.lightning(r.position, a.range);
+      return;
+    }
+    if (a.projectile) {
+      // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
+      const dir = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
+      const from = r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
+      const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
+      const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
+      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
       return;
     }
     const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
@@ -1580,8 +1589,10 @@ export class Game {
    */
   private loose(a: AttackDefinition): void {
     const p = a.projectile!;
-    const from = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, 1.45, Math.cos(this.player.yaw) * 0.5));
-    const inRange = (e: Enemy) => e.brain.alive && dist2(e.pos2, this.player.pos2) <= a.range + e.def.radius && Math.abs(e.position.y - this.player.position.y) < 6;
+    const from = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+    const eyes = this.player.position.clone().setY(this.player.position.y + SHOT_HEIGHT);
+    // In reach, with nothing solid in the way (the world server checks both).
+    const inRange = (e: Enemy) => e.brain.alive && dist2(e.pos2, this.player.pos2) <= a.range + e.def.radius && Math.abs(e.position.y - this.player.position.y) < 6 && this.world.colliders.clearLine(eyes, e.position.clone().setY(e.position.y + AIM_HEIGHT * e.def.scale));
     let target: Enemy | null = this.lockTarget && inRange(this.lockTarget) ? this.lockTarget : null;
     if (!target) {
       const eye = new THREE.Vector3().setFromMatrixPosition(this.camera.matrixWorld);
