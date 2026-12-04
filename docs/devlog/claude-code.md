@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-04 10:20 — The forge can draw every resource
+- **PR:** 106
 - **Asked for:** Neal: merge #105 and continue developing from there. This is phase 1 of cwfreemanj's ingredient design (PR 104, section 5).
 - **Done:** PR 105 merged and live. The forge's generator read an older resource table (62) and drew the other 20 as its default. workshop/resources.js now re-exports frontierResources.js (82), so equipment.js itself is untouched and the old copy is gone. Types for choosing ingredients added to equipment.d.ts. Tests (apps/web/test/forge-resources.test.ts): every resource is used as itself, every metal gives a different longsword, every kind of piece builds from the relic resources.
 - **Not done / deferred:** No visible change yet: no item's look is made from chosen ingredients until the design's later phases. The workshop's own source may need the same change (cwfreemanj). The new pieces were not rendered to look at.
