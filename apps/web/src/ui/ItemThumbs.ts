@@ -27,7 +27,8 @@ type LookSpec = NonNullable<BlueprintDefinition['look']>;
 /** What a picture shows. */
 export type Pictured =
   | { item: ItemInstance }
-  | { blueprint: string; rarity?: string; look?: LookSpec }
+  /** `def`: the blueprint itself. Found ones need it: they aren't in the standard table. */
+  | { blueprint: string; rarity?: string; look?: LookSpec; def?: BlueprintDefinition }
   | { scroll: GeneratedBlueprint }
   | { material: string };
 
@@ -63,9 +64,9 @@ function setup(): boolean {
 }
 
 /** The blueprint, rarity and look a subject is drawn as, or null for a material. */
-function gearOf(s: Pictured): { id: string; rarity: string; look: LookSpec | undefined } | null {
+export function gearOf(s: Pictured): { id: string; rarity: string; look: LookSpec | undefined } | null {
   if ('item' in s) return { id: s.item.blueprintId, rarity: s.item.result.rarity, look: blueprintOf(s.item)?.look };
-  if ('blueprint' in s) return { id: s.blueprint, rarity: s.rarity ?? 'common', look: s.look ?? getBlueprint(s.blueprint)?.look };
+  if ('blueprint' in s) return { id: s.blueprint, rarity: s.rarity ?? 'common', look: s.look ?? (s.def ?? getBlueprint(s.blueprint))?.look };
   if ('scroll' in s) return { id: s.scroll.piece.id, rarity: s.scroll.rarity, look: s.scroll.piece.look };
   return null;
 }
@@ -231,7 +232,7 @@ function parchment(ctx: CanvasRenderingContext2D, w: number, h: number): void {
 /** Until a picture is ready (or where there's none): the flat drawing for gear, a swatch for a material. */
 function placeholder(canvas: HTMLCanvasElement, s: Pictured): void {
   if ('item' in s) return drawSword(canvas, s.item);
-  if ('blueprint' in s) return drawSword(canvas, null, s.blueprint, getBlueprint(s.blueprint));
+  if ('blueprint' in s) return drawSword(canvas, null, s.blueprint, s.def ?? getBlueprint(s.blueprint));
   const ctx = sized(canvas);
   if (!ctx) return;
   const w = canvas.width;

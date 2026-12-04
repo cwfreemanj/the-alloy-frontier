@@ -61,6 +61,10 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
     p = !look
       ? Promise.resolve(null)
       : import('../world/workshop/equipment.js')
+          .catch((e: unknown) => {
+            looks.delete(key); // couldn't be fetched: try again the next time it's needed
+            throw e;
+          })
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
             const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, blend: look.blend, shape: look.shape });
