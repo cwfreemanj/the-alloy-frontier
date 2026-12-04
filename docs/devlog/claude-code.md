@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-03 19:11 — Review fixes for PR 101: the activity log's search, redraws and XP
+- **PR:** 101
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #101-#103.
+- **Done:** A new entry redraws only the list, so the search box keeps the keyboard and a reader keeps their place. Clicking outside the box, Enter or Esc gives the keys back to the game. Forging and crafting XP is filed under Progress instead of Gathering. Opening another window closes the log, which used to draw over it.
+- **Not done / deferred:** Two equal messages within a second are still one entry, trades still don't list the items, and a new guest with the same name keeps the old log.
+- **Verified:** Typecheck and unit tests on this branch. A new browser test covers search, new entries and giving the keys back; it is run on the tip of the chain (#103).
+
 ## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
 - **PR:** 100
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
