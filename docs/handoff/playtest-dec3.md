@@ -39,9 +39,13 @@ PR 3 (branch `playtest-dec3-bram`, stacked on PR 2):
 - [x] The shop's overhaul (`ui/Merchant.ts`): Buy, Sell, Blueprints and Trading post tabs, pictures throughout,
       the standing as a track. (The workbench's redesign was in PR 2.)
 
+PR 4 (branch `playtest-dec3-social`, stacked on PR 3; docs/ground-and-inspect.md):
+- [x] Look at a player and press E: their box (figure, worn gear pictured, stats from the server, social buttons).
+- [x] The trade window always closes when the trade ends.
+- [x] Drop items and materials; they lie on the ground (server's ground for signed-in players, the browser's for a
+      guest) and can be picked up.
+
 Still to do (later PRs):
-- [ ] #35 Look at a player and press E: an inspect box (their figure, equipment, stats, trade, party, guild, whisper,
-      friend); fix the trade box staying open after a decline; drop items so they show on the ground (server-owned).
 - [ ] #36 A togglable activity log (items received, dropped, traded, and so on).
 - [ ] #37 Item paths: clicking a proficiency-tree node shows that branch's path (levels, rarity unlocks, pictures,
       estimated stats).
@@ -50,6 +54,10 @@ Still to do (later PRs):
 - [ ] #39 Check everything against the forge.
 
 ## Current state
+
+PR 4: typecheck, unit tests and build pass (see the PR); checked the box with two guests on a local world server,
+and dropping and picking up offline.
+
 
 PR 3: typecheck, unit tests (76 files, 568) and build pass; Bram's browser test (sell a scroll and ore, buy a
 blueprint, title) passes here.

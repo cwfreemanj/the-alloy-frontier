@@ -822,7 +822,10 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await expect(page.getByTestId('sell-mat-iron_ore')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {
-    ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins = 100000;
+    const d = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number }; reputation?: Record<string, number> } }).data;
+    d.inventory.coins = 100000;
+    // Just short of Known: the blueprint's price changes with the day, and a cheap one wouldn't get there on its own.
+    d.reputation = { ...d.reputation, bram: 49 };
   });
   await page.keyboard.press('Escape');
   await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());

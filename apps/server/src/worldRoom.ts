@@ -9,7 +9,7 @@
  */
 import { ATTACKS, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { ShopStock } from '@alloy/session';
+import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, applyAction, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
@@ -108,6 +108,8 @@ export class WorldRoom {
   readonly raids: RaidDirector;
   /** Bram's shared blueprints: copies left in the world today (docs/reputation.md). Saved with the world state. */
   readonly shop = new ShopStock();
+  /** Things players dropped (playtest 3 Dec): kept in memory; a restart clears the ground. */
+  readonly ground = new Ground(() => this.now());
   private enemyArea = new Map<string, AreaId>();
   private nextId = 1;
   /** Parties (docs/parties.md). */
@@ -245,6 +247,7 @@ export class WorldRoom {
     else if (msg.t === 'party') this.party(me, msg, t);
     else if (msg.t === 'guild') this.guild(me, msg, t);
     else if (msg.t === 'friend') this.friend(me, msg, t);
+    else if (msg.t === 'inspect') this.inspect(me, msg.id);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -321,7 +324,7 @@ export class WorldRoom {
       me.send({ t: 'actResult', id, ok: false, error, message });
     };
     if (!c) return refuse('guest', 'Guests keep their character in their browser.');
-    if (c.saving) return refuse('busy', 'Saving a blueprint gift: try again in a moment.');
+    if (c.saving) return refuse('busy', 'Saving: try again in a moment.');
     if (me.state && (me.state.hp <= 0 || me.state.ph === 'dead')) return refuse('dead', 'You are down.');
     const t = this.now();
     if (a.k === 'gather') {
@@ -332,14 +335,20 @@ export class WorldRoom {
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, stock: this.shop });
-    if (!r.ok) return refuse(r.error, r.message);
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
+    if (!r.ok) {
+      // A pickup the bag refused went back on the ground: everyone sees it again.
+      this.sendDrops();
+      return refuse(r.error, r.message);
+    }
     if (a.k === 'buyBlueprint') this.broadcast({ t: 'shop', shop: this.shopLeft() });
+    if (r.dropped && this.host) this.saveDrop(c, r.dropped.id);
+    this.sendDrops();
     this.stats.acts++;
     if (a.k === 'gather') c.lastGatherAt = t;
     if ((a.k === 'gather' || a.k === 'search') && pos) this.observer.activity(pos, a.k);
     if (VILLAGE_ACTIVITY.has(a.k) && pos && this.observer.areaAt(pos) === 'village') this.raids.villageActivity();
-    this.host?.changed(c);
+    if (!r.dropped) this.host?.changed(c);
     me.send({ t: 'actResult', id, ok: true, ...(r.item ? { item: r.item } : {}), ...(r.mishap ? { mishap: r.mishap } : {}) });
     this.pushChar(me, r.events, true);
   }
@@ -459,6 +468,9 @@ export class WorldRoom {
     const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), chat: newChatBucket(this.now()) };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
+    // What lies on the ground (playtest 3 Dec).
+    const drops = this.ground.list();
+    if (drops.length) send({ t: 'drops', list: drops });
     if (char) {
       this.sendChar(m);
       // Guild members see this character come online; the guild remembers its current name.
@@ -599,6 +611,9 @@ export class WorldRoom {
     if (this.marketTimer >= 60) {
       this.marketTimer = 0;
       this.market.expire();
+      // Things left on the ground too long are gone.
+      this.ground.expire();
+      this.sendDrops();
     }
     const players = this.livingPlayers();
     for (const e of this.enemies) {
@@ -977,6 +992,46 @@ export class WorldRoom {
   }
 
   /** What's left of Bram's shared blueprints today. */
+  /** Tell everyone what's on the ground, if it changed. */
+  /**
+   * A drop stays hidden until the dropper's character is saved without it: were it picked up and the picker saved
+   * first, a crash before the dropper's save would leave both with it. If the save fails it goes back in their bag.
+   */
+  private saveDrop(c: LiveCharacter, dropId: string): void {
+    const host = this.host;
+    if (!host) return;
+    this.ground.hold(dropId);
+    void host.saveTogether([c]).then((ok) => {
+      if (ok) this.ground.release(dropId);
+      else {
+        const goods = this.ground.remove(dropId);
+        if (goods) {
+          const { events } = captureEvents(c.session, () => c.session.pickUp(goods));
+          const m = [...this.members.values()].find((x) => x.char === c);
+          if (m) this.pushChar(m, [...events, { type: 'toast', text: 'Could not save just now: what you dropped is back in your bag.', tone: 'warn' }], true);
+        }
+      }
+      host.endSaving([c], !ok);
+      this.sendDrops();
+    });
+  }
+
+  private sendDrops(): void {
+    if (!this.ground.dirty) return;
+    this.ground.dirty = false;
+    this.broadcast({ t: 'drops', list: this.ground.list() });
+  }
+
+  /**
+   * Another player, looked at (playtest 3 Dec): a signed-in character's worn gear and stats, from the character this
+   * server owns. A guest's things live in their browser: the inspector shows what their avatar shows.
+   */
+  private inspect(me: Member, id: string): void {
+    const them = this.members.get(id);
+    if (!them || !them.state) return me.send({ t: 'chat', ch: 'system', text: 'They’re not in the world now.' });
+    me.send({ t: 'inspect', id, view: them.char ? inspectView(them.char.session, id, them.name) : null });
+  }
+
   shopLeft(): { day: number; left: number[] } {
     // The shop's day is the real date, as the rules use it (Session.blueprintOffers), not the room's clock.
     const day = shopDay(Date.now());

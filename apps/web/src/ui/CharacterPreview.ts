@@ -28,7 +28,8 @@ export class CharacterPreview {
   /** Worn shield, helmet and armour, fitted the same way as in the world (entities/Gear.ts). */
   private gearRack: GearRack | null = null;
 
-  constructor(character: PlayerCharacterId, weapon: ItemInstance | null) {
+  /** `weaponModel`: a model to hold instead of building one from `weapon` (another player's, from what they show). */
+  constructor(character: PlayerCharacterId, weapon: ItemInstance | null, weaponModel?: THREE.Object3D) {
     this.canvas.className = 'cs-preview';
     this.canvas.setAttribute('aria-label', 'Your character');
     this.canvas.setAttribute('data-testid', 'character-preview');
@@ -52,7 +53,7 @@ export class CharacterPreview {
 
     const body = makePlayerBody(character);
     this.body = body;
-    body.rHand.add(buildSword(weapon).group);
+    body.rHand.add(weaponModel ?? buildSword(weapon).group);
     this.gearRack = new GearRack(() => body);
     this.pivot.add(body.root);
     this.scene.add(this.pivot);
@@ -91,6 +92,11 @@ export class CharacterPreview {
       this.renderer.render(this.scene, this.camera);
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  /** Turn to face the viewer (another player's box shows their front). */
+  faceFront(): void {
+    this.yaw = 0.45;
   }
 
   /** What the character is wearing; cheap to call on every redraw (unchanged gear does nothing). */

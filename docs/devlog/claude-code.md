@@ -17,12 +17,25 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Left for cwfreemanj: the glow, rarity gem and specialization widths the drawn longswords had, other players' rolls that can change direction midway, and capes snapping stiff in a roll at low frame rates.
 - **Verified:** Typecheck and the web, server and game-rules unit tests pass (278), with a new test for a look that fails to load. The full checks run on the tip of the chain.
 
+## 2026-12-03 19:10 — Review fixes for PR 100: drops can't be duplicated or wiped, E at Bram's stall
+- **PR:** 100
+- **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
+- **Done:** A drop stays hidden on the world server until the dropper's character is saved without it, and goes back in their bag if that save fails, so a crash can't leave two players with it. One player can have at most 20 things on the ground, and a full ground (200) refuses new drops instead of deleting the oldest. A pickup the bag refuses goes back where it was. E looks at another player only when nothing else is in reach: before, someone standing at Bram's stall blocked his shop (the trading post browser test found it). The scroll-selling browser test no longer depends on the day's blueprint prices.
+- **Not done / deferred:** A crash between a pickup and the picker's next save (about 5 s) loses the item rather than duplicating it. Dropped materials still lose their traits and merge their lots, and the ground is still cleared by a restart.
+- **Verified:** Typecheck, unit tests and build pass on this branch, with 2 new server tests (held drops and failed saves, the limit per player). Browser tests: 39 of 40 passed; the 40th (selling a scroll) failed because of the day's prices and passed 2 of 2 after the test was fixed.
+
 ## 2026-12-03 18:41 — Review fixes for PR 99: shop heading tests, standing from sales
 - **PR:** 99
 - **Asked for:** Neal asked me to fix the blockers from my review of cwfreemanj's playtest PRs #97-#100.
 - **Done:** Material sales to Bram now earn standing rounded down with no per-sale minimum (reputationForSale), so selling one unit at a time no longer earns a point a sale while being paid. The two browser tests that look for the shop heading now match either apostrophe (the heading uses a curly one). Fixed the protocol note in docs/reputation.md about what an older server does with sellMat.
 - **Not done / deferred:** The other review findings (Sell tab defaults to the whole stack; a typed amount needs a second click) are left for cwfreemanj. Selling scrolls keeps the old rule: it is bounded by the scrolls a player has.
 - **Verified:** packages/session unit tests: 138 passed, including a new test that splitting a 50-ore sale into 50 sales earns no more standing. The full checks are run once #100 is updated.
+
+## 2026-12-03 13:22 — Playtest 3 Dec, part 4: look at a player (E), the trade box, dropping things on the ground
+- **Asked for:** Look directly at another player and press E for their information box (a visual of them, all equipped gear, stats, and trade/party/guild/whisper/friend); fix the trading box staying after a decline; drop any item so it shows on the ground.
+- **Done:** Looking at a player within 8 m prompts 'E View Name'; their box shows their figure (front on, drag to turn) wearing what they show, health, every worn piece pictured with rarity, rating and damage or defense, their stats from the world server (inspect message; packages/session/src/inspect.ts) and the people-list buttons. Guests show what their avatar shows. The trade window now always closes when the trade ends, and Cancel/✕ close it at once. Drop and dropMat/pickup actions (packages/session/src/drops.ts): items and materials go a step ahead of the player, drawn from their models with a rarity ring (game/GroundItems.ts); the world server keeps signed-in players' ground and sends it to everyone; a guest's ground is their browser's. Ten minutes on the ground, then gone. docs/ground-and-inspect.md.
+- **Not done / deferred:** The ground isn't saved across a server restart (in memory; noted for Neal). I couldn't reproduce the exact trade-box case on this machine (the two-player browser tests time out here), so the fix makes the window close in every way a trade can end.
+- **Verified:** npm run typecheck, npm test (77 files, 573 tests; 5 new server tests for drops and inspect) and npm run build pass. Browser tests :58 and :277 pass here. Checked with two guest browsers on a local world server: the prompt reads 'View <name>' and E opens the box with their figure, gear and buttons; offline, dropped a mace and ore, saw them on the ground, picked the mace up with E.
 
 ## 2026-12-03 13:04 — Playtest 3 Dec, part 3: Bram's own shelves, selling him materials, shop overhaul
 - **Asked for:** Merchant shops individual to each player that advance with better gear, resources and blueprints as you trade with Bram (keeping the shared daily blueprints: the creative director chose both); sell materials to the merchant; a visual overhaul of Bram's store.

@@ -54,3 +54,28 @@ export function pickPlayer<T extends Pickable>(camera: THREE.Camera, players: It
   }
   return best;
 }
+
+/**
+ * The player the camera is looking straight at (playtest 3 Dec: look at a player and press E), within `maxDist` metres
+ * of `from` (the local player) and `maxAngle` radians of the view's centre; the closest to the centre wins.
+ */
+export function lookedAtPlayer<T extends Pickable>(camera: THREE.Camera, players: Iterable<T>, from: THREE.Vector3, maxDist = 8, maxAngle = 0.16): T | null {
+  const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+  const fwd = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld);
+  const to = new THREE.Vector3();
+  let best: T | null = null;
+  let bestAngle = maxAngle;
+  for (const pl of players) {
+    if (Math.hypot(pl.position.x - from.x, pl.position.z - from.z) > maxDist) continue;
+    // Anywhere from the waist to the head counts.
+    for (const up of [0.9, 1.3, 1.6]) {
+      to.copy(pl.position).setY(pl.position.y + up).sub(eye);
+      const ang = to.angleTo(fwd);
+      if (ang < bestAngle) {
+        bestAngle = ang;
+        best = pl;
+      }
+    }
+  }
+  return best;
+}

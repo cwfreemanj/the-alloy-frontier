@@ -53,7 +53,9 @@ import { TradeUI } from '../ui/Trade';
 import { GuildUI } from '../ui/Guild';
 import { FriendsUI } from '../ui/Friends';
 import { PlayerMenu } from '../ui/PlayerMenu';
-import { pickPlayer } from './playerPick';
+import { InspectPanel } from '../ui/InspectPanel';
+import { GroundItems } from './GroundItems';
+import { lookedAtPlayer, pickPlayer } from './playerPick';
 import { TradingPost } from '../ui/TradingPost';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
@@ -106,8 +108,8 @@ function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
 
-type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts';
+type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'player' | 'pickup';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -136,6 +138,8 @@ export class Game {
   readonly cam: CameraRig;
   readonly perf: PerfMonitor;
   readonly effects: Effects;
+  /** Things dropped on the ground (playtest 3 Dec). */
+  readonly ground: GroundItems;
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
@@ -222,6 +226,7 @@ export class Game {
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene);
+    this.ground = new GroundItems(this.scene);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
     this.applySettings();
@@ -255,8 +260,12 @@ export class Game {
       authorityChanged: (online) => {
         // Going offline: the browser takes the enemies back, fresh.
         if (!online) for (const e of this.enemies) e.respawn();
+        if (!online) this.ground.clearServer();
         this.lockTarget = null;
       },
+      // Playtest 3 Dec: what's on the ground, and another player's details.
+      drops: (list) => this.ground.setServer(list),
+      inspected: (id, view) => this.inspecting?.id === id && this.inspecting.setView(view),
       kicked: (reason) => this.endSession(reason),
       character: (data, events) => this.characterUpdate(data, events),
       // Raiders (AF-011): the server adds and removes them.
@@ -330,7 +339,8 @@ export class Game {
       prompts,
       inventory: () => this.session.data.inventory,
       show: (el) => this.setModal('trade', el),
-      hide: () => this.modal === 'trade' && this.closeModal(),
+      // Closed by the server (cancelled, declined, finished): never leave the window up (playtest 3 Dec).
+      hide: () => (this.modal === 'trade' ? this.closeModal() : this.trade.el.remove()),
       system: (text) => this.chat.system(text),
     });
     this.guild = new GuildUI({
@@ -549,7 +559,8 @@ export class Game {
       if (!r.ok && r.message) this.hud.toast(r.message, 'warn');
       return r;
     }
-    const r = applyAction(this.session, a, { pos: this.player.pos2, y: this.player.position.y });
+    const r = applyAction(this.session, a, { pos: this.player.pos2, y: this.player.position.y, drops: this.ground.local, who: this.characterName, yaw: this.player.yaw });
+    if (a.k === 'drop' || a.k === 'dropMat' || a.k === 'pickup') this.ground.sync();
     // Refusals from the rules themselves were already shown as toasts by the session.
     if (!r.ok && !r.events.some((e) => e.type === 'toast' && e.tone === 'warn')) this.hud.toast(r.message, 'warn');
     return r.ok ? { ok: true, item: r.item, ...(r.mishap ? { mishap: r.mishap } : {}) } : { ok: false, error: r.error, message: r.message };
@@ -844,6 +855,10 @@ export class Game {
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
     // Leaving the trade window (Esc, another menu) cancels the trade.
     if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
+    if (this.modal === 'player' && m !== 'player') {
+      this.inspecting?.dispose();
+      this.inspecting = null;
+    }
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();
@@ -1021,6 +1036,7 @@ export class Game {
       this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }), giveItem: (item, to) => this.act({ k: 'giveItem', item, to }) } : null,
     );
     p.wornGear = () => wornFromNet(this.wornGear(), this.wornArmour());
+    p.drop = async (w) => (await this.act('item' in w ? { k: 'drop', item: w.item } : { k: 'dropMat', mat: w.mat, qty: w.qty })).ok;
     p.render(); // the first draw (in the constructor) came before the model could be dressed
     this.setModal('inventory', p.el);
     this.panel = p;
@@ -1089,6 +1105,19 @@ export class Game {
     const it = INSPECTABLES.find((x) => x.id === id);
     if (!it) return;
     this.setModal('dialog', dialogPanel(it.title, it.subtitle, it.lines, [{ label: 'Step back', primary: true, action: () => this.closeModal() }]));
+  }
+
+  /** Another player's box (playtest 3 Dec): their figure, gear, stats and what you can do together. */
+  private inspecting: InspectPanel | null = null;
+  openPlayer(id: string): void {
+    const r = this.online.remotes.get(id);
+    if (!r) return;
+    const person = () => this.chat.actions.list().find((x) => x.id === id) ?? null;
+    const asking = this.online.online;
+    const p = new InspectPanel(id, r.name, () => this.online.remotes.get(id)?.state ?? null, () => person()?.dist ?? null, () => person()?.inParty ?? false, this.chat.actions, () => this.closeModal(), asking);
+    this.setModal('player', p.el);
+    this.inspecting = p;
+    if (asking) this.online.client?.send({ t: 'inspect', id });
   }
 
   openMerchant(): void {
@@ -1170,6 +1199,7 @@ export class Game {
     this.world.update(this.time, this.player.position);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
+    this.ground.update(rawDt);
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1682,6 +1712,9 @@ export class Game {
       const d = dist2(it.pos, p);
       if (d < 1.4 && Math.abs(this.player.position.y - it.floor) < 1) consider('inspect', it.id, it.label, d - 0.5);
     }
+    // Playtest 3 Dec: something on the ground.
+    const drop = this.ground.nearest(p);
+    if (drop) consider('pickup', drop.local ? `local:${drop.id}` : drop.id, drop.local || this.mode === 'account' ? `Pick up ${drop.view.name}` : `${drop.view.name} · sign in to pick it up`, drop.d - 0.3);
     for (const n of this.nodes) {
       const d = dist2(n.pos2, p);
       if (d < 2.6) {
@@ -1689,6 +1722,11 @@ export class Game {
         const label = rt.charges > 0 ? `Gather · ${n.traits.label}${this.toolNote(n)}` : `Depleted · regrows in ${Math.max(0, Math.ceil(rt.respawnAt - this.session.data.playTime))}s`;
         consider('node', n.def.id, label, d, n);
       }
+    }
+    // The player you're looking straight at, only when nothing else is in reach: someone at Bram's stall mustn't block it.
+    if (!best && this.started) {
+      const seen = lookedAtPlayer(this.camera, [...this.online.remotes.values()].filter((r) => r.state), this.player.position);
+      if (seen) consider('player', seen.id, `View ${seen.name}`, 0.5);
     }
     return best;
   }
@@ -1716,6 +1754,11 @@ export class Game {
       else void this.act({ k: 'search', id: it.id });
     } else if (it.kind === 'inspect') {
       this.openInspect(it.id);
+    } else if (it.kind === 'player') {
+      this.openPlayer(it.id);
+    } else if (it.kind === 'pickup') {
+      if (it.id.startsWith('local:') || this.mode === 'account') void this.act({ k: 'pickup', drop: it.id.replace(/^local:/, '') });
+      else this.hud.toast('Sign in to pick up what other players drop.', 'info');
     } else if (it.kind === 'node' && it.node) {
       const rt = nodeState(this.session.data, it.id);
       if (rt.charges <= 0) {
