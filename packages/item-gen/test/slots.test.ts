@@ -8,6 +8,8 @@ import {
   CRAFTABLE_BLUEPRINTS,
   FAMILY_SHARE,
   ITEM_LEVEL_CAP,
+  NOTE_NAME,
+  TO_THE_LETTER_NAME,
   MATERIAL_IDS,
   RARITY_ORDER,
   checkSlot,
@@ -15,7 +17,9 @@ import {
   forgeMaterial,
   generateItem,
   itemLevel,
+  patternNote,
   patternOf,
+  pieceEffects,
   powerBudget,
   powerOf,
   slotEffects,
@@ -234,6 +238,47 @@ describe('what the other materials add', () => {
     const at = (q: number) => make(bp, { shards: 'storm_quartz' }, 30, { materials: slots.map((s) => ({ lotId: s.slot, materialId: s.materialId, quantity: s.quantity, quality: s.slot === 'shards' ? q : 0.5 })) });
     expect(at(0).result).toEqual(at(1).result);
     expect(at(0).materialQuality).toBe(0.5);
+  });
+});
+
+describe('what a found pattern adds', () => {
+  const found = (id: string, base = 'iron_longsword'): BlueprintDefinition => ({ ...BLUEPRINTS[base], id, name: 'Found' });
+  const effects = (bp: BlueprintDefinition, choice?: SlotChoice, rarity: Parameters<typeof fillSlots>[3] = 'rare') => pieceEffects(bp, patternOf(bp)!, fill(bp, choice), rarity);
+
+  it('a note its smith left: always the same for a pattern, stronger the rarer it is, none on a common one', () => {
+    const bp = found('gbp_a');
+    expect(patternNote(bp, 'rare')).toEqual(patternNote(bp, 'rare'));
+    expect(patternNote(bp, 'common').affixes).toEqual([]);
+    const size = (r: 'uncommon' | 'mythic') => Number(/[\d.]+/.exec(patternNote(bp, r).affixes[0].description)![0]);
+    expect(size('mythic')).toBeGreaterThan(size('uncommon'));
+    // Every kind of note turns up, and each says one of the game's own stats.
+    for (const base of ['iron_longsword', 'iron_chestplate']) {
+      const kinds = new Set(Array.from({ length: 200 }, (_, i) => patternNote(found(`gbp_${i}`, base), 'rare').affixes[0].description));
+      expect(kinds.size, base).toBe(base === 'iron_longsword' ? 5 : 3);
+      for (const k of kinds) expect(k).toMatch(/^[+-]\d+(\.\d+)?%? (damage|defense|attack speed|stagger|stamina cost|critical chance|max health|max stamina)$/);
+    }
+    // Standard patterns, tools and workbench recipes have none.
+    expect(patternNote(BLUEPRINTS.iron_longsword, 'mythic').affixes).toEqual([]);
+    expect(patternNote({ ...BLUEPRINTS.iron_pickaxe, id: 'gbp_x' }, 'mythic').affixes).toEqual([]);
+  });
+
+  it('a little more when it is made to the letter, and not when anything is changed or added', () => {
+    const names = (choice?: SlotChoice) => effects(found('gbp_a'), choice).affixes.map((a) => a.name);
+    expect(names()).toEqual([NOTE_NAME, TO_THE_LETTER_NAME]);
+    expect(names({ core: 'iron_ore' })).toContain(TO_THE_LETTER_NAME);
+    expect(names({ core: 'starsteel' })).toEqual([NOTE_NAME]);
+    expect(names({ shards: 'storm_quartz' })).toEqual([NOTE_NAME, 'Shard edge']);
+    expect(effects(BLUEPRINTS.iron_longsword).affixes).toEqual([]);
+  });
+
+  it('both are on the piece, and do what they say', () => {
+    const bp = { ...found('gbp_shield', 'iron_shield') };
+    const item = make(bp, undefined, 30, { patternRarity: 'rare', blueprint: bp });
+    const notes = item.result.affixes.filter((a) => a.slot === 'pattern').map((a) => a.name);
+    expect(notes).toEqual([NOTE_NAME, TO_THE_LETTER_NAME]);
+    const swapped = make(bp, { frame: 'frostpine' }, 30, { patternRarity: 'rare', blueprint: bp });
+    expect(item.result.defense! / swapped.result.defense!).toBeCloseTo(1.05, 1);
+    expect(validateItem(item)).toBe(true);
   });
 });
 

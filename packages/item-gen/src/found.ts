@@ -216,11 +216,18 @@ const VOICES = ['never quench it in still water', 'the flux must go in hot or no
 /** How often a found armour blueprint is a set piece. The creative director asked for sets to be rare (2026-11-28). */
 export const SET_CHANCE = 0.05;
 /** One set per area. Every piece of a set shares one design: the set's blend and a silhouette fixed per type. */
-const SETS: Record<LegacyArea, { id: string; name: string; pieces: number; blend: string }> = {
+export const SETS: Record<LegacyArea, { id: string; name: string; pieces: number; blend: string }> = {
   village: { id: 'set_emberhold_watch', name: 'Emberhold Watch', pieces: 4, blend: 'emberhold_smithy' },
   trail: { id: 'set_ironwood_ranger', name: 'Ironwood Ranger', pieces: 4, blend: 'ironwood_ranger' },
   quarry: { id: 'set_quarry_warden', name: 'Quarry Warden', pieces: 4, blend: 'quarry_glass' },
   foundry: { id: 'set_foundry_core', name: 'Foundry Core', pieces: 4, blend: 'foundry_core' },
+};
+/** A set's pieces, in the area's metal: the village's in iron, the deeper ones' in the ironglass its smiths had. */
+const SET_BASES: Record<LegacyArea, readonly string[]> = {
+  village: ['iron_shield', 'iron_helmet', 'iron_chestplate', 'iron_platelegs'],
+  trail: ['iron_shield', 'iron_helmet', 'iron_chestplate', 'iron_platelegs'],
+  quarry: ['ironglass_shield', 'ironglass_helmet', 'ironglass_chestplate', 'ironglass_platelegs'],
+  foundry: ['ironglass_shield', 'ironglass_helmet', 'ironglass_chestplate', 'ironglass_platelegs'],
 };
 const pickOf = <T>(r: Rng, a: readonly T[]): T => a[Math.floor(r.next() * a.length) % a.length];
 const hashPick = <T>(key: string, a: readonly T[]): T => a[parseInt(hashHex(key).slice(0, 8), 16) % a.length];
@@ -255,9 +262,12 @@ export function generateBlueprint(seed: string, ctx: BlueprintContext): Generate
   const area: LegacyArea = isFrontierArea(ctx.area) ? ((ctx.depth ?? 1) >= 3 ? 'foundry' : ctx.depth === 2 ? 'quarry' : 'trail') : ctx.area;
   const r = new Rng(`blueprint:${GENERATOR.name}:${GENERATOR.version}:${seed}:${stableStringify(ctx)}`);
   const level = Math.max(1, Math.min(10, Math.floor(ctx.level) || 1));
-  const base = getBlueprint(pickOf(r, BASES[area])) ?? BLUEPRINTS.iron_longsword;
-  const armor = base.baseDefense !== undefined;
+  const rolled = getBlueprint(pickOf(r, BASES[area])) ?? BLUEPRINTS.iron_longsword;
+  const armor = rolled.baseDefense !== undefined;
   const set = armor && r.next() < SET_CHANCE ? SETS[area] : undefined;
+  // A set piece is any of the set's four, not only the kinds this area's other finds come in: half the Emberhold Watch
+  // and the Foundry Core's helmet could never be found before (4 Dec 2026).
+  const base = set ? (getBlueprint(hashPick(`${seed}:${stableStringify(ctx)}:piece`, SET_BASES[area])) ?? rolled) : rolled;
   // Rarity: resources, item level and potential.
   const tierOf = (m: { materialId: MaterialId; quantity: number }) => RARITY_ORDER.indexOf(RESOURCE_RARITY[m.materialId] ?? 'common');
   const qty = base.materials.reduce((a, m) => a + m.quantity, 0) || 1;

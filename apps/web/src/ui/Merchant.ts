@@ -21,6 +21,7 @@ import { clear, h } from './dom';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
 import { statTable } from './ItemView';
+import { patternText, setText } from './PatternInfo';
 import { materialRarity, materialsGrid } from './MaterialsGrid';
 
 type Tab = 'buy' | 'sell' | 'blueprints' | 'post';
@@ -242,6 +243,8 @@ export class MerchantPanel {
             h('div', { style: `color:${RARITY_COLORS[o.bp.rarity]};font-weight:600` }, o.bp.name),
             h('div', { class: 'small muted' }, `${RARITY_LABEL[o.bp.rarity]} · needs ${o.bp.requirement.branch === 'crafting' ? 'Crafting' : 'Smithing'} ${o.bp.requirement.level}${known ? ' · learned' : ''}`),
             est ? h('div', { class: 'small muted', 'data-testid': `shop-estimate-${i}`, title: `From the worst craft to the best at level ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`) : null,
+            patternText(o.bp) ? h('div', { class: 'small muted' }, patternText(o.bp)) : null,
+            o.bp.set ? h('div', { class: 'small muted' }, `One piece of the ${o.bp.set.name} set${setText(o.bp.set.id) ? `. ${setText(o.bp.set.id)}` : ''}`) : null,
             o.shared && o.left !== null ? h('span', { class: `small ${o.left ? 'muted' : 'bad'}`, 'data-testid': `blueprint-left-${i}` }, o.left ? `${o.left} left` : 'sold out') : null,
           ),
           h('span', { class: 'spacer' }),

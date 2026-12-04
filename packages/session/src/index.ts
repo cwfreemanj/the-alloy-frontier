@@ -5,6 +5,7 @@ export * from './actions';
 export * from './containers';
 export * from './names';
 export * from './branches';
+export * from './sets';
 export * from './brewing';
 export * from './cutting';
 export * from './trade';

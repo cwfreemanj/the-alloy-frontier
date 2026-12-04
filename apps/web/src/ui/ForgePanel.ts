@@ -66,6 +66,7 @@ import { drawSword, itemHeader, statTable, traitsBlock } from './ItemView';
 import { drawShowcase, thumb } from './ItemThumbs';
 import { materialsGrid } from './MaterialsGrid';
 import { Dock } from './Dock';
+import { patternText, setText } from './PatternInfo';
 import { slotPicker } from './SlotPicker';
 
 type Stage = 'setup' | 'heat' | 'hammer' | 'temper' | 'done';
@@ -443,6 +444,8 @@ export class ForgePanel {
             h('div', { class: 'sub' }, bp.equip?.tool ? `${bp.tier} · ${bp.equip.tool.kind === 'mining' ? 'pickaxe' : bp.equip.tool.kind === 'woodcutting' ? 'wood axe' : 'sickle'} · tier ≥${bp.equip.tool.power} (rarity + 1)` : bp.baseDefense !== undefined ? `${bp.tier} · base ${bp.baseDefense} defense · ${SLOT_NAMES[bp.equip?.slot ?? 'weapon'] ?? ''}` : `${bp.tier} · base ${bp.baseDamage} dmg · ${bp.baseAttackSpeed.toFixed(2)}× speed`),
             h('div', { class: 'sub reqs' }, ...reqs),
             this.branchLine(bp),
+            found && patternText(found) ? h('div', { class: 'sub cyan', 'data-testid': `pattern-${bp.id}` }, patternText(found)) : null,
+            found?.set ? h('div', { class: 'sub dim', title: setText(found.set.id) ?? '' }, `${found.set.name} set`) : null,
             bp.potentialImbuements.length ? h('div', { class: 'sub cyan' }, icon('storm'), ` Potential: ${bp.potentialImbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}`) : null,
           ),
         ),

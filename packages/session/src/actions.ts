@@ -12,6 +12,7 @@ import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBEN
 import { searchContainer } from './containers';
 import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
+import { setBonus, wornSets } from './sets';
 import type { ShopStock } from './reputation';
 import type { DropTable, DropView, GroundGoods } from './drops';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
@@ -509,7 +510,7 @@ export interface CharacterStats {
   maxStamina: number;
   /** Total armor from equipped gear (incoming hits: mitigate(damage, defense)). */
   defense: number;
-  /** Total damage bonus: weapon mastery + Strength (0.1 = +10%). */
+  /** Total damage bonus: weapon mastery + Strength + worn sets (0.1 = +10%). */
   damageBonus: number;
   /** The equipped weapon's stats with attribute bonuses applied (crit from Dexterity). */
   weapon: WeaponStats;
@@ -531,12 +532,14 @@ export function characterStats(s: Session): CharacterStats {
     health += pos(item.result.bonuses?.maxHealth);
     stamina += pos(item.result.bonuses?.maxStamina);
   }
+  // Pieces of one set worn together (sets.ts).
+  const set = setBonus(wornSets(s.data.inventory, s.gear()));
   return {
-    maxHealth: Math.round(b.maxHealth + health),
-    maxStamina: Math.round(b.maxStamina + stamina),
-    defense: Math.round(defense * 10) / 10,
-    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus,
-    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance) },
+    maxHealth: Math.round(b.maxHealth + health + set.maxHealth),
+    maxStamina: Math.round(b.maxStamina + stamina + set.maxStamina),
+    defense: Math.round(defense * (1 + set.defense) * 10) / 10,
+    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage,
+    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance + set.critChance) },
   };
 }
 

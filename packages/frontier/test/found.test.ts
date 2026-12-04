@@ -59,6 +59,18 @@ describe('foundBlueprint', () => {
     expect(iron).toBeGreaterThan(0);
   });
 
+  it('finds the newer weapons too: short swords, greatswords, daggers, axes, staves and bows', () => {
+    for (const [branch, family, word] of [['short_sword', 'shortsword', 'Short Sword'], ['greatsword', 'greatsword', 'Greatsword'], ['dagger', 'dagger', 'Dagger'], ['axe', 'axe', 'Axe'], ['staff', 'staff', 'Staff'], ['bow', 'bow', 'Bow']] as const) {
+      for (const depth of [1, 3]) {
+        const b = first((x) => x.piece.itemBranch === branch, ctx('rimeglass', depth, 10 + 5 * depth));
+        expect(validateBlueprint(b), branch).toBe(true);
+        expect(b.piece.family, branch).toBe(family);
+        expect(b.name, branch).toContain(word);
+        expect(b.piece.baseDamage, branch).toBeGreaterThanOrEqual(BLUEPRINTS[`iron${['staff', 'bow'].includes(branch) ? 'wood' : ''}_${family}`].baseDamage);
+      }
+    }
+  });
+
   it('finds the rest of a suit too: pauldrons, gauntlets and sabatons, on their own slots and looks (playtest 2026-11-29)', () => {
     for (const [branch, slot, look] of [['pauldrons', 'shoulders', 'pauldrons'], ['gauntlets', 'hands', 'gloves'], ['sabatons', 'feet', 'boots']] as const) {
       const b = first((x) => x.piece.itemBranch === branch, ctx('ashfall', 2, 16));

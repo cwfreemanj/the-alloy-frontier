@@ -27,7 +27,7 @@ import {
 import { MATERIALS } from './materials';
 import { RARITY_AFFIX_COUNT, armorRating, equipmentRating, minRarity, rarityFromScore } from './rating';
 import { Rng, hashHex, stableStringify } from './rng';
-import { patternOf, pieceName, powerOf, slotEffects, type FilledSlot, type SlotEffects } from './slots';
+import { patternOf, pieceEffects, pieceName, powerOf, type FilledSlot, type SlotEffects } from './slots';
 import type {
   Affix,
   ConsumedMaterial,
@@ -161,6 +161,8 @@ export interface GenerationInput {
   slots?: readonly FilledSlot[];
   /** A found pattern's rarity: the better it is, the stronger the piece. Standard patterns are common. */
   patternRarity?: Rarity;
+  /** The set its blueprint belongs to, if any (found blueprints). */
+  set?: { id: string; name: string };
   /** For showing what a piece would be: a middling rarity roll and no rolled affixes. Never for a real one. */
   forecast?: boolean;
   /**
@@ -234,7 +236,7 @@ export function generateItem(input: GenerationInput): ItemInstance {
   const pattern = input.slots ? patternOf(bp) : null;
   const made = pattern && input.slots ? powerOf(bp, input.slots, mastery, input.patternRarity) : null;
   const power = made?.power ?? sf;
-  const extra: SlotEffects = pattern && input.slots ? slotEffects(pattern, input.slots, bp.baseDefense !== undefined) : { affixes: [], weapon: [], defense: 1, flat: 0, bonuses: {} };
+  const extra: SlotEffects = pattern && input.slots ? pieceEffects(bp, pattern, input.slots, input.patternRarity) : { affixes: [], weapon: [], defense: 1, flat: 0, bonuses: {} };
   const mf = materialFactor(materialQuality);
   const bufferQty = sanitize(Math.floor(input.bufferQuantity), LIMITS.maxBufferQuantity);
   const bf = bufferFactor(bufferQty, bp.buffer.standardBatch);
@@ -417,6 +419,7 @@ function seal(bp: BlueprintDefinition, input: GenerationInput, x: Sealed): ItemI
       formulaDamage: fDamage,
       stages,
       ...(made && input.slots ? { slots: Object.fromEntries(input.slots.map((f) => [f.slot, f.materialId])), level: made.level, power: round(made.power, 4) } : {}),
+      ...(input.set ? { set: { id: input.set.id, name: input.set.name } } : {}),
       ...(input.bonus?.perks?.length ? { perks: [...input.bonus.perks] } : {}),
     },
     result: x.result,

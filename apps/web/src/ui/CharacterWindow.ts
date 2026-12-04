@@ -42,7 +42,7 @@ import { rangedOf,
   TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
 import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import { BRANCHES, xpToNext, type BrewEvidence } from '@alloy/frontier';
-import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, durabilityOf, maxDurabilityOf, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
+import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, durabilityOf, maxDurabilityOf, itemBranchLevel, nextBranchMilestone, weaponDamageType, wornSets, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import type { PlayerCharacterId } from '../entities/models/Characters';
 import { CharacterPreview } from './CharacterPreview';
@@ -50,6 +50,7 @@ import type { WornGear } from '../entities/Gear';
 import { clear, h } from './dom';
 import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
+import { itemSet, patternText, setBlock, setText } from './PatternInfo';
 import { provenanceText, sourceLabel, tierText, statTable, traitsBlock } from './ItemView';
 import { drawItem, thumb } from './ItemThumbs';
 import { materialsGrid } from './MaterialsGrid';
@@ -400,6 +401,7 @@ export class CharacterWindow {
       h('button', { class: 'cs-btn small', 'data-testid': 'respec', disabled: this.busy || spent === 0, title: 'Refund every spent point (free for now)', onclick: () => this.spend(() => this.onRespec()) }, 'Reset'),
     );
 
+    const sets = wornSets(inv, s.gear());
     const w = st.weapon;
     const kills = Object.entries(s.data.stats.kills).filter(([k]) => k !== 'dummy');
     const stats = h(
@@ -410,7 +412,7 @@ export class CharacterWindow {
       statRow('defense', 'Defense', String(st.defense), `Gear: hits land ${Math.round((100 * 100) / (100 + st.defense))}% as hard`),
       statRow('damage', 'Weapon damage', w.damage.toFixed(1), eq ? 'Equipped weapon' : 'Unarmed'),
       statRow('slash', 'Damage type', DAMAGE_TYPE_NAMES[weaponDamageType(s)], s.weaponFamily ? WEAPON_FAMILIES[s.weaponFamily].name : 'Fists'),
-      statRow('heavy', 'Damage bonus', `+${pct(st.damageBonus)}`, 'Mastery + Strength'),
+      statRow('heavy', 'Damage bonus', `+${pct(st.damageBonus)}`, sets.some((w) => w.worn.length >= 2) ? 'Mastery + Strength + sets' : 'Mastery + Strength'),
       statRow('crit', 'Critical chance', pct(w.critChance, 1), 'Weapon + Dexterity'),
       statRow('speed', 'Attack speed', `${w.attackSpeed.toFixed(2)}×`),
       statRow('stagger', 'Stagger', w.stagger.toFixed(1)),
@@ -437,7 +439,7 @@ export class CharacterWindow {
         points,
         attrs,
       ),
-      panel('Stats', 'damage', stats, sub('Records'), records),
+      panel('Stats', 'damage', stats, ...(sets.length ? [sub('Sets'), ...sets.map((w) => setBlock(w.set, w.worn))] : []), sub('Records'), records),
     );
   }
 
@@ -527,7 +529,9 @@ export class CharacterWindow {
           est
             ? h('div', { class: 'cs-scroll-est', 'data-testid': `estimate-${id}`, title: `From the worst craft to the best at ${branch} ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)
             : recipe,
-          h('div', { class: 'cs-note', 'data-testid': `needs-${id}` }, `Needs ${branch} ${bp.requirement.level}${this.branchNeed(p, bp.rarity)}${bp.set ? ` · ${bp.set.name} set (1 of ${bp.set.pieces})` : ''}`),
+          h('div', { class: 'cs-note', 'data-testid': `needs-${id}` }, `Needs ${branch} ${bp.requirement.level}${this.branchNeed(p, bp.rarity)}`),
+          patternText(bp) ? h('div', { class: 'cs-note', 'data-testid': `pattern-${id}` }, patternText(bp)) : null,
+          bp.set ? h('div', { class: 'cs-note', 'data-testid': `scroll-set-${id}` }, `One piece of the ${bp.set.name} set${setText(bp.set.id) ? `. ${setText(bp.set.id)}` : ''}`) : null,
           h('div', { class: 'cs-note', style: 'font-style:italic' }, bp.lore),
           h(
             'div',
@@ -699,7 +703,7 @@ export class CharacterWindow {
     const equipBtn = inSlot
       ? h('button', { class: 'cs-btn', 'data-testid': 'inv-unequip', title: `Take it off (${SLOT_LABEL[inSlot]})`, onclick: () => (this.onUnequip(inSlot), this.render()) }, `Unequip (${SLOT_LABEL[inSlot]})`)
       : h('button', { class: 'cs-btn primary', 'data-testid': 'inv-equip', onclick: () => (this.onEquip(sel.itemId), this.render()) }, `Equip (${SLOT_LABEL[target]})`);
-    const fam = sel.family in WEAPON_FAMILIES ? WEAPON_FAMILIES[sel.family as WeaponFamily].name : 'Tool';
+    const fam = sel.family in WEAPON_FAMILIES ? WEAPON_FAMILIES[sel.family as WeaponFamily].name : sel.family === 'tool' ? 'Tool' : SLOT_LABEL[target];
     const made = sel.forge.mode === 'quick' || sel.forge.mode === 'masterwork' ? ` · mastery ${sel.forge.mastery}` : '';
     requestAnimationFrame(() => drawItem(canvas, sel));
     return h(
@@ -715,6 +719,7 @@ export class CharacterWindow {
         h('div', { class: 'cs-item-stage' }, canvas),
         traitsBlock(sel),
         gearLine(sel),
+        itemSet(this.session, sel),
         durabilityLine(inv, sel),
         isWeapon ? sub(other ? `Compared with ${itemDisplayName(other)}` : 'Statistics') : null,
         isWeapon ? statTable(sel, other) : null,

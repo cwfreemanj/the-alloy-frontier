@@ -579,6 +579,48 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
   expect(errors).toEqual([]);
 });
 
+test('sets: the scroll says what a set gives, and the character screen counts the pieces worn', async ({ page }) => {
+  const errors = await newGame(page);
+  const made = await page.evaluate(() => {
+    type Bp = { id: string; set?: { id: string }; piece: { family: string; materials: Array<{ materialId: string; quantity: number }>; buffer: { min: number } } };
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as {
+      data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } }; itemBranches?: Record<string, { level: number; xp: number }> }; inventory: { scrolls?: Record<string, Bp> } };
+      forge: (r: unknown) => { ok: boolean; item: { itemId: string } };
+      equip: (id: string) => boolean;
+    };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 40;
+    s.data.progression.itemBranches = Object.fromEntries(['shield', 'helm', 'plate', 'platelegs'].map((b) => [b, { level: 50, xp: 0 }]));
+    // The village's set, two pieces of it and one of another kind left as a scroll.
+    const got = new Map<string, Bp>();
+    for (let i = 0; i < 9000 && got.size < 3; i++) {
+      const id = a.blueprint('village', `e2e-set-${i}`, 4) as string;
+      const bp = s.data.inventory.scrolls![id];
+      if (bp.set && !got.has(bp.piece.family)) got.set(bp.piece.family, bp);
+      else delete s.data.inventory.scrolls![id];
+    }
+    return [...got.values()].slice(0, 2).map((bp, i) => {
+      for (const m of bp.piece.materials) a.give(m.materialId, m.quantity, 0.6);
+      a.give('binding_flux', 10, 0.6);
+      const r = s.forge({ txId: `e2e-set-${i}`, blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.min });
+      return r.ok && s.equip(r.item.itemId);
+    });
+  });
+  expect(made).toEqual([true, true]);
+  await page.keyboard.press('KeyI');
+  const set = page.getByTestId('set-set_emberhold_watch');
+  await expect(set).toContainText('Emberhold Watch');
+  await expect(page.getByTestId('set-count-set_emberhold_watch')).toHaveText('2 of 4 worn');
+  await expect(set.locator('.good', { hasText: '2 worn: +5% defense' })).toBeVisible();
+  await expect(set.locator('.dim', { hasText: '4 worn: +20 max health' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Inventory' }).click();
+  const scroll = page.locator('[data-scroll]').last();
+  await expect(scroll).toContainText('One piece of the Emberhold Watch set. 2 worn: +5% defense');
+  await expect(scroll.locator('[data-testid^="pattern-"]')).toContainText('when made as written');
+  expect(errors).toEqual([]);
+});
+
 test('choosing materials at the anvil: what each adds, what is locked, the piece made of them, and the recipe again', async ({ page }) => {
   const errors = await newGame(page);
   await page.evaluate(() => {

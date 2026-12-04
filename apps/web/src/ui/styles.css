@@ -533,6 +533,9 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .fx .heat-card .ci { color: var(--heat); filter: drop-shadow(0 0 6px var(--heat)); }
 .fx .fx-go { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 20px; border: 1px solid var(--gold); background: linear-gradient(180deg, #a14a14, #5e2a0c); box-shadow: 0 0 16px rgba(255, 138, 61, 0.3); }
 .fx .fx-go:disabled { filter: grayscale(0.8); box-shadow: none; }
+/* A set, and which of its pieces are worn (PatternInfo) */
+.set-block { display: grid; gap: 2px; margin: 6px 0; padding: 6px 8px; border-left: 2px solid #8a6430; background: rgba(224, 164, 74, 0.05); }
+.set-pieces { display: flex; flex-wrap: wrap; gap: 0 8px; }
 /* Materials: the piece's parts, and the materials for the one being chosen (SlotPicker) */
 .fxm { display: grid; gap: 6px; }
 .fxm-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
@@ -895,7 +898,9 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .post-row .post-pic { width: 40px; height: 40px; flex: none; }
 .post-name-pic { display: grid; grid-template-columns: 40px 1fr; column-gap: 8px; align-items: center; }
 .post-name-pic > .post-pic { grid-row: span 2; }
-.fx .fx-left > .fx-bp-list { align-content: start; }
+.fx .fx-left > .fx-bp-list { align-content: start; grid-template-columns: minmax(0, 1fr); }
+.fx .bp-body { min-width: 0; }
+.fx .bp-body > .row { flex-wrap: wrap; gap: 3px 8px; }
 .fx .bp-thumb { width: 54px; height: 54px; }
 .dock-tab { white-space: nowrap; }
 .dock-tabs .btn.small { white-space: nowrap; padding: 3px 8px; font-size: 11px; }
@@ -942,6 +947,8 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .bram-line { display: flex; align-items: center; gap: 12px; padding: 6px 4px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .bram-line.kept { background: linear-gradient(90deg, rgba(127, 210, 138, 0.08), transparent); }
 .bram-sell .mat-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+/* The inventory's tiles hold a quantity and a Drop button too. */
+.mat-grid:has(.bram-sell-row) { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 .bram-sell .mat-pic { width: 64px; height: 64px; }
 .bram-sell-row { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
 .bram-qty { width: 52px; background: rgba(0, 0, 0, 0.4); color: var(--text); border: 1px solid var(--steel); border-radius: 4px; padding: 2px 4px; font-family: var(--mono); font-size: 11px; }

@@ -1,11 +1,12 @@
 # The forge's rules: choosing what goes into a piece
 
-**Status:** built, 4 Dec 2026. These are phases 2 (the rules) and 3 (the anvil screen and the looks) of the design in
-PR 104 (`docs/forge-ingredients.md`, the creative director's). Phase 4, what makes found blueprints special, and phase 5,
-the workbench and alchemy, are not started.
+**Status:** built, 4 Dec 2026. These are phases 2 (the rules), 3 (the anvil screen and the looks) and 4 (what makes found
+blueprints special) of the design in PR 104 (`docs/forge-ingredients.md`, the creative director's). Phase 5, the
+workbench and alchemy, is not started.
 
-**The numbers are stand-ins for the creative director to set.** They are all in
-[`packages/item-gen/src/slots.ts`](../packages/item-gen/src/slots.ts).
+**The numbers are stand-ins for the creative director to set.** They are in
+[`packages/item-gen/src/slots.ts`](../packages/item-gen/src/slots.ts), and the set bonuses in
+[`packages/session/src/sets.ts`](../packages/session/src/sets.ts).
 
 ## 1. What was agreed
 
@@ -113,18 +114,58 @@ Those need new combat rules, so nothing here promises them.
   patterns keep their names.
 - **Most shards barely show** on a sword at the size of an item picture. Metals and infusions are easy to tell apart.
 
-## 9. In the code and in saves
+## 9. What makes a found blueprint special
+
+This applies to found weapons, shields and armor. Tools, the workbench and brewing have none of it yet.
+
+- **It takes rarer materials** than a standard pattern: up to two rarities above its own (section 3).
+- **It's stronger:** 5% per rarity (section 4).
+- **A smith's note** (uncommon and rarer): one small effect on every piece made from it, whatever goes in. It comes from
+  the blueprint's id, so the same blueprint always has the same note, and blueprints players already have get one too.
+- **To the letter:** +5% damage or defense when it's made exactly as written, with nothing swapped or added. So a better
+  core has to be worth more than that.
+- **The paths now drop patterns for the newer weapons:** short swords, greatswords, daggers, axes, staves and bows. Only
+  the standard patterns had them before. The first slice's areas still drop swords, maces, shields and armor.
+
+Scrolls, the anvil's list and Bram's offers say all of this in a line.
+
+### Sets
+
+- **Wearing 2, 4 or 6 different pieces of one set gives a bonus each time.** Two rings of a set count as one piece, and a
+  broken piece doesn't count.
+- **There are 13 sets,** one for each first-slice area and three for each path. Each grows in one of four ways:
+
+| Kind | 2 worn | 4 worn | 6 worn |
+| --- | --- | --- | --- |
+| Guard | +5% defense | +20 max health | +7% defense |
+| Vigor | +15 max health | +5% defense | +25 max health |
+| Drive | +12 max stamina | +4% damage | +18 max stamina |
+| Edge | +3% damage | +2% critical chance | +5% damage |
+
+  Epic sets give 1.25 times as much and legendary ones 1.5 times.
+- **Every set can now be completed as far as it says.**
+  - The Emberhold Watch said 4 pieces but only its helmet and shield were ever found, and the Foundry Core never had its
+    helmet. All four can drop now.
+  - The three Regalia sets counted hats, robes and leather, which the game can't make. They count their cape and ring
+    until the workbench has the rest, so they only have the 2-piece step.
+- **A piece records its set when it's made.** One made before this still counts for a character who has its blueprint.
+- **The server works the bonuses out** for signed-in players, with the same code as the character screen.
+
+## 10. In the code and in saves
 
 - **The forge request** has an optional `slots` (`{ core: 'starsteel' }`). A slot left out keeps the recipe's
   material. Requests without it work as before, so the protocol version is the same.
-- **A piece records** its slots, item level and power in `forge`. Older pieces don't have them and keep their stats:
+- **A piece records** its slots, item level, power and set in `forge`. Older pieces don't have them and keep their stats:
   a piece's stats are never worked out again. The balance version is now `balance-0.3`.
 
-## 10. For the creative director to look at
+## 11. For the creative director to look at
 
 - **Epic, legendary and mythic cores are no stronger than rare ones** while the cap is 30. Rarer shards, crystals and
   infusions still add more. Should a rarer core give something of its own until the cap rises?
 - **The shares, the effects and their names** (`FAMILY_SHARE`, `CRYSTAL_EFFECT`, `INFUSION_EFFECT`).
 - **Tools:** should a better core make a better pickaxe?
 - **Looks:** should shards show more? Should a frame be drawn in its own material? Both are the workshop generator's.
-- **Names:** is "Starsteel Longsword" right for an iron pattern made of starsteel?
+- **Names:** is "Starsteel Longsword" right for an iron pattern made of starsteel? And "Smith's note" and "To the letter"?
+- **Sets:** which kind each set is, and the bonuses. A set could also have its own special bonus instead of these.
+- **How often set pieces drop:** 1 in 20 finds of armor in the first areas and about 1 in 17 of all finds on the paths, so a
+  full set takes a long time.
