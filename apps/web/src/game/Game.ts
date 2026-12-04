@@ -1094,7 +1094,7 @@ export class Game {
   openMerchant(): void {
     // The trading post needs the world server (docs/trading-post.md); offline, Bram's own goods only.
     const post = this.online.online ? new TradingPost({ request: (q) => this.online.market(q), inventory: () => this.session.data.inventory, signedIn: () => !!this.accounts?.username }) : null;
-    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }), post);
+    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }), post, (mat, qty) => this.act({ k: 'sellMat', mat, qty }));
     this.setModal('merchant', p.el);
     this.panel = p;
     void this.act({ k: 'event', ev: 'open_merchant' });

@@ -27,6 +27,8 @@ export type ClientForgeRequest = Omit<ForgeRequest, 'maker' | 'createdAt'>;
 export type CharAction =
   | { k: 'gather'; node: string }
   | { k: 'buy'; stock: string; qty: number }
+  /** Sell some of a material to Bram (playtest 3 Dec). Older servers reject it as malformed. */
+  | { k: 'sellMat'; mat: string; qty: number }
   | { k: 'forge'; req: ClientForgeRequest }
   | { k: 'equip'; item: string; slot?: EquipSlot }
   | { k: 'unequip'; slot: EquipSlot }
@@ -207,6 +209,12 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 99) return no('invalid_quantity', 'Invalid quantity.');
       const { value: r, events } = captureEvents(s, () => s.buy(a.stock, a.qty));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
+    }
+    case 'sellMat': {
+      if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
+      if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 100_000) return no('invalid_quantity', 'Invalid quantity.');
+      const { value: ok, events } = captureEvents(s, () => s.sellMaterial(a.mat, a.qty));
+      return ok ? { ok: true, events } : no('sellMat', warnText(events, 'Bram won’t buy that.'), events);
     }
     case 'forge': {
       // Crafting recipes are made at the workbench, everything else at the anvil.

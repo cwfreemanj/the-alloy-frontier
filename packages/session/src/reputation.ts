@@ -53,6 +53,13 @@ export function reputationProgress(points: number): { tier: number; name: string
 /** Points for a trade of this many coins (either way). */
 export const reputationFor = (coins: number): number => (Number.isFinite(coins) && coins > 0 ? Math.max(1, Math.round(coins / REPUTATION_COINS_PER_POINT)) : 0);
 
+/**
+ * Points for selling materials to Bram: whole points only, rounded down, with no minimum. Selling one unit at a time
+ * would otherwise earn a point a sale while being paid for it; rounding down means a split sale never earns more than
+ * selling the lot at once.
+ */
+export const reputationForSale = (coins: number): number => (Number.isFinite(coins) && coins > 0 ? Math.floor(coins / REPUTATION_COINS_PER_POINT) : 0);
+
 /** Add points (in place). Returns the standing before and after. */
 export function addReputation(rep: Record<string, number>, npc: string, points: number): { before: number; after: number } {
   const was = reputationOf(rep, npc);
@@ -118,16 +125,31 @@ export class ShopStock {
  * The blueprint Bram keeps aside for one character on a day, at a standing (Known and up; null below). Better with the
  * standing: a higher level, the foundry's designs from Trusted, and the rarest of one more roll for each standing.
  */
-export function favouredBlueprint(character: string, day: number, tier: number): GeneratedBlueprint | null {
+export function favouredBlueprint(character: string, day: number, tier: number, slot = 0): GeneratedBlueprint | null {
   if (tier < 1) return null;
   const level = 2 + 2 * tier;
   const area = tier >= 3 ? 'foundry' : 'quarry';
   let best: GeneratedBlueprint | null = null;
+  // The first slot keeps its old seeds, so the blueprint a player saw kept aside today stays the same.
+  const tag = slot ? `favour${slot + 1}` : 'favour';
   for (let roll = 0; roll <= tier; roll++) {
-    const bp = generateBlueprint(`shop:bram:favour:${character}:${day}:${roll}`, { area, source: 'trade', sourceId: 'bram', level });
+    const bp = generateBlueprint(`shop:bram:${tag}:${character}:${day}:${roll}`, { area, source: 'trade', sourceId: 'bram', level });
     if (!best || RARITY_ORDER.indexOf(bp.rarity) > RARITY_ORDER.indexOf(best.rarity) || (bp.rarity === best.rarity && bp.worth > best.worth)) best = bp;
   }
   return best;
+}
+
+/**
+ * Every blueprint Bram keeps aside for one character on a day (playtest 3 Dec: his shop grows with the standing): one
+ * from Known, a second from Trusted.
+ */
+export function favouredBlueprints(character: string, day: number, tier: number): GeneratedBlueprint[] {
+  const out: GeneratedBlueprint[] = [];
+  for (let slot = 0; slot < (tier >= 3 ? 2 : tier >= 1 ? 1 : 0); slot++) {
+    const bp = favouredBlueprint(character, day, tier, slot);
+    if (bp) out.push(bp);
+  }
+  return out;
 }
 
 /** What Bram asks for the blueprint he kept aside: less than his shop price (a friend's price). */

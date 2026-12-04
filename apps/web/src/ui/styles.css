@@ -876,3 +876,49 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .fx .bp-thumb { width: 54px; height: 54px; }
 .dock-tab { white-space: nowrap; }
 .dock-tabs .btn.small { white-space: nowrap; padding: 3px 8px; font-size: 11px; }
+/* ---------- Bram's shop (playtest 3 Dec overhaul) ---------- */
+.panel.bram { width: min(1180px, 96vw); height: min(820px, 92vh); display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(180deg, rgba(34, 27, 20, 0.97), rgba(16, 14, 12, 0.97)); border: 1px solid #5a4630; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 210, 150, 0.08); }
+.bram-head { position: relative; display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; padding: 16px 56px 12px 18px; background: radial-gradient(ellipse at 10% 0%, rgba(255, 150, 60, 0.22), transparent 55%), linear-gradient(180deg, rgba(60, 42, 26, 0.65), rgba(24, 19, 15, 0)); border-bottom: 1px solid rgba(255, 190, 120, 0.15); }
+.bram-crest { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #ffcf7a; background: radial-gradient(circle at 35% 30%, #5a3e24, #20160e); border: 2px solid #a87a3c; box-shadow: 0 0 18px rgba(255, 170, 70, 0.25); }
+.bram-crest .ico { width: 34px; height: 34px; }
+.bram-title h2 { margin: 0 0 2px; font-family: var(--display); font-weight: normal; font-size: 26px; letter-spacing: 0.06em; color: #f4d9a8; }
+.bram-title { display: grid; gap: 4px; }
+.bram-coins { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid #a87a3c; border-radius: 22px; background: rgba(0, 0, 0, 0.35); color: #ffcf7a; }
+.bram-coins b { font-family: var(--mono); font-size: 18px; color: #ffe0a0; }
+.bram-close { position: absolute; top: 14px; right: 14px; }
+.bram-track { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 6px; max-width: 560px; padding-bottom: 10px; }
+.bram-pip { position: relative; z-index: 1; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); text-align: center; padding-top: 14px; }
+.bram-pip::before { content: ''; position: absolute; top: 0; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #2a2219; border: 1px solid #6a5233; }
+.bram-pip.on { color: #e7c58c; }
+.bram-pip.on::before { background: #ffb24a; border-color: #ffd08a; box-shadow: 0 0 8px rgba(255, 178, 74, 0.6); }
+.bram-pip.now span { color: #ffe0a0; font-weight: 600; }
+.bram-track-bar { position: absolute; top: 4px; left: 10%; right: 10%; height: 2px; background: #3a2d1f; }
+.bram-track-bar > div { height: 100%; background: linear-gradient(90deg, #b46a24, #ffb24a); max-width: 100%; }
+.bram-tabs { display: flex; gap: 2px; padding: 0 18px; border-bottom: 1px solid rgba(255, 190, 120, 0.15); }
+.bram-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 16px; font-family: var(--display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 13px; cursor: pointer; }
+.bram-tab.on { color: #ffcf7a; border-bottom-color: #ffb24a; }
+.bram-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; scrollbar-width: thin; }
+.bram-buy, .bram-sell { display: grid; gap: 12px; }
+.bram-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.bram-card { display: grid; gap: 4px; align-content: start; padding: 10px; border: 1px solid color-mix(in srgb, var(--rar, #6a5233) 40%, #4a3a28); border-radius: 8px; background: linear-gradient(180deg, rgba(48, 38, 28, 0.85), rgba(20, 17, 14, 0.9)); }
+.bram-card:hover { border-color: #b88a4c; }
+.bram-card.locked { opacity: 0.55; filter: saturate(0.6); }
+.bram-card-pic { position: relative; height: 118px; display: grid; place-items: center; border-radius: 6px; background: radial-gradient(ellipse at 50% 60%, rgba(255, 150, 70, 0.22), rgba(0, 0, 0, 0.35) 70%); }
+.bram-pic { width: 112px; height: 112px; display: block; }
+.bram-new { position: absolute; top: 6px; left: 6px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 10px; background: rgba(255, 178, 74, 0.18); color: #ffcf7a; border: 1px solid rgba(255, 178, 74, 0.45); }
+.bram-card-name { font-weight: 600; color: #f1e3c8; }
+.bram-card-sub { min-height: 2.4em; }
+.bram-card-foot { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.bram-card-foot .btn.small { padding: 3px 8px; }
+.bram-stats summary { cursor: pointer; color: var(--muted); }
+.bram-stats .stat-table { font-size: 12px; }
+.bram-next { margin-top: 6px; font-family: var(--display); letter-spacing: 0.06em; color: #e7c58c; display: flex; align-items: center; gap: 6px; }
+.bram-next .ico { width: 16px; height: 16px; }
+.bram-section { display: grid; gap: 8px; padding: 12px; border: 1px solid #4a3a28; border-radius: 8px; background: rgba(0, 0, 0, 0.22); }
+.bram-section h3 { margin: 0; font-family: var(--display); font-weight: normal; letter-spacing: 0.08em; color: #f4d9a8; }
+.bram-line { display: flex; align-items: center; gap: 12px; padding: 6px 4px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.bram-line.kept { background: linear-gradient(90deg, rgba(127, 210, 138, 0.08), transparent); }
+.bram-sell .mat-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.bram-sell .mat-pic { width: 64px; height: 64px; }
+.bram-sell-row { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+.bram-qty { width: 52px; background: rgba(0, 0, 0, 0.4); color: var(--text); border: 1px solid var(--steel); border-radius: 4px; padding: 2px 4px; font-family: var(--mono); font-size: 11px; }

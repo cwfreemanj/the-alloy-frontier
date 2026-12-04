@@ -227,6 +227,9 @@ function charAction(v: unknown): CharAction | null {
       return str(v.node) ? { k: 'gather', node: v.node } : null;
     case 'buy':
       return str(v.stock) && int(v.qty, 1, 99) ? { k: 'buy', stock: v.stock, qty: v.qty } : null;
+    // Sell some of a material to Bram (playtest 3 Dec; the rules check it's carried and price it).
+    case 'sellMat':
+      return str(v.mat, 40) && int(v.qty, 1, 100_000) ? { k: 'sellMat', mat: v.mat, qty: v.qty } : null;
     case 'equip':
       if (!str(v.item, 128)) return null;
       if (v.slot === undefined) return { k: 'equip', item: v.item };
