@@ -579,6 +579,39 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
   expect(errors).toEqual([]);
 });
 
+test('a bow: forge one, shoot the training post from afar, and see its attacks on the Skills screen', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 10;
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux']) a.give(m, 30, 0.6);
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+  });
+  await page.locator('[data-category]', { hasText: 'Bows' }).click();
+  await page.locator('[data-blueprint="ironwood_bow"]').click();
+  await page.getByTestId('quick-forge-confirm').click();
+  await page.getByTestId('equip-result').click();
+  await expect(page.getByTestId('equip-result')).toHaveText('Equipped');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await call(page, 'teleport', 5, 0);
+  await call(page, 'face', Math.PI);
+  await page.waitForTimeout(500);
+  const hp = async () => (await state(page)).enemies.find((e) => e.id === 'dummy-1')!.hp;
+  const before = await hp();
+  await page.keyboard.press('KeyJ');
+  await expect.poll(hp).toBeLessThan(before);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await expect(page.locator('[data-attack="shot"]')).toContainText('LMB / J');
+  await expect(page.locator('[data-attack="power_shot"]')).toHaveCount(1);
+  for (const id of ['light1', 'heavy', 'bolt', 'blast']) await expect(page.locator(`[data-attack="${id}"]`), id).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('found blueprints: forge from the scroll at the anvil, and each forge counts toward learning it', async ({ page }) => {
   // Stage 4 adds the branch lock and a tab round-trip: more than the default 2 minutes on slow software rendering.
   test.setTimeout(240_000);
