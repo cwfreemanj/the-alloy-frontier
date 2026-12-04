@@ -1,6 +1,7 @@
 export * from './types';
 export * from './rng';
 export * from './materials';
+export * from './slots';
 export * from './blueprints';
 export * from './formulas';
 export * from './rating';

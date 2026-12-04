@@ -1,6 +1,6 @@
 /** Stage 5: found blueprints on the new paths come from the frontier generator, converted for the game. */
 import { describe, expect, it } from 'vitest';
-import { BLUEPRINTS, generateBlueprint, sealBlueprint, validateBlueprint, type BlueprintContext, type GeneratedBlueprint } from '@alloy/item-gen';
+import { BLUEPRINTS, generateBlueprint, patternOf, sealBlueprint, validateBlueprint, type BlueprintContext, type GeneratedBlueprint } from '@alloy/item-gen';
 import { blueprintAreaOf, blueprintWhereOf } from '@alloy/world';
 import { BRANCHES, GAME_BRANCHES, PATH_BLENDS, designFor, foundBlueprint } from '../src';
 
@@ -43,6 +43,20 @@ describe('foundBlueprint', () => {
             if (b.piece.look?.blend) expect(PATH_BLENDS[area]).toContain(b.piece.look.blend);
           }
         }
+  });
+
+  it('every weapon and piece of armor found on the paths has a metal or timber core (Emberhold iron used to be dropped)', () => {
+    let iron = 0;
+    for (const area of AREAS)
+      for (let depth = 1; depth <= 3; depth++)
+        for (let i = 0; i < 300; i++) {
+          const b = foundBlueprint(`core-${i}`, ctx(area, depth, 6 + 10 * depth));
+          if (b.requirement.branch !== 'smithing' || b.piece.family === 'tool') continue;
+          const core = patternOf(b.piece)?.slots[0];
+          expect(core, `${b.name}: ${JSON.stringify(b.piece.materials)}`).toMatchObject({ slot: 'core' });
+          if (core!.recipe === 'iron_ore') iron++;
+        }
+    expect(iron).toBeGreaterThan(0);
   });
 
   it('finds the rest of a suit too: pauldrons, gauntlets and sabatons, on their own slots and looks (playtest 2026-11-29)', () => {

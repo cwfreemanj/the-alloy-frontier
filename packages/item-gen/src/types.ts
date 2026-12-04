@@ -13,6 +13,9 @@ export type MaterialId = CoreMaterialId | import('./frontierMaterials').Frontier
 /** `infusion`, `fibre`, `hide` and `food` came with the frontier materials. */
 export type MaterialKind = 'primary' | 'secondary' | 'catalyst' | 'buffer' | 'herb' | 'consumable' | 'infusion' | 'fibre' | 'hide' | 'food';
 
+/** What a forge resource is for (the Model Workshop's roles). Metals include timbers. */
+export type MaterialRole = 'metal' | 'shards' | 'crystal' | 'infusion';
+
 export interface MaterialDefinition {
   id: MaterialId;
   name: string;
@@ -99,7 +102,13 @@ export interface Affix {
   id: string;
   name: string;
   description: string;
+  /** What a material in this slot added (slots.ts). Missing: rolled with the piece's rarity. */
+  slot?: SlotId;
 }
+
+/** The parts of a forged piece a smith chooses materials for (docs/forge-rules.md). */
+export const SLOT_IDS = ['core', 'frame', 'shards', 'crystal', 'infusion'] as const;
+export type SlotId = (typeof SLOT_IDS)[number];
 
 export interface ForgeStageResult {
   stage: 'heating' | 'hammering' | 'tempering' | 'finishing';
@@ -126,6 +135,12 @@ export interface ForgeRecord {
   /** Damage straight from the GDD 4.11 formula before specialization/affixes. */
   formulaDamage: number;
   stages: ForgeStageResult[];
+  /** Which material filled each slot, for pieces made by the slot rules (balance-0.3 on). */
+  slots?: Partial<Record<SlotId, MaterialId>>;
+  /** The piece's item level: the smith's skill, within what its core material reaches. */
+  level?: number;
+  /** What multiplied the pattern's base: the item level's power, or `smithFactor` when that is more. */
+  power?: number;
   /** The maker's perks that shaped this item (proficiency tree). Only present when there were some. */
   perks?: string[];
 }

@@ -6,8 +6,11 @@
 import type { ForgeMode, Specialization, TemperStrategy, WeaponStats } from './types';
 
 export const GENERATOR_VERSION = 'itemgen-0.1';
-/** 0.2: Masterwork plate layout and hardening change protective pieces (processes.ts). */
-export const BALANCE_VERSION = 'balance-0.2';
+/**
+ * 0.2: Masterwork plate layout and hardening change protective pieces (processes.ts).
+ * 0.3: what fills a forged piece's slots decides its power and adds to it (slots.ts).
+ */
+export const BALANCE_VERSION = 'balance-0.3';
 
 /** Software-level numeric protections (GDD 4.6): overflow guards, not design caps. */
 export const LIMITS = {

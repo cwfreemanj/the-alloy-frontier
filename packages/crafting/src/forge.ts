@@ -12,6 +12,8 @@ import {
   LIMITS,
   SPECIALIZATIONS,
   TEMPERS,
+  fillSlots,
+  patternOf,
   processFor,
   generateItem,
   hashHex,
@@ -19,10 +21,13 @@ import {
   stableStringify,
   type BlueprintDefinition,
   type ConsumedMaterial,
+  type FilledSlot,
   type ForgeMode,
   type ForgeStageResult,
   type HeatLevel,
   type ItemInstance,
+  type MaterialRequirement,
+  type SlotChoice,
   type Specialization,
   type TemperStrategy,
 } from '@alloy/item-gen';
@@ -31,6 +36,7 @@ import {
   cloneInventory,
   fail,
   insertItem,
+  knownBlueprint,
   nextItemId,
   planConsumption,
   type Fail,
@@ -46,6 +52,8 @@ export interface ForgeRequest {
   blueprintId: string;
   mode: ForgeMode;
   bufferQuantity: number;
+  /** Materials the smith chose, by slot (slots.ts). A slot left out keeps the recipe's own. Missing: the recipe as written. */
+  slots?: SlotChoice;
   specialization?: Specialization;
   temper?: TemperStrategy;
   /** Masterwork evidence: the authority replays this, it never trusts a client score. */
@@ -57,6 +65,11 @@ export interface ForgeRequest {
   cut?: { pattern: string; placed: Array<{ key: string; rot: number; x: number; y: number }> };
   /** Supplied by the authority after replaying `cut`, never the client (Session.forge drops any sent). */
   cutScore?: number;
+  /**
+   * The seed for the piece's rolls (rarity, affixes), supplied by the world server and never by the client. Without it
+   * the seed is worked out from the inventory, which a player's own browser could do before forging.
+   */
+  rollSeed?: string;
   /** Supplied by the authority, never the client: perks are the maker's chosen perks (proficiency tree). */
   maker: { id: string; name: string; mastery: number; perks?: string[] };
   createdAt: number;
@@ -107,12 +120,33 @@ export function itemSeedFor(inv: InventoryState, blueprintId: string): string {
 
 export function requestHash(req: ForgeRequest): string {
   // Only client-specified content: createdAt and the maker snapshot are supplied by the authority.
-  const { createdAt: _ignored, maker: _maker, cutScore: _cut, ...rest } = req;
+  const { createdAt: _ignored, maker: _maker, cutScore: _cut, rollSeed: _roll, ...rest } = req;
   return hashHex(stableStringify(rest));
 }
 
-/** Validate and compute a forge result WITHOUT mutating anything (used for previews too). */
-export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previewScore?: number } = {}): PlanResult {
+/**
+ * Take several materials at once, best quality first. The same material asked for twice (an iron core and an iron
+ * frame, or flux as both infusion and buffer) comes from what the first left. Returns what was taken for each, or the
+ * first that runs short.
+ */
+function planAll(inv: InventoryState, needs: readonly MaterialRequirement[]): { ok: true; taken: ConsumedMaterial[][] } | { ok: false; short: number } {
+  let left = inv;
+  const taken: ConsumedMaterial[][] = [];
+  for (const [i, n] of needs.entries()) {
+    const plan = planConsumption(left, n.materialId, n.quantity);
+    if (!plan) return { ok: false, short: i };
+    taken.push(plan);
+    const used = new Map(plan.map((c) => [c.lotId, c.quantity]));
+    left = { ...left, lots: left.lots.map((l) => (used.has(l.lotId) ? { ...l, quantity: l.quantity - used.get(l.lotId)! } : l)) };
+  }
+  return { ok: true, taken };
+}
+
+/**
+ * Validate and compute a forge result WITHOUT mutating anything. For showing what a piece would be, pass `forecast`:
+ * the real roll is the authority's, so a forecast has a middling one and no rolled affixes.
+ */
+export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previewScore?: number; forecast?: boolean } = {}): PlanResult {
   if (!req || typeof req !== 'object') return fail('invalid_request', 'Malformed request');
   const bp = resolveBlueprint(inv, req.blueprintId);
   if (!bp) return fail('unknown_blueprint', `Unknown blueprint "${String(req.blueprintId)}"`);
@@ -125,7 +159,22 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   if (!Number.isFinite(mastery) || mastery < 0 || mastery > LIMITS.maxMastery) return fail('invalid_mastery', 'Invalid mastery');
   // The maker's perks (proficiency tree): checked here, where the forge happens, from the authority's copy.
   const perks = new Set(Array.isArray(req.maker?.perks) ? req.maker.perks : []);
-  const glass = bp.materials.some((m) => m.materialId === 'ironglass');
+  // What goes in: the recipe as written, with the smith's choices in its slots.
+  const rarity = knownBlueprint(inv, bp.id)?.rarity ?? 'common';
+  const pattern = patternOf(bp);
+  if (req.slots !== undefined && (!pattern || !req.slots || typeof req.slots !== 'object')) return fail('no_slots', `${bp.name} is made from its own recipe`);
+  let filled: FilledSlot[] | undefined;
+  let needs: MaterialRequirement[] = bp.materials;
+  if (pattern) {
+    const f = fillSlots(pattern, req.slots, mastery, rarity);
+    if (!f.ok) return fail(f.error, f.message);
+    filled = f.filled;
+    // In the recipe's order, then what was added.
+    const of = new Map(pattern.slots.filter((s) => s.recipe).map((s) => [s.recipe!, s.slot]));
+    const chosen = (m: MaterialRequirement) => filled!.find((x) => x.recipe && x.slot === of.get(m.materialId)) ?? m;
+    needs = [...bp.materials.map(chosen), ...filled.filter((x) => !x.recipe)].map(({ materialId, quantity }) => ({ materialId, quantity }));
+  }
+  const glass = needs.some((m) => m.materialId === 'ironglass');
   const needed = Math.max(0, bp.masteryRequirement - (glass && perks.has('ironglass_adept') ? PERK_EFFECTS.ironglassLevels : 0));
   if (mastery < needed) {
     return fail('mastery_too_low', `${bp.name} requires ${bp.branch === 'crafting' ? 'Crafting' : 'blacksmithing mastery'} ${needed}`);
@@ -150,14 +199,13 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   }
 
   // Materials (best quality first).
-  const consumed: ConsumedMaterial[] = [];
-  for (const r of bp.materials) {
-    const plan = planConsumption(inv, r.materialId, r.quantity);
-    if (!plan) return fail('insufficient_materials', `Not enough ${r.materialId} (need ${r.quantity})`);
-    consumed.push(...plan);
+  const all = planAll(inv, [...needs, { materialId: bp.buffer.materialId, quantity: buffer }]);
+  if (!all.ok) {
+    const short = needs[all.short];
+    return short ? fail('insufficient_materials', `Not enough ${short.materialId} (need ${short.quantity})`) : fail('insufficient_buffer', `Not enough ${bp.buffer.materialId} (need ${buffer})`);
   }
-  const bufferConsumed = planConsumption(inv, bp.buffer.materialId, buffer);
-  if (!bufferConsumed) return fail('insufficient_buffer', `Not enough ${bp.buffer.materialId} (need ${buffer})`);
+  const consumed = all.taken.slice(0, needs.length).flat();
+  const bufferConsumed = all.taken[needs.length];
 
   const stages: ForgeStageResult[] = [];
   let score = 0.5;
@@ -195,7 +243,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
 
   if (req.mode === 'masterwork' && perks.has('steady_hands')) score = Math.min(1, score + PERK_EFFECTS.steadyHandsScore);
 
-  const seed = itemSeedFor(inv, bp.id);
+  const seed = req.rollSeed ?? itemSeedFor(inv, bp.id);
   let item: ItemInstance;
   try {
     item = generateItem({
@@ -204,6 +252,8 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
       blueprintId: bp.id,
       // A learned found blueprint isn't in the standard table: hand its definition over.
       blueprint: bp,
+      ...(filled ? { slots: filled, patternRarity: rarity } : {}),
+      ...(opts.forecast ? { forecast: true } : {}),
       ...perkBonus(perks, bp),
       source: req.mode === 'quick' ? 'quick_forge' : 'masterwork_forge',
       mode: req.mode,

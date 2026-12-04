@@ -59,14 +59,14 @@ export class WorkbenchPanel {
   /** What crafting it now would make (the authority makes the real one). */
   private preview(bp: BlueprintDefinition): ItemInstance | null {
     const perks = chosenPerks(this.session.data.progression);
-    const r = planForge(this.session.inventory, { txId: 'preview', blueprintId: bp.id, mode: 'quick', bufferQuantity: minBufferFor(bp.buffer.min, perks), maker: { id: 'preview', name: 'You', mastery: this.level, perks }, createdAt: Date.now() });
+    const r = planForge(this.session.inventory, { txId: 'preview', blueprintId: bp.id, mode: 'quick', bufferQuantity: minBufferFor(bp.buffer.min, perks), maker: { id: 'preview', name: 'You', mastery: this.level, perks }, createdAt: Date.now() }, { forecast: true });
     return r.ok ? r.plan.item : null;
   }
 
   /** What a careful cut at this score would make (the authority replays the layout and makes the real one). */
   private previewAt(bp: BlueprintDefinition, score: number): ItemInstance | null {
     const perks = chosenPerks(this.session.data.progression);
-    const r = planForge(this.session.inventory, { txId: 'preview', blueprintId: bp.id, mode: 'masterwork', bufferQuantity: minBufferFor(bp.buffer.min, perks), maker: { id: 'preview', name: 'You', mastery: this.level, perks }, createdAt: Date.now() }, { previewScore: score });
+    const r = planForge(this.session.inventory, { txId: 'preview', blueprintId: bp.id, mode: 'masterwork', bufferQuantity: minBufferFor(bp.buffer.min, perks), maker: { id: 'preview', name: 'You', mastery: this.level, perks }, createdAt: Date.now() }, { previewScore: score, forecast: true });
     return r.ok ? r.plan.item : null;
   }
 

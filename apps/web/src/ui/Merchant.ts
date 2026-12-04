@@ -229,7 +229,7 @@ export class MerchantPanel {
       const out = o.shared && o.left === 0 && !o.sold;
       const known = !!this.session.inventory.learned?.[o.bp.id];
       // What the blueprint makes, so a buyer can judge it before paying (the same range a scroll shows).
-      const est = estimateStats(o.bp.piece, o.bp.requirement.level);
+      const est = estimateStats(o.bp.piece, o.bp.requirement.level, o.bp.rarity);
       shop.append(
         h(
           'div',

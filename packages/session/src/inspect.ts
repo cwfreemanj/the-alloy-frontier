@@ -61,7 +61,7 @@ export function inspectView(s: Session, id: string, name: string): InspectView {
     name: itemDisplayName(item).slice(0, 64),
     rating: Math.round(item.result.rating),
     ...(item.result.defense !== undefined ? { def: Math.round(item.result.defense * 10) / 10 } : { dmg: Math.round(item.result.damage) }),
-    fx: item.result.affixes.map((a) => a.name).slice(0, 6),
+    fx: item.result.affixes.map((a) => a.name).slice(0, 10),
     ...(isBroken(s.data.inventory, item.itemId) ? { broken: true } : {}),
   }));
   const title = shownTitle(s.data.progression);

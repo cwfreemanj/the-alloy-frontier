@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
-import { equipItem, grantItem } from '@alloy/crafting';
+import { equipItem, grantItem, itemSeedFor } from '@alloy/crafting';
 import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
 import { replayBrew, replayCut } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
@@ -138,6 +138,28 @@ describe('server-owned characters', () => {
     expect(r.ok).toBe(true);
     expect(r.item?.blueprintId).toBe('iron_longsword');
     expect(p.lastChar()!.data.inventory.items[r.item!.itemId]).toBeTruthy();
+  });
+
+  it('forges with the materials a player picks, and rolls the piece itself: a browser can’t work the roll out or send one', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-slots');
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'starsteel', 'storm_quartz'] as const) p.char.session.gather('test', m, 30, 0.6, {});
+    p.char.session.data.progression.professions.blacksmithing.mastery = 14;
+    p.at(NPCS.orla.pos.x, NPCS.orla.pos.z);
+    expect(p.act({ k: 'talk', npc: 'orla' }).ok).toBe(true);
+    p.at(FORGE_ANVIL.x, FORGE_ANVIL.z);
+    const forge = (txId: string, extra: object = {}) => p.act({ k: 'forge', req: { txId, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, slots: { core: 'starsteel', shards: 'storm_quartz' }, ...extra } });
+    expect(forge('tx-low')).toMatchObject({ ok: false, error: 'material_level' });
+    p.char.session.data.progression.professions.blacksmithing.mastery = 20;
+    const guessed = itemSeedFor(p.char.session.inventory, 'iron_longsword');
+    const r = forge('tx-slots', { rollSeed: 'mine' });
+    expect(r).toMatchObject({ ok: true, item: { forge: { level: 20, slots: { core: 'starsteel', frame: 'ironwood', shards: 'storm_quartz' } } } });
+    expect(r.item!.seed).toMatch(/^[0-9a-f]{16}$/);
+    expect(r.item!.seed).not.toBe(guessed);
+    expect(forge('tx-slots-2').item!.seed).not.toBe(r.item!.seed);
+    const bad = ctx.room.stats.malformed;
+    for (const slots of ['starsteel', ['starsteel'], { blade: 'starsteel' }, { core: 5 }, { core: 'x'.repeat(40) }, null]) forge('tx-bad', { slots });
+    expect(ctx.room.stats.malformed).toBe(bad + 6);
   });
 
   it('forges and equips armor and a mace on the server: defense counts, the quest only counts weapons (forge expansion)', async () => {

@@ -64,7 +64,7 @@ export function pathSteps(branch: BranchId): PathStep[] {
     const drawn = type && !['potion', 'food', 'oil', 'refine'].includes(type);
     const look = i === 0 && pictured?.look ? pictured.look : drawn ? ({ type, ...(shape ? { shape } : {}), blend: STEP_BLEND[i] } as Look) : undefined;
     // Found brewing recipes need Alchemy 1, and 3 more a rarity (convertDesign in @alloy/frontier).
-    return { look, piece, need: piece ? piece.masteryRequirement : brewed ? 1 + 3 * i : null, est: piece ? estimateStats(piece, Math.max(1, piece.masteryRequirement)) : null };
+    return { look, piece, need: piece ? piece.masteryRequirement : brewed ? 1 + 3 * i : null, est: piece ? estimateStats(piece, Math.max(1, piece.masteryRequirement), RARITY[i].id) : null };
   });
 }
 

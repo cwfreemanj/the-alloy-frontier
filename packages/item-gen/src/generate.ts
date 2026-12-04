@@ -27,6 +27,7 @@ import {
 import { MATERIALS } from './materials';
 import { RARITY_AFFIX_COUNT, armorRating, equipmentRating, minRarity, rarityFromScore } from './rating';
 import { Rng, hashHex, stableStringify } from './rng';
+import { patternOf, powerOf, slotEffects, type FilledSlot, type SlotEffects } from './slots';
 import type {
   Affix,
   ConsumedMaterial,
@@ -154,6 +155,15 @@ export interface GenerationInput {
   /** A found blueprint's definition (its id is `blueprintId`). Copied into the item. */
   blueprint?: BlueprintDefinition;
   /**
+   * What fills each slot (slots.ts), for a pattern whose materials can be chosen: it decides the piece's power and
+   * what its materials add. Missing (merchant, quest, workbench, tools): the skill formula alone, as before.
+   */
+  slots?: readonly FilledSlot[];
+  /** A found pattern's rarity: the better it is, the stronger the piece. Standard patterns are common. */
+  patternRarity?: Rarity;
+  /** For showing what a piece would be: a middling rarity roll and no rolled affixes. Never for a real one. */
+  forecast?: boolean;
+  /**
    * The maker's perks (proficiency tree), as multipliers the authority worked out: damage (weapons),
    * defense (armor) and a rarity bonus added to the roll's score. `perks` names them for the record.
    */
@@ -212,23 +222,30 @@ export function generateItem(input: GenerationInput): ItemInstance {
   const temper: TemperStrategy = mode === 'masterwork' ? (input.temper ?? 'oil') : 'none';
   const score = mode === 'masterwork' ? clamp01(input.forgeScore ?? 0) : 0.5;
 
-  const nonBuffer = (m: ConsumedMaterial) => MATERIALS[m.materialId]?.kind !== 'buffer';
+  // What the smith added to the recipe (an optional shard, say) has its own effect; its quality doesn't scale the piece.
+  const added = new Set(input.slots?.filter((x) => !x.recipe).map((x) => x.materialId));
+  const nonBuffer = (m: ConsumedMaterial) => MATERIALS[m.materialId]?.kind !== 'buffer' && !added.has(m.materialId);
   const materialQuality = clamp01(weightedQuality(input.materials, nonBuffer) ?? input.fixedMaterialQuality ?? 0.5);
   const catalystQuality =
-    weightedQuality(input.materials, (m) => MATERIALS[m.materialId]?.kind === 'catalyst') ?? materialQuality;
+    weightedQuality(input.materials, (m) => MATERIALS[m.materialId]?.kind === 'catalyst' && !added.has(m.materialId)) ?? materialQuality;
 
   const sf = smithFactor(mastery);
+  // The slots decide how much of the maker's skill the piece can hold (never less than the plain skill factor).
+  const pattern = input.slots ? patternOf(bp) : null;
+  const made = pattern && input.slots ? powerOf(bp, input.slots, mastery, input.patternRarity) : null;
+  const power = made?.power ?? sf;
+  const extra: SlotEffects = pattern && input.slots ? slotEffects(pattern, input.slots, bp.baseDefense !== undefined) : { affixes: [], weapon: [], defense: 1, flat: 0, bonuses: {} };
   const mf = materialFactor(materialQuality);
   const bufferQty = sanitize(Math.floor(input.bufferQuantity), LIMITS.maxBufferQuantity);
   const bf = bufferFactor(bufferQty, bp.buffer.standardBatch);
   const ff = forgeFactor(mode, score);
-  const fDamage = formulaDamage(bp.baseDamage, sf, mf, bf, ff);
+  const fDamage = formulaDamage(bp.baseDamage, power, mf, bf, ff);
 
   let stats: WeaponStats = {
     damage: fDamage,
     attackSpeed: bp.baseAttackSpeed,
     // PROTOTYPE DECISION: craftsmanship also improves balance/poise damage, at half the smith rate.
-    stagger: bp.baseStagger * (1 + (sf - 1) * 0.5) * mf * ff,
+    stagger: bp.baseStagger * (1 + (power - 1) * 0.5) * mf * ff,
     staminaCostMultiplier: bp.baseStaminaMultiplier,
     critChance: 0.05,
   };
@@ -236,7 +253,7 @@ export function generateItem(input: GenerationInput): ItemInstance {
   stats = applyModifier(stats, TEMPERS[temper].mod);
 
   // Rarity: the exceptional nature of the roll (GDD 2.6), separate from rating.
-  const roll = rng.next();
+  const roll = input.forecast ? 0.5 : rng.next();
   const masteryTerm = Math.min(1, (sf - 1) / 1.2);
   let rarity: Rarity;
   const rarityBonus = clamp01(input.bonus?.rarity ?? 0);
@@ -254,11 +271,11 @@ export function generateItem(input: GenerationInput): ItemInstance {
   // Accessories (Crafting) work the same way, with base bonuses scaled by craftsmanship.
   if (bp.baseDefense !== undefined || bp.baseBonuses !== undefined) {
     const pool = ARMOR_AFFIXES.filter((a) => !a.mythicOnly || rarity === 'mythic');
-    const extra = Math.max(0, Math.min(2, Math.floor(input.bonus?.affixes ?? 0)));
-    const defs = rng.shuffle(pool).slice(0, RARITY_AFFIX_COUNT[rarity] + extra);
-    if (rarity === 'mythic' && !defs.some((a) => a.id === 'bulwark_resonance')) defs[defs.length - 1] = ARMOR_AFFIXES.find((a) => a.id === 'bulwark_resonance')!;
+    const more = Math.max(0, Math.min(2, Math.floor(input.bonus?.affixes ?? 0)));
+    const defs = input.forecast ? [] : rng.shuffle(pool).slice(0, RARITY_AFFIX_COUNT[rarity] + more);
+    if (!input.forecast && rarity === 'mythic' && !defs.some((a) => a.id === 'bulwark_resonance')) defs[defs.length - 1] = ARMOR_AFFIXES.find((a) => a.id === 'bulwark_resonance')!;
     const craft = sf * mf * bf * ff;
-    let defense = bp.baseDefense ? formulaDamage(bp.baseDefense, sf, mf, bf, ff) * perkMul(input.bonus?.defense) : 0;
+    let defense = bp.baseDefense ? formulaDamage(bp.baseDefense, power, mf, bf, ff) * perkMul(input.bonus?.defense) : 0;
     let bonuses: GearBonuses = scaleBonuses(bp.baseBonuses, craft);
     const stamina = Math.max(0, Math.min(100, Math.floor(input.bonus?.maxStamina ?? 0)));
     if (stamina) bonuses = addBonuses(bonuses, { maxStamina: stamina });
@@ -266,16 +283,19 @@ export function generateItem(input: GenerationInput): ItemInstance {
       if (a.defense) defense *= a.defense;
       bonuses = addBonuses(bonuses, a.bonuses);
     }
+    defense *= extra.defense;
+    bonuses = addBonuses(bonuses, extra.bonuses);
     // The Masterwork choices change how a protective piece protects (see processes.ts): the plate
     // layout chosen in step 1 and the hardening in step 4. Quick Forge is balanced/none: no change.
     if (bp.baseDefense !== undefined) {
       for (const m of [ARMOR_PATTERN_MODS[specialization], ARMOR_FINISH_MODS[temper]]) ({ defense, bonuses } = applyArmorModifier(defense, bonuses, m ?? {}));
     }
-    defense = bp.baseDefense ? Math.max(1, Math.min(LIMITS.maxStat, Math.round(defense))) : 0;
+    defense = bp.baseDefense ? Math.max(1, Math.min(LIMITS.maxStat, Math.round(defense + extra.flat))) : 0;
     const neutral = finalizeStats({ damage: 1, attackSpeed: 1, stagger: 0, staminaCostMultiplier: 1, critChance: 0 });
     return seal(bp, input, {
       mode,
       mastery,
+      made,
       sf,
       mf,
       bf,
@@ -287,17 +307,18 @@ export function generateItem(input: GenerationInput): ItemInstance {
       stages: [...(input.stages ?? [])],
       materialQuality,
       bufferQty,
-      result: { ...neutral, rating: armorRating(defense, bonuses), rarity, affixes: defs.map(({ id, name, description }) => ({ id, name, description })), imbuements: [], ...(bp.baseDefense !== undefined ? { defense } : {}), ...(Object.keys(bonuses).length ? { bonuses } : {}) },
+      result: { ...neutral, rating: armorRating(defense, bonuses), rarity, affixes: [...extra.affixes, ...defs.map(({ id, name, description }) => ({ id, name, description }))], imbuements: [], ...(bp.baseDefense !== undefined ? { defense } : {}), ...(Object.keys(bonuses).length ? { bonuses } : {}) },
     });
   }
 
   const pool = AFFIXES.filter((a) => !a.mythicOnly || rarity === 'mythic');
-  const affixDefs = rng.shuffle(pool).slice(0, RARITY_AFFIX_COUNT[rarity]);
-  if (rarity === 'mythic' && !affixDefs.some((a) => a.id === 'maker_resonance')) {
+  const affixDefs = input.forecast ? [] : rng.shuffle(pool).slice(0, RARITY_AFFIX_COUNT[rarity]);
+  if (!input.forecast && rarity === 'mythic' && !affixDefs.some((a) => a.id === 'maker_resonance')) {
     affixDefs[affixDefs.length - 1] = AFFIXES.find((a) => a.id === 'maker_resonance')!;
   }
   for (const a of affixDefs) stats = applyModifier(stats, a.mod);
-  stats = { ...stats, damage: stats.damage * perkMul(input.bonus?.damage) };
+  for (const m of extra.weapon) stats = applyModifier(stats, m);
+  stats = { ...stats, damage: stats.damage * perkMul(input.bonus?.damage) + extra.flat };
   const finalStats = finalizeStats(stats);
 
   // Material-born imbuement (GDD 4.15): needs a masterwork forge and conductive catalyst.
@@ -323,11 +344,12 @@ export function generateItem(input: GenerationInput): ItemInstance {
     }
   }
 
-  const affixes: Affix[] = affixDefs.map(({ id, name, description }) => ({ id, name, description }));
+  const affixes: Affix[] = [...extra.affixes, ...affixDefs.map(({ id, name, description }) => ({ id, name, description }))];
   const rating = equipmentRating(finalStats, imbuements);
   return seal(bp, input, {
     mode,
     mastery,
+    made,
     sf,
     mf,
     bf,
@@ -346,6 +368,8 @@ export function generateItem(input: GenerationInput): ItemInstance {
 interface Sealed {
   mode: GenerationInput['mode'];
   mastery: number;
+  /** The slot rules' item level and power, when they applied. */
+  made: { level: number; power: number } | null;
   sf: number;
   mf: number;
   bf: number;
@@ -363,7 +387,7 @@ interface Sealed {
 
 /** Build the item record and seal it (integrity). Shared by weapons and armor; the fields are unchanged. */
 function seal(bp: BlueprintDefinition, input: GenerationInput, x: Sealed): ItemInstance {
-  const { mode, mastery, sf, mf, bf, ff, score, specialization, temper, fDamage, stages, materialQuality, bufferQty } = x;
+  const { mode, mastery, made, sf, mf, bf, ff, score, specialization, temper, fDamage, stages, materialQuality, bufferQty } = x;
   const base: Omit<ItemInstance, 'integrity' | 'history'> = {
     schemaVersion: 1,
     itemId: input.itemId,
@@ -392,6 +416,7 @@ function seal(bp: BlueprintDefinition, input: GenerationInput, x: Sealed): ItemI
       temper,
       formulaDamage: fDamage,
       stages,
+      ...(made && input.slots ? { slots: Object.fromEntries(input.slots.map((f) => [f.slot, f.materialId])), level: made.level, power: round(made.power, 4) } : {}),
       ...(input.bonus?.perks?.length ? { perks: [...input.bonus.perks] } : {}),
     },
     result: x.result,
