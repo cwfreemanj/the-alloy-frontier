@@ -1,11 +1,14 @@
 /**
- * Choosing what goes into a forged piece (docs/forge-rules.md): its slots, what may fill them, how strong the result
- * is, and what each optional material adds. Pure rules, shared by the browser's forecast and the world server.
+ * Choosing what goes into a piece (docs/forge-rules.md): its slots, what may fill them, how strong the result is, and
+ * what each optional material adds. Pure rules, shared by the browser's forecast and the world server. The same rules do
+ * for the anvil (weapons, shields, armor) and the workbench (rings, necklaces, capes).
  *
  * - A piece has a **core** and, where its recipe says so, a **frame**; shards, a crystal and an infusion can be added.
  * - The core's rarity decides how far the maker's skill can carry the piece (its item level); the power curve turns
  *   that level into damage or defense. It never gives less than the old skill formula did.
  * - Shards, crystals and infusions each add one small effect, stronger the rarer they are.
+ * - A ring's or necklace's core is its metal, and its crystal is the stone: that gives attributes. A cape's core is its
+ *   cloth, a hide or a fibre, and it can have a lining.
  *
  * - A found pattern adds something of its own: a better share, a note its smith left, and a little more when it's made
  *   exactly as written.
@@ -46,48 +49,109 @@ export function forgeMaterial(id: MaterialId): ForgeMaterial | null {
   return { role: own.role, lead: own.lead, tier: Math.max(0, RARITY_ORDER.indexOf(own.rarity)) };
 }
 
-/** What each slot takes. */
-export const SLOT_ROLE: Record<SlotId, MaterialRole> = { core: 'metal', frame: 'metal', shards: 'shards', crystal: 'crystal', infusion: 'infusion' };
-export const SLOT_NAME: Record<SlotId, string> = { core: 'Core', frame: 'Frame', shards: 'Shards', crystal: 'Crystal', infusion: 'Infusion' };
-const ROLE_NOUN: Record<MaterialRole, string> = { metal: 'a metal or timber', shards: 'shards', crystal: 'a crystal', infusion: 'an infusion' };
+/** What a slot takes: one of the forge's roles, or cloth (a hide or a fibre, for capes). */
+export type SlotTakes = MaterialRole | 'cloth';
+
+export interface SlotMaterial {
+  takes: SlotTakes;
+  /** The trait it has most of; for cloth, whether it's a hide or a fibre. */
+  lead: string;
+  /** 0 common ... 5 mythic. */
+  tier: number;
+}
+
+/** A material as a slot sees it, or null for one no slot takes (herbs, food, potions). */
+export function slotMaterial(id: MaterialId): SlotMaterial | null {
+  const m = forgeMaterial(id);
+  if (m) return { takes: m.role, lead: m.lead, tier: m.tier };
+  const kind = Object.prototype.hasOwnProperty.call(MATERIALS, id) ? MATERIALS[id].kind : undefined;
+  if (kind !== 'hide' && kind !== 'fibre') return null;
+  return { takes: 'cloth', lead: kind, tier: Math.max(0, RARITY_ORDER.indexOf(FRONTIER_MATERIALS[id as keyof typeof FRONTIER_MATERIALS].rarity)) };
+}
+
+/** How a piece is put together: at the anvil, or at the workbench as jewellery or a cape. */
+export type PieceKind = 'forged' | 'jewel' | 'cape';
+export const pieceKind = (family: ItemFamily): PieceKind => (family === 'ring' || family === 'necklace' ? 'jewel' : family === 'cape' ? 'cape' : 'forged');
+
+const SLOT_NAMES: Record<PieceKind, Partial<Record<SlotId, string>>> = {
+  forged: { core: 'Core', frame: 'Frame', shards: 'Shards', crystal: 'Crystal', infusion: 'Infusion' },
+  jewel: { core: 'Metal', crystal: 'Stone', infusion: 'Infusion' },
+  cape: { core: 'Cloth', lining: 'Lining', frame: 'Clasp', crystal: 'Brooch', infusion: 'Infusion' },
+};
+/** What a part is called on this kind of piece: a ring's crystal is its stone. */
+export const slotName = (slot: SlotId, kind: PieceKind = 'forged'): string => SLOT_NAMES[kind][slot] ?? SLOT_NAMES.cape[slot] ?? slot;
+/** The parts' names where the kind of piece doesn't matter. */
+export const SLOT_NAME = Object.fromEntries(SLOT_IDS.map((s) => [s, slotName(s)])) as Record<SlotId, string>;
+const TAKES_NOUN: Record<SlotTakes, string> = { metal: 'a metal or timber', shards: 'shards', crystal: 'a crystal', infusion: 'an infusion', cloth: 'a hide or a fibre' };
 
 // ---------------------------------------------------------------- patterns
 
 export interface PatternSlot {
   slot: SlotId;
   quantity: number;
-  /** What the recipe puts here. Missing: the slot is optional, empty unless the smith fills it. */
+  /** What the recipe puts here. Missing: the slot is optional, empty unless its maker fills it. */
   recipe?: MaterialId;
+  takes: SlotTakes;
+  /** The kind of piece it's part of. */
+  of: PieceKind;
 }
 export interface Pattern {
+  kind: PieceKind;
   slots: PatternSlot[];
   /** What the recipe takes besides (a hide grip): always used as written. */
   extras: MaterialRequirement[];
 }
 
 /**
- * The slots of a blueprint, read from its recipe, or null if its materials can't be chosen: what the workbench and
- * alchemy make, tools (nobody has decided what a better core gives a pickaxe), and pieces that can't be made.
+ * The slots of a blueprint, read from its recipe, or null if its materials can't be chosen: what alchemy makes, tools
+ * (nobody has decided what a better core gives a pickaxe), and pieces that can't be made.
  */
 export function patternOf(bp: BlueprintDefinition): Pattern | null {
-  if (!bp.craftable || bp.family === 'tool' || (bp.branch !== undefined && bp.branch !== 'smithing') || FAMILY_SHARE[bp.family] === undefined) return null;
+  if (!bp.craftable || bp.family === 'tool' || bp.branch === 'alchemy') return null;
+  const kind = pieceKind(bp.family);
+  if (kind !== 'forged') return bp.branch === 'crafting' ? benchPattern(bp, kind) : null;
+  if (bp.branch === 'crafting' || FAMILY_SHARE[bp.family] === undefined) return null;
   const slots: PatternSlot[] = [];
   const extras: MaterialRequirement[] = [];
   const has = (s: SlotId) => slots.some((x) => x.slot === s);
   for (const m of bp.materials) {
     const role = forgeMaterial(m.materialId)?.role;
     const slot: SlotId | undefined = role === 'metal' ? (!has('core') ? 'core' : !has('frame') ? 'frame' : undefined) : role;
-    if (slot && !has(slot)) slots.push({ slot, quantity: m.quantity, recipe: m.materialId });
+    if (slot && role && !has(slot)) slots.push({ slot, quantity: m.quantity, recipe: m.materialId, takes: role, of: kind });
     else extras.push({ ...m });
   }
   const core = slots.find((s) => s.slot === 'core');
   if (!core) return null;
   // Big pieces take two of an added material, the rest one.
   const added = core.quantity >= 4 ? 2 : 1;
-  for (const slot of ['shards', 'crystal', 'infusion'] as const) if (!has(slot)) slots.push({ slot, quantity: added });
-  slots.sort((a, b) => SLOT_IDS.indexOf(a.slot) - SLOT_IDS.indexOf(b.slot));
-  return { slots, extras };
+  for (const slot of ['shards', 'crystal', 'infusion'] as const) if (!has(slot)) slots.push({ slot, quantity: added, takes: slot, of: kind });
+  return { kind, slots: inOrder(slots), extras };
 }
+
+const inOrder = (slots: PatternSlot[]) => slots.sort((a, b) => SLOT_IDS.indexOf(a.slot) - SLOT_IDS.indexOf(b.slot));
+
+/**
+ * What the workbench makes. A ring or necklace: its metal, a stone and an infusion. A cape: its cloth (the Emberleaf
+ * cloak's is the herb's own fibre), a lining, its clasp if the recipe has one, a brooch and an infusion.
+ */
+function benchPattern(bp: BlueprintDefinition, kind: 'jewel' | 'cape'): Pattern | null {
+  const slots: PatternSlot[] = [];
+  const extras: MaterialRequirement[] = [];
+  const has = (s: SlotId) => slots.some((x) => x.slot === s);
+  for (const m of bp.materials) {
+    const takes = slotMaterial(m.materialId)?.takes ?? (kind === 'cape' && MATERIALS[m.materialId].kind === 'herb' ? 'cloth' : undefined);
+    const slot: SlotId | undefined =
+      takes === 'metal' ? (kind === 'jewel' ? 'core' : 'frame') : takes === 'cloth' ? (kind === 'cape' ? (has('core') ? 'lining' : 'core') : undefined) : takes === 'shards' ? undefined : takes;
+    if (slot && takes && !has(slot)) slots.push({ slot, quantity: m.quantity, recipe: m.materialId, takes, of: kind });
+    else extras.push({ ...m });
+  }
+  if (!has('core')) return null;
+  if (kind === 'cape' && !has('lining')) slots.push({ slot: 'lining', quantity: LINING_QUANTITY, takes: 'cloth', of: kind });
+  for (const slot of ['crystal', 'infusion'] as const) if (!has(slot)) slots.push({ slot, quantity: 1, takes: slot, of: kind });
+  return { kind, slots: inOrder(slots), extras };
+}
+/** How much hide or fibre a lining takes. */
+const LINING_QUANTITY = 2;
 
 /** Materials a smith asks for, by slot. A slot left out keeps the recipe's material, or stays empty if it has none. */
 export type SlotChoice = Partial<Record<SlotId, MaterialId>>;
@@ -107,13 +171,13 @@ export const PATTERN_REACH = 2;
 
 export type SlotCheck = { ok: true } | { ok: false; error: 'wrong_slot' | 'material_level' | 'pattern_rarity'; message: string };
 
-/** Whether a smith can put this material in this slot of this pattern. The recipe's own material always passes. */
+/** Whether a maker can put this material in this slot of this pattern. The recipe's own material always passes. */
 export function checkSlot(s: PatternSlot, id: MaterialId, skill: number, patternRarity: Rarity = 'common'): SlotCheck {
-  const m = forgeMaterial(id);
-  if (!m || m.role !== SLOT_ROLE[s.slot]) return { ok: false, error: 'wrong_slot', message: `${materialName(id)} can’t go there: the ${SLOT_NAME[s.slot].toLowerCase()} takes ${ROLE_NOUN[SLOT_ROLE[s.slot]]}.` };
   if (id === s.recipe) return { ok: true };
+  const m = slotMaterial(id);
+  if (!m || m.takes !== s.takes) return { ok: false, error: 'wrong_slot', message: `${materialName(id)} can’t go there: the ${slotName(s.slot, s.of).toLowerCase()} takes ${TAKES_NOUN[s.takes]}.` };
   const rarity = RARITY_ORDER[m.tier];
-  if (!(skill >= MATERIAL_LEVEL[rarity])) return { ok: false, error: 'material_level', message: `${materialName(id)} needs Smithing ${MATERIAL_LEVEL[rarity]}.` };
+  if (!(skill >= MATERIAL_LEVEL[rarity])) return { ok: false, error: 'material_level', message: `${materialName(id)} needs ${s.of === 'forged' ? 'Smithing' : 'Crafting'} ${MATERIAL_LEVEL[rarity]}.` };
   const needs = m.tier - PATTERN_REACH;
   if (needs > RARITY_ORDER.indexOf(patternRarity)) return { ok: false, error: 'pattern_rarity', message: `${materialName(id)} is ${rarity}: it needs ${/^[aeiou]/.test(RARITY_ORDER[needs]) ? 'an' : 'a'} ${RARITY_ORDER[needs]} pattern or better.` };
   return { ok: true };
@@ -122,7 +186,7 @@ export function checkSlot(s: PatternSlot, id: MaterialId, skill: number, pattern
 /** The pattern with the smith's choices in it, or why not. */
 export function fillSlots(pattern: Pattern, choice: SlotChoice | undefined, skill: number, patternRarity: Rarity = 'common'): { ok: true; filled: FilledSlot[] } | Exclude<SlotCheck, { ok: true }> {
   const asked = choice ?? {};
-  for (const key of Object.keys(asked)) if (!pattern.slots.some((s) => s.slot === key)) return { ok: false, error: 'wrong_slot', message: `This pattern has no ${SLOT_NAME[key as SlotId]?.toLowerCase() ?? 'such'} slot.` };
+  for (const key of Object.keys(asked)) if (!pattern.slots.some((s) => s.slot === key)) return { ok: false, error: 'wrong_slot', message: `This pattern has no ${(SLOT_IDS as readonly string[]).includes(key) ? slotName(key as SlotId, pattern.kind).toLowerCase() : 'such'} slot.` };
   const filled: FilledSlot[] = [];
   for (const s of pattern.slots) {
     const id = asked[s.slot] ?? s.recipe;
@@ -134,15 +198,30 @@ export function fillSlots(pattern: Pattern, choice: SlotChoice | undefined, skil
   return { ok: true, filled };
 }
 
+/** A material's name as part of a piece's: "Starsteel", "Ember Opal". */
+const titled = (id: MaterialId) => materialName(id).replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
+
 /**
  * What a piece is called. A standard pattern is named for its core ("Iron Longsword"), so one made of something else
- * says so instead: "Starsteel Longsword", "Tempered Cobalt Steel Longsword". Found patterns keep the name they came with.
+ * says so instead: "Starsteel Longsword", "Tempered Cobalt Steel Longsword". Jewellery named for its stone changes with the
+ * stone ("Ember Opal Focus Ring"), and a cape with its cloth. Found patterns keep the name they came with.
  */
 export function pieceName(bp: BlueprintDefinition, filled: readonly FilledSlot[]): string {
-  const core = filled.find((f) => f.slot === 'core')?.materialId;
-  if (!core || core === patternOf(bp)?.slots[0].recipe) return bp.name;
-  const made = materialName(core).replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
-  return bp.name.replace(/^(Tempered )?(Iron|Ironwood|Steel) /, (_, tempered: string | undefined) => `${tempered ?? ''}${made} `);
+  if (isFoundPattern(bp.id)) return bp.name;
+  const pattern = patternOf(bp);
+  /** What was put in this part instead of the recipe's, or undefined. */
+  const swapped = (slot: SlotId) => {
+    const id = filled.find((f) => f.slot === slot)?.materialId;
+    return id && id !== pattern?.slots.find((s) => s.slot === slot)?.recipe ? id : undefined;
+  };
+  const core = swapped('core');
+  if (pattern?.kind === 'cape') return core ? bp.name.replace(/^Emberleaf (Weave )?/, (_, weave: string | undefined) => `${titled(core)} ${slotMaterial(core)?.lead === 'fibre' ? (weave ?? '') : ''}`) : bp.name;
+  if (pattern?.kind === 'jewel') {
+    const stone = swapped('crystal');
+    if (stone && /^(Ironglass|Ember) /.test(bp.name)) return bp.name.replace(/^(Ironglass|Ember) /, `${titled(stone)} `);
+  }
+  if (!core) return bp.name;
+  return bp.name.replace(/^(Tempered )?(Iron|Ironwood|Steel) /, (_, tempered: string | undefined) => `${tempered ?? ''}${titled(core)} `);
 }
 
 // ---------------------------------------------------------------- power
@@ -188,6 +267,11 @@ export function itemLevel(coreTier: number, skill: number): number {
 
 /** A found pattern's share is 5% better per rarity. */
 export const PATTERN_SHARE = 0.05;
+/**
+ * Jewellery and capes give bonuses, not one stat to share the budget, so theirs grow as the budget does from the level
+ * the plain ones are made at.
+ */
+const BENCH_LEVEL: Partial<Record<ItemFamily, number>> = { ring: 1, necklace: 3, cape: 1 };
 
 /**
  * What multiplies a pattern's base damage or defense: the power its item level gives, or the old skill factor when
@@ -196,10 +280,12 @@ export const PATTERN_SHARE = 0.05;
  */
 export function powerOf(bp: BlueprintDefinition, filled: readonly FilledSlot[], skill: number, patternRarity: Rarity = 'common'): { level: number; power: number } {
   const core = filled.find((f) => f.slot === 'core');
-  const level = itemLevel(core ? (forgeMaterial(core.materialId)?.tier ?? 0) : 0, skill);
+  const level = itemLevel(core ? (slotMaterial(core.materialId)?.tier ?? 0) : 0, skill);
+  const better = 1 + PATTERN_SHARE * Math.max(0, RARITY_ORDER.indexOf(patternRarity));
+  const from = BENCH_LEVEL[bp.family];
+  if (from !== undefined) return { level, power: Math.max(smithFactor(skill), (better * powerBudget(level)) / powerBudget(from)) };
   const base = bp.baseDefense ?? bp.baseDamage;
-  const share = (FAMILY_SHARE[bp.family] ?? 0) * (1 + PATTERN_SHARE * Math.max(0, RARITY_ORDER.indexOf(patternRarity)));
-  return { level, power: Math.max(smithFactor(skill), base > 0 ? (share * powerBudget(level)) / base : 0) };
+  return { level, power: Math.max(smithFactor(skill), base > 0 ? ((FAMILY_SHARE[bp.family] ?? 0) * better * powerBudget(level)) / base : 0) };
 }
 
 // ---------------------------------------------------------------- what the other slots add
@@ -244,6 +330,32 @@ const INFUSION_EFFECT: Record<string, Effect> = { heat: FIRE, grain: FIRE, densi
 /** Shards work the edge of a weapon, or the face of a plate. */
 const SHARD_EFFECT: Effect = { name: 'Shard edge', weapon: ['critChance', 0.02], armor: ['defense', 0.03] };
 
+/**
+ * A stone in a ring or necklace gives an attribute, one point for each rarity (uncommon 1 ... mythic 5), by the trait it
+ * has most of. It keeps the name it has in a blade.
+ */
+type AttributeKey = 'strength' | 'dexterity' | 'vitality' | 'endurance';
+const STONE_GIVES: Record<string, AttributeKey> = {
+  density: 'vitality',
+  heat: 'strength',
+  cold: 'vitality',
+  ductility: 'endurance',
+  grain: 'dexterity',
+  celestial: 'strength',
+  tech: 'endurance',
+  organic: 'vitality',
+  growth: 'vitality',
+  elasticity: 'endurance',
+  void: 'strength',
+  light: 'dexterity',
+  resonance: 'dexterity',
+};
+/** A cape's lining: hide is warm, fibre is light. Common ones count for this much of an uncommon's power. */
+const LINING: Record<string, ArmorEffect> = { hide: ['maxHealth', 8], fibre: ['maxStamina', 7] };
+const COMMON_LINING = 0.6;
+/** Jewellery and capes have little or no defense to raise by a share, so what would do that gives health there instead. */
+const forBench = ([stat, amount]: ArmorEffect, slot: SlotId): ArmorEffect => (stat === 'defense' ? ['maxHealth', slot === 'crystal' ? 8 : 6] : [stat, amount]);
+
 /** A metal frame where the recipe has timber: heavier. Timber where it has metal: lighter. */
 const FRAME_WEIGHT = { stagger: 0.04, attackSpeed: 0.02 } as const;
 /** Each rarity of a frame above common. */
@@ -282,8 +394,41 @@ function add(out: SlotEffects, slot: SlotId | 'pattern', name: string, [stat, am
   list(out, slot, name, `${flat ? `+${v}` : pct(v)} ${STAT_LABEL[stat]}`);
 }
 
+/** Add attribute points. */
+function addPoints(out: SlotEffects, slot: SlotId, name: string, attribute: AttributeKey, n: number): void {
+  out.bonuses.attributes = { ...(out.bonuses.attributes ?? {}), [attribute]: (out.bonuses.attributes?.[attribute] ?? 0) + n };
+  list(out, slot, name, `+${n} ${attribute[0].toUpperCase()}${attribute.slice(1)}`);
+}
+
+/** What the stone, lining, clasp, brooch and infusion of a workbench piece add to it. */
+function benchEffects(pattern: Pattern, filled: readonly FilledSlot[]): SlotEffects {
+  const out = none();
+  for (const f of filled) {
+    const m = slotMaterial(f.materialId);
+    if (!m || f.slot === 'core' || MATERIALS[f.materialId].kind === 'buffer') continue;
+    const name = materialName(f.materialId);
+    if (f.slot === 'lining') {
+      const [stat, amount] = LINING[m.lead];
+      add(out, 'lining', `${name} lining`, [stat, amount * (EFFECT_POWER[m.tier] || COMMON_LINING)]);
+    } else if (f.slot === 'frame') {
+      if (m.tier) add(out, 'frame', `${name} clasp`, ['maxStamina', FRAME_TIER.maxStamina * m.tier]);
+    } else if (m.tier === 0) {
+      add(out, f.slot, name, ['maxHealth', 3]);
+    } else {
+      const e = (f.slot === 'crystal' ? CRYSTAL_EFFECT : INFUSION_EFFECT)[m.lead] ?? SHARD_EFFECT;
+      if (f.slot === 'crystal' && pattern.kind === 'jewel') addPoints(out, 'crystal', e.name, STONE_GIVES[m.lead] ?? 'vitality', m.tier);
+      else {
+        const [stat, amount] = forBench(e.armor, f.slot);
+        add(out, f.slot, e.name, [stat, amount * EFFECT_POWER[m.tier]]);
+      }
+    }
+  }
+  return out;
+}
+
 /** What the frame, shards, crystal and infusion of a piece add to it. Every effect is one the game applies today. */
 export function slotEffects(pattern: Pattern, filled: readonly FilledSlot[], armor: boolean): SlotEffects {
+  if (pattern.kind !== 'forged') return benchEffects(pattern, filled);
   const out = none();
   for (const f of filled) {
     const m = forgeMaterial(f.materialId);
@@ -327,9 +472,12 @@ export const isFoundPattern = (id: string): boolean => id.startsWith('gbp_');
 /** What the smith who drew a found pattern worked out: one of these, by the pattern, stronger the rarer it is. */
 const NOTE_WEAPON: readonly WeaponEffect[] = [['damage', 0.03], ['critChance', 0.02], ['attackSpeed', 0.025], ['stagger', 0.06], ['staminaCostMultiplier', -0.04]];
 const NOTE_ARMOR: readonly ArmorEffect[] = [['defense', 0.04], ['maxHealth', 8], ['maxStamina', 7]];
+const NOTE_BENCH: readonly ArmorEffect[] = [['maxHealth', 8], ['maxStamina', 7]];
 export const NOTE_NAME = 'Smith’s note';
-/** Making a found pattern exactly as it is written. */
+export const NOTE_NAME_BENCH = 'Maker’s note';
+/** Making a found pattern exactly as it is written: 5% damage or defense, or health from what the workbench makes. */
 export const TO_THE_LETTER = 0.05;
+export const TO_THE_LETTER_HEALTH = 6;
 export const TO_THE_LETTER_NAME = 'To the letter';
 
 /**
@@ -340,10 +488,16 @@ export function patternNote(bp: BlueprintDefinition, rarity: Rarity): SlotEffect
   const out = none();
   const tier = RARITY_ORDER.indexOf(rarity);
   if (!isFoundPattern(bp.id) || tier < 1 || !patternOf(bp)) return out;
-  const pool = bp.baseDefense !== undefined ? NOTE_ARMOR : NOTE_WEAPON;
+  const bench = pieceKind(bp.family) !== 'forged';
+  const pool = bench ? NOTE_BENCH : bp.baseDefense !== undefined ? NOTE_ARMOR : NOTE_WEAPON;
   const [stat, base] = pool[hash53(`${bp.id}|note`) % pool.length];
-  add(out, 'pattern', NOTE_NAME, [stat, base * EFFECT_POWER[tier]] as WeaponEffect | ArmorEffect);
+  add(out, 'pattern', bench ? NOTE_NAME_BENCH : NOTE_NAME, [stat, base * EFFECT_POWER[tier]] as WeaponEffect | ArmorEffect);
   return out;
+}
+
+/** What a found pattern gives when it's made exactly as written ("+5%", "+6 max health"). */
+export function letterText(bp: BlueprintDefinition): string {
+  return pieceKind(bp.family) === 'forged' ? pct(TO_THE_LETTER) : `+${TO_THE_LETTER_HEALTH} max health`;
 }
 
 /** Everything a piece's materials and its pattern add to it. */
@@ -353,13 +507,14 @@ export function pieceEffects(bp: BlueprintDefinition, pattern: Pattern, filled: 
   if (!isFoundPattern(bp.id)) return made;
   const own = patternNote(bp, rarity);
   // Every slot as the recipe has it, and nothing added.
-  if (filled.every((f) => f.materialId === pattern.slots.find((s) => s.slot === f.slot)?.recipe)) add(own, 'pattern', TO_THE_LETTER_NAME, armor ? ['defense', TO_THE_LETTER] : ['damage', TO_THE_LETTER]);
+  if (filled.every((f) => f.materialId === pattern.slots.find((s) => s.slot === f.slot)?.recipe)) add(own, 'pattern', TO_THE_LETTER_NAME, pattern.kind !== 'forged' ? ['maxHealth', TO_THE_LETTER_HEALTH] : armor ? ['defense', TO_THE_LETTER] : ['damage', TO_THE_LETTER]);
   const sum = (k: 'maxHealth' | 'maxStamina') => (made.bonuses[k] ?? 0) + (own.bonuses[k] ?? 0);
   return {
     affixes: [...own.affixes, ...made.affixes],
     weapon: [...own.weapon, ...made.weapon],
     defense: own.defense * made.defense,
     flat: made.flat,
-    bonuses: { ...(sum('maxHealth') ? { maxHealth: sum('maxHealth') } : {}), ...(sum('maxStamina') ? { maxStamina: sum('maxStamina') } : {}) },
+    // Only the piece's own materials give attributes; a pattern never does.
+    bonuses: { ...(made.bonuses.attributes ? { attributes: made.bonuses.attributes } : {}), ...(sum('maxHealth') ? { maxHealth: sum('maxHealth') } : {}), ...(sum('maxStamina') ? { maxStamina: sum('maxStamina') } : {}) },
   };
 }

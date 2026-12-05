@@ -1,31 +1,29 @@
 /**
- * Choosing what goes into a piece at the anvil (docs/forge-rules.md): a card for each part, and for the part being chosen,
- * every material carried that fits it. What a smith can't use yet is there too, greyed, with the reason. The rules (slots,
- * levels, effects) are @alloy/item-gen's: this only shows them.
+ * Choosing what goes into a piece, at the anvil or the workbench (docs/forge-rules.md): a card for each part, and for the
+ * part being chosen, every material carried that fits it. What can't be used yet is there too, greyed, with the reason. The
+ * rules (slots, levels, effects) are @alloy/item-gen's: this only shows them.
  */
 import { materialTotal, type InventoryState } from '@alloy/crafting';
 import {
   MATERIALS,
-  SLOT_NAME,
-  SLOT_ROLE,
   RARITY_LABEL,
   RARITY_ORDER,
   checkSlot,
-  forgeMaterial,
-  itemLevel,
   materialName,
-  slotEffects,
+  slotMaterial,
+  slotName,
   type MaterialId,
   type Pattern,
-  type PatternSlot,
   type Rarity,
   type SlotChoice,
   type SlotId,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
+import { materialTip } from './GearDetails';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
+import { slotAbout, slotNone, slotText } from './SlotWords';
 import { tip, tipBox } from './Tip';
 
 export interface SlotPickerOptions {
@@ -46,24 +44,7 @@ export interface SlotPickerOptions {
   onChoose: (slot: SlotId, id: MaterialId | null) => void;
 }
 
-/** What each part is for, in a sentence. */
-const ABOUT: Record<SlotId, { weapon: string; armor: string }> = {
-  core: { weapon: 'The blade or head. Rarer metal carries your skill further, so it hits harder.', armor: 'The plate itself. Rarer metal carries your skill further, so it protects more.' },
-  frame: { weapon: 'The grip or haft. Metal is heavier than timber, and rarer frames cost less stamina to swing.', armor: 'The backing. Rarer frames add stamina.' },
-  shards: { weapon: 'Worked into the edge, for more critical hits.', armor: 'Worked into the face, for more defense.' },
-  crystal: { weapon: 'Set into the piece. What it adds depends on the crystal.', armor: 'Set into the piece. What it adds depends on the crystal.' },
-  infusion: { weapon: 'Run through the metal. What it adds depends on its element.', armor: 'Run through the metal. What it adds depends on its element.' },
-};
-const WHERE: Record<SlotId, string> = { core: 'metals or timber', frame: 'metals or timber', shards: 'shards', crystal: 'crystals', infusion: 'infusions' };
-
-const rarityOf = (id: MaterialId): Rarity => RARITY_ORDER[forgeMaterial(id)?.tier ?? 0];
-
-/** What a material does in a part, in a few words. */
-export function slotText(o: Pick<SlotPickerOptions, 'pattern' | 'armor' | 'skill'>, s: PatternSlot, id: MaterialId): string {
-  if (s.slot === 'core') return `Item level ${itemLevel(forgeMaterial(id)?.tier ?? 0, o.skill)}`;
-  const fx = slotEffects(o.pattern, [{ slot: s.slot, materialId: id, quantity: s.quantity, recipe: !!s.recipe }], o.armor).affixes[0];
-  return fx ? fx.description : s.slot === 'frame' ? 'No change' : 'Adds nothing';
-}
+const rarityOf = (id: MaterialId): Rarity => RARITY_ORDER[slotMaterial(id)?.tier ?? 0];
 
 export interface PartCardOptions {
   name: string;
@@ -95,23 +76,38 @@ export function partCard(o: PartCardOptions): HTMLElement {
 }
 
 /** A card for each part of the pattern. */
-export function slotCards(o: SlotPickerOptions): HTMLElement[] {
+function slotCards(o: SlotPickerOptions): HTMLElement[] {
   return o.pattern.slots.map((s) => {
     const id = o.choice[s.slot] ?? s.recipe ?? null;
     return partCard({
-      name: SLOT_NAME[s.slot],
+      name: slotName(s.slot, s.of),
       id,
       have: id ? materialTotal(o.inv, id) : 0,
       need: s.quantity,
       color: id ? RARITY_COLORS[rarityOf(id)] : 'transparent',
       on: o.open === s.slot,
       swapped: o.choice[s.slot] !== undefined,
-      tip: () => tipBox(SLOT_NAME[s.slot], ABOUT[s.slot][o.armor ? 'armor' : 'weapon'], id ? h('div', { class: 'ember' }, `${materialName(id)}: ${slotText(o, s, id).toLowerCase()}`) : `Takes ${s.quantity}`, h('div', { class: 'tip-key' }, 'Click to choose what goes in it')),
+      tip: () => tipBox(slotName(s.slot, s.of), slotAbout(o.pattern, s.slot, o.armor), id ? h('div', { class: 'ember' }, `${materialName(id)}: ${slotText(o, s, id).toLowerCase()}`) : `Takes ${s.quantity}`, h('div', { class: 'tip-key' }, 'Click to choose what goes in it')),
       attrs: { 'data-testid': `slot-${s.slot}`, 'data-material': id ?? '' },
       disabled: o.disabled,
       pick: () => o.onOpen(o.open === s.slot ? null : s.slot),
     });
   });
+}
+
+/**
+ * All of a piece's parts in a row: those that can be chosen, those the recipe always takes, and the flux. `reset`: back to
+ * the recipe (null: nothing's changed).
+ */
+export function partsRow(o: { inv: InventoryState; slots: SlotPickerOptions | null; always: ReadonlyArray<{ materialId: MaterialId; quantity: number }>; why: string; flux: HTMLElement | null; reset: (() => void) | null }): HTMLElement {
+  const fixed = (m: { materialId: MaterialId; quantity: number }) =>
+    partCard({ name: o.slots ? 'Also' : 'Part', id: m.materialId, have: materialTotal(o.inv, m.materialId), need: m.quantity, color: 'transparent', tip: () => materialTip(m.materialId, null, o.why), attrs: { 'data-material': m.materialId } });
+  return h(
+    'div',
+    { class: 'parts-wrap' },
+    h('div', { class: 'parts', 'data-testid': o.slots ? 'forge-slots' : undefined }, ...(o.slots ? slotCards(o.slots) : []), ...o.always.map(fixed), o.flux),
+    o.reset ? h('button', { class: 'linkish', 'data-testid': 'slots-reset', disabled: o.slots?.disabled, onclick: o.reset }, 'Back to the recipe') : null,
+  );
 }
 
 /** The head of what opens under the parts: what it's for, and a way back. */
@@ -122,13 +118,13 @@ export const trayHead = (name: string, about: string, onDone: () => void): HTMLE
 export function slotTray(o: SlotPickerOptions): HTMLElement | null {
   const s = o.pattern.slots.find((x) => x.slot === o.open);
   if (!s) return null;
-  const role = SLOT_ROLE[s.slot];
+  const name = slotName(s.slot, s.of);
   const now = o.choice[s.slot] ?? s.recipe;
   const options = (Object.keys(MATERIALS) as MaterialId[])
-    .filter((id) => forgeMaterial(id)?.role === role && (materialTotal(o.inv, id) > 0 || id === s.recipe || id === now))
+    .filter((id) => id === s.recipe || (slotMaterial(id)?.takes === s.takes && (materialTotal(o.inv, id) > 0 || id === now)))
     .map((id) => {
       const have = materialTotal(o.inv, id);
-      return { id, have, enough: have >= s.quantity, check: checkSlot(s, id, o.skill, o.rarity), tier: forgeMaterial(id)!.tier };
+      return { id, have, enough: have >= s.quantity, check: checkSlot(s, id, o.skill, o.rarity), tier: slotMaterial(id)?.tier ?? 0 };
     })
     // What can be used now first, the rarest of it at the front.
     .sort((a, b) => Number(b.check.ok) - Number(a.check.ok) || Number(b.enough) - Number(a.enough) || b.tier - a.tier || materialName(a.id).localeCompare(materialName(b.id)));
@@ -159,12 +155,12 @@ export function slotTray(o: SlotPickerOptions): HTMLElement | null {
   };
   return h(
     'div',
-    { class: 'pick-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${SLOT_NAME[s.slot].toLowerCase()}` },
-    trayHead(SLOT_NAME[s.slot], ABOUT[s.slot][o.armor ? 'armor' : 'weapon'], () => o.onOpen(null)),
+    { class: 'pick-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${name.toLowerCase()}` },
+    trayHead(name, slotAbout(o.pattern, s.slot, o.armor), () => o.onOpen(null)),
     h(
       'div',
       { class: 'bag-well pick-list' },
-      options.length ? null : h('div', { class: 'cs-note', 'data-testid': 'slot-none' }, `You carry no ${WHERE[s.slot]}. Gather them along the trails.`),
+      options.length ? null : h('div', { class: 'cs-note', 'data-testid': 'slot-none' }, slotNone(s.takes)),
       s.recipe || !now ? null : h('button', { class: 'pick', 'data-testid': 'pick-none', style: '--rar:transparent', onclick: () => o.onChoose(s.slot, null) }, h('span', { class: 'pick-pic plus' }, '–'), h('span', null, h('b', null, 'Nothing'), h('small', null, 'Leave it empty'))),
       ...options.map(row),
     ),

@@ -57,7 +57,8 @@ describe('forging with chosen materials', () => {
     no({ slots: { core: 'obsidian_alloy' } }, 'pattern_rarity');
     no({ slots: { core: 'moon_silver' } }, 'insufficient_materials');
     no({ blueprintId: 'iron_pickaxe', slots: { core: 'starsteel' } }, 'no_slots');
-    no({ blueprintId: 'iron_band', slots: {} }, 'no_slots');
+    no({ blueprintId: 'iron_sickle', slots: {} }, 'no_slots');
+    no({ slots: { lining: 'scav_leather' } }, 'wrong_slot');
     no({ slots: 'starsteel' as never }, 'no_slots');
     no({ slots: null as never }, 'no_slots');
   });

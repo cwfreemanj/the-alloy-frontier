@@ -13,7 +13,6 @@ import {
   RARITY_LABEL,
   RARITY_ORDER,
   SLOT_IDS,
-  SLOT_NAME,
   estimateStats,
   forgeMaterial,
   itemDisplayName,
@@ -21,11 +20,16 @@ import {
   materialName,
   patternOf,
   processFor,
+  pieceKind,
   slotEffects,
+  slotMaterial,
+  slotName,
+  type BlueprintDefinition,
   type GeneratedBlueprint,
   type ItemInstance,
   type MaterialId,
   type Rarity,
+  type SlotId,
   type WeaponFamily,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -151,7 +155,7 @@ export function gearMakings(it: ItemInstance): HTMLElement | null {
     { class: 'bag-makings', 'data-testid': 'made-of' },
     ...SLOT_IDS.flatMap((s) => {
       const id = used[s];
-      return id ? [tip(h('span', { class: 'bag-making', style: `--rar:${RARITY_COLORS[materialRarity(id)]}`, 'data-part': id }, thumb({ material: id }, 'bag-making-pic', materialName(id))), `${SLOT_NAME[s]}: ${materialName(id)}`)] : [];
+      return id ? [tip(h('span', { class: 'bag-making', style: `--rar:${RARITY_COLORS[materialRarity(id)]}`, 'data-part': id }, thumb({ material: id }, 'bag-making-pic', materialName(id))), `${slotName(s, pieceKind(it.family))}: ${materialName(id)}`)] : [];
     }),
   );
 }
@@ -200,17 +204,26 @@ export function gearTip(it: ItemInstance, inv: InventoryState | null, key?: stri
 /** A material's rarity on the frontier's ladder (the core four are common, ironglass uncommon). */
 export const materialRarity = (id: string): Rarity => (materialInfo(id === 'iron_ore' ? 'emberhold_iron' : id)?.rarity ?? 'common') as Rarity;
 
+/** What a material adds in a part of a piece, by itself. */
+const inSlot = (bp: BlueprintDefinition, slot: SlotId, id: MaterialId, armor: boolean): string => slotEffects(patternOf(bp)!, [{ slot, materialId: id, quantity: 1, recipe: false }], armor).affixes[0]?.description ?? 'nothing';
+
 /** What a material is good for, by what would use it. */
 export function materialUses(id: MaterialId): Array<{ name: string; text: string; icon: string }> {
-  const m = forgeMaterial(id);
   if (MATERIALS[id].kind === 'buffer') return [{ name: 'Every piece', text: 'needs some to forge', icon: 'forge' }];
+  const m = slotMaterial(id);
   if (!m) return [];
-  if (m.role === 'metal') return [{ name: 'As a core', text: `item level ${itemLevel(m.tier, 100)}`, icon: 'ingot' }];
-  const pattern = patternOf(BLUEPRINTS.iron_longsword)!;
-  const fx = (armor: boolean) => slotEffects(pattern, [{ slot: m.role as 'shards', materialId: id, quantity: 1, recipe: false }], armor).affixes[0]?.description ?? 'nothing';
+  const level = `item level ${itemLevel(m.tier, 100)}`;
+  if (m.takes === 'metal') return [{ name: 'As a core', text: level, icon: 'ingot' }];
+  if (m.takes === 'cloth')
+    return [
+      { name: 'As a cape', text: level, icon: 'cape' },
+      { name: 'As a lining', text: inSlot(BLUEPRINTS.emberleaf_cloak, 'lining', id, false), icon: 'cape' },
+    ];
+  const sword = BLUEPRINTS.iron_longsword;
   return [
-    { name: 'On weapons', text: fx(false), icon: 'weapon' },
-    { name: 'On armor', text: fx(true), icon: 'chest' },
+    { name: 'On weapons', text: inSlot(sword, m.takes, id, false), icon: 'weapon' },
+    { name: 'On armor', text: inSlot(sword, m.takes, id, true), icon: 'chest' },
+    ...(m.takes === 'crystal' ? [{ name: 'In a ring', text: inSlot(BLUEPRINTS.iron_band, 'crystal', id, false), icon: 'ring' }] : []),
   ];
 }
 
@@ -244,7 +257,7 @@ export function materialBody(id: MaterialId, quality: number | null, smith: numb
       'div',
       { class: 'bag-stats' },
       quality === null ? null : statCell('rating', 'Quality', pct(quality), 'Better material makes stronger pieces. The best you carry is used first.'),
-      forgeMaterial(id) && need ? statCell('smithing', 'Smithing', String(need), 'The Smithing level to choose it at the anvil', smith === null ? '' : smith >= need ? 'good' : 'bad') : null,
+      forgeMaterial(id) && need ? statCell('smithing', 'Smithing', String(need), 'The Smithing level to choose it at the anvil', smith === null ? '' : smith >= need ? 'good' : 'bad') : slotMaterial(id) && need ? statCell('gear', 'Crafting', String(need), 'The Crafting level to choose it at the workbench') : null,
     ),
     uses.length ? h('div', { class: 'bag-fxs' }, ...uses.map((u) => h('div', { class: 'bag-fx' }, icon(u.icon), h('span', null, u.name), h('b', null, u.text)))) : null,
     h('p', { class: 'cs-note bag-flavour' }, MATERIALS[id].description),

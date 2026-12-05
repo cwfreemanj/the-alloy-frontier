@@ -1,8 +1,10 @@
 # The forge's rules: choosing what goes into a piece
 
 **Status:** built, 4 Dec 2026. These are phases 2 (the rules), 3 (the anvil screen and the looks) and 4 (what makes found
-blueprints special) of the design in PR 104 (`docs/forge-ingredients.md`, the creative director's). Phase 5, the
-workbench and alchemy, is not started.
+blueprints special) of the design in PR 104 (`docs/forge-ingredients.md`, the creative director's), and the workbench half
+of phase 5. Alchemy, the other half, is not started.
+
+Sections 2 to 5 are about the anvil. Rings, necklaces and capes follow the same rules with their own parts: section 10.
 
 **The numbers are stand-ins for the creative director to set.** They are in
 [`packages/item-gen/src/slots.ts`](../packages/item-gen/src/slots.ts), and the set bonuses in
@@ -35,8 +37,7 @@ Neal said yes to building this on 4 Dec, with three changes to the design:
 - **Added materials** take 1, or 2 on a big piece (a core of 4 or more).
 - **Hide grips** on found weapons are used as written.
 - **Flux** is still the buffer. It can go in the infusion slot too, where it adds nothing.
-- **No slots yet:** tools, because nobody has decided what a better core gives a pickaxe, and everything made at the
-  workbench or brewed (design section 8).
+- **No slots yet:** tools, because nobody has decided what a better core gives a pickaxe, and potions (design section 8).
 
 ## 3. What may go where
 
@@ -118,7 +119,8 @@ The screen's layout is in [menus.md](menus.md).
 
 ## 9. What makes a found blueprint special
 
-This applies to found weapons, shields and armor. Tools, the workbench and brewing have none of it yet.
+This applies to found weapons, shields and armor, and to found rings, necklaces and capes (section 10). Tools and brewing
+have none of it yet.
 
 - **It takes rarer materials** than a standard pattern: up to two rarities above its own (section 3).
 - **It's stronger:** 5% per rarity (section 4).
@@ -153,19 +155,63 @@ Scrolls, the anvil's list and Bram's offers say all of this in a line.
 - **A piece records its set when it's made.** One made before this still counts for a character who has its blueprint.
 - **The server works the bonuses out** for signed-in players, with the same code as the character screen.
 
-## 10. In the code and in saves
+## 10. The workbench: rings, necklaces and capes
+
+The parts are read from the recipe, as at the anvil, so the standard recipes and the found ones both have them.
+
+| Piece | Always | Optional, unless the recipe uses one |
+| --- | --- | --- |
+| **Ring, necklace** | Metal (a metal or a timber) | Stone (a crystal), infusion |
+| **Cape** | Cloth (a hide or a fibre), and a clasp (a metal or a timber) if the recipe has one | Lining (2 hides or fibres), brooch (a crystal), infusion |
+
+- **What may go where** works as in section 3, with Crafting in place of Smithing: Uncommon 5, Rare 15 and so on, and two
+  rarities above the pattern's own. The Emberleaf cloak's own herb still counts as its cloth, but no other herb does.
+- **How strong it is:** the metal or the cloth sets the item level, as a core does. The piece's own bonuses (and a cape's
+  defense) grow as the power curve does from the level the plain ones are made at. The old skill formula is still the
+  floor, so nothing is weaker than before.
+
+| At average quality | Before | Now |
+| --- | --- | --- |
+| Iron signet band, Crafting 1 | +1 Strength | the same |
+| Starsteel signet band, Crafting 30 | +1 Strength (in iron) | +3 Strength |
+| The same with an ember opal | | +5 Strength |
+| Ember pendant in starsteel, Crafting 30 | +16 health (in iron) | +33 health, and what its stone gives |
+| Emberleaf cloak, Crafting 1 | 3 defense, +8 stamina | the same |
+| Rime down cloak, Crafting 30 | 5 defense, +13 stamina (in Emberleaf) | 11 defense, +30 stamina |
+
+- **A stone gives an attribute:** one point for each rarity, from 1 for uncommon to 5 for mythic. Its main trait decides
+  which. Fiery, sunlit and void stones give Strength; bright, sharp and resonant ones Dexterity; dense, cold and living ones
+  Vitality; springy and technical ones Endurance. It keeps the name it has in a blade (an ember opal is "Emberblood").
+- **A lining** adds health if it's a hide, stamina if it's a fibre.
+- **A clasp** adds 2 stamina for each rarity. **A brooch and an infusion** add health or stamina, as they do on armor.
+  What would raise defense by a share there gives health here, because a ring has no defense.
+- **Found ones** are 5% stronger per rarity, have a "Maker's note" (health or stamina), and give +6 health when they're made
+  exactly as written.
+- **Looks and names:**
+  - A cape of another cloth is drawn in the workshop blend nearest that cloth's colours (`CLOTH_BLEND` in `looks.ts`),
+    because the generator has no cloth of its own to choose.
+  - A ring that had no stone gets a setting to hold one.
+  - "Iron Signet Band" in starsteel is a "Starsteel Signet Band", "Ironglass Focus Ring" with an ember opal an "Ember Opal
+    Focus Ring", and the Emberleaf cloak in rime down a "Rime Down Weave Cloak".
+- **Cutting carefully** works with any choice of materials.
+
+## 11. In the code and in saves
 
 - **The forge request** has an optional `slots` (`{ core: 'starsteel' }`). A slot left out keeps the recipe's
   material. Requests without it work as before, so the protocol version is the same.
 - **A piece records** its slots, item level, power and set in `forge`. Older pieces don't have them and keep their stats:
-  a piece's stats are never worked out again. The balance version is now `balance-0.3`.
+  a piece's stats are never worked out again. The balance version is now `balance-0.4`
+  (0.3 was the anvil's). A cape's lining is a new part, `lining`.
 
-## 11. For the creative director to look at
+## 12. For the creative director to look at
 
 - **Epic, legendary and mythic cores are no stronger than rare ones** while the cap is 30. Rarer shards, crystals and
   infusions still add more. Should a rarer core give something of its own until the cap rises?
 - **The shares, the effects and their names** (`FAMILY_SHARE`, `CRYSTAL_EFFECT`, `INFUSION_EFFECT`).
 - **Tools:** should a better core make a better pickaxe?
+- **The workbench's numbers** (`BENCH_LEVEL`, `STONE_GIVES`, `LINING` in `slots.ts`) and which blend each cloth takes.
+- **A ring's metal barely shows:** the workshop's generator draws the band in its trim colour, so a starsteel band still
+  looks gold. Its stone does show.
 - **Looks:** should shards show more? Should a frame be drawn in its own material? Both are the workshop generator's.
 - **Names:** is "Starsteel Longsword" right for an iron pattern made of starsteel? And "Smith's note" and "To the letter"?
 - **Sets:** which kind each set is, and the bonuses. A set could also have its own special bonus instead of these.

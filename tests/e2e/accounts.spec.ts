@@ -4,7 +4,7 @@
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const WORLD = 'http://localhost:2569';
+const WORLD = `http://localhost:${process.env.PW_WORLD_PORT ?? 2569}`;
 const uniq = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`.slice(0, 20);
 /** A unique character name (letters only, like real names). */
 const charName = () => 'Tess ' + Array.from({ length: 8 }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');

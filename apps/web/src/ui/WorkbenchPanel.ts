@@ -1,26 +1,30 @@
 /**
- * The workbench in the forge (AF-021, the Crafting branch): rings, necklaces, capes and lashed tools. The recipes on the left,
- * one kind at a time (the anvil's rows: RecipeList), and on the right the chosen one: what it takes, what it would make
- * against what you wear, and the buttons that make it.
+ * The workbench in the forge (AF-021, the Crafting branch): rings, necklaces, capes and lashed tools. Laid out as the anvil is:
+ * the recipes on the left, one kind at a time (RecipeList); the piece and its parts in the middle, which can be changed as at
+ * the anvil (SlotPicker, docs/forge-rules.md); and on the right what it would be, against what you wear, with the buttons
+ * that make it.
  *
  * Each recipe is a Quick craft, or a careful cut (the Masterwork step, frontier stage 6b: CutPuzzle). The authority (the
  * server for accounts, this browser for guests) makes the item, at the character's Crafting level, with their perks.
  */
-import { forgeableFound, knownBlueprint, learningProgress, minBufferFor, planForge, slotOf, type ForgeRequest, type InventoryState } from '@alloy/crafting';
+import { forgeableFound, knownBlueprint, learningProgress, materialTotal, minBufferFor, planForge, slotOf, type ForgeRequest, type InventoryState } from '@alloy/crafting';
 import { BRANCH_INFO, branchLevel, chosenPerks, proficiencyXpToNext } from '@alloy/game-rules';
-import { CRAFTABLE_BLUEPRINTS, itemDisplayName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
+import { CRAFTABLE_BLUEPRINTS, itemDisplayName, patternOf, type BlueprintDefinition, type ItemInstance, type MaterialId, type SlotChoice, type SlotId } from '@alloy/item-gen';
+import { RARITY_COLORS } from '../entities/Weapons';
 import type { CutEvidence } from '@alloy/frontier';
 import { branchGate, branchLabel, cutBoardFor, type Session } from '../state/Session';
 import { CutPuzzle } from './CutPuzzle';
 import { detailCard } from './DetailCard';
 import { clear, h } from './dom';
-import { gearEffects, gearMakings, gearStats, itemArt, needsRow, ratingBadge, typeName, wornFor } from './GearDetails';
+import { gearEffects, gearMakings, gearStats, itemArt, ratingBadge, typeName, wornFor } from './GearDetails';
 import { icon } from './icons';
 import { pieceText } from './ItemPath';
-import { sourceLabel, tierText } from './ItemView';
-import { thumb } from './ItemThumbs';
+import { provenanceText, sourceLabel, tierText } from './ItemView';
+import { drawShowcase, thumb } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
+import { patternText } from './PatternInfo';
 import { canMake, recipeNeeds, recipeRow, stocked, type Recipe } from './RecipeList';
+import { partCard, partsRow, slotTray, type SlotPickerOptions } from './SlotPicker';
 import { levelChip, once, stationFrame } from './Station';
 import { Well, kindBar } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
@@ -46,6 +50,10 @@ export class WorkbenchPanel {
   /** The recipe shown on the right, and the kind the list shows ('carried': the materials). */
   private selected: string | null = null;
   private show = 'all';
+  /** The materials chosen for the recipe shown, by part; empty: as written. Kept while making more of the same. */
+  private choice: SlotChoice = {};
+  /** The part whose materials are showing. */
+  private picking: string | null = null;
   private readonly well = new Well();
 
   constructor(
@@ -77,13 +85,49 @@ export class WorkbenchPanel {
     return branchLevel(this.session.data.progression, 'crafting');
   }
 
+  private slotsOf(choice: SlotChoice = this.choice): { slots?: SlotChoice } {
+    return Object.keys(choice).length ? { slots: choice } : {};
+  }
+
+  private setChoice(choice: SlotChoice): void {
+    this.choice = choice;
+    this.picking = null;
+    this.refused = null;
+    this.render();
+  }
+
+  private select(id: string | null): void {
+    if (id !== this.selected) {
+      this.choice = {};
+      this.picking = null;
+    }
+    this.selected = id;
+    this.made = null;
+    this.refused = null;
+  }
+
+  /** The recipe as it would be made now: with what was chosen instead, and what was added. */
+  private asChosen(r: Recipe): Recipe {
+    const pattern = patternOf(r.bp);
+    if (!pattern || r.bp.id !== this.selected) return r;
+    const materials = new Map<MaterialId, number>();
+    // The same material can be asked for twice (a hide for the cloth and the lining).
+    const add = (id: MaterialId, n: number) => materials.set(id, (materials.get(id) ?? 0) + n);
+    for (const s of pattern.slots) {
+      const id = this.choice[s.slot] ?? s.recipe;
+      if (id) add(id, s.quantity);
+    }
+    for (const m of pattern.extras) add(m.materialId, m.quantity);
+    return { ...r, bp: { ...r.bp, materials: [...materials].map(([materialId, quantity]) => ({ materialId, quantity })) } };
+  }
+
   /**
    * What it would make (the authority makes the real one): by a Quick craft, or by a careful cut at this score. With `inv`,
    * as if that were carried; a recipe above your level is shown as made at its own.
    */
-  private preview(r: Recipe, score: number | null, inv: InventoryState = this.session.inventory): ItemInstance | null {
+  private preview(r: Recipe, score: number | null, inv: InventoryState = this.session.inventory, choice: SlotChoice = this.choice): ItemInstance | null {
     const maker = { id: 'preview', name: 'You', mastery: Math.max(this.level, r.bp.masteryRequirement), perks: chosenPerks(this.session.data.progression) };
-    const plan = planForge(inv, { txId: 'preview', blueprintId: r.bp.id, mode: score === null ? 'quick' : 'masterwork', bufferQuantity: r.flux, maker, createdAt: Date.now() }, { forecast: true, ...(score === null ? {} : { previewScore: score }) });
+    const plan = planForge(inv, { txId: 'preview', blueprintId: r.bp.id, mode: score === null ? 'quick' : 'masterwork', bufferQuantity: r.flux, ...this.slotsOf(choice), maker, createdAt: Date.now() }, { forecast: true, ...(score === null ? {} : { previewScore: score }) });
     return plan.ok ? plan.plan.item : null;
   }
 
@@ -93,7 +137,7 @@ export class WorkbenchPanel {
       board: (pattern) => cutBoardFor(this.session.inventory, r.bp.id, pattern),
       preview: (score) => this.preview(r, score),
       stats: (item) => gearStats(item, wornFor(this.session.inventory, item)),
-      canMake: () => canMake(this.session.inventory, r) && !this.busy,
+      canMake: () => canMake(this.session.inventory, this.asChosen(r)) && !this.busy,
       onMake: (cut) => this.craft(r, cut),
       onCancel: () => ((this.cutting = null), this.render()),
     });
@@ -106,7 +150,7 @@ export class WorkbenchPanel {
     this.busy = true;
     const p = this.preview(r, cut ? 1 : null);
     this.before = p ? wornFor(this.session.inventory, p) : null;
-    void this.onCraft({ txId: this.session.nextTxId('craft'), blueprintId: r.bp.id, mode: cut ? 'masterwork' : 'quick', bufferQuantity: r.flux, ...(cut ? { cut } : {}) }).then((x) => {
+    void this.onCraft({ txId: this.session.nextTxId('craft'), blueprintId: r.bp.id, mode: cut ? 'masterwork' : 'quick', bufferQuantity: r.flux, ...this.slotsOf(), ...(cut ? { cut } : {}) }).then((x) => {
       this.busy = false;
       if (x.ok) this.cutting = null;
       this.made = x.ok && x.item ? x.item : null;
@@ -123,7 +167,7 @@ export class WorkbenchPanel {
     const next = proficiencyXpToNext(c.level);
     const all = this.recipes();
     const sel = all.find((r) => r.bp.id === this.selected) ?? all.find((r) => !r.lock && canMake(inv, r)) ?? all.find((r) => !r.lock) ?? all[0] ?? null;
-    this.selected = sel?.bp.id ?? null;
+    if ((sel?.bp.id ?? null) !== this.selected) this.select(sel?.bp.id ?? null);
     this.el.append(
       stationFrame(
         {
@@ -135,55 +179,119 @@ export class WorkbenchPanel {
         },
         this.cutting
           ? h('div', { class: 'cut-wrap' }, h('section', { class: 'cs-panel' }, h('div', { class: 'cs-panel-body' }, this.refused ? h('div', { class: 'bad small', 'data-testid': 'craft-refused' }, this.refused) : null, this.cutting.el)))
-          : h('div', { class: 'cs-cols cs-cols-inv' }, this.list(all, sel), this.made ? this.madeCard(this.made) : sel ? this.card(sel) : h('section', { class: 'cs-panel bag-card' })),
+          : h('div', { class: 'cs-cols craft-cols' }, this.list(all, sel), this.bench(sel), this.made ? this.madeCard(this.made) : sel ? this.card(sel) : h('section', { class: 'cs-panel bag-card' })),
       ),
     );
+    this.drawPiece(sel);
   }
 
   private list(all: Recipe[], sel: Recipe | null): HTMLElement {
     const inv = this.session.inventory;
     const tabs = [
-      { id: 'all', icon: 'grid', label: 'All', n: all.length },
-      ...KINDS.map((k) => ({ ...k, n: all.filter((r) => r.bp.family === k.id).length })).filter((k) => k.n),
-      { id: 'carried', icon: 'box', label: 'Your materials', n: new Set(inv.lots.filter((l) => l.quantity > 0).map((l) => l.materialId)).size },
+      { id: 'all', icon: 'grid', label: 'All' },
+      ...KINDS.filter((k) => all.some((r) => r.bp.family === k.id)),
+      { id: 'carried', icon: 'box', label: 'Your materials' },
     ].map((t) => ({ ...t, attrs: { 'data-filter': t.id } }));
-    const bar = kindBar(tabs, this.show, (id) => ((this.show = id), this.well.reset(), this.render()), false);
+    const bar = kindBar(tabs, this.show, (id) => ((this.show = id), this.well.reset(), this.render()), true);
     if (this.show === 'carried') {
-      const needed = new Set<string>(sel ? recipeNeeds(sel).map((m) => m.materialId) : []);
-      return h('section', { class: 'cs-panel bag' }, bar, this.well.el({ 'data-testid': 'bench-mat-grid' }, ...materialShelves(inv, { needed, testid: 'bench-mat', empty: 'No materials yet. Hides, fibre and herbs come from the trails, ore and timber from the deposits.' })));
+      const needed = new Set<string>(sel ? recipeNeeds(this.asChosen(sel)).map((m) => m.materialId) : []);
+      return h('section', { class: 'cs-panel bag' }, bar, this.well.el({ 'data-testid': 'bench-mat-grid', class: 'small-tiles' }, ...materialShelves(inv, { needed, testid: 'bench-mat', empty: 'No materials yet. Hides, fibre and herbs come from the trails, ore and timber from the deposits.' })));
     }
     const rows = all
       .filter((r) => this.show === 'all' || r.bp.family === this.show)
-      .map((r) => recipeRow(this.session, r, { on: r === sel, icon: iconOf(r.bp), attrs: { 'data-recipe': r.bp.id }, pick: () => ((this.selected = r.bp.id), (this.made = null), (this.refused = null), this.render()) }));
-    return h('section', { class: 'cs-panel bag' }, bar, this.well.el({ class: 'rc-list wide', 'data-testid': 'workbench-recipes' }, ...rows));
+      .map((r) => recipeRow(this.session, r, { on: r === sel, icon: iconOf(r.bp), attrs: { 'data-recipe': r.bp.id }, pick: () => (this.select(r.bp.id), this.render()) }));
+    return h('section', { class: 'cs-panel bag' }, bar, this.well.el({ class: 'rc-list', 'data-testid': 'workbench-recipes' }, ...rows));
   }
 
-  /** The chosen recipe: what it takes, what it would make, and the buttons. */
+  /** The piece over the bench, as it would be made or was, and its parts. */
+  private bench(r: Recipe | null): HTMLElement {
+    const it = this.made;
+    return h(
+      'section',
+      { class: 'cs-panel anvil' },
+      h('div', { class: `anvil-show ${it ? 'made' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' }, h('canvas', { class: 'sword', 'aria-label': `${(it ? itemDisplayName(it) : r?.bp.name) ?? 'Item'} preview` }), it ? h('div', { class: 'anvil-made' }, h('span', null, 'Made'), h('b', null, itemDisplayName(it))) : null),
+      it || !r ? null : h('div', { class: 'anvil-work' }, ...this.parts(r)),
+    );
+  }
+
+  private drawPiece(r: Recipe | null): void {
+    const canvas = this.el.querySelector<HTMLCanvasElement>('canvas.sword');
+    if (!canvas || !r) return;
+    requestAnimationFrame(() => {
+      const item = this.made ?? this.preview(r, null, stocked(this.session.inventory, recipeNeeds(this.asChosen(r))));
+      if (item) drawShowcase(canvas, { item });
+      else if (r.bp.look) drawShowcase(canvas, { blueprint: r.bp.id, rarity: r.found?.rarity, def: r.bp });
+    });
+  }
+
+  /** The parts, and the materials for the one being changed. Tools are made as written. */
+  private parts(r: Recipe): Array<HTMLElement | null> {
+    const inv = this.session.inventory;
+    const pattern = patternOf(r.bp);
+    const flux = r.bp.buffer.materialId;
+    const inside = this.asChosen(r).bp.materials.reduce((n, m) => n + (m.materialId === flux ? m.quantity : 0), 0);
+    const slots: SlotPickerOptions | null = pattern && {
+      inv,
+      pattern,
+      choice: this.choice,
+      skill: this.level,
+      rarity: r.found?.rarity ?? 'common',
+      armor: false,
+      open: this.picking,
+      disabled: this.busy || !!r.lock,
+      stat: (slot, id) => {
+        const it = this.preview(r, null, inv, { ...this.choice, [slot]: id });
+        return it ? `Rating ${it.result.rating}` : null;
+      },
+      onOpen: (slot) => ((this.picking = slot), this.render()),
+      onChoose: (slot: SlotId, id) => {
+        const { [slot]: _was, ...rest } = this.choice;
+        this.setChoice(id ? { ...rest, [slot]: id } : rest);
+      },
+    };
+    return [
+      partsRow({
+        inv,
+        slots,
+        always: pattern ? pattern.extras : r.bp.materials,
+        why: pattern ? 'The recipe always takes it' : 'Tools are made as written',
+        flux: r.flux
+          ? partCard({ name: 'Flux', id: flux, have: materialTotal(inv, flux) - inside, need: r.flux, color: 'transparent', tip: () => tipBox('Binding Flux', 'Holds it together. The workbench takes the least it needs.'), attrs: { 'data-testid': 'slot-flux' } })
+          : null,
+        reset: Object.keys(this.choice).length ? () => this.setChoice({}) : null,
+      }),
+      this.picking && slots ? slotTray(slots) : null,
+    ];
+  }
+
+  /** What the chosen recipe would make, and the buttons. */
   private card(r: Recipe): HTMLElement {
     const inv = this.session.inventory;
     const { bp, found } = r;
-    const ready = !r.lock && canMake(inv, r);
-    const it = this.preview(r, null, stocked(inv, recipeNeeds(r)));
+    const now = this.asChosen(r);
+    const ready = !r.lock && canMake(inv, now);
+    const it = this.preview(r, null, stocked(inv, recipeNeeds(now)));
     const worn = it ? wornFor(inv, it) : null;
     const learn = found ? learningProgress(inv, found) : null;
-    const why = this.refused ?? (r.lock ? `Needs ${r.lock}` : null);
+    const why = this.refused ?? (r.lock ? `Needs ${r.lock}` : ready ? null : 'Materials missing');
     const off = !ready || this.busy;
+    const pattern = found ? patternText(found) : null;
     return detailCard(
       'craft-card',
-      found?.rarity ?? 'common',
-      bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common', def: bp }, 'bag-art', bp.name) : icon(iconOf(bp)),
-      bp.name,
-      it ? `${typeName(it)} · ${bp.tier}` : bp.tier,
+      it?.result.rarity ?? found?.rarity ?? 'common',
+      it ? itemArt(it) : bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common', def: bp }, 'bag-art', bp.name) : icon(iconOf(bp)),
+      it?.displayName ?? bp.name,
+      it ? `likely · ${typeName(it)}` : bp.tier,
       it ? ratingBadge(it, worn) : null,
       [
-        h('h4', { class: 'bag-h' }, 'Made from'),
-        needsRow(inv, recipeNeeds(r)),
         it ? gearStats(it, worn) : h('div', { class: 'cs-note' }, pieceText(bp)),
         it ? gearEffects(it) : null,
+        pattern ? h('div', { class: 'cs-note', 'data-testid': `pattern-${bp.id}` }, pattern) : null,
         learn && !learn.learned
           ? tip(h('div', { class: 'bag-meter learn' }, icon('scroll'), h('span', { class: 'bag-meter-bar' }, h('span', { style: `width:${Math.round((100 * learn.made) / learn.need)}%` })), h('b', null, `${learn.made}/${learn.need}`)), 'Make it from the scroll this many times to learn it. Then the scroll is used up.')
           : null,
-        bp.description ? h('p', { class: 'cs-note bag-flavour' }, bp.description) : null,
+        // It's about the piece as written.
+        bp.description && !Object.keys(this.choice).length ? h('p', { class: 'cs-note bag-flavour' }, bp.description) : null,
       ],
       [
         why ? h('span', { class: 'bad foot-why', 'data-testid': 'craft-refused' }, why) : null,
@@ -204,7 +312,7 @@ export class WorkbenchPanel {
       itemDisplayName(it),
       `${typeName(it)} · ${tierText(it)}`,
       ratingBadge(it, before, worn),
-      [h('div', { class: 'made-line' }, icon('check'), `Made: ${sourceLabel(it).replace(' Forge', '').toLowerCase()} work`), gearStats(it, before), gearEffects(it), gearMakings(it)],
+      [gearStats(it, before), gearEffects(it), gearMakings(it), h('details', { class: 'bag-more' }, h('summary', null, icon('info'), `${sourceLabel(it)}, by ${it.forge.makerName}`), h('div', { class: 'prov' }, provenanceText(it)))],
       [
         h('button', { class: 'cs-btn primary bag-main', 'data-testid': 'equip-crafted', disabled: worn, onclick: () => (this.onEquip(it.itemId), this.render()) }, worn ? 'Equipped' : 'Equip now'),
         h('button', { class: 'cs-btn', onclick: () => ((this.made = null), this.render()) }, icon('repick'), 'Make another'),

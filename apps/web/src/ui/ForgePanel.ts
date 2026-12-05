@@ -58,13 +58,13 @@ import { RARITY_COLORS } from '../entities/Weapons';
 import { branchGate, branchLabel, durabilityOf, type Session } from '../state/Session';
 import { detailCard, effectRow } from './DetailCard';
 import { clear, h } from './dom';
-import { gearEffects, gearMakings, gearStats, gearTip, itemArt, materialTip, numbersIn, pct, ratingBadge, typeName, wearLine, wearMeter } from './GearDetails';
+import { gearEffects, gearMakings, gearStats, gearTip, itemArt, numbersIn, pct, ratingBadge, typeName, wearLine, wearMeter } from './GearDetails';
 import { icon } from './icons';
 import { drawSword, provenanceText, sourceLabel, tierText } from './ItemView';
 import { drawShowcase } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { canMake, recipeRow, stocked, type Recipe } from './RecipeList';
-import { partCard, slotCards, slotTray, trayHead, type SlotPickerOptions } from './SlotPicker';
+import { partCard, partsRow, slotTray, trayHead, type SlotPickerOptions } from './SlotPicker';
 import { levelChip, once, price, stationFrame } from './Station';
 import { Well, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
@@ -554,32 +554,27 @@ export class ForgePanel {
     const bp = this.bp(this.blueprintId)!;
     const s = this.slots();
     const flux = bp.buffer.materialId;
-    // What the recipe always takes: everything, for a tool.
-    const fixed = (m: { materialId: MaterialId; quantity: number }, name: string, why: string) =>
-      partCard({ name, id: m.materialId, have: materialTotal(inv, m.materialId), need: m.quantity, color: 'transparent', tip: () => materialTip(m.materialId, null, why), attrs: { 'data-material': m.materialId } });
-    return h(
-      'div',
-      { class: 'parts-wrap' },
-      h(
-        'div',
-        { class: 'parts', 'data-testid': s ? 'forge-slots' : undefined },
-        ...(s ? [...slotCards(s), ...s.pattern.extras.map((m) => fixed(m, 'Also', 'The recipe always takes it'))] : this.makings().map((m) => fixed(m, 'Part', 'Tools are made as written'))),
-        partCard({
-          name: 'Flux',
-          id: flux,
-          have: materialTotal(inv, flux) - this.fluxInside(),
-          need: this.buffer,
-          color: 'transparent',
-          on: this.picking === 'flux',
-          swapped: this.buffer > bp.buffer.min,
-          tip: () => tipBox('Binding Flux', `Holds the alloy together. ${bp.buffer.min} is the least. More improves the piece a little, each batch less than the one before.`, h('div', { class: 'tip-key' }, 'Click to use more')),
-          attrs: { 'data-testid': 'slot-flux' },
-          disabled: this.busy,
-          pick: () => ((this.picking = this.picking === 'flux' ? null : 'flux'), this.render()),
-        }),
-      ),
-      Object.keys(this.choice).length ? h('button', { class: 'linkish', 'data-testid': 'slots-reset', disabled: this.busy, onclick: () => this.setChoice({}) }, 'Back to the recipe') : null,
-    );
+    return partsRow({
+      inv,
+      slots: s,
+      // For a tool, that's everything.
+      always: s ? s.pattern.extras : this.makings(),
+      why: s ? 'The recipe always takes it' : 'Tools are made as written',
+      flux: partCard({
+        name: 'Flux',
+        id: flux,
+        have: materialTotal(inv, flux) - this.fluxInside(),
+        need: this.buffer,
+        color: 'transparent',
+        on: this.picking === 'flux',
+        swapped: this.buffer > bp.buffer.min,
+        tip: () => tipBox('Binding Flux', `Holds the alloy together. ${bp.buffer.min} is the least. More improves the piece a little, each batch less than the one before.`, h('div', { class: 'tip-key' }, 'Click to use more')),
+        attrs: { 'data-testid': 'slot-flux' },
+        disabled: this.busy,
+        pick: () => ((this.picking = this.picking === 'flux' ? null : 'flux'), this.render()),
+      }),
+      reset: Object.keys(this.choice).length ? () => this.setChoice({}) : null,
+    });
   }
 
   private tray(): HTMLElement | null {

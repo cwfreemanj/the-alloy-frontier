@@ -106,8 +106,8 @@ export interface Affix {
   slot?: SlotId | 'pattern';
 }
 
-/** The parts of a forged piece a smith chooses materials for (docs/forge-rules.md). */
-export const SLOT_IDS = ['core', 'frame', 'shards', 'crystal', 'infusion'] as const;
+/** The parts of a piece its maker chooses materials for (docs/forge-rules.md). Only a cape has a lining. */
+export const SLOT_IDS = ['core', 'lining', 'frame', 'shards', 'crystal', 'infusion'] as const;
 export type SlotId = (typeof SLOT_IDS)[number];
 
 export interface ForgeStageResult {

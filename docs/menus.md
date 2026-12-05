@@ -47,7 +47,7 @@ ember light.
 | Codex | Resources, Blueprints, Bestiary | | the chosen entry |
 | Forge: Quick, Masterwork | what can be made, one kind at a time, or your materials | the piece, its parts and flux, and the Masterwork's step | what it will be, against what you wear; **Forge** |
 | Forge: Repairs | what's worn down, with what mending costs | | the chosen piece; **Repair** |
-| Workbench | recipes, one kind at a time, or your materials | | the chosen recipe; **Craft**, **Cut carefully** |
+| Workbench | recipes, one kind at a time, or your materials | the piece and its parts | what it will be, against what you wear; **Craft**, **Cut carefully** |
 | Shop: Buy, Sell, Blueprints | tiles with a price | | the chosen thing; how many; **Buy** or **Sell** |
 | Shop: Trading post | Find, Sell, My listings | | the chosen thing; **Buy**, **List** or **Take down** |
 | Trade window | your bag | what you get, what you give | the chosen thing; **Put it in** |
@@ -68,7 +68,7 @@ ember light.
   - Resources are on shelves by what they're for at the anvil, found ones first, with a blank for each still to find.
   - The Bestiary is by place, with a portrait of each enemy you've beaten, what it's weak to, its attacks and its drops.
 
-- **The forge.**
+- **The forge and the workbench.**
   - A recipe is a row: picture, name, its materials as small pictures with how many it takes (outlined red if you're
     short), and a tick if you can make it now or a padlock with the level it needs. The rest is in its tooltip.
   - What it will be shows before you have the makings, as if what's missing were there at middling quality.
@@ -92,7 +92,7 @@ ember light.
 - `CharacterWindow.ts`: the window, its tabs, and the Character and Skills screens.
 - `InventoryScreen.ts`, `ProficiencyScreen.ts` (with `ProficiencyTree.ts` and `ItemPath.ts`), `Codex.ts`: one each.
 - `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
-- `ForgePanel.ts` (with `SlotPicker.ts`), `WorkbenchPanel.ts` (with `CutPuzzle.ts`), `Merchant.ts`, `TradingPost.ts`,
+- `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,
   `Trade.ts`: the stations, one each.
 - Shared by all of them:
   - `Station.ts`: the bar over a station.

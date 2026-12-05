@@ -64,9 +64,11 @@ Most important first. When an item is done, remove it here in the same pull requ
 14. **Choosing materials at the forge, found patterns and sets** (your design's phases 2 to 4): try it at the anvil, then
    set the family shares, the effects, the set bonuses and the names. Say too whether the looks are right, and whether a
    better core should do more for epic and rarer materials while gear is capped at level 30, and for pickaxes. See
-   section 11 of [forge-rules.md](forge-rules.md). About 25 minutes.
-15. **Look over the new menus** (press I): the bag, the proficiency tree, the Codex. Say what still takes too long to
-   find or read, and whether the icons chosen for the perks suit them. See [menus.md](menus.md). About 10 minutes.
+   section 12 of [forge-rules.md](forge-rules.md). The workbench has the same for rings, necklaces and capes (section 10).
+   About 35 minutes.
+15. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
+   shop and the trading post. Say what still takes too long to find or read, and whether the icons chosen for the perks
+   suit them. See [menus.md](menus.md). About 20 minutes.
 
 ## Technical director (git name `Neal`)
 

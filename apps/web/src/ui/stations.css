@@ -208,7 +208,6 @@
 .amount-box:focus-within, .amount:focus-within input { border-color: #ffa45c; }
 
 /* ---------- The workbench ---------- */
-.bench-screen .rc-list.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 19vw)), 1fr)); }
 /* The careful cut (frontier stage 6b): the hide, and the pieces still to lay. */
 .cut-wrap { display: grid; justify-items: center; align-items: start; height: 100%; min-height: 0; }
 .cut-wrap .cs-panel { max-width: 100%; max-height: 100%; }
@@ -234,7 +233,6 @@
 .cut-piece.next .cut-shape span.on { background: #ffd9a0; }
 .cut-note { font-size: 13px; color: #cdbda4; }
 .cut-note b { font: 600 22px/1 var(--display); font-variant-numeric: lining-nums; color: var(--cyan); }
-.made-line { display: flex; align-items: center; gap: 8px; font: 500 15px/1.2 var(--display); color: var(--good); }
 
 /* ---------- Bram's shop and the trading post ---------- */
 .large-tiles { --tile-size: clamp(104px, 8.4vw, 180px); }
