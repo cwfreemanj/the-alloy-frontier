@@ -1,7 +1,17 @@
 /**
- * Small line icons for the character screens, drawn as inline SVG (no external assets).
- * 24×24, stroked with currentColor so CSS colours them.
+ * Small icons for the menus, drawn as inline SVG (no external assets). 24×24 and coloured by CSS (currentColor): lines,
+ * or solid shapes for those whose path starts with `#`.
  */
+
+/** A cog: eight teeth round a hole. */
+const COG = (() => {
+  const at = (r: number, a: number) => `${(12 + r * Math.cos(a)).toFixed(1)} ${(12 + r * Math.sin(a)).toFixed(1)}`;
+  const teeth = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    return [at(7, a - 0.27), at(9.7, a - 0.17), at(9.7, a + 0.17), at(7, a + 0.27)].join('L');
+  });
+  return `M${teeth.join('L')}z M12 8.6a3.4 3.4 0 1 0 0.01 0z`;
+})();
 const P: Record<string, string> = {
   // Equipment slots
   head: 'M5 14a7 7 0 0 1 14 0v3H5z M8 17v3 M16 17v3 M9 11h6',
@@ -21,9 +31,12 @@ const P: Record<string, string> = {
   character: 'M12 3a4 4 0 1 0 0.01 0z M4 21c1-5 4-7 8-7s7 2 8 7',
   inventory: 'M6 8h12l1 13H5z M9 8V6a3 3 0 0 1 6 0v2 M9 12h6',
   proficiencies: 'M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 17l-5.6 3.2L8 13.8 3 9.5 9.5 9z',
-  skills: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  skills: 'M4 3.5l11 12 M20 3.5l-11 12 M6.2 14.2l4 4 M17.8 14.2l-4 4 M7.8 16.6L4 20.5 M16.2 16.6l3.8 3.9 M4 3.5l.8 3 M20 3.5l-.8 3',
+  codex: 'M12 6.6C9.8 5.1 6.8 4.6 3 4.9v13.2c3.8-.3 6.8.2 9 1.8 2.2-1.6 5.2-2.1 9-1.8V4.9c-3.8-.3-6.8.2-9 1.7z M12 6.6v13.3',
+  brand: '#M12 2.2L22.6 21.6h-4.9L12 10.9 6.3 21.6H1.4z M12 14.4l3.9 7.2H8.1z',
   close: 'M6 6l12 12 M18 6L6 18',
   coin: 'M12 4a8 8 0 1 0 0.01 0z M12 8v8 M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4',
+  coins: 'M3 6.5c0-1.5 3.1-2.6 7-2.6s7 1.1 7 2.6-3.1 2.6-7 2.6-7-1.1-7-2.6z M3 6.5v3.3c0 1.5 3.1 2.6 7 2.6s7-1.1 7-2.6V6.5 M3 9.8v3.3c0 1.3 2.2 2.2 5.2 2.5 M8 15.2c0-1.5 3-2.6 6.6-2.6s6.6 1.1 6.6 2.6-3 2.6-6.6 2.6S8 16.7 8 15.2z M8 15.2v2.7c0 1.5 3 2.6 6.6 2.6s6.6-1.1 6.6-2.6v-2.7',
   emblem: 'M12 2l3 6 6 1-4 4 1 7-6-3-6 3 1-7-4-4 6-1z M12 8v6',
   // Stats
   health: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
@@ -43,10 +56,10 @@ const P: Record<string, string> = {
   deaths: 'M12 3a7 7 0 0 0-7 7v4l2 2v4h10v-4l2-2v-4a7 7 0 0 0-7-7z M9 11h.01 M15 11h.01',
   time: 'M12 3a9 9 0 1 0 0.01 0z M12 7v5l3 3',
   rank: 'M12 2l3 6 6 1-4 4 1 7-6-3-6 3 1-7-4-4 6-1z',
-  mining: 'M4 20l9-9 M10 4c4-1 8 1 10 5-3-2-6-2-8 0 M12 9l3 3',
-  woodcutting: 'M5 20l8-8 M11 5l7 1 1 7-4-1-3-3z',
-  herbalism: 'M12 21v-8 M12 13c-5 0-7-4-7-9 5 0 7 3 7 9z M12 15c4 0 6-3 6-7-4 0-6 2-6 7z',
-  smithing: 'M3 10h14l-2 4H7l-1 3h8 M17 10l4-3 M9 17v3h6v-3',
+  mining: 'M4 20.5L15 9 M6.5 4.3C12.5 3.6 19.2 9.8 20 17.2 M6.5 4.3c3.7 1.2 6.3 2.7 8.5 4.7 M20 17.2c-.8-3.2-2.5-6-5-8.2 M13.2 7.6l3.2 3.2',
+  woodcutting: '#M12 1.8l4.3 5.7h-2.2l3.9 4.9h-2.6l4.1 5.2H13.2V22h-2.4v-4.4H4.5l4.1-5.2H6l3.9-4.9H7.7z',
+  herbalism: '#M20.7 3.3C11 3.5 4.5 8.2 4.7 16.2L2.9 20.5l1.7.7 1.5-3.5c8.6.6 14.5-4.8 14.6-14.4z M7.3 15.5c2.3-3.4 5-5.9 8.6-7.8-3.1 2.8-5.4 5.5-7.1 8.1z',
+  smithing: '#M1.8 7.2h5.8V5.6h14.6V9c-3.2.2-5.3 1.5-6 3.7v1.5c0 1.1.8 1.7 2.6 2.1v2.5H6.4v-2.5c1.9-.4 2.7-1 2.7-2.1v-1.5C5.3 12.3 2.5 10.3 1.8 7.2z',
   slash: 'M4 20L20 4 M14 4h6v6',
   heavy: 'M5 19l9-9 M12 4l8 8-3 3-8-8z',
   guard: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4',
@@ -62,13 +75,15 @@ const P: Record<string, string> = {
   feather: 'M20 4C11 4 6 9 5 19 M5 19l3-3 M9 15c5 0 9-4 11-11 M12 12h4',
   scroll: 'M7 4h11v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h11v1a3 3 0 0 0 3 3 M7 4a2 2 0 0 0-2 2v10 M10 8h5 M10 11h5',
   target: 'M12 3a9 9 0 1 0 0.01 0z M12 8a4 4 0 1 0 0.01 0z M12 2v4 M12 18v4 M2 12h4 M18 12h4',
-  gear: 'M12 9a3 3 0 1 0 0.01 0z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
+  gear: COG,
   users: 'M9 4a3 3 0 1 0 0.01 0z M3 19c0-4 3-6 6-6s6 2 6 6 M16 5a3 3 0 0 1 0 6 M18 14c2 1 3 3 3 5',
   box: 'M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9',
   ore: 'M5 16l2-7 5-4 6 3 2 7-5 4H9z M9 10l3 2 3-2 M12 12v5',
   log: 'M7 6h11a3 6 0 0 1 0 12H7 M7 6a3 6 0 1 0 0.01 0z M7 10a1 2 0 1 0 0.01 0z',
   crystal: 'M12 2l5 7-5 13-5-13z M7 9h10 M12 2v20',
   // Menus
+  perks: 'M12 1.8L22.2 12 12 22.2 1.8 12z M12 6.2l1.5 4.3 4.3 1.5-4.3 1.5L12 17.8l-1.5-4.3L6.2 12l4.3-1.5z',
+  laurel: 'M10.5 21C5 19.5 2.5 13.5 4.3 5.5 M13.5 21C19 19.5 21.5 13.5 19.7 5.5 M4 9.5L1.8 7.5 M3.7 13.5L1 12.5 M5 17.2l-3 .3 M7.5 19.7l-2 1.8 M4.2 8.5l2.6-1.7 M3.8 12.8l3-1.3 M5 16.5l2.5-2 M20 9.5l2.2-2 M20.3 13.5l2.7-1 M19 17.2l3 .3 M16.5 19.7l2 1.8 M19.8 8.5l-2.6-1.7 M20.2 12.8l-3-1.3 M19 16.5l-2.5-2',
   grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   drop: 'M12 3v11 M7 10l5 5 5-5 M4 20h16',
   give: 'M3 14h4l4-3h4a1.5 1.5 0 0 1 0 3h-4 M15 12l5-3a1.5 1.5 0 0 1 1 3l-6 6H7l-4 1 M12 3v5 M9.5 5.5L12 3l2.5 2.5',
@@ -95,7 +110,9 @@ export function icon(name: string, cls = ''): SVGSVGElement {
   svg.setAttribute('class', `ico ${cls}`.trim());
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', P[name] ?? P.info);
+  const d = P[name] ?? P.info;
+  path.setAttribute('d', d.replace('#', ''));
+  if (d.startsWith('#')) path.setAttribute('style', 'fill:currentColor;stroke:none;fill-rule:evenodd');
   svg.append(path);
   return svg;
 }

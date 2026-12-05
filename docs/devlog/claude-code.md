@@ -10,6 +10,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Alchemy, the other half of phase 5. Tools have no choices still. The bag's material card doesn't yet say what a hide or a stone does at the workbench: another session is rewriting that screen. The numbers, names and cloth blends are stand-ins for the creative director. A ring's metal barely shows, because the workshop's generator draws bands in their trim colour.
 - **Verified:** Typecheck, build, 676 unit tests (17 new) and all 46 browser tests (1 new) pass on this computer. Looked at the workbench and the capes in screenshots at 1600x900. The live game serves 373d769 (the merge of PR 110) with the new menus in it.
 
+## 2026-12-04 19:26 — The Proficiencies screen to Neal's picture
+- **PR:** 111
+- **Asked for:** Neal (4 Dec), while the forge and shop menus were being worked on: a picture of how the Proficiencies screen should look.
+- **Done:** The screen redrawn to the picture: a tree of light rooted in an engraved floor, the discipline's crest in a wreath, banners, steel medallions in gold rims, lozenges for levels on the trunk, the six disciplines and gatherings as one list, perks and titles in glass panels. The window's top bar, letters (Cinzel and Crimson Pro, open licences) and backdrop change on all five character screens. The backdrop is one 43 KB picture rendered by tools/menu-hall from the game's own anvil, hearth, rack, trough, coal bin, bellows and chest. New icons: anvil, pickaxe, tree, leaf, cog, crossed swords, book, laurel, coins (the Codex had none). Gauntlets and pauldrons are drawn close together in item pictures; as worn, they were two specks.
+- **Not done / deferred:** Items are the game's own models, so they're plainer than the picture's. The other four screens keep their layouts and solid panels. The character's name left the top bar (it's on the Character screen). Weapon masteries show their level only from 2 up. Not checked on a phone or with touch. Not tried by a person yet.
+- **Verified:** Typecheck, build, 659 unit tests and all 45 browser tests pass on this computer. Looked at the three disciplines in screenshots at 1920x1080, Smithing also at 1100x680, 1366x768, 1672x941 and 2560x1440, a branch's path, and the other four screens at 1920x1080.
+
 ## 2026-12-04 18:39 — The menus laid out again: bag, proficiencies, character, skills, Codex
 - **PR:** 110
 - **Asked for:** Neal (4 Dec), with three screenshots: fewer words and more icons and tooltips, clearer contrast between item boxes and their frames, better size and spacing, fewer sections to scroll through, a smaller panel for the chosen item, and a redesigned proficiency tree and screen.

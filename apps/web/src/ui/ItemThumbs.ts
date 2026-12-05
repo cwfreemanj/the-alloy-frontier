@@ -181,8 +181,39 @@ function renderPortrait(type: string): HTMLCanvasElement | null {
   }
 }
 
-/** Turn pieces that would be seen edge-on to face the camera: a ring's band, so its setting shows. */
+/**
+ * A piece worn on both arms, for its picture. On the body the two are an arm's length apart, so drawn as worn they're two
+ * specks: gauntlets show as one, fingers up, and pauldrons side by side.
+ */
+function paired(model: THREE.Object3D, one: boolean): THREE.Object3D {
+  const out = new THREE.Group();
+  model.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    meshes.push(new THREE.Mesh(g.index ? g.toNonIndexed() : g, m.material));
+  });
+  // How far each side's nearest point is from the middle.
+  let inner = Infinity;
+  for (const m of meshes) for (let p = m.geometry.attributes.position, i = 0; i < p.count; i++) inner = Math.min(inner, Math.abs(p.getX(i)));
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i + 2 < p.count; i += 3) {
+      const side = Math.sign(p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) || 1;
+      // The other hand's triangles are folded up to nothing.
+      for (let k = i; k < i + 3; k++) one && side < 0 ? p.setXYZ(k, 0.012, p.getY(i), p.getZ(i)) : p.setX(k, p.getX(k) - side * (inner - 0.012));
+    }
+    if (one) m.geometry.rotateZ(Math.PI * 0.36);
+    out.add(m);
+  }
+  return out;
+}
+
+/** Turn pieces that would be seen edge-on to face the camera (a ring's band, so its setting shows), and bring pairs together. */
 function posed(model: THREE.Object3D, look: LookSpec): THREE.Object3D {
+  if (look.type === 'gloves' || look.type === 'bracers' || look.type === 'pauldrons') return paired(model, look.type !== 'pauldrons');
   if (look.type !== 'ring') return model;
   const holder = new THREE.Group();
   model.rotation.set(-Math.PI / 2 + 0.5, 0.35, 0);

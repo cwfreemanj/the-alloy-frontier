@@ -178,34 +178,6 @@ button.btn.small { padding: 4px 9px; font-size: 12px; }
 .inv-col { overflow: auto; max-height: calc(88vh - 90px); }
 
 /* ---------- Character screens (full screen: Character / Inventory / Proficiencies / Skills) ---------- */
-.cs {
-  --gold: #c9974f;
-  --gold-dim: #6d5232;
-  --line: rgba(201, 151, 79, 0.35);
-  --cs-panel: linear-gradient(180deg, rgba(28, 24, 22, 0.96), rgba(14, 13, 13, 0.97));
-  position: absolute; inset: 0; z-index: 50; pointer-events: auto; color: var(--text);
-  background: radial-gradient(ellipse at 50% 30%, rgba(40, 22, 10, 0.55), rgba(5, 5, 7, 0.88) 70%);
-  backdrop-filter: blur(3px);
-}
-.cs .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.cs-frame { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; }
-.cs-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 10px 22px; background: linear-gradient(180deg, rgba(10, 9, 9, 0.95), rgba(10, 9, 9, 0.6)); border-bottom: 1px solid var(--line); }
-.cs-brand { display: flex; align-items: center; gap: 10px; color: var(--gold); }
-.cs-brand-ico { width: 30px !important; height: 30px !important; color: var(--ember); }
-.cs-brand-name { font-family: var(--display); letter-spacing: 0.22em; text-transform: uppercase; font-size: 18px; color: #efd9b0; }
-.cs-brand-sub { font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
-.cs-tabs { display: flex; align-items: stretch; border: 1px solid var(--gold-dim); background: linear-gradient(180deg, #1d1813, #120f0d); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); padding: 0 16px; }
-.cs-tab { display: flex; align-items: center; gap: 8px; font: inherit; font-family: var(--display); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
-.cs-tab + .cs-tab { border-left: 1px solid rgba(201, 151, 79, 0.18); }
-.cs-tab:hover { color: var(--text); }
-.cs-tab.active { color: #ffd29a; border-bottom-color: var(--ember); background: linear-gradient(180deg, transparent, rgba(255, 138, 61, 0.16)); text-shadow: 0 0 12px rgba(255, 138, 61, 0.6); }
-.cs-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
-.cs-tab-name { color: #efd9b0; cursor: default; }
-.cs-top-right { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-.cs-coins { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--gold-dim); border-radius: 14px; color: #ffd27a; font-family: var(--mono); background: rgba(0, 0, 0, 0.35); }
-.cs-hint { font-size: 11px; color: var(--dim); }
-.cs-close { display: grid; place-items: center; width: 34px; height: 34px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--gold-dim); border-radius: 4px; color: var(--muted); cursor: pointer; }
-.cs-close:hover { color: var(--text); border-color: var(--ember); }
 .cs-main { min-height: 0; padding: 18px 22px 22px; overflow: auto; }
 .cs-cols { display: grid; gap: 18px; height: 100%; min-height: 0; max-width: 1700px; margin: 0 auto; }
 .cs-cols-char { grid-template-columns: minmax(480px, 1.35fr) minmax(320px, 1fr) minmax(300px, 0.9fr); }
@@ -286,22 +258,12 @@ button.btn.small { padding: 4px 9px; font-size: 12px; }
 .cs-key:hover { border-color: var(--ember); color: var(--text); }
 .cs-key.active { color: #ffd27a; border-color: var(--ember); box-shadow: 0 0 8px rgba(255, 138, 61, 0.45); }
 
-@media (max-width: 1450px) {
-  .cs-hint, .cs-brand-sub { display: none; }
-  .cs-brand-name { font-size: 15px; letter-spacing: 0.14em; white-space: nowrap; }
-  .cs-tab { padding: 9px 12px; }
-}
 @media (max-width: 1200px) {
   .cs-cols-char { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cs-cols-char > :first-child { grid-column: 1 / -1; }
-  .cs-hint, .cs-brand-sub { display: none; }
 }
 @media (max-width: 900px) {
-  .cs-top { grid-template-columns: 1fr auto; }
-  .cs-brand { display: none; }
   .cs-cols, .cs-cols-char, .cs-cols-inv, .cs-cols-two { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .cs-tab { padding: 8px 9px; font-size: 11px; letter-spacing: 0.08em; }
-  .cs-tab .ico { display: none; }
   .cs-doll { grid-template-columns: 70px 1fr 70px; min-height: 420px; }
 }
 
