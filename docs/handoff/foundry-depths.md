@@ -21,7 +21,7 @@
 - [x] 2a. The Sow and its pigs (rules tested).
 - [x] 2b. The Pig Bed room, the fight on the server, the rewards.
 - [x] 2c. The Sow's and the pigs' looks.
-- [ ] Docs, dev log, browser test, pull request.
+- [x] Docs, dev log, browser test, pull request.
 - [ ] 3. Finding a group (a separate pull request).
 
 ## Current state
@@ -37,9 +37,9 @@
 - **Verified:**
   - Typecheck and build pass.
   - `apps/server/test/depths.test.ts` (15 tests) and `packages/game-rules/test/sow.test.ts` (4) pass.
-  - The browser test "the Foundry Depths: …" in `world.spec.ts` passes.
+  - All 746 unit tests and all 51 browser tests pass, including "the Foundry Depths: …" in `world.spec.ts`.
   - Screenshots of every room and of a two-player fight with the Sow.
-- **Next:** docs, dev log, the full test runs, and the pull request. Then stage 3, finding a group, separately.
+- **Next:** stage 3, finding a group, as its own pull request, once the dungeon's is merged.
 
 ## How to verify
 

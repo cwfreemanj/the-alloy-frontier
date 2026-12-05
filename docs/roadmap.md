@@ -66,6 +66,9 @@ still to do.**
 - New skills reuse existing clips at first. The CD replaces them with real animations over time.
 
 ### 4. Group endgame: the first dungeon (Group endgame 1 → 3, Content +1). Agents; CD for the boss model.
+
+**Status (2026-12-05): the Foundry Depths are built, with their boss, the Sow: see [foundry-depths.md](foundry-depths.md).
+The looking-for-group list is still to do.**
 - **The Foundry Depths:** a server-run instance for 1-5 players (one per party), with three rooms and a boss with
   mechanics that need a group.
   - It uses the existing EnemySim on a separate collider set.

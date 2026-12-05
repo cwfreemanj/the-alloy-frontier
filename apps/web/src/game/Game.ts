@@ -1815,6 +1815,8 @@ export class Game {
 
   /** The server moved us into or out of the Foundry Depths, or our copy changed (a door opened). */
   private depthsChanged(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void {
+    // Nothing to do for a player who isn't down there (e.g. any disconnect says "not in a copy").
+    if (!view && !this.depths.inside) return;
     const before = this.depths.view?.open ?? [];
     const hardened = this.depths.view?.hardened ?? 0;
     const change = this.depths.apply(view);

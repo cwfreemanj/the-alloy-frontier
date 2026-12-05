@@ -1,6 +1,6 @@
 # The first dungeon: the Foundry Depths
 
-**Status:** being built, 5 Dec 2026 (branch `foundry-depths`; progress in [handoff/foundry-depths.md](handoff/foundry-depths.md)).
+**Status:** stages 1 and 2 built, 5 Dec 2026 (branch `foundry-depths`; progress in [handoff/foundry-depths.md](handoff/foundry-depths.md)).
 Item 4 of the roadmap ([roadmap.md](roadmap.md)): a server-run place for one party, with three rooms and a boss that needs a
 group. "Bench Marks" ends by pointing here ([bench-marks.md](bench-marks.md), section 2).
 
@@ -24,13 +24,29 @@ Molten iron ran from the furnace down one main channel, the **sow**, into rows o
 the moulds looked like piglets feeding. Sources: [Wikipedia, Pig iron](https://en.wikipedia.org/wiki/Pig_iron) and
 [Etymonline](https://www.etymonline.com/word/pig%20iron), which also gives *sow* for a mass of metal from the 1400s.
 
-- **The Sow lies along the end of the Pig Bed,** too heavy to move. It fights with what's in reach: a sweep, and a pour that
-  marks a circle on the ground first.
+- **The Sow lies at the end of the Pig Bed,** too heavy to move, and turns slowly to whoever is nearest. It fights with what's
+  in reach:
+  - a wide sweep;
+  - a pour that marks a circle on the ground nine metres ahead first;
+  - tapping the hearth, a ring around itself.
 - **Every so often it casts pigs:** small iron things that come out of the moulds along both walls and crawl to it.
 - **A pig that reaches the Sow is taken back in:** the Sow heals, and takes less damage for a while.
 - **So someone has to break the pigs off** while others fight. They're weak, but there are more of them than one player can
   catch and fight the Sow too. That's what needs a group.
 - **Its strength is set by how many go in,** so two players can do it with care, and five without hurry.
+
+| | Stand-in value |
+| --- | --- |
+| Level, health | 22; 5,200 alone, ×1.45 for two, up to ×2.8 for five |
+| A cast | the first 7 s into the fight, then every 15 s: 2 pigs more than the players in the room (3 to 7) |
+| A pig | 150 health, crawls at 1.5 m/s (about 10 s from the walls), gives nothing when broken |
+| A pig that gets in | heals 3% of the Sow's health, and +30% defense for 20 s (up to six at once) |
+| Its reward | the usual for an elite, and for each player who helped, a found blueprint of the Foundry's at the highest level |
+
+- **The fight starts** when someone walks into the Pig Bed. It **stops** when nobody living is left there: the pigs go back in
+  and the Sow settles, healed.
+- **The other rooms' enemies** are the paths' own at levels 18 to 20: three Slaghounds and two Sentinels, then a Warden with
+  two Sentinels.
 
 ## 3. How it's built
 
@@ -71,11 +87,35 @@ the moulds looked like piglets feeding. Sources: [Wikipedia, Pig iron](https://e
 - `left` gains an optional `away`, for a player who went somewhere others can't see, so nobody is told they "left the world".
 - The protocol version is the same. Saves are unchanged.
 
-## 4. Stages
+## 4. For the creative director
 
-1. **The place and the copies:** the region, the rooms and their colliders, going down and up, falling, and keeping copies
-   apart. Two rooms with enemies.
-2. **The Sow:** the third room, its fight and its pigs, and the rewards.
+1. **The names and the story.** The way down, the rooms, the Sow and the pigs are named from the foundry's own words. The
+   Sow's place in Bench Marks' story (something under the village is getting up) is yours to write.
+2. **The look.** The rooms are plain boxes in the workshop's brick, stone and iron. The Sow and its pigs are the construct
+   figure, tinted. Both want models, and the Sow wants animations of its own, the pour above all.
+3. **The numbers** in section 2 are stand-ins. Nobody has fought it yet.
+
+## 5. For the technical director
+
+The server changes are in your area. Worth a look:
+- the per-place filtering in `publish`, `toSpace`, `near` and trades;
+- the position check's new rules for the Depths;
+- the copies' lifetime: five minutes empty, sixteen at most;
+- the `debugDepths` message, which only a server with `ALLOW_TELEPORT` answers.
+
+## 6. Not done
+
+- **Finding a group** (stage 3).
+- **Unique blueprints:** the Sow drops the Foundry's found blueprints at their highest level, not designs of its own.
+- **No lockout:** a party can go down again and again.
+- **No limit on going down:** anyone can, at any level. The enemies are levels 18 to 22.
+- **Nothing survives a restart:** a copy is gone when the server restarts. Its players come up at the way down.
+
+## 7. Stages
+
+1. **The place and the copies** (built): the region, the rooms and their colliders, going down and up, falling, and keeping
+   copies apart. Two rooms with enemies.
+2. **The Sow** (built): the third room, its fight and its pigs, and the rewards.
 3. **Finding a group:** a list in the people window of players looking for one (the roadmap's "looking for group").
 
 Stages 1 and 2 are one pull request: a dungeon without its boss shouldn't go live. Stage 3 is its own.
