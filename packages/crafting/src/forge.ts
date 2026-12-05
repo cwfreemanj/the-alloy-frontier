@@ -160,7 +160,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   if (!Number.isFinite(mastery) || mastery < 0 || mastery > LIMITS.maxMastery) return fail('invalid_mastery', 'Invalid mastery');
   // The maker's perks (proficiency tree): checked here, where the forge happens, from the authority's copy.
   const perks = new Set(Array.isArray(req.maker?.perks) ? req.maker.perks : []);
-  // What goes in: the recipe as written, with the smith's choices in its slots.
+  // What goes in: the recipe as written, with the maker's choices in its slots.
   const found = knownBlueprint(inv, bp.id);
   const rarity = found?.rarity ?? 'common';
   const pattern = patternOf(bp);

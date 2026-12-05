@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 19:43 — Choosing materials at the workbench: rings, necklaces and capes
+- **Asked for:** Neal: continue developing. This is the workbench half of phase 5 of cwfreemanj's ingredient design (PR 104). Also, at Neal's word, merged PRs 108, 109 and 110 in that order, each after its required check passed.
+- **Done:** Rings and necklaces have a metal, a stone and an infusion; capes a cloth (a hide or a fibre), a lining, a clasp, a brooch and an infusion. Rarer metal or cloth makes the piece's own bonuses grow on the anvil's power curve; a stone gives an attribute, a point per rarity; a lining adds health or stamina. Crafting gates the rarities, as Smithing does at the anvil. Found rings, necklaces and capes are stronger by rarity and have a maker's note. The workbench has the anvil's material picker and shows the piece as chosen; capes are drawn in a blend near their cloth, and a ring given a stone gets a setting. Browser tests can run on other ports (PW_WEB_PORT, PW_WORLD_PORT), so two checkouts can test at once. Rules in docs/forge-rules.md section 10.
+- **Not done / deferred:** Alchemy, the other half of phase 5. Tools have no choices still. The bag's material card doesn't yet say what a hide or a stone does at the workbench: another session is rewriting that screen. The numbers, names and cloth blends are stand-ins for the creative director. A ring's metal barely shows, because the workshop's generator draws bands in their trim colour.
+- **Verified:** Typecheck, build, 676 unit tests (17 new) and all 46 browser tests (1 new) pass on this computer. Looked at the workbench and the capes in screenshots at 1600x900. The live game serves 373d769 (the merge of PR 110) with the new menus in it.
+
 ## 2026-12-04 18:39 — The menus laid out again: bag, proficiencies, character, skills, Codex
 - **PR:** 110
 - **Asked for:** Neal (4 Dec), with three screenshots: fewer words and more icons and tooltips, clearer contrast between item boxes and their frames, better size and spacing, fewer sections to scroll through, a smaller panel for the chosen item, and a redesigned proficiency tree and screen.

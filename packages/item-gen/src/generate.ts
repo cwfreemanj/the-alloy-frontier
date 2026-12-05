@@ -114,7 +114,7 @@ const perkMul = (m: number | undefined): number => (typeof m === 'number' && Num
 /** An accessory's base bonuses, scaled by craftsmanship (attributes stay whole numbers, at least their base). */
 function scaleBonuses(b: GearBonuses | undefined, k: number): GearBonuses {
   if (!b) return {};
-  const f = Number.isFinite(k) ? Math.max(0.5, Math.min(4, k)) : 1;
+  const f = Number.isFinite(k) ? Math.max(0.5, Math.min(8, k)) : 1;
   const out: GearBonuses = {};
   if (b.maxHealth) out.maxHealth = Math.round(b.maxHealth * f);
   if (b.maxStamina) out.maxStamina = Math.round(b.maxStamina * f);
@@ -156,7 +156,7 @@ export interface GenerationInput {
   blueprint?: BlueprintDefinition;
   /**
    * What fills each slot (slots.ts), for a pattern whose materials can be chosen: it decides the piece's power and
-   * what its materials add. Missing (merchant, quest, workbench, tools): the skill formula alone, as before.
+   * what its materials add. Missing (merchant, quest, tools): the skill formula alone, as before.
    */
   slots?: readonly FilledSlot[];
   /** A found pattern's rarity: the better it is, the stronger the piece. Standard patterns are common. */
@@ -276,7 +276,7 @@ export function generateItem(input: GenerationInput): ItemInstance {
     const more = Math.max(0, Math.min(2, Math.floor(input.bonus?.affixes ?? 0)));
     const defs = input.forecast ? [] : rng.shuffle(pool).slice(0, RARITY_AFFIX_COUNT[rarity] + more);
     if (!input.forecast && rarity === 'mythic' && !defs.some((a) => a.id === 'bulwark_resonance')) defs[defs.length - 1] = ARMOR_AFFIXES.find((a) => a.id === 'bulwark_resonance')!;
-    const craft = sf * mf * bf * ff;
+    const craft = power * mf * bf * ff;
     let defense = bp.baseDefense ? formulaDamage(bp.baseDefense, power, mf, bf, ff) * perkMul(input.bonus?.defense) : 0;
     let bonuses: GearBonuses = scaleBonuses(bp.baseBonuses, craft);
     const stamina = Math.max(0, Math.min(100, Math.floor(input.bonus?.maxStamina ?? 0)));
