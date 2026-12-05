@@ -79,7 +79,7 @@ export function pieceText(bp: BlueprintDefinition): string {
 export function branchPicture(branch: BranchId, tier: number, cls: string): HTMLElement {
   const def = BRANCHES[branch];
   const brew = Object.entries(BREW_BRANCH).find(([, b]) => b === branch)?.[0];
-  if (brew) return thumb({ material: brew }, cls, def.label);
+  if (brew) return thumb({ material: brew }, `${cls} bright`, def.label);
   const look = pathSteps(branch)[tier]?.look;
   return look ? thumb({ blueprint: `path:${branch}:${tier}`, rarity: RARITY[tier].id, look }, cls, def.label) : h('span', { class: `${cls} path-none` }, icon(def.type === 'food' ? 'flame' : def.type === 'potion' || def.type === 'oil' ? 'flask' : 'scroll'));
 }

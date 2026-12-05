@@ -103,6 +103,9 @@ const playTime = (s: number) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600
 const statRow = (ic: string, label: string, value: string, note = '', vClass = '') =>
   tip(h('div', { class: 'cs-stat' }, icon(ic), h('span', { class: 'cs-stat-label' }, label), h('span', { class: `cs-stat-val ${vClass}`, 'data-stat': label }, value)), note);
 
+// Fetch the menus' letters before they're first opened, so they don't change under the reader.
+if (typeof document !== 'undefined' && document.fonts) for (const f of ['Cinzel', 'Crimson Pro']) void document.fonts.load(`500 16px "${f}"`).catch(() => []);
+
 export class CharacterWindow {
   readonly el = h('div', { class: 'cs', role: 'dialog', 'aria-label': 'Character' });
   private readonly bag: InventoryScreen;
@@ -191,27 +194,25 @@ export class CharacterWindow {
     const tabs = h(
       'nav',
       { class: 'cs-tabs', role: 'tablist' },
-      h('span', { class: 'cs-tab cs-tab-name' }, icon('emblem'), this.name),
       ...TABS.map((t) =>
         h(
           'button',
           { class: `cs-tab ${this.tab === t.id ? 'active' : ''}`, role: 'tab', 'aria-selected': String(this.tab === t.id), 'data-testid': `tab-${t.id}`, onclick: () => this.show(t.id) },
-          icon(t.id),
-          t.label,
+          icon(t.id === 'proficiencies' ? 'smithing' : t.id),
+          h('span', null, t.label),
         ),
       ),
     );
     const top = h(
       'div',
       { class: 'cs-top' },
-      h('div', { class: 'cs-brand' }, icon('emblem', 'cs-brand-ico'), h('div', null, h('div', { class: 'cs-brand-name' }, 'Alloy'), h('div', { class: 'cs-brand-sub' }, 'Fantasy · Tech MMORPG'))),
+      h('div', { class: 'cs-brand' }, icon('brand', 'cs-brand-ico'), h('span', { class: 'cs-brand-name' }, 'Alloy'), h('span', { class: 'cs-brand-sub' }, 'A fantasy-tech RPG')),
       tabs,
       h(
         'div',
         { class: 'cs-top-right' },
-        h('span', { class: 'cs-coins', title: 'Coins' }, icon('coin'), String(s.inventory.coins)),
-        h('span', { class: 'cs-hint' }, 'Q / E switch · I or Esc close'),
-        h('button', { class: 'cs-close', onclick: this.onClose, 'aria-label': 'Close', title: 'Close (I or Esc)' }, icon('close')),
+        tip(h('span', { class: 'cs-coins' }, icon('coins'), s.inventory.coins.toLocaleString('en-US')), 'Coins'),
+        tip(h('button', { class: 'cs-close', onclick: this.onClose, 'aria-label': 'Close' }, icon('close')), () => tipBox('Close', h('div', { class: 'tip-key' }, 'I or Esc closes · Q and E switch screens'))),
       ),
     );
     const body =

@@ -63,6 +63,11 @@ export const SIDES: Record<CraftBranch, { left: string; right: string; onLeft: r
 /** A weapon of each family, for its picture. */
 const WEAPON_PICTURE: Record<WeaponFamily, string> = { longsword: 'iron_longsword', shortsword: 'iron_shortsword', greatsword: 'iron_greatsword', dagger: 'iron_dagger', axe: 'iron_axe', mace: 'iron_mace', staff: 'ironwood_staff', bow: 'ironwood_bow' };
 
+/** "Chest plate" as a name: "Chest Plate". */
+const titled = (s: string): string => s.replace(/\b(?!and\b)[a-z]/g, (c) => c.toUpperCase());
+/** A heading with its icon, and the rule under it. */
+const heading = (ic: string, title: string): HTMLElement => h('h3', { class: 'prof-h cs-h' }, icon(ic), h('span', null, title));
+
 export class ProficiencyScreen {
   private tab: CraftBranch = 'smithing';
   private branch: string | null = null;
@@ -75,10 +80,10 @@ export class ProficiencyScreen {
     return h(
       'div',
       { class: 'cs-cols prof-cols' },
-      h('section', { class: 'cs-panel prof-rail' }, h('h3', { class: 'prof-h' }, 'Disciplines'), ...CRAFT_BRANCHES.map((b) => this.disciplineCard(b)), h('h3', { class: 'prof-h' }, 'Weapons'), this.weapons()),
+      h('section', { class: 'cs-panel prof-rail' }, heading('smithing', 'Disciplines'), h('div', { class: 'prof-rows' }, ...CRAFT_BRANCHES.flatMap((b) => this.disciplineRows(b))), heading('skills', 'Weapons'), this.weapons()),
       h(
         'section',
-        { class: 'cs-panel prof-tree' },
+        { class: 'prof-tree' },
         proficiencyTree(data, path, {
           perk: (id) => void this.d.perk(id).then(() => this.d.redraw()),
           branch: (id) => ((this.branch = this.branch === id ? null : id), this.d.redraw()),
@@ -89,7 +94,7 @@ export class ProficiencyScreen {
         { class: 'cs-panel prof-side' },
         path
           ? itemPath(path as BranchId, this.d.session.data.progression, data.level, data.label, () => ((this.branch = null), this.d.redraw()))
-          : h('div', { class: 'prof-choices' }, h('h3', { class: 'prof-h' }, 'Perks'), ...this.perks(this.tab), h('h3', { class: 'prof-h' }, 'Titles'), this.titles(this.tab)),
+          : h('div', { class: 'prof-choices' }, heading('perks', 'Perks'), ...this.perks(this.tab), heading('laurel', 'Titles'), this.titles(this.tab)),
       ),
     );
   }
@@ -103,7 +108,8 @@ export class ProficiencyScreen {
     return { level, xp: smith ? p.professions.blacksmithing.xp : (p.professions[d]?.xp ?? 0), next: smith ? smithXpToNext(level) : proficiencyXpToNext(level), max: !smith && level >= PROFICIENCY_MAX };
   }
 
-  private disciplineCard(d: CraftBranch): HTMLElement {
+  /** A discipline (a button: its tree) and under it the gathering it grows from. */
+  private disciplineRows(d: CraftBranch): HTMLElement[] {
     const p = this.d.session.data.progression;
     const x = this.xp(d);
     const info = BRANCH_INFO[d];
@@ -118,21 +124,23 @@ export class ProficiencyScreen {
     };
     const card = h(
       'button',
-      { class: 'prof-card', 'aria-pressed': String(this.tab === d), 'data-tree-tab': d, 'data-testid': `branch-${d}`, 'aria-label': `${info.name} ${x.level}`, onclick: () => ((this.tab = d), (this.branch = null), this.d.redraw()) },
-      h('span', { class: 'prof-badge' }, ring(x.max ? 1 : x.xp / x.next, '#ffb866'), icon(DISCIPLINE_ICON[d])),
-      h('span', { class: 'prof-card-main' }, h('span', { class: 'prof-card-top' }, h('b', null, info.name), waiting ? h('i', { class: 'prof-dot', title: 'A perk to choose' }) : null, h('span', { class: 'prof-level' }, String(x.level))), h('span', { class: 'thin-bar' }, h('span', { style: `width:${x.max ? 100 : Math.round((100 * x.xp) / x.next)}%` }))),
+      { class: 'prof-row prof-card', 'aria-pressed': String(this.tab === d), 'data-tree-tab': d, 'data-testid': `branch-${d}`, 'aria-label': `${info.name} ${x.level}`, onclick: () => ((this.tab = d), (this.branch = null), this.d.redraw()) },
+      icon(DISCIPLINE_ICON[d]),
+      h('span', { class: 'prof-row-name' }, info.name, waiting ? h('i', { class: 'prof-dot' }) : null),
+      h('b', null, String(x.level)),
+      h('span', { class: 'thin-bar' }, h('span', { style: `width:${x.max ? 100 : Math.round((100 * x.xp) / x.next)}%` })),
     );
     tip(card, () => tipBox(`${info.name} ${x.level}`, x.max ? 'At its highest' : `${Math.floor(x.xp)} / ${x.next} XP`, h('div', { class: 'muted' }, info.covers), does[d], waiting ? h('div', { class: 'ember' }, 'A perk is waiting to be chosen') : null));
     const gather = h(
       'div',
-      { class: 'prof-root', 'data-testid': `prof-${root}` },
+      { class: 'prof-row prof-root', 'data-testid': `prof-${root}`, tabindex: '0' },
       icon(root),
-      h('span', null, GATHERING[root].name),
-      h('span', { class: 'thin-bar green' }, h('span', { style: `width:${Math.round((100 * rx) / proficiencyXpToNext(rl))}%` })),
+      h('span', { class: 'prof-row-name' }, GATHERING[root].name),
       h('b', null, String(rl)),
+      h('span', { class: 'thin-bar green' }, h('span', { style: `width:${Math.round((100 * rx) / proficiencyXpToNext(rl))}%` })),
     );
     tip(gather, () => tipBox(`${GATHERING[root].name} ${rl}`, `${Math.floor(rx)} / ${proficiencyXpToNext(rl)} XP`, `+${Math.round(PROFICIENCY_YIELD_BONUS * 100 * (rl - 1))}% chance of an extra unit`, h('div', { class: 'muted' }, GATHERING[root].grows)));
-    return h('div', { class: 'prof-disc' }, card, gather);
+    return [card, gather];
   }
 
   private weapons(): HTMLElement {
@@ -156,8 +164,9 @@ export class ProficiencyScreen {
             { class: `prof-weapon ${held ? 'held' : ''} ${m.level > 1 || m.xp > 0 || held ? '' : 'new'}`, 'data-testid': `skill-${f}`, tabindex: '0', role: 'img', 'aria-label': `${fam.name} mastery ${m.level}${held ? ', in hand' : ''}` },
             ring(max ? 1 : m.xp / next, '#ffb866'),
             h('span', { class: 'pt-pic' }, thumb({ blueprint: WEAPON_PICTURE[f] }, 'prof-weapon-pic', fam.name)),
-            h('span', { class: 'pt-level' }, String(m.level)),
-            h('span', { class: 'pt-name' }, fam.name),
+            // A level only once there is one to speak of.
+            m.level > 1 ? h('span', { class: 'pt-level' }, String(m.level)) : null,
+            h('span', { class: 'pt-name' }, titled(fam.name)),
           ),
           () =>
             tipBox(
@@ -210,7 +219,7 @@ export class ProficiencyScreen {
         const m = nextBranchMilestone(lv);
         return {
           id,
-          label: branchLabel(id),
+          label: titled(branchLabel(id)),
           level: lv,
           frac: lv >= BRANCH_MAX ? 1 : (p.itemBranches?.[id]?.xp ?? 0) / xpToNext.branch(lv),
           next: m ? `${m.text} at ${m.level}` : null,
