@@ -22,6 +22,7 @@ import { Market } from './market';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
+import { IgnoreBook } from './ignores';
 import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDepths, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
@@ -154,6 +155,8 @@ export class WorldRoom {
   readonly guilds = new GuildBook();
   /** Friends lists (docs/friends.md); saved by the world server when there is storage. */
   readonly friends = new FriendBook();
+  /** Ignore lists (docs/chat.md); saved by the world server when there is storage. */
+  readonly ignores = new IgnoreBook();
   /** Publishes so far (far players are sent every third). */
   private publishes = 0;
   /** The looking-for-group list as last sent (it's sent again only when it changes). */
@@ -179,6 +182,7 @@ export class WorldRoom {
     this.trades = new TradeDesk({
       member: (id) => this.members.get(id),
       inWorld: () => [...this.members.values()].filter((m) => m.state),
+      ignoring: (a, b) => this.ignoring(a as Member, b as Member),
       host: this.host,
       pushChar: (t, events) => this.pushChar(t as Member, events, true),
       done: () => this.stats.trades++,
@@ -269,8 +273,11 @@ export class WorldRoom {
       if (!this.allowTeleport) msg.s = this.guardMove(me, msg.s, wasDead, t);
       // Titles are earned: others see the server's choice for a signed-in player, and none for a guest.
       const ttl = me.char ? shownTitle(me.char.session.data.progression)?.id : undefined;
-      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}) };
+      // So is the guild under the name (docs/guilds.md).
+      const gt = me.char ? this.guilds.guildOf(me.char.accountId)?.name : undefined;
+      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}), ...(gt ? { gt } : {}) };
       if (!ttl) delete msg.s.ttl;
+      if (!gt) delete msg.s.gt;
       me.state = msg.s;
       while (me.trail.length && t - me.trail[0].t > SHOT_TRAIL_MS) me.trail.shift();
       me.trail.push({ t, x: msg.s.x, y: msg.s.y, z: msg.s.z });
@@ -291,6 +298,7 @@ export class WorldRoom {
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
     else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
+    else if (msg.t === 'ignore') this.ignore(me, msg, t);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -524,6 +532,8 @@ export class WorldRoom {
     const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
+    // Their ignore list (signed-in players keep theirs).
+    if (char) send({ t: 'ignores', ...this.ignores.view(char.accountId) });
     // Who is looking for a group (docs/parties.md).
     const lfg = this.lfgList();
     if (lfg.length) send({ t: 'lfg', list: lfg });
@@ -554,6 +564,10 @@ export class WorldRoom {
     this.members.delete(m.id);
     const copy = this.depths.leave(m.id);
     if (copy) this.sendDepths(copy);
+    // A guest leaving comes off ignore lists (they'd be a new guest next time); tell those owners still here.
+    for (const owner of this.ignores.forget(this.keyOf(m))) {
+      for (const o of this.members.values()) if (this.keyOf(o) === owner) o.send({ t: 'ignores', ...this.ignores.view(owner) });
+    }
     if (m.char) this.host?.release(m.char);
     const g = m.char ? this.guilds.guildOf(m.char.accountId) : null;
     if (g) this.sendGuild(g.id);
@@ -868,6 +882,37 @@ export class WorldRoom {
     }
   }
 
+  // ---------------- Ignoring a player (docs/chat.md) ----------------
+
+  /** Whose list a player's is, and how others name them on theirs: a character key, or the guest for this session. */
+  private keyOf(m: Member): string {
+    return m.char?.accountId ?? `guest:${m.id}`;
+  }
+
+  /** Is `a` ignoring `b`? */
+  private ignoring(a: Member, b: Member): boolean {
+    return this.ignores.has(this.keyOf(a), this.keyOf(b));
+  }
+
+  private ignore(me: Member, msg: Extract<WorldClientMsg, { t: 'ignore' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    const key = this.keyOf(me);
+    if (msg.op === 'add') {
+      const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
+      if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
+      if (!to) return system(`No one called ${msg.name} is in the world.`);
+      const err = this.ignores.add(key, this.keyOf(to), to.name, t);
+      if (err) return system(err);
+      me.send({ t: 'ignores', ...this.ignores.view(key) });
+      return system(`You won’t hear from ${to.name} or get their invites. /unignore ${to.name.replace(/ \(guest\)$/, '')} to undo it.`);
+    }
+    const name = this.ignores.view(key).list.find((x) => x.key === msg.key)?.name;
+    if (!this.ignores.remove(key, msg.key)) return system('You weren’t ignoring them.');
+    me.send({ t: 'ignores', ...this.ignores.view(key) });
+    return system(`You’re no longer ignoring ${name ?? 'them'}.`);
+  }
+
   // ---------------- Looking for a group (docs/parties.md) ----------------
 
   /**
@@ -920,6 +965,7 @@ export class WorldRoom {
     if (!to?.lfg || !this.lfgList().some((e) => e.id === to.id)) return system('They aren’t looking for a group any more.');
     if (to === me) return;
     if (this.parties.partyOf(me.id)) return system('Leave your party first.');
+    if (this.ignoring(to, me)) return system(`${to.name} isn’t taking requests from you.`);
     to.send({ t: 'lfgAsk', from: me.id, name: me.name });
     to.send({ t: 'chat', ch: 'system', text: `${me.name} asks to join you (${LFG_NAMES[to.lfg.what]}). Invite them with /invite ${me.name.replace(/ \(guest\)$/, '')}.` });
     return system(`You asked ${to.name} to take you. They’ll invite you if they can.`);
@@ -1050,19 +1096,24 @@ export class WorldRoom {
     if (msg.ch === 'guild' && !guild) return system('You are not in a guild.');
     if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
     const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
+    // Those ignoring this player don't hear them (docs/chat.md).
+    const hear = (m: Member | undefined): void => {
+      if (m && !this.ignoring(m, me)) m.send(line);
+    };
     if (msg.ch === 'world') {
-      for (const m of this.members.values()) if (m.state) m.send(line);
+      for (const m of this.members.values()) if (m.state) hear(m);
     } else if (msg.ch === 'guild') {
-      for (const m of this.guildMembers(guild!.id)) m.send(line);
+      for (const m of this.guildMembers(guild!.id)) hear(m);
     } else if (msg.ch === 'party') {
-      for (const id of this.parties.partyOf(me.id)!.members) this.members.get(id)?.send(line);
+      for (const id of this.parties.partyOf(me.id)!.members) hear(this.members.get(id));
     } else if (msg.ch === 'say') {
-      for (const m of this.near(me, CHAT_LIMITS.sayRange)) m.send(line);
+      for (const m of this.near(me, CHAT_LIMITS.sayRange)) hear(m);
     } else {
       const to = findByName([...this.members.values()].filter((m) => m.state), msg.to!);
       if (to === 'ambiguous') return system(`More than one player is called ${msg.to}.`);
       if (!to) return system(`No one called ${msg.to} is in the world.`);
       if (to === me) return system('You can’t whisper to yourself.');
+      if (this.ignoring(to, me)) return system(`${to.name} isn’t taking whispers from you.`);
       const w: WorldServerMsg = { ...line, to: to.name };
       to.send(w);
       me.send(w);
@@ -1072,7 +1123,7 @@ export class WorldRoom {
   private emote(me: Member, e: string, t: number): void {
     if (!me.state || !emoteDef(e)) return;
     if (!takeChatToken(me.chat, t)) return me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
-    for (const m of this.near(me, CHAT_LIMITS.emoteRange)) m.send({ t: 'emote', from: me.id, name: me.name, e });
+    for (const m of this.near(me, CHAT_LIMITS.emoteRange)) if (!this.ignoring(m, me)) m.send({ t: 'emote', from: me.id, name: me.name, e });
   }
 
   // ---------------- Parties (docs/parties.md) ----------------
@@ -1085,6 +1136,7 @@ export class WorldRoom {
         const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking invites from you.`);
         const err = this.parties.invite(me.id, to.id, t);
         if (err) return system(err);
         to.send({ t: 'partyInvite', from: me.id, name: me.name });
@@ -1148,6 +1200,8 @@ export class WorldRoom {
   /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving) and every friends list. */
   characterDeleted(key: string): void {
     this.sendFriends(this.friends.forget(key));
+    // Its ignore list goes, and it leaves others' (a new character could be given its key).
+    this.ignores.dropCharacter(key);
     const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
     const r = this.guilds.leave(key);
     if ('error' in r || r.ended) return;
@@ -1179,6 +1233,7 @@ export class WorldRoom {
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (!to.char) return system(`${to.name} is playing as a guest and can’t join a guild.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking invites from you.`);
         const err = this.guilds.invite(key, to.char.accountId, t);
         if (err) return system(err === 'They are already in a guild.' ? `${to.name} is already in a guild.` : err);
         to.send({ t: 'guildInvite', from: me.id, name: me.name, guild: this.guilds.guildOf(key)!.name });
@@ -1262,6 +1317,7 @@ export class WorldRoom {
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (!to.char) return system(`${to.name} is playing as a guest and can’t have friends saved.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking friend requests from you.`);
         const err = this.friends.request(key, me.name, to.char.accountId, t);
         if (err === 'already') return system(`${to.name} is already your friend.`);
         if (err === 'mutual') return this.friend(me, { t: 'friend', op: 'accept', from: to.id }, t);

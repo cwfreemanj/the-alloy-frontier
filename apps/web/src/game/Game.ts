@@ -58,6 +58,7 @@ import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
 import { PartyFrame } from '../ui/Party';
 import { Lfg } from '../ui/Lfg';
+import { IgnoreList } from '../ui/Ignore';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
 import { GuildUI } from '../ui/Guild';
@@ -120,6 +121,11 @@ function loadCharacter(): PlayerCharacterId {
 }
 
 /** Level colour against the player's rank: grey (much lower) to red (much higher). */
+/** Set an element's text only when it differs (name tags are refreshed every frame). */
+function setText(el: HTMLElement, s: string): void {
+  if (el.textContent !== s) el.textContent = s;
+}
+
 function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
@@ -172,6 +178,8 @@ export class Game {
   readonly guild: GuildUI;
   /** Looking for a group (docs/parties.md). */
   private lfg!: Lfg;
+  /** Players this one ignores (docs/chat.md). */
+  private ignores!: IgnoreList;
   /** Friends (docs/friends.md), and the menu that opens on a player clicked in the world. */
   readonly friends: FriendsUI;
   private playerMenu!: PlayerMenu;
@@ -324,6 +332,7 @@ export class Game {
       guild: (m) => this.guild.receive(m),
       friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
       lfg: (m) => this.lfg.receive(m),
+      ignores: (v) => this.ignores.receive(v),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -348,7 +357,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -357,6 +366,7 @@ export class Game {
           guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
         }),
         isFriend: (name) => this.friends.isFriend(name),
+        isIgnored: (name) => this.ignores.has(name),
         section: () => (this.online.online ? this.lfg.section() : null),
       },
     });
@@ -380,6 +390,10 @@ export class Game {
       show: (el) => this.setModal('trade', el),
       // Closed by the server (cancelled, declined, finished): never leave the window up (playtest 3 Dec).
       hide: () => (this.modal === 'trade' ? this.closeModal() : this.trade.el.remove()),
+      system: (text) => this.chat.system(text),
+    });
+    this.ignores = new IgnoreList({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'ignore', ...op }), true) : false),
       system: (text) => this.chat.system(text),
     });
     this.lfg = new Lfg({
@@ -2269,8 +2283,10 @@ export class Game {
         this.hud.hideLabel(id);
         continue;
       }
-      const el = this.hud.label(id, () => h('div', { class: 'player-label' }, h('div', { class: 'ttl' }), h('div', { class: 'nm' }, r.name), h('div', { class: 'bar' }, h('div', { class: 'fill' }))));
-      (el.querySelector('.ttl') as HTMLElement).textContent = titleById(r.state.ttl)?.name ?? '';
+      const el = this.hud.label(id, () => h('div', { class: 'player-label' }, h('div', { class: 'ttl' }), h('div', { class: 'nm' }, r.name), h('div', { class: 'gt' }), h('div', { class: 'bar' }, h('div', { class: 'fill' }))));
+      // Their title over the name and guild under it (docs/guilds.md); written only when changed, to spare the layout.
+      setText(el.querySelector('.ttl') as HTMLElement, titleById(r.state.ttl)?.name ?? '');
+      setText(el.querySelector('.gt') as HTMLElement, r.state.gt ? `‹${r.state.gt}›` : '');
       const sp = this.hud.project(this.camera, r.position, 2.2, w, hgt);
       el.style.display = sp.visible ? '' : 'none';
       el.style.left = `${sp.x}px`;

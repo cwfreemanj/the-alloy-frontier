@@ -19,6 +19,8 @@ message of the day survive logging out, reconnects, deploys and restarts.
   - `/gmotd text`: set the message of the day (leader and officers). Members see it when they come online.
   - `/gleave`: leave the guild.
   - `/gkick Name`, `/gpromote Name`, `/gdemote Name`, `/glead Name`: the same as the buttons in the window.
+- **Over your head:** other players see your guild's name under yours, as ‹Name› (added 2026-12-05). The server
+  sets it from the guild you're in, so no one can show a guild they don't belong to, and a guest shows none.
 
 ## Ranks
 
@@ -61,8 +63,10 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
   `{ op: 'leave' | 'disband' }`, `{ op: 'kick' | 'promote' | 'demote' | 'lead', key }`, and `{ op: 'motd', text }`.
 - Server → client: `{ t: 'guild', guild: GuildView | null }` (sent on joining the world and on every change) and
   `{ t: 'guildInvite', from, name, guild }`.
+- A player's guild name rides on their avatar state as `gt`, set by the server (whatever a browser sends is dropped).
+  Older clients don't draw it.
 
 ## Not built yet
 
-- Guild names or tags above players' heads, a guild bank, guild halls, and a founding cost.
+- A short tag (like "[FRG]") chosen apart from the name, a guild bank, guild halls, and a founding cost.
 - Renaming a guild.
