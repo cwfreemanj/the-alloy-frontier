@@ -141,7 +141,7 @@ export class Enemy {
       this.object.add(post);
     }
     for (const a of def.attacks) {
-      const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3) : new Telegraph('arc', a.range, a.arcDeg ?? 90);
+      const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3, 360, a.heavy) : new Telegraph('arc', a.range, a.arcDeg ?? 90, a.heavy);
       this.telegraphs.set(a.id, t);
       scene.add(t.group);
     }

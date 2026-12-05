@@ -100,6 +100,10 @@ needs the owner's decision.**
   browser keeps a copy of the game); a first visit still sees Render's own page.
 
 ### 7. Combat feel (Combat 5 → 6). Agents; CD for effects and animations.
+
+**Status (2026-12-05): hit-stop and camera shake are tuned by weapon weight and by what the hit did, and heavy attacks'
+ground markers are red and pulsing, light ones amber ([combat-feel.md](combat-feel.md)). New enemy types and duels
+are next.**
 - Hit-stop and camera shake tuning.
 - Enemy telegraphs (ground markers before heavy attacks).
 - Two new enemy types per frontier path.
