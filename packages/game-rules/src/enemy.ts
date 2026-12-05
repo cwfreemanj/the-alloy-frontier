@@ -6,6 +6,7 @@ import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker } from './combat';
 import { BOSS_RESPAWN_SECONDS, FRONTIER_ENEMIES } from './frontierEnemies';
+import { PIG, SOW } from './sow';
 
 export { BOSS_RESPAWN_SECONDS };
 
@@ -264,6 +265,9 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
   },
   // The three new paths (stage 2).
   ...FRONTIER_ENEMIES,
+  // The Foundry Depths' boss and the pigs it casts (sow.ts).
+  sow: SOW,
+  pig: PIG,
 };
 
 export interface EnemyPerception {

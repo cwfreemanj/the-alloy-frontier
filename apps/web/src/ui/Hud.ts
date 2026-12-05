@@ -424,7 +424,8 @@ export class Hud {
     this.reticle.style.top = `${p.y}px`;
   }
 
-  drawMinimap(player: { x: number; z: number; yaw: number }, camYaw: number, markers: Array<{ x: number; z: number; color: string; r?: number }>, objective: { x: number; z: number } | null): void {
+  /** rooms: draw these instead of the world's areas and path (the Foundry Depths). */
+  drawMinimap(player: { x: number; z: number; yaw: number }, camYaw: number, markers: Array<{ x: number; z: number; color: string; r?: number }>, objective: { x: number; z: number } | null, rooms?: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number }>): void {
     const c = this.mapCtx;
     const W = 170;
     const scale = 1.2; // px per metre
@@ -441,7 +442,16 @@ export class Hud {
     c.scale(-1, -1);
     const tx = (x: number) => (x - player.x) * scale;
     const tz = (z: number) => (z - player.z) * scale;
-    for (const z of ZONES) {
+    if (rooms) {
+      c.fillStyle = 'rgba(200,90,40,0.25)';
+      c.strokeStyle = 'rgba(220,150,90,0.8)';
+      c.lineWidth = 2;
+      for (const r of rooms) {
+        c.fillRect(tx(r.minX), tz(r.minZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale);
+        c.strokeRect(tx(r.minX), tz(r.minZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale);
+      }
+    }
+    for (const z of rooms ? [] : ZONES) {
       c.fillStyle = z.id === 'village' ? 'rgba(120,90,60,0.35)' : z.id === 'quarry' ? 'rgba(90,150,180,0.25)' : z.id === 'foundry' ? 'rgba(200,90,40,0.22)' : 'rgba(70,90,50,0.3)';
       c.beginPath();
       c.arc(tx(z.center.x), tz(z.center.z), z.radius * scale, 0, Math.PI * 2);

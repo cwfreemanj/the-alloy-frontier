@@ -75,6 +75,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
 18. **Weapon skills** (22 new ones, three for each weapon): their names, words and numbers, and which need their own animation
    first. See sections 2, 3 and 5 of [weapon-skills.md](weapon-skills.md). About 20 minutes.
+19. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
+   are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.
 
 ## Technical director (git name `Neal`)
 
@@ -102,3 +104,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    optional `context.depth` and `brew` (a sealed recipe) on found blueprints; a piece's `branch` may be `'alchemy'`,
    now checked by `validPiece` and refused by `planForge`; `Session.brew` accepts a learned recipe's id. Old blueprints
    still validate. See [frontier-stage-5.md](frontier-stage-5.md), section 2. About 20 minutes.
+8. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
+   each party, at the same coordinates. Players and enemies are sent only within one place. The position check keeps
+   players in their copy and out of shut doors. There's a new `depths` message each way and an optional `mh` on enemy
+   states. No protocol bump. See section 3 of [foundry-depths.md](foundry-depths.md), and section 5 for what's worth a
+   look. About 30 minutes.

@@ -636,8 +636,27 @@ export class EmberholdWorld {
       this.post.setSize(this.width, this.height);
     }
     // Low quality: a shorter view with denser fog hides the reduced draw distance.
-    this.fog.density = TIMES[this.time].fog[1] * (q === 'low' ? 1.8 : 1);
+    if (!this.underground) this.fog.density = TIMES[this.time].fog[1] * (q === 'low' ? 1.8 : 1);
   }
+
+  /**
+   * Underground (the Foundry Depths): no sky, a dark warm fog, and the daylight turned down to a glimmer; the Depths bring
+   * their own lamps. Off: back to the time of day.
+   */
+  setUnderground(on: boolean): void {
+    if (on === this.underground) return;
+    this.underground = on;
+    const t = this.light();
+    this.sky.visible = !on;
+    this.scene.background = new THREE.Color(on ? '#0c0806' : t.horizon);
+    this.hemi.intensity = on ? t.hemi[2] * 0.55 : t.hemi[2];
+    this.hemi.color.set(on ? '#b08a6a' : t.hemi[0]);
+    this.hemi.groundColor.set(on ? '#2a1a12' : t.hemi[1]);
+    this.sun.intensity = on ? t.sun.intensity * 0.12 : t.sun.intensity;
+    this.fog.color.set(on ? '#140c08' : t.fog[0]);
+    this.fog.density = on ? 0.028 : TIMES[this.time].fog[1] * (this.quality === 'low' ? 1.8 : 1);
+  }
+  private underground = false;
 
   setSize(w: number, h: number): void {
     this.width = w;
@@ -651,7 +670,7 @@ export class EmberholdWorld {
     this.sky.material.uniforms.uTime.value = time;
     this.sky.position.copy(this.camera.position);
     for (const f of this.fields) f.update(time);
-    this.fog.color.copy(fogAt(focus.x, focus.z, this.baseFog, this.fogNow));
+    if (!this.underground) this.fog.color.copy(fogAt(focus.x, focus.z, this.baseFog, this.fogNow));
     if (this.frontierProps) for (const c of this.frontierProps.children) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < 90;
     // A chunk is 96 m across: keep those whose centre is within 125 m (anything nearer than ~55 m shows).
     for (const c of this.frontierChunks) c.mesh.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < 125;

@@ -8,11 +8,11 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -21,7 +21,8 @@ import { TradeDesk } from './trades';
 import { Market } from './market';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
-import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
+import { DepthsBook, type DepthsCopy } from './depths';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDepths, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -61,6 +62,8 @@ interface Member {
   trail: Array<{ t: number; x: number; y: number; z: number }>;
   /** Chat flood control. */
   chat: ChatBucket;
+  /** The Foundry Depths copy they're in (docs/foundry-depths.md); null: the world. */
+  space: string | null;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -136,6 +139,8 @@ export class WorldRoom {
   readonly guilds = new GuildBook();
   /** Friends lists (docs/friends.md); saved by the world server when there is storage. */
   readonly friends = new FriendBook();
+  /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
+  readonly depths = new DepthsBook(() => this.now());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -251,18 +256,20 @@ export class WorldRoom {
       me.trail.push({ t, x: msg.s.x, y: msg.s.y, z: msg.s.z });
       if (me.char) this.trackAvatar(me.char, msg.s, wasDead);
       // Players appear to others once they are actually in the world (not on the title screen).
-      if (first) this.broadcast({ t: 'joined', player: { id: me.id, name: me.name, state: me.state } }, me.id);
+      if (first) this.toSpace(me.space, { t: 'joined', player: { id: me.id, name: me.name, state: me.state } }, me.id);
     }
     else if (msg.t === 'hit') this.hit(me, msg.enemyId, msg.attackId, msg.damage, msg.stagger, msg.guardBreak, msg.crit);
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
+    else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
     else if (msg.t === 'guild') this.guild(me, msg, t);
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
+    else if (msg.t === 'depths') this.depthsMove(me, msg.op);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -286,6 +293,11 @@ export class WorldRoom {
     const g = me.move;
     if (!g) {
       const saved = me.char?.session.data.player;
+      // Nobody starts in the Depths: a copy is only reached by going down (a browser saved there comes up at the way down).
+      if (inDepths(s)) {
+        me.move = newMoveGuard(DEPTHS_EXIT.x, DEPTHS_EXIT.z, t);
+        return this.refuseMove(me, s, t);
+      }
       if (saved && !isNear(s, saved) && !isNear(s, RESPAWN_POINT)) {
         me.move = newMoveGuard(saved.x, saved.z, t);
         return this.refuseMove(me, s, t);
@@ -293,10 +305,14 @@ export class WorldRoom {
       me.move = newMoveGuard(s.x, s.z, t);
       return s;
     }
-    if (wasDead && s.ph !== 'dead' && isNear(s, RESPAWN_POINT)) {
+    // After falling: back at the respawn point, or in the Depths at the foot of the stairs.
+    if (wasDead && s.ph !== 'dead' && isNear(s, me.space ? DEPTHS_ARRIVAL : RESPAWN_POINT)) {
       resetMoveGuard(g, s.x, s.z, t);
       return s;
     }
+    // A copy's players stay in the Depths and everyone else out of them, and a shut door can't be walked through.
+    const copy = this.depths.byId(me.space);
+    if (inDepths(s) !== !!copy || (copy && crossesClosedDoor({ x: g.x, z: g.z }, s, copy.open))) return this.refuseMove(me, s, t);
     // Flying or sinking: the height must be one a player can reach from the terrain, or from a
     // floor close by (the forge loft and its stairs; 4 m covers dropping off the edge).
     const ground = terrainHeight(s.x, s.z);
@@ -321,13 +337,15 @@ export class WorldRoom {
   /** The character follows the avatar: position for the save, and deaths for the stats. */
   private trackAvatar(c: LiveCharacter, s: AvatarState, wasDead: boolean): void {
     const p = c.session.data.player;
-    p.x = Math.round(s.x * 100) / 100;
-    p.z = Math.round(s.z * 100) / 100;
+    // In the Depths, the character is kept at the way down: a copy doesn't outlast a restart.
+    const at = inDepths(s) ? DEPTHS_EXIT : s;
+    p.x = Math.round(at.x * 100) / 100;
+    p.z = Math.round(at.z * 100) / 100;
     p.yaw = Math.round(s.yaw * 1000) / 1000;
     p.health = Math.max(1, Math.round(s.hp));
     if (s.ph === 'dead' && !wasDead) {
       c.session.data.stats.deaths++;
-      this.observer.death({ x: s.x, z: s.z });
+      if (!inDepths(s)) this.observer.death({ x: s.x, z: s.z });
     }
     this.host?.changed(c);
   }
@@ -349,6 +367,8 @@ export class WorldRoom {
       if (t - c.lastGatherAt < need) return refuse('too_fast', 'Still gathering.');
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
+    // Things on the ground are everyone's to see: nothing is put down in a party's own copy of the Depths.
+    if (me.space && (a.k === 'drop' || a.k === 'dropMat')) return refuse('not_here', 'Nothing put down here would stay put. Carry it up.');
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
     const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
     if (!r.ok) {
@@ -378,7 +398,7 @@ export class WorldRoom {
     const other = this.members.get(a.to);
     if (!other || other === me) return refuse('unknown_player', 'That player isn’t here.');
     if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive ${noun}s.`);
-    if (!me.state || !other.state || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
+    if (!me.state || !other.state || me.space !== other.space || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
     if (other.char.saving) return refuse('busy', `${other.name} is busy: try again in a moment.`);
     if (isScroll && !other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
     const oc = other.char;
@@ -480,7 +500,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()) };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // What lies on the ground (playtest 3 Dec).
@@ -508,6 +528,8 @@ export class WorldRoom {
     this.applyParty(this.parties.leave(m.id));
     this.trades.leave(m.id);
     this.members.delete(m.id);
+    const copy = this.depths.leave(m.id);
+    if (copy) this.sendDepths(copy);
     if (m.char) this.host?.release(m.char);
     const g = m.char ? this.guilds.guildOf(m.char.accountId) : null;
     if (g) this.sendGuild(g.id);
@@ -529,7 +551,7 @@ export class WorldRoom {
   }
 
   private hit(me: Member, enemyId: string, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {
-    const e = this.enemies.find((x) => x.id === enemyId);
+    const e = this.enemyOf(me, enemyId);
     const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
     const p = me.state;
     const reject = (): void => {
@@ -537,6 +559,8 @@ export class WorldRoom {
       me.send({ t: 'hitResult', enemyId, damage: 0, guarded: false, staggered: false, guardBroken: false, killed: false, ignored: true, crit: false });
     };
     if (!e || !atk || !p || !e.brain.alive || p.hp <= 0) return reject();
+    // In the Depths, only enemies the party has opened the way to (the server doesn't run the walls for shots).
+    if (me.space && !this.depths.byId(me.space)?.reachable(e)) return reject();
     if (++me.hits > WORLD_LIMITS.maxHitsPerSecond) {
       this.stats.rateLimited++;
       return reject();
@@ -609,12 +633,15 @@ export class WorldRoom {
     const list = [...new Set([...hitters, ...hitters.flatMap((id) => this.parties.mates(id)).filter((id) => this.nearKill(id, e))])];
     this.contributors.delete(e.id);
     this.stats.kills++;
-    this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
-    this.broadcast({ t: 'enemies', list: [netState(e)] });
-    this.broadcast({ t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
+    const copy = this.copyWith(e);
+    if (!copy) this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
+    this.toSpace(copy?.id ?? null, { t: 'enemies', list: [netState(e)] });
+    this.toSpace(copy?.id ?? null, { t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
     const captain = this.raids.killed(e.id);
+    // The Sow's pigs are broken, not beaten: nothing for them (or a long fight would be a farm).
+    const rewarded = copy?.isPig(e) ? [] : list;
     // Rewards for signed-in contributors are rolled here; guests roll their own.
-    for (const id of list) {
+    for (const id of rewarded) {
       const m = this.members.get(id);
       if (!m?.char) continue;
       const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, blueprintWhereOf(this.areaOf(e)));
@@ -623,14 +650,19 @@ export class WorldRoom {
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];
       const flux = r.flux + (captain ? CAPTAIN_FLUX : 0);
       const loot = `${e.def.name} defeated · +${r.coins} coins${flux ? ` · +${flux} Binding Flux` : ''}`;
-      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra], true);
+      // The Sow leaves each of them a blueprint of the Foundry's own.
+      const boss = e.spawn.type === 'sow' ? rewardSow(m.char.session, `${e.id}:${m.char.accountId}:${t}`) : [];
+      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra, ...boss], true);
     }
+    // In the Depths, a beaten room opens its door.
+    if (copy && copy.openDoors().length) this.sendDepths(copy);
   }
 
   /** A player in the world within the party share range of an enemy. */
   private nearKill(id: string, e: EnemySim): boolean {
-    const s = this.members.get(id)?.state;
-    return !!s && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
+    const m = this.members.get(id);
+    const s = m?.state;
+    return !!s && m.space === (this.copyWith(e)?.id ?? null) && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
   }
 
   private livingPlayers(): Array<{ m: Member; pos: Vec2; y: number }> {
@@ -657,7 +689,10 @@ export class WorldRoom {
       this.ground.expire();
       this.sendDrops();
     }
-    const players = this.livingPlayers();
+    const everyone = this.livingPlayers();
+    this.stepDepths(dt, everyone);
+    // The world's enemies go only for players in the world.
+    const players = everyone.filter((p) => !p.m.space);
     for (const e of this.enemies) {
       // Target: the nearest living player.
       let target = players[0];
@@ -728,7 +763,7 @@ export class WorldRoom {
    * out of a fight (or dead) to their area's level. One in a fight keeps its level until then.
    */
   private observeWorld(): void {
-    const players = [...this.members.values()].filter((m) => m.char && m.state).map((m) => ({ pos: { x: m.state!.x, z: m.state!.z }, rank: m.char!.session.data.progression.adventurer.rank }));
+    const players = [...this.members.values()].filter((m) => m.char && m.state && !m.space).map((m) => ({ pos: { x: m.state!.x, z: m.state!.z }, rank: m.char!.session.data.progression.adventurer.rank }));
     for (const c of this.observer.observe(players)) this.broadcast({ t: 'notice', text: noticeFor(c) });
     for (const e of this.enemies) {
       if (e.def.kind === 'dummy' || this.raids.owns(e.id)) continue;
@@ -753,21 +788,138 @@ export class WorldRoom {
     if (this.members.size === 0) return;
     const t = this.now();
     for (const m of this.members.values()) if (m.char?.due && t - m.char.lastSentAt >= CHAR_PUSH_INTERVAL_MS) this.sendChar(m);
+    // Each player sees the others in the same place: the world, or their party's copy of the Depths.
     if (this.members.size > 1) {
-      const list = [...this.members.values()].filter((m) => m.state).map((m) => ({ id: m.id, s: m.state! }));
-      if (list.length) this.broadcast({ t: 'players', list });
-    }
-    const changed: EnemyNetState[] = [];
-    for (const e of this.enemies) {
-      const s = netState(e);
-      // stateTime advances every tick; clients run it locally, so it doesn't count as a change.
-      const key = JSON.stringify({ ...s, st: 0 });
-      if (this.lastSent.get(e.id) !== key) {
-        this.lastSent.set(e.id, key);
-        changed.push(s);
+      const bySpace = new Map<string | null, Array<{ id: string; s: AvatarState }>>();
+      for (const m of this.members.values()) {
+        if (!m.state) continue;
+        let list = bySpace.get(m.space);
+        if (!list) bySpace.set(m.space, (list = []));
+        list.push({ id: m.id, s: m.state });
+      }
+      for (const m of this.members.values()) {
+        const list = bySpace.get(m.space);
+        if (list?.some((p) => p.id !== m.id)) m.send({ t: 'players', list });
       }
     }
-    if (changed.length) this.broadcast({ t: 'enemies', list: changed });
+    const changed = changedStates(this.enemies, this.lastSent);
+    if (changed.length) this.toSpace(null, { t: 'enemies', list: changed });
+    for (const c of this.depths.all) {
+      if (!c.members.size) continue;
+      const list = changedStates(c.enemies, c.lastSent);
+      if (list.length) this.toSpace(c.id, { t: 'enemies', list });
+    }
+  }
+
+  // ---------------- The Foundry Depths (docs/foundry-depths.md) ----------------
+
+  /** An enemy a player can hit: one of the world's, or of their own copy's. */
+  private enemyOf(me: Member, id: string): EnemySim | undefined {
+    const copy = this.depths.byId(me.space);
+    return copy ? copy.enemy(id) : this.enemies.find((x) => x.id === id);
+  }
+
+  /** The copy an enemy belongs to (null: the world). */
+  private copyWith(e: EnemySim): DepthsCopy | null {
+    return this.depths.all.find((c) => c.enemy(e.id) === e) ?? null;
+  }
+
+  /** Each copy's enemies go for the players in their own room of it. */
+  private stepDepths(dt: number, everyone: Array<{ m: Member; pos: Vec2; y: number }>): void {
+    this.depths.dropEmpty();
+    for (const c of this.depths.all) {
+      if (!c.members.size) continue;
+      const players = everyone.filter((p) => p.m.space === c.id);
+      const seen = players.map((p) => ({ id: p.m.id, pos: p.pos }));
+      // The Sow's fight: pigs cast, crawling and taken in (they don't fight, so they don't step like the rest).
+      const f = c.stepFight(dt, seen);
+      if (f.spawned.length) {
+        this.toSpace(c.id, { t: 'spawn', list: f.spawned.map(spawnInfo) });
+        this.toSpace(c.id, { t: 'enemies', list: f.spawned.map(netState) });
+      }
+      if (f.removed.length) this.toSpace(c.id, { t: 'despawn', ids: f.removed });
+      if (f.changed) this.sendDepths(c);
+      for (const e of c.enemies) {
+        if (c.isPig(e)) continue;
+        const target = c.targetFor(e, seen);
+        e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+        this.resolveEnemyAttack(e, players);
+      }
+    }
+  }
+
+  /** Go down at the way down, or back up at the foot of the stairs. */
+  private depthsMove(me: Member, op: 'enter' | 'leave'): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    const s = me.state;
+    if (!s || s.hp <= 0 || s.ph === 'dead') return system('You are down.');
+    const near = (p: Vec2) => Math.hypot(s.x - p.x, s.z - p.z) <= DEPTHS_REACH + RANGE_SLACK;
+    if (op === 'enter') {
+      if (me.space) return;
+      if (!near(DEPTHS_WAY_DOWN)) return system('The way down is beside the Foundry’s core.');
+      const copy = this.depths.enter(me.id, this.parties.partyOf(me.id)?.id ?? me.id, this.parties.mates(me.id));
+      if (!copy) return system('Every way down is taken. Try again in a few minutes.');
+      // The world sees them go; their party below sees them arrive.
+      this.toSpace(null, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
+      me.space = copy.id;
+      this.place(me, DEPTHS_ARRIVAL);
+      me.send({ t: 'depths', view: copy.view(), at: { ...DEPTHS_ARRIVAL } });
+      me.send({ t: 'spawn', list: copy.enemies.map(spawnInfo) });
+      me.send({ t: 'enemies', list: copy.enemies.map(netState) });
+      this.meet(me);
+      this.sendDepths(copy, me.id);
+      return;
+    }
+    const copy = this.depths.byId(me.space);
+    if (!copy) return;
+    if (!near(DEPTHS_WAY_UP)) return system('The way up is the stairs you came down.');
+    this.depths.leave(me.id);
+    this.toSpace(copy.id, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
+    me.space = null;
+    this.place(me, DEPTHS_EXIT);
+    me.send({ t: 'depths', view: null, at: { ...DEPTHS_EXIT } });
+    me.send({ t: 'despawn', ids: copy.enemies.map((e) => e.id) });
+    // The world as it is now: its enemies moved on while they were below.
+    me.send({ t: 'enemies', list: this.enemies.map(netState) });
+    this.meet(me);
+    this.sendDepths(copy);
+  }
+
+  /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */
+  private debugDepths(me: Member): void {
+    const copy = this.depths.byId(me.space);
+    if (!copy) return;
+    for (const e of copy.enemies) if (copy.roomOf(e) !== 'pig_bed' && e.brain.alive) e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
+    copy.openDoors();
+    this.sendDepths(copy);
+  }
+
+  /** Put a player somewhere the server chose (their browser is told to move there). */
+  private place(me: Member, at: { x: number; z: number; yaw: number }): void {
+    const t = this.now();
+    me.state = { ...me.state!, x: at.x, y: terrainHeight(at.x, at.z), z: at.z, yaw: at.yaw, spd: 0 };
+    me.move = newMoveGuard(at.x, at.z, t);
+    me.trail = [];
+  }
+
+  /** A player arrives somewhere: they and the players already there see each other (without "entered the world"). */
+  private meet(me: Member): void {
+    for (const o of this.members.values()) {
+      if (o === me || !o.state || o.space !== me.space) continue;
+      o.send({ t: 'joined', player: { id: me.id, name: me.name, state: me.state }, quiet: true });
+      me.send({ t: 'joined', player: { id: o.id, name: o.name, state: o.state }, quiet: true });
+    }
+  }
+
+  /** Tell a copy's players how it stands (doors, who's in it). */
+  private sendDepths(copy: DepthsCopy, except?: string): void {
+    const view = copy.view();
+    for (const id of copy.members) if (id !== except) this.members.get(id)?.send({ t: 'depths', view });
+  }
+
+  /** Send to everyone in one place: the world (null), or a copy of the Depths. */
+  private toSpace(space: string | null, msg: WorldServerMsg, except?: string): void {
+    for (const m of this.members.values()) if (m.space === space && m.id !== except) m.send(msg);
   }
 
   // ---------------- Chat (docs/chat.md) ----------------
@@ -1026,11 +1178,11 @@ export class WorldRoom {
   /** Players in the world within range of this one (themselves included). */
   private near(me: Member, range: number): Member[] {
     const p = me.state!;
-    return [...this.members.values()].filter((m) => m.state && Math.hypot(m.state.x - p.x, m.state.z - p.z) <= range);
+    return [...this.members.values()].filter((m) => m.state && m.space === me.space && Math.hypot(m.state.x - p.x, m.state.z - p.z) <= range);
   }
 
   private infos(): WorldPlayerInfo[] {
-    return [...this.members.values()].filter((m) => m.state).map((m) => ({ id: m.id, name: m.name, state: m.state }));
+    return [...this.members.values()].filter((m) => m.state && !m.space).map((m) => ({ id: m.id, name: m.name, state: m.state }));
   }
 
   /** What's left of Bram's shared blueprints today. */
@@ -1085,6 +1237,21 @@ export class WorldRoom {
   }
 }
 
+/** The enemies whose state changed since it was last sent (and remember what's sent now). */
+function changedStates(enemies: readonly EnemySim[], lastSent: Map<string, string>): EnemyNetState[] {
+  const changed: EnemyNetState[] = [];
+  for (const e of enemies) {
+    const s = netState(e);
+    // stateTime advances every tick; clients run it locally, so it doesn't count as a change.
+    const key = JSON.stringify({ ...s, st: 0 });
+    if (lastSent.get(e.id) !== key) {
+      lastSent.set(e.id, key);
+      changed.push(s);
+    }
+  }
+  return changed;
+}
+
 export function netState(e: EnemySim): EnemyNetState {
   const b = e.brain;
   const s: EnemyNetState = {
@@ -1103,5 +1270,6 @@ export function netState(e: EnemySim): EnemyNetState {
     s.cx = Math.round(e.attackCenter.x * 100) / 100;
     s.cz = Math.round(e.attackCenter.z * 100) / 100;
   }
+  if (e.def.maxHealth !== scaledArchetype(ENEMIES[e.spawn.type], e.level).maxHealth) s.mh = e.def.maxHealth;
   return s;
 }

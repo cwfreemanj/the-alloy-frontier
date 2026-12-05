@@ -81,6 +81,8 @@ export interface EnemyNetState {
   lv?: number;
   cx?: number;
   cz?: number;
+  /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */
+  mh?: number;
 }
 
 /** An enemy the server added to the world (raiders, AF-011). The browser creates it. */
@@ -130,6 +132,8 @@ export type WorldClientMsg =
   | { t: 'act'; id: number; a: CharAction }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
+  /** Local test servers only: beat the first two rooms of this player's copy of the Depths. */
+  | { t: 'debugDepths' }
   /** The trading post at Bram's stall (docs/trading-post.md). Older servers answer 'malformed'. */
   | { t: 'market'; id: number; q: MarketQuery }
   /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
@@ -145,7 +149,9 @@ export type WorldClientMsg =
   /** Friend actions (docs/friends.md). Older servers answer 'malformed'. */
   | ({ t: 'friend' } & FriendOp)
   /** Look at another player (playtest 3 Dec): what they wear and their stats. Older servers answer 'malformed'. */
-  | { t: 'inspect'; id: string };
+  | { t: 'inspect'; id: string }
+  /** Go down into the Foundry Depths at the way down, or back up at the stairs (docs/foundry-depths.md). */
+  | { t: 'depths'; op: 'enter' | 'leave' };
 
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
@@ -153,10 +159,23 @@ export interface ShopLeft {
   left: number[];
 }
 
+/** A party's copy of the Foundry Depths, as its players see it (docs/foundry-depths.md). */
+export interface DepthsView {
+  id: string;
+  /** The doors that are open. */
+  open: string[];
+  /** Players in it. */
+  players: number;
+  /** Pigs the Sow has taken back in lately: it takes less damage for each (docs/foundry-depths.md, section 2). */
+  hardened?: number;
+}
+
 export type WorldServerMsg =
   | { t: 'welcome'; id: string; players: WorldPlayerInfo[]; enemies: EnemyNetState[]; protocol: number; spawns?: EnemySpawnInfo[]; raid?: RaidInfo | null; shop?: ShopLeft }
-  | { t: 'joined'; player: WorldPlayerInfo }
-  | { t: 'left'; id: string; name: string }
+  /** quiet: they came from somewhere this player couldn't see (the Foundry Depths), rather than into the world. */
+  | { t: 'joined'; player: WorldPlayerInfo; quiet?: boolean }
+  /** quiet: they went somewhere this player can't see (the Foundry Depths), rather than leaving the world. */
+  | { t: 'left'; id: string; name: string; quiet?: boolean }
   | { t: 'players'; list: Array<{ id: string; s: AvatarState }> }
   | { t: 'enemies'; list: EnemyNetState[] }
   /** A world announcement (an area grows dangerous or settles). Older clients ignore it. */
@@ -206,6 +225,11 @@ export type WorldServerMsg =
   | ({ t: 'friends' } & FriendsView)
   /** Someone asked to be this player's friend. */
   | { t: 'friendRequest'; from: string; name: string }
+  /**
+   * This player's copy of the Foundry Depths, when they go down, when it changes, and null when they come up. at: where the
+   * server has put them (move there). Older clients ignore it.
+   */
+  | { t: 'depths'; view: DepthsView | null; at?: { x: number; z: number; yaw: number } }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -471,6 +495,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     }
     case 'debugRaid':
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
+    case 'debugDepths':
+      return { t: 'debugDepths' };
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;
@@ -557,6 +583,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       }
     case 'inspect':
       return str(o.id, 32) ? { t: 'inspect', id: o.id as string } : null;
+    case 'depths':
+      return o.op === 'enter' || o.op === 'leave' ? { t: 'depths', op: o.op } : null;
     default:
       return null;
   }

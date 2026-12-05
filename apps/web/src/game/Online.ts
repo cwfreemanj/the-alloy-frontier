@@ -9,7 +9,8 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView } from '@alloy/protocol';
+import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
 import { WorldClient, type WorldStatus } from '../net/WorldClient';
@@ -54,6 +55,8 @@ export interface OnlineGameHooks {
   guild(m: Extract<WorldServerMsg, { t: 'guild' | 'guildInvite' }>): void;
   /** Our friends list, or a friend request (docs/friends.md); null: disconnected (forget the list). */
   friends(m: Extract<WorldServerMsg, { t: 'friends' | 'friendRequest' }> | null): void;
+  /** Our copy of the Foundry Depths (null: not in one), and where the server put us (docs/foundry-depths.md). */
+  depths?(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void;
 }
 
 /** The server's answer to a character action. */
@@ -177,6 +180,8 @@ export class Online {
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
+      // A copy of the Depths lives on the server: without it, back up to the Foundry.
+      this.g.depths?.(null, { ...DEPTHS_EXIT });
       if (was === 'online') this.g.toast(reason ?? 'Disconnected.', 'warn');
     }
     if ((was === 'online') !== (s === 'online')) this.g.authorityChanged(s === 'online');
@@ -242,14 +247,14 @@ export class Online {
         break;
       case 'joined':
         this.addRemote(m.player.id, m.player.name).name = m.player.name;
-        this.g.toast(`${m.player.name} entered the world.`, 'good');
+        if (!m.quiet) this.g.toast(`${m.player.name} entered the world.`, 'good');
         this.g.statusChanged();
         break;
       case 'left': {
         if (!this.remotes.has(m.id)) break;
         this.remotes.get(m.id)?.dispose(this.g.scene);
         this.remotes.delete(m.id);
-        this.g.toast(`${m.name} left the world.`, 'info');
+        if (!m.quiet) this.g.toast(`${m.name} left the world.`, 'info');
         this.g.statusChanged();
         break;
       }
@@ -288,6 +293,12 @@ export class Online {
         break;
       case 'spawn':
         this.spawn(m.list);
+        break;
+      case 'depths':
+        // Somewhere else: the players there come in 'joined' straight after.
+        if (m.at) this.clearRemotes();
+        this.g.depths?.(m.view, m.at);
+        this.g.statusChanged();
         break;
       case 'despawn':
         for (const id of m.ids) this.despawn(id);
@@ -351,6 +362,13 @@ export class Online {
         }
         break;
     }
+  }
+
+  /** Go down into the Foundry Depths, or back up (the server checks where we stand). */
+  sendDepths(op: 'enter' | 'leave'): void {
+    // Where we stand now, first: positions go out a few times a second, and the server checks this one.
+    this.client?.send({ t: 'state', s: this.g.localAvatar() });
+    this.client?.send({ t: 'depths', op });
   }
 
   sendHit(e: Enemy, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {

@@ -75,6 +75,18 @@ export class ColliderWorld {
       }
   }
 
+  /** Take a collider away again (a door that opens). */
+  remove(c: Collider): void {
+    const i = this.all.indexOf(c);
+    if (i < 0) return;
+    this.all.splice(i, 1);
+    for (const [k, list] of this.grid) {
+      const j = list.indexOf(c);
+      if (j >= 0) list.splice(j, 1);
+      if (!list.length) this.grid.delete(k);
+    }
+  }
+
   get count(): number {
     return this.all.length;
   }
