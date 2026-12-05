@@ -16,8 +16,8 @@
 
 - [x] 1a. The region: layout, ground, walls and doors in `packages/world` (tested).
 - [x] 1b. The server: copies, entering and leaving, places, filtering, the position check, saving (tested).
-- [ ] 1c. The browser: drawing the rooms, going down and up, the doors, falling inside.
-- [ ] 1d. Rooms 1 and 2 with their enemies; doors open when a room is beaten.
+- [x] 1c. The browser: drawing the rooms, going down and up, the doors, falling inside.
+- [x] 1d. Rooms 1 and 2 with their enemies; doors open when a room is beaten.
 - [ ] 2a. The Sow and its pigs (rules tested).
 - [ ] 2b. The Pig Bed room, the fight on the server, the rewards.
 - [ ] 2c. The Sow's and the pigs' looks.
@@ -26,11 +26,19 @@
 
 ## Current state
 
-- **1a and 1b are done:** `packages/world/src/depths.ts` (the region, rooms, walls, doors and spawns; `terrainHeight`,
-  `playableSdf` and `zoneAt` know it), `ColliderWorld.remove`, and `apps/server/src/depths.ts` with the world room's hooks.
-- **Verified:** typecheck, and `apps/server/test/depths.test.ts` (11 tests) with the rest of the server's, world's and
-  frontier's tests (the terrain golden file is unchanged).
-- **Next:** 1c, the browser.
+- **Stage 1 is done (1a to 1d):**
+  - `packages/world/src/depths.ts`: the region, rooms, walls, doors and spawns. `terrainHeight`, `playableSdf` and
+    `zoneAt` know the region. `ColliderWorld.remove` is new.
+  - `apps/server/src/depths.ts` and the world room's hooks.
+  - In the browser: `world/DepthsWorld.ts` (the rooms, the gates, the way down at the Foundry), `game/Depths.ts`, and small
+    hooks in `Game.ts`, `Online.ts`, `Hud.ts` (the minimap draws the rooms) and `EmberholdWorld.ts` (`setUnderground`).
+- **Verified:**
+  - Typecheck and build pass.
+  - `apps/server/test/depths.test.ts` passes (11 tests), with the rest of the server's, world's and frontier's tests.
+  - A browser against a local world server, with screenshots of every room: going down at the Foundry, rooms named as you
+    walk in, back up at the stairs, no errors.
+- **Not verified yet:** a door opening in the browser (the server's test covers it), and two browsers in one copy.
+- **Next:** 2a, the Sow.
 
 ## How to verify
 

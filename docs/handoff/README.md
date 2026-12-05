@@ -4,7 +4,7 @@ Tasks that are partly done, so another agent can continue them. See "Handoffs be
 
 | Task | Branch | Handoff file | Status |
 | --- | --- | --- | --- |
-| The first dungeon, the Foundry Depths (roadmap item 4) | `foundry-depths` | [foundry-depths.md](foundry-depths.md) | Stage 1 under way |
+| The first dungeon, the Foundry Depths (roadmap item 4) | `foundry-depths` | [foundry-depths.md](foundry-depths.md) | Stage 1 done; stage 2 (the boss) next |
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).
