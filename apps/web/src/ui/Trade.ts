@@ -3,7 +3,7 @@
  * server keeps the trade; this shows what it says and sends what the player changes.
  */
 import { TRADE_LIMITS } from '@alloy/session';
-import { slotOf } from '@alloy/crafting';
+import { lotName, slotOf } from '@alloy/crafting';
 import type { TradeOp, TradeView, WorldServerMsg } from '@alloy/protocol';
 import { RARITY_LABEL, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { InventoryState } from '@alloy/crafting';
@@ -121,12 +121,12 @@ export class TradeUI {
         h('span', { class: 'spacer' }),
         action ? h('button', { class: 'party-btn', 'data-testid': action.testid, onclick: action.run }, action.label) : null,
       );
-    const matRow = (m: { materialId: MaterialId; quantity: number; quality: number }, action?: { label: string; testid: string; run: () => void }, amount?: HTMLInputElement) =>
+    const matRow = (m: { materialId: MaterialId; quantity: number; quality: number; traits?: Record<string, number> }, action?: { label: string; testid: string; run: () => void }, amount?: HTMLInputElement) =>
       h(
         'div',
         { class: 'trade-row', title: 'Quality comes from where it was gathered.' },
         thumb({ material: m.materialId }, 'thumb trade-pic', materialName(m.materialId)),
-        h('span', null, `${m.quantity} × ${materialName(m.materialId)}`),
+        h('span', null, `${m.quantity} × ${lotName(m)}`),
         h('span', { class: 'small muted' }, ` quality ${Math.round(m.quality * 100)}%`),
         h('span', { class: 'spacer' }),
         amount ?? null,

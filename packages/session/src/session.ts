@@ -37,7 +37,18 @@ import {
   materialTotals,
   materialTotal,
   type ForgeRequest,
-  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS,
+  MAX_HERBS,
+  MIX_MAX_SECONDS,
+  herbLevel,
+  herbTraits,
+  herbsOf,
+  isHerb,
+  mixEffects,
+  mixKey,
+  mixText,
+  type HerbEffects,
+} from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
 import { replayBrew, replayCut } from '@alloy/frontier';
@@ -107,8 +118,8 @@ export type SessionEvent =
   | { type: 'skill_learned'; skill: string }
   /** The skill bar changed. */
   | { type: 'skillbar' }
-  /** A potion was used: the browser applies the heal / stamina (health is client-owned). */
-  | { type: 'consumed'; item: string; heal: number; stamina: number }
+  /** A potion was used: the browser applies the heal / stamina (health is client-owned). Its herbs go on working for `seconds`. */
+  | { type: 'consumed'; item: string; heal: number; stamina: number; herbs?: string[]; seconds?: number }
   | { type: 'progress'; kind: 'weapon' | 'smith' | 'adventurer' | 'attribute' | 'proficiency'; levels: number; attr?: AttributeId; family?: WeaponFamily; proficiency?: ProficiencyId }
   | { type: 'quest_step'; title: string; next: string | null }
   | { type: 'quest_complete' }
@@ -580,7 +591,14 @@ export class Session {
     const draft = JSON.parse(JSON.stringify(inv)) as InventoryState;
     let left = qty;
     let q = 0;
-    for (const l of draft.lots.filter((x) => x.materialId === id).sort((a, b) => a.quality - b.quality)) {
+    // A potion's herbs go with it, so only one mix is dropped at a time: the plainest, then the worst.
+    const worst = draft.lots.filter((x) => x.materialId === id).sort((a, b) => herbsOf(a.traits).length - herbsOf(b.traits).length || a.quality - b.quality);
+    const herbs = herbsOf(worst[0]?.traits);
+    for (const l of worst) {
+      if (mixKey(herbsOf(l.traits)) !== mixKey(herbs)) {
+        this.emit({ type: 'toast', text: 'Drop one kind of potion at a time.', tone: 'warn' });
+        return null;
+      }
       const n = Math.min(left, l.quantity);
       l.quantity -= n;
       q += n * l.quality;
@@ -590,7 +608,7 @@ export class Session {
     draft.lots = draft.lots.filter((l) => l.quantity > 0);
     this.setInventory(draft);
     this.emit({ type: 'toast', text: `Dropped ${qty} ${materialName(id)}.`, tone: 'info' });
-    return { kind: 'mat', materialId: id, quantity: qty, quality: Math.round((q / qty) * 1000) / 1000 };
+    return { kind: 'mat', materialId: id, quantity: qty, quality: Math.round((q / qty) * 1000) / 1000, ...(herbs.length ? { traits: herbTraits(herbs) } : {}) };
   }
 
   /** Put something picked up off the ground in the bag. False (and nothing changes) if it can't go in. */
@@ -608,7 +626,7 @@ export class Session {
       this.emit({ type: 'toast', text: `Picked up ${itemDisplayName(item)}.`, tone: 'good' });
       return true;
     }
-    const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground' });
+    const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground', traits: goods.traits });
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });
       return false;
@@ -913,18 +931,22 @@ export class Session {
   /**
    * Brew herbs into potions (trains Alchemy). `recipe` is one of BREWS, or the id of a learned Alchemy blueprint
    * (frontier stage 5): a better Healing Salve or Stamina Tonic from the path's herbs, which needs the Alchemy level
-   * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint.
+   * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint. `added`: herbs on top of
+   * the recipe, for what they do (herbs.ts); rarer ones need more Alchemy.
    */
-  brew(recipe: string, qty: number, evidence?: unknown): { ok: true } | { ok: false; error: string; message: string } {
+  brew(recipe: string, qty: number, evidence?: unknown, added: readonly string[] = []): { ok: true } | { ok: false; error: string; message: string } {
     // Alchemy (docs/proficiency-tree.md): each level above 1 makes stronger potions; brewing trains it.
     const level = branchLevel(this.data.progression, 'alchemy');
+    if (!Array.isArray(added) || added.length > MAX_HERBS || !added.every(isHerb)) return { ok: false, error: 'wrong_herb', message: 'Those herbs can’t be added to this.' };
+    const herbs = [...added] as MaterialId[];
+    for (const id of herbs) if (level < herbLevel(id)) return { ok: false, error: 'herb_level', message: `${materialName(id)} needs Alchemy ${herbLevel(id)} (yours: ${level}).` };
     let extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
     let bonus = ALCHEMY_QUALITY_PER_LEVEL * (level - 1);
     // A careful brew (frontier stage 6): the moves are replayed on this character's own board, and the score they earn
     // adds quality. Without moves it's a plain brew, as before (and as older clients send it).
     let careful: number | null = null;
     if (evidence !== undefined) {
-      const board = brewBoardFor(this.data.inventory, recipe);
+      const board = brewBoardFor(this.data.inventory, recipe, herbs);
       const replay = board ? replayBrew(board, evidence, { philosopher: hasPerk(this.data.progression, 'philosopher') }) : { ok: false as const };
       if (!replay.ok) return { ok: false, error: 'invalid_evidence', message: 'That brew could not be replayed. Try again.' };
       careful = replay.score;
@@ -942,18 +964,18 @@ export class Session {
       bonus += found.brew.quality;
       extra += found.brew.extra;
       const inputs = Object.fromEntries(found.brew.inputs.map((m) => [m.materialId, m.quantity]));
-      r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra);
+      r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra, herbs);
       name = BREWS[found.brew.output].name;
       branch = (branchOf(found.piece) ?? undefined) as BranchId | undefined;
     } else {
-      r = brewInventory(this.data.inventory, recipe, qty, bonus, extra);
+      r = brewInventory(this.data.inventory, recipe, qty, bonus, extra, herbs);
       name = BREWS[recipe as keyof typeof BREWS]?.name ?? recipe;
       branch = BREW_BRANCH[recipe];
     }
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
-    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${r.herbs.length ? ` ${mixText(r.herbs)}` : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
     // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
     if (found) this.learnByMaking(recipe);
@@ -965,17 +987,36 @@ export class Session {
     return Math.max(0, (this.data.player.potionReadyAt ?? 0) - this.data.playTime);
   }
 
-  /** Use a potion: one at a time, POTION_COOLDOWN seconds apart. */
-  consume(id: string): { ok: true } | { ok: false; error: string; message: string } {
+  /**
+   * The herbs working now, from the last potion that had any that last. One potion's at a time: the next takes their
+   * place, and a plain one leaves them be.
+   */
+  get activeBrew(): { herbs: MaterialId[]; left: number; of: number } | null {
+    const b = this.data.player.brew;
+    if (!b || !Array.isArray(b.herbs)) return null;
+    // (More than any potion lasts is nonsense from an edited save.)
+    const left = b.until - this.data.playTime;
+    const herbs = b.herbs.filter(isHerb).slice(0, MAX_HERBS);
+    return left > 0 && left <= MIX_MAX_SECONDS && herbs.length ? { herbs, left, of: Number.isFinite(b.of) && b.of > 0 ? b.of : left } : null;
+  }
+  /** What they do (nothing, when none are). */
+  brewEffects(): HerbEffects {
+    return mixEffects(this.activeBrew?.herbs ?? []);
+  }
+
+  /** Use a potion: one at a time, POTION_COOLDOWN seconds apart. `mix`: one with these herbs (mixKey), else the best. */
+  consume(id: string, mix?: string): { ok: true } | { ok: false; error: string; message: string } {
     if (this.potionCooldown > 0) return { ok: false, error: 'cooldown', message: `Wait ${Math.ceil(this.potionCooldown)}s before the next potion.` };
-    const r = consumeInventory(this.data.inventory, id);
+    const r = consumeInventory(this.data.inventory, id, mix);
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     // Quick Hands: a shorter cooldown. Brewer: stronger potions.
     const p = this.data.progression;
     this.data.player.potionReadyAt = this.data.playTime + POTION_COOLDOWN - (hasPerk(p, 'quick_hands') ? PERK_EFFECTS.quickHandsSeconds : 0);
     const k = hasPerk(p, 'brewer') ? PERK_EFFECTS.brewerStrength : 1;
-    this.emit({ type: 'consumed', item: id, heal: Math.round(r.effect.heal * k), stamina: Math.round(r.effect.stamina * k) });
+    const { herbs, seconds } = r.effect;
+    if (seconds > 0) this.data.player.brew = { herbs: [...herbs], until: this.data.playTime + seconds, of: seconds };
+    this.emit({ type: 'consumed', item: id, heal: Math.round(r.effect.heal * k), stamina: Math.round(r.effect.stamina * k), ...(herbs.length ? { herbs: [...herbs], seconds } : {}) });
     return { ok: true };
   }
 

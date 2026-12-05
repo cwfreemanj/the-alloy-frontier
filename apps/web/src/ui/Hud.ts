@@ -7,6 +7,7 @@ import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
 import { PATH, ZONES, type Zone } from '@alloy/world';
 import { h } from './dom';
+import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
 
 interface SlotRefs {
@@ -52,6 +53,8 @@ export class Hud {
   private raidTimer: number | null = null;
   private labels: HTMLElement;
   private reticle: HTMLElement;
+  /** What the last potion's herbs are doing. */
+  private readonly brew = new BrewStrip();
   readonly perf: HTMLElement;
   private death: HTMLElement;
   private vignette: HTMLElement;
@@ -143,7 +146,7 @@ export class Hud {
       h('div', { class: 'crosshair' }),
       h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery),
       h('div', { class: 'hud-objective' }, this.minimap, this.zoneLabel, this.objective),
-      h('div', { class: 'hud-bottom' }, this.weaponLine, abilities),
+      h('div', { class: 'hud-bottom' }, this.brew.el, this.weaponLine, abilities),
       this.prompt,
       this.gatherBar,
       this.toasts,
@@ -306,6 +309,7 @@ export class Hud {
     // Potions
     const totals = session.totals();
     const potionCd = session.potionCooldown;
+    this.brew.update(session.activeBrew);
     for (const p of this.potionSlots) {
       const n = totals[p.id] ?? 0;
       p.cost.textContent = `×${n}`;

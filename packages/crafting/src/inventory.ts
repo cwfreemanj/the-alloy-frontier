@@ -3,6 +3,7 @@
  * All mutations return a NEW state; on failure the original state is untouched,
  * so a failed or repeated request can never consume materials or duplicate items.
  */
+import { herbsOf, mixKey } from './herbs';
 import {
   MATERIALS,
   blueprintOf,
@@ -152,7 +153,9 @@ export function addMaterial(inv: InventoryState, input: AddMaterialInput): { ok:
   if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_STACK) return fail('invalid_quantity', 'Quantity must be a positive integer');
   const quality = Math.round(Math.max(0, Math.min(1, Number.isFinite(input.quality) ? input.quality : 0)) * 1000) / 1000;
   const draft = cloneInventory(inv);
-  const existing = draft.lots.find((l) => l.materialId === input.materialId && l.origin === input.origin && l.quality === quality);
+  // Potions brewed with different herbs do different things, so they never share a lot.
+  const same = (l: { traits?: Record<string, number> }) => MATERIALS[input.materialId].kind !== 'consumable' || mixKey(herbsOf(l.traits)) === mixKey(herbsOf(input.traits));
+  const existing = draft.lots.find((l) => l.materialId === input.materialId && l.origin === input.origin && l.quality === quality && same(l));
   if (existing) {
     if (existing.quantity + qty > MAX_STACK) return fail('stack_overflow', 'Stack limit reached');
     existing.quantity += qty;

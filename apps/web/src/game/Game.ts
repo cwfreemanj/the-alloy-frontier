@@ -31,7 +31,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower } from '@alloy/crafting';
+import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
 import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
 import { foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
@@ -42,6 +42,7 @@ import { PLAYER_RADIUS, Player } from '../entities/Player';
 import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
+import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
 import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
@@ -808,7 +809,8 @@ export class Game {
           this.audio.sfx('drink');
           this.effects.ring(this.player.position, e.heal > 0 ? '#7fd28a' : '#d9b44a', 1.8, 0.6);
           this.effects.sparks(this.player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), e.heal > 0 ? '#7fd28a' : '#ffd27a', 14, 1.5);
-          this.hud.toast(e.heal > 0 ? `+${e.heal} health` : `+${e.stamina} stamina`, 'good');
+          this.hud.toast([e.heal > 0 ? `+${e.heal} health` : '', e.stamina > 0 ? `+${e.stamina} stamina` : ''].filter(Boolean).join(' · '), 'good');
+          this.applyCharacterStats();
           this.panel?.render();
           break;
         }
@@ -1058,7 +1060,7 @@ export class Game {
       (attr, n) => this.act({ k: 'allocate', attr, n }),
       () => this.act({ k: 'respec' }),
       (slot, skill) => this.act({ k: 'skillbar', slot, skill }),
-      (recipe, qty, evidence) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}) }),
+      (recipe, qty, evidence, herbs) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}), ...(herbs?.length ? { herbs } : {}) }),
       (item) => this.usePotion(item),
       (scroll) => this.act({ k: 'scrap', scroll }),
       (perk) => this.act({ k: 'perk', perk }),
@@ -1223,8 +1225,9 @@ export class Game {
       this.cam.update(rawDt, this.player.position, null);
     }
     if (this.started) {
-      // Online, the world never pauses: keep mirroring it behind menus.
+      // Online, the world never pauses: keep mirroring it behind menus, and the server's clock (potions, deposits) with it.
       if (this.modal !== null && this.online.online) this.updateEnemies(rawDt);
+      if (this.modal !== null && this.mode === 'account') this.session.data.playTime += rawDt;
       this.online.update(rawDt);
     }
     this.world.update(this.time, this.player.position);
@@ -1760,7 +1763,17 @@ export class Game {
     // PROTOTYPE DECISION: no potions in the slice (alchemy deferred), so health recovers out of combat.
     const inVillage = dist2(this.player.pos2, ZONES[0].center) < ZONES[0].radius;
     if (c.alive && this.sinceDamage > 6) c.heal((inVillage ? 12 : 4) * dt);
+    // The last potion's herbs (docs/alchemy.md): health over time, and the stats they raise until they wear off.
+    const perMinute = this.session.brewEffects().healthPerMinute;
+    if (c.alive && perMinute) c.heal((perMinute / 60) * dt);
+    const working = !!this.session.activeBrew;
+    if (this.brewWorking && !working) {
+      this.applyCharacterStats();
+      this.hud.toast('Your potion’s herbs have worn off.', 'info');
+    }
+    this.brewWorking = working;
   }
+  private brewWorking = false;
 
   private updateDeath(rawDt: number): void {
     const c = this.player.combat;
@@ -1924,7 +1937,8 @@ export class Game {
   /** Use a potion (keys 5 / 6, or from the Inventory screen). */
   private usePotion(item: string): Promise<unknown> {
     if (!this.player.combat.alive) return Promise.resolve();
-    return this.act({ k: 'consume', item });
+    const mix = mixToDrink(this.session.inventory, item as ConsumableId);
+    return this.act({ k: 'consume', item, ...(mix === undefined ? {} : { mix }) });
   }
 
   /** A risky stroke went wrong: a snapped tool, or a vein that crumbled (stage 3). */

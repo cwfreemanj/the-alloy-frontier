@@ -60,8 +60,11 @@ export interface SessionData {
   name?: string;
   createdAt: number;
   playTime: number;
-  /** potionReadyAt: play time (s) when the next potion may be used (optional in older saves). */
-  player: { x: number; z: number; yaw: number; health: number; potionReadyAt?: number };
+  /**
+   * potionReadyAt: play time (s) when the next potion may be used (optional in older saves).
+   * brew: the herbs still working from the last potion that had any, until when, and how long that was in all.
+   */
+  player: { x: number; z: number; yaw: number; health: number; potionReadyAt?: number; brew?: { herbs: string[]; until: number; of: number } };
   inventory: InventoryState;
   progression: ProgressionState;
   quest: QuestState;

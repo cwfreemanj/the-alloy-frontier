@@ -60,8 +60,9 @@ export type CharAction =
   | { k: 'perk'; perk: string }
   | { k: 'perkRespec'; branch: 'smithing' | 'crafting' | 'alchemy' }
   | { k: 'skillbar'; slot: number; skill: string | null }
-  | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence }
-  | { k: 'consume'; item: string }
+  | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence; herbs?: string[] }
+  /** mix: which of them (the herbs in it, mixKey in @alloy/crafting; "" for plain). Without it, the best. */
+  | { k: 'consume'; item: string; mix?: string }
   | { k: 'search'; id: string }
   /** Repair a broken tool at the anvil, for coins (stage 3). */
   | { k: 'repair'; item: string }
@@ -359,7 +360,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'brew': {
-      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty, a.evidence));
+      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty, a.evidence, a.herbs));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'search': {
@@ -371,7 +372,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'consume': {
-      const { value: r, events } = captureEvents(s, () => s.consume(a.item));
+      const { value: r, events } = captureEvents(s, () => s.consume(a.item, a.mix));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'skillbar': {
@@ -534,12 +535,14 @@ export function characterStats(s: Session): CharacterStats {
   }
   // Pieces of one set worn together (sets.ts).
   const set = setBonus(wornSets(s.data.inventory, s.gear()));
+  // The herbs of the last potion, while they last (herbs.ts).
+  const brew = s.brewEffects();
   return {
-    maxHealth: Math.round(b.maxHealth + health + set.maxHealth),
-    maxStamina: Math.round(b.maxStamina + stamina + set.maxStamina),
-    defense: Math.round(defense * (1 + set.defense) * 10) / 10,
-    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage,
-    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance + set.critChance) },
+    maxHealth: Math.round(b.maxHealth + health + set.maxHealth + brew.maxHealth),
+    maxStamina: Math.round(b.maxStamina + stamina + set.maxStamina + brew.maxStamina),
+    defense: Math.round(defense * (1 + set.defense + brew.defense) * 10) / 10,
+    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage + brew.damage,
+    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance + set.critChance + brew.critChance) },
   };
 }
 

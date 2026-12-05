@@ -2,7 +2,7 @@
 
 **Status:** built, 4 Dec 2026. These are phases 2 (the rules), 3 (the anvil screen and the looks) and 4 (what makes found
 blueprints special) of the design in PR 104 (`docs/forge-ingredients.md`, the creative director's), and the workbench half
-of phase 5. Alchemy, the other half, is not started.
+of phase 5. Alchemy, the other half, is in [alchemy.md](alchemy.md).
 
 Sections 2 to 5 are about the anvil. Rings, necklaces and capes follow the same rules with their own parts: section 10.
 
@@ -37,7 +37,8 @@ Neal said yes to building this on 4 Dec, with three changes to the design:
 - **Added materials** take 1, or 2 on a big piece (a core of 4 or more).
 - **Hide grips** on found weapons are used as written.
 - **Flux** is still the buffer. It can go in the infusion slot too, where it adds nothing.
-- **No slots yet:** tools, because nobody has decided what a better core gives a pickaxe, and potions (design section 8).
+- **No slots yet:** tools, because nobody has decided what a better core gives a pickaxe. Potions have
+  herbs instead: see [alchemy.md](alchemy.md).
 
 ## 3. What may go where
 
