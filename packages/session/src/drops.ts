@@ -24,7 +24,8 @@ export const MAX_DROPS_PER_PLAYER = 20;
 /** What lies on the ground. */
 export type GroundGoods =
   | { kind: 'item'; item: ItemInstance; wear?: ItemWear | null }
-  | { kind: 'mat'; materialId: MaterialId; quantity: number; quality: number };
+  /** traits: what a potion was brewed with (herbs.ts in @alloy/crafting). */
+  | { kind: 'mat'; materialId: MaterialId; quantity: number; quality: number; traits?: Record<string, number> };
 
 /** The ground, as the rules see it when picking up (the authority's own). */
 export interface DropTable {

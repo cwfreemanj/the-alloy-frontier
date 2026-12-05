@@ -2,7 +2,7 @@
  * What an item, a material or a blueprint is, for the details panel and for tooltips: the same numbers, in the same order,
  * wherever it's met (the bag, the anvil, the workbench, Bram's shop, the trading post, a trade).
  */
-import { averageQuality, equipInfo, isBroken, materialTotal, slotOf, slotsFor, toolTier, type InventoryState } from '@alloy/crafting';
+import { averageQuality, equipInfo, herbLevel, herbText, isBroken, isHerb, materialTotal, slotOf, slotsFor, toolTier, type InventoryState } from '@alloy/crafting';
 import { materialInfo } from '@alloy/frontier';
 import { BRANCH_INFO, WEAPON_FAMILIES, branchLevel } from '@alloy/game-rules';
 import {
@@ -210,6 +210,7 @@ const inSlot = (bp: BlueprintDefinition, slot: SlotId, id: MaterialId, armor: bo
 /** What a material is good for, by what would use it. */
 export function materialUses(id: MaterialId): Array<{ name: string; text: string; icon: string }> {
   if (MATERIALS[id].kind === 'buffer') return [{ name: 'Every piece', text: 'needs some to forge', icon: 'forge' }];
+  if (isHerb(id)) return [{ name: 'In a potion', text: herbText(id), icon: 'flask' }];
   const m = slotMaterial(id);
   if (!m) return [];
   const level = `item level ${itemLevel(m.tier, 100)}`;
@@ -257,7 +258,7 @@ export function materialBody(id: MaterialId, quality: number | null, smith: numb
       'div',
       { class: 'bag-stats' },
       quality === null ? null : statCell('rating', 'Quality', pct(quality), 'Better material makes stronger pieces. The best you carry is used first.'),
-      forgeMaterial(id) && need ? statCell('smithing', 'Smithing', String(need), 'The Smithing level to choose it at the anvil', smith === null ? '' : smith >= need ? 'good' : 'bad') : slotMaterial(id) && need ? statCell('gear', 'Crafting', String(need), 'The Crafting level to choose it at the workbench') : null,
+      forgeMaterial(id) && need ? statCell('smithing', 'Smithing', String(need), 'The Smithing level to choose it at the anvil', smith === null ? '' : smith >= need ? 'good' : 'bad') : slotMaterial(id) && need ? statCell('gear', 'Crafting', String(need), 'The Crafting level to choose it at the workbench') : isHerb(id) && herbLevel(id) ? statCell('flask', 'Alchemy', String(herbLevel(id)), 'The Alchemy level to add it to a potion') : null,
     ),
     uses.length ? h('div', { class: 'bag-fxs' }, ...uses.map((u) => h('div', { class: 'bag-fx' }, icon(u.icon), h('span', null, u.name), h('b', null, u.text)))) : null,
     h('p', { class: 'cs-note bag-flavour' }, MATERIALS[id].description),

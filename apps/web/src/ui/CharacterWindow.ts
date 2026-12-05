@@ -124,8 +124,8 @@ export class CharacterWindow {
     private onAllocate: (attr: AttributeId, n: number) => Promise<unknown>,
     private onRespec: () => Promise<unknown>,
     private onSkillBar: (slot: number, skill: string | null) => Promise<unknown>,
-    /** evidence: a careful brew's moves (frontier stage 6), replayed by the authority. */
-    onBrew: (recipe: string, qty: number, evidence?: BrewEvidence) => Promise<unknown>,
+    /** evidence: a careful brew's moves (frontier stage 6), replayed by the authority. herbs: added to the recipe. */
+    onBrew: (recipe: string, qty: number, evidence?: BrewEvidence, herbs?: string[]) => Promise<unknown>,
     onConsume: (item: string) => Promise<unknown>,
     /** Found blueprints: throw a scroll away (they are learned by making them, at the anvil, bench or Potions). */
     onScrap: (scroll: string) => Promise<unknown> = async () => {},

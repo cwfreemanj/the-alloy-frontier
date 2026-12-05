@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 20:56 — Herbs in potions: one or two, each with its own effect
+- **PR:** 114
+- **Asked for:** Neal: yes, start alchemy. It's the last part of phase 5 of cwfreemanj's ingredient design (PR 104): a base and one or two herbs, each adding its effect. Also, at Neal's word, merged PR 112 after its required check passed; the live game was serving 00653fe.
+- **Done:** A potion takes one or two herbs (the ten herbs, berries and honey) on top of its recipe. Some work at once, the rest for one to three minutes, longer from a better potion: defense, damage, critical hits, max health and stamina, health over time. Rarer herbs need more Alchemy; a found recipe's own herbs work too. The server keeps what's working and works hits out with it. Potions with different herbs are kept apart, keep their herbs when traded, listed or dropped, and the player picks which one keys 5 and 6 drink. A strip over the skill bar shows what's working. Merged main with PRs 111 and 113 in and fitted it into their bag, trade window and trading post. docs/alchemy.md.
+- **Not done / deferred:** New kinds of potion, an alchemy table, cooking and rime trout. The effects and numbers are stand-ins for the creative director. Which potion a key drinks is kept in the browser, not on the character.
+- **Verified:** On the code merged with main (c5cf0aa): typecheck, build, 698 unit tests (18 new here) and all 48 browser tests (1 new here) pass on this computer. Looked at brewing and the strip in screenshots at 1600x900 and 1366x768. The trade window and trading post cards with herbs weren't looked at.
+
 ## 2026-12-04 20:13 — The forge, workbench, shop and trading laid out again
 - **PR:** 113
 - **Asked for:** Neal (4 Dec): the same clearer menus for the crafting and trading screens as PR 110 gave the character screens. Then, with a picture, the Proficiencies look (PR 111), which these screens take on too.

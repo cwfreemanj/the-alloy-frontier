@@ -497,6 +497,57 @@ test('the bag: one kind at a time, details of what is chosen, a tooltip, and dou
   expect(errors).toEqual([]);
 });
 
+test('herbs in a potion: add two, choose which key 5 drinks, and they work until they wear off', async ({ page }) => {
+  const errors = await newGame(page);
+  type S = { data: { playTime: number; progression: { professions: { alchemy?: { level: number; xp: number } } } }; activeBrew: { herbs: string[]; left: number } | null };
+  const brew = () => page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().activeBrew?.herbs ?? null));
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.progression.professions.alchemy = { level: 8, xp: 0 }));
+  for (const m of ['emberleaf', 'ash_thistle', 'cinderbloom', 'duskroot', 'trail_berries']) await call(page, 'give', m, 10, 0.6);
+  await page.keyboard.press('KeyI');
+  const defense = () => page.getByTestId('character-window').locator('[data-stat="Damage bonus"]').textContent();
+  const before = await defense();
+  await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
+  // A rare herb needs more Alchemy. Two fit, and a third doesn't.
+  await page.getByTestId('herb-duskroot').click({ force: true });
+  await expect(page.getByTestId('herb-duskroot')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('herb-cinderbloom').click();
+  await page.getByTestId('herb-ash_thistle').click();
+  await page.getByTestId('herb-trail_berries').click({ force: true });
+  await expect(page.getByTestId('brew-effects')).toContainText('+4% damage');
+  await expect(page.getByTestId('brew-effects')).toContainText('+5% defense');
+  await expect(page.getByTestId('brew-effects')).not.toContainText('stamina');
+  await page.getByTestId('brew-healing_salve-1').click();
+  await expect(page.getByTestId('mix-ash_thistle+cinderbloom')).toContainText('×1');
+  // A plain one too, and key 5 is set to it: that has no lasting effect.
+  await page.getByTestId('herb-cinderbloom').click();
+  await page.getByTestId('herb-ash_thistle').click();
+  await page.getByTestId('brew-healing_salve-1').click();
+  await page.getByTestId('mix-plain').click();
+  await expect(page.getByTestId('mix-plain')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await page.keyboard.press('Digit5');
+  await expect.poll(async () => (await state(page)).totals.healing_salve).toBe(1);
+  expect(await brew()).toBeNull();
+  await expect(page.getByTestId('brew-active')).toBeHidden();
+  // With no plain ones left it drinks the other. Its herbs show over the skill bar and on the character screen.
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.playTime += 10)); // past the cooldown
+  await page.keyboard.press('Digit5');
+  await expect.poll(brew).toEqual(['ash_thistle', 'cinderbloom']);
+  await expect(page.getByTestId('brew-active')).toContainText('+4% damage');
+  await page.keyboard.press('KeyI');
+  await expect.poll(defense).not.toBe(before);
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  // Two minutes on, they've worn off.
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.playTime += 120));
+  await expect(page.getByTestId('brew-active')).toBeHidden();
+  await page.keyboard.press('KeyI');
+  await expect.poll(defense).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('careful brew: steer the Brew puzzle into the target for a better potion (frontier stage 6)', async ({ page }) => {
   const errors = await newGame(page);
   await call(page, 'give', 'emberleaf', 6, 0.6);

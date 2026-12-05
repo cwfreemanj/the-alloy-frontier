@@ -5,13 +5,14 @@
  * requests and shows its answers.
  */
 import { MARKET_CATEGORIES, MARKET_LIMITS, listingFee, type MarketCategory, type MarketGoods } from '@alloy/session';
-import { slotOf, type InventoryState } from '@alloy/crafting';
+import { lotName, slotOf, type InventoryState } from '@alloy/crafting';
 import { RARITY_LABEL, itemDisplayName, materialName } from '@alloy/item-gen';
 import type { MarketListingView, MarketQuery, MarketReply } from '@alloy/protocol';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { detailCard } from './DetailCard';
 import { clear, h } from './dom';
 import { blueprintBody, blueprintTip, gearEffects, gearMakings, gearStats, gearTip, itemArt, materialBody, materialKind, materialRarity, materialTip, pct, ratingBadge, typeName, wornFor } from './GearDetails';
+import { potionHerbs } from './Herbs';
 import { icon } from './icons';
 import { tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
@@ -42,7 +43,7 @@ export function goodsCard(testid: string, g: MarketGoods, inv: InventoryState, f
     return detailCard(testid, g.item.result.rarity, itemArt(g.item), itemDisplayName(g.item), `${typeName(g.item)} · ${tierText(g.item)}`, ratingBadge(g.item, worn), [...extra, gearStats(g.item, worn), gearEffects(g.item), gearMakings(g.item)], foot);
   }
   if (g.kind === 'scroll') return detailCard(testid, g.bp.rarity, thumb({ scroll: g.bp }, 'bag-art', g.bp.name), g.bp.name, 'Blueprint', tip(h('div', { class: 'bag-rating' }, icon('coin'), h('b', null, String(g.bp.worth))), 'What Bram pays for it'), [...extra, ...blueprintBody(g.bp, null), h('p', { class: 'cs-note bag-flavour' }, g.bp.lore)], foot);
-  return detailCard(testid, materialRarity(g.materialId), thumb({ material: g.materialId }, 'bag-art', materialName(g.materialId)), materialName(g.materialId), materialKind(g.materialId), h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${g.quantity}`)), [...extra, ...materialBody(g.materialId, g.quality, null)], foot);
+  return detailCard(testid, materialRarity(g.materialId), thumb({ material: g.materialId }, 'bag-art', materialName(g.materialId)), materialName(g.materialId), materialKind(g.materialId), h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${g.quantity}`)), [...extra, potionHerbs(g.traits), ...materialBody(g.materialId, g.quality, null)], foot);
 }
 
 export class TradingPost {
@@ -179,14 +180,14 @@ export class TradingPost {
       { 'data-testid': 'post-sell' },
       shelf('Gear', items.map((it) => tile({ ...pick(it.itemId), rarity: it.result.rarity, art: itemArt(it), label: `${itemDisplayName(it)}, rating ${it.result.rating}`, tip: () => gearTip(it, inv), marks: [count(it.result.rating)] }))),
       shelf('Blueprints', scrolls.map(([id, bp]) => tile({ ...pick(id), rarity: bp.rarity, art: thumb({ scroll: bp }, 'bag-art', bp.name), label: `${bp.name}, blueprint`, tip: () => blueprintTip(bp) }))),
-      shelf('Materials', lots.map((l) => tile({ ...pick(l.lotId), rarity: materialRarity(l.materialId), art: thumb({ material: l.materialId }, 'bag-art', materialName(l.materialId)), label: `${materialName(l.materialId)}, ${l.quantity}, ${pct(l.quality)} quality`, tip: () => materialTip(l.materialId, l.quality), marks: [count(l.quantity)] }))),
+      shelf('Materials', lots.map((l) => tile({ ...pick(l.lotId), rarity: materialRarity(l.materialId), art: thumb({ material: l.materialId }, 'bag-art', materialName(l.materialId)), label: `${lotName(l)}, ${l.quantity}, ${pct(l.quality)} quality`, tip: () => materialTip(l.materialId, l.quality), marks: [count(l.quantity)] }))),
       ids.length ? null : h('div', { class: 'cs-note' }, 'Nothing to sell: what you wear and what’s broken stay with you.'),
     );
     if (!now) return [[well], null];
     const it = inv.items[now];
     const bp = inv.scrolls?.[now];
     const lot = lots.find((l) => l.lotId === now);
-    const goods: MarketGoods = it ? { kind: 'item', item: it } : bp ? { kind: 'scroll', bp } : { kind: 'material', materialId: lot!.materialId, quantity: lot!.quantity, quality: lot!.quality };
+    const goods: MarketGoods = it ? { kind: 'item', item: it } : bp ? { kind: 'scroll', bp } : { kind: 'material', materialId: lot!.materialId, quantity: lot!.quantity, quality: lot!.quality, traits: lot!.traits };
     const box = (key: string, attrs: Record<string, unknown>): HTMLInputElement => {
       const i = h('input', { ...attrs, type: 'number', min: '1', value: this.typed.get(`${key}-${now}`) ?? attrs.value ?? '', 'data-testid': `post-${key}-${now}` }) as HTMLInputElement;
       i.addEventListener('input', () => this.typed.set(`${key}-${now}`, i.value));

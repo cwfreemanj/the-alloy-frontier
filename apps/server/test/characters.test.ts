@@ -405,6 +405,30 @@ describe('server-owned characters', () => {
     expect(ctx.room.stats.malformed).toBe(before + 1);
   });
 
+  it('keeps a potion’s herbs on the server: they change the character its hits are worked out from (docs/alchemy.md)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-herbs');
+    const s = p.char.session;
+    for (const m of ['emberleaf', 'cinderbloom', 'mossbell'] as const) s.gather('test', m, 4, 0.5, {});
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: ['cinderbloom'] })).toMatchObject({ ok: false, error: 'herb_level' });
+    s.data.progression.professions.alchemy = { level: 5, xp: 0 };
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: ['cinderbloom', 'mossbell'] }).ok).toBe(true);
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1 }).ok).toBe(true);
+    const before = characterStats(s).damageBonus;
+    expect(p.act({ k: 'consume', item: 'healing_salve', mix: 'cinderbloom+mossbell' }).ok).toBe(true);
+    expect(p.lastChar()!.data.player.brew).toMatchObject({ herbs: ['cinderbloom', 'mossbell'] });
+    expect(characterStats(s).damageBonus).toBeCloseTo(before + 0.04, 6);
+    expect(s.data.inventory.lots.filter((l) => l.materialId === 'healing_salve').map((l) => l.traits ?? null)).toEqual([null]);
+    // The server's clock wears them off.
+    s.data.playTime += 200;
+    expect(characterStats(s).damageBonus).toBeCloseTo(before, 6);
+    const malformed = ctx.room.stats.malformed;
+    p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: 'mossbell' } as never);
+    p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: [1] } as never);
+    p.act({ k: 'consume', item: 'healing_salve', mix: 7 } as never);
+    expect(ctx.room.stats.malformed).toBe(malformed + 3);
+  });
+
   it('replays a careful brew on the server and rejects malformed moves (frontier stage 6)', async () => {
     const ctx = setup();
     const p = await signedIn(ctx, 'acct-careful');

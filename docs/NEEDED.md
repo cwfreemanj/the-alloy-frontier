@@ -69,6 +69,8 @@ Most important first. When an item is done, remove it here in the same pull requ
 15. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
    shop and the trading post. Say what still takes too long to find or read, and whether the icons chosen for the perks
    suit them. See [menus.md](menus.md). About 20 minutes.
+16. **Herbs in potions** (the last of your ingredient design): brew a few from the bag, then set what each herb does, how
+   strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 

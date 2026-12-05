@@ -10,7 +10,7 @@
 import { BRANCH_INFO, DAMAGE_TYPE_NAMES, ENEMIES, type EnemyArchetype } from '@alloy/game-rules';
 import { BLUEPRINTS, MATERIALS, MATERIAL_IDS, RARITY_LABEL, RARITY_ORDER, estimateStats, forgeMaterial, materialName, type BlueprintDefinition, type DamageType, type GeneratedBlueprint, type MaterialId, type Rarity } from '@alloy/item-gen';
 import { BIOMES, FRONTIER_SPAWNS } from '@alloy/frontier';
-import { LEARN_FORGES, materialTotal } from '@alloy/crafting';
+import { LEARN_FORGES, herbLevel, herbText, materialTotal } from '@alloy/crafting';
 import type { Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { detailCard, effectRow, statCell } from './DetailCard';
@@ -178,6 +178,7 @@ export class CodexScreen {
           statCell('pick', 'Gathered', String(this.gathered(id)), 'How many you have gathered yourself'),
           statCell('box', 'Carried', String(materialTotal(this.inv, id)), 'How many are in your bag'),
         ),
+        herbText(id) ? h('div', { class: 'bag-fxs' }, effectRow(icon('flask'), 'In a potion', herbText(id), `Add it to a potion in the bag, from Alchemy ${Math.max(1, herbLevel(id))}`)) : null,
         h('p', { class: 'cs-note' }, MATERIALS[id].description),
         drops.length ? h('h4', { class: 'bag-h' }, 'Dropped by') : null,
         drops.length ? h('div', { class: 'bag-makings' }, ...drops.map((e) => tip(h('span', { class: 'bag-making' }, thumb({ enemy: e.id }, 'bag-making-pic', e.name)), `${e.name}: ${pct(e.drops!.find(([m]) => m === id)![1])} of the time`))) : null,

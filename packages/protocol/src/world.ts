@@ -280,16 +280,19 @@ function charAction(v: unknown): CharAction | null {
       return v.branch === 'smithing' || v.branch === 'crafting' || v.branch === 'alchemy' ? { k: 'perkRespec', branch: v.branch } : null;
     case 'brew':
       if (!str(v.recipe, 32) || !int(v.qty, 1, 20)) return null;
-      if (v.evidence === undefined) return { k: 'brew', recipe: v.recipe, qty: v.qty };
+      // Herbs added to the recipe (which ones may be is the rules' to check). Older servers drop the field: a plain potion.
+      if (v.herbs !== undefined && (!Array.isArray(v.herbs) || v.herbs.length > 4 || !v.herbs.every((m) => str(m, 32)))) return null;
+      const herbs = Array.isArray(v.herbs) && v.herbs.length ? { herbs: [...(v.herbs as string[])] } : {};
+      if (v.evidence === undefined) return { k: 'brew', recipe: v.recipe, qty: v.qty, ...herbs };
       // Frontier stage 6: a careful brew's moves (the rules replay them). Older servers drop the field: a plain brew.
       if (!obj(v.evidence) || !str(v.evidence.grind, 16) || !Array.isArray(v.evidence.moves) || v.evidence.moves.length > 16 || !v.evidence.moves.every((m) => str(m, 32))) return null;
-      return { k: 'brew', recipe: v.recipe, qty: v.qty, evidence: { grind: v.evidence.grind, moves: [...(v.evidence.moves as string[])] } };
+      return { k: 'brew', recipe: v.recipe, qty: v.qty, evidence: { grind: v.evidence.grind, moves: [...(v.evidence.moves as string[])] }, ...herbs };
     case 'contract':
       return (v.op === 'take' || v.op === 'turnIn' || v.op === 'drop') && str(v.id, 32) ? { k: 'contract', op: v.op, id: v.id } : null;
     case 'search':
       return str(v.id, 40) ? { k: 'search', id: v.id } : null;
     case 'consume':
-      return str(v.item, 32) ? { k: 'consume', item: v.item } : null;
+      return str(v.item, 32) && (v.mix === undefined || v.mix === '' || str(v.mix, 80)) ? { k: 'consume', item: v.item, ...(v.mix === undefined ? {} : { mix: v.mix as string }) } : null;
     case 'skillbar':
       return int(v.slot, 0, 3) && (v.skill === null || str(v.skill, 32)) ? { k: 'skillbar', slot: v.slot, skill: v.skill as string | null } : null;
     case 'forge': {

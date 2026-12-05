@@ -6,7 +6,7 @@
  * not guessed at; the chosen thing's details on the right, with how many to put in and the button that does it.
  */
 import { TRADE_LIMITS, type MarketGoods } from '@alloy/session';
-import { slotOf, type InventoryState } from '@alloy/crafting';
+import { lotName, slotOf, type InventoryState } from '@alloy/crafting';
 import type { TradeOp, TradeSide, TradeView, WorldServerMsg } from '@alloy/protocol';
 import { RARITY_LABEL, itemDisplayName, materialName, type Rarity } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -139,7 +139,7 @@ export class TradeUI {
         return item && !taken.has(id) && !slotOf(inv, id) && !inv.wear?.[id]?.broken ? [{ id, goods: { kind: 'item', item }, where: 'bag' }] : [];
       }),
       ...Object.entries(inv.scrolls ?? {}).flatMap(([id, bp]): Thing[] => (taken.has(id) ? [] : [{ id, goods: { kind: 'scroll', bp }, where: 'bag' }])),
-      ...inv.lots.flatMap((l): Thing[] => (l.quantity > 0 && !taken.has(l.lotId) ? [{ id: l.lotId, goods: { kind: 'material', materialId: l.materialId, quantity: l.quantity, quality: l.quality }, where: 'bag' }] : [])),
+      ...inv.lots.flatMap((l): Thing[] => (l.quantity > 0 && !taken.has(l.lotId) ? [{ id: l.lotId, goods: { kind: 'material', materialId: l.materialId, quantity: l.quantity, quality: l.quality, traits: l.traits }, where: 'bag' }] : [])),
     ];
   }
 
@@ -171,7 +171,7 @@ export class TradeUI {
   private static look(g: MarketGoods): { rarity: Rarity; art: () => HTMLElement; name: string; sub: string; tip: () => Node } {
     if (g.kind === 'item') return { rarity: g.item.result.rarity, art: () => itemArt(g.item), name: itemDisplayName(g.item), sub: `${RARITY_LABEL[g.item.result.rarity]} · rating ${Math.round(g.item.result.rating)}`, tip: () => gearTip(g.item, null) };
     if (g.kind === 'scroll') return { rarity: g.bp.rarity, art: () => thumb({ scroll: g.bp }, 'bag-art', g.bp.name), name: g.bp.name, sub: `${RARITY_LABEL[g.bp.rarity]} blueprint`, tip: () => blueprintTip(g.bp) };
-    return { rarity: materialRarity(g.materialId), art: () => thumb({ material: g.materialId }, 'bag-art', materialName(g.materialId)), name: `${g.quantity} × ${materialName(g.materialId)}`, sub: `${pct(g.quality)} quality`, tip: () => materialTip(g.materialId, g.quality) };
+    return { rarity: materialRarity(g.materialId), art: () => thumb({ material: g.materialId }, 'bag-art', materialName(g.materialId)), name: `${g.quantity} × ${lotName(g)}`, sub: `${pct(g.quality)} quality`, tip: () => materialTip(g.materialId, g.quality) };
   }
 
   private render(): void {

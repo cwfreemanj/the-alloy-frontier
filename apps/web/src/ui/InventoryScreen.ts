@@ -4,7 +4,7 @@
  * words are in their tooltips. Gear, materials, potions and blueprints all open in the same panel, so there is one place
  * to look and nothing to scroll past.
  */
-import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, materialTotal, slotOf, slotsFor, type EquipSlot, type InventoryState } from '@alloy/crafting';
+import { BREWS, averageQuality, consumableEffect, equipInfo, forgeableFound, learningProgress, materialTotal, recipeHerbs, slotOf, slotsFor, type EquipSlot, type InventoryState } from '@alloy/crafting';
 import { hasPerk } from '@alloy/game-rules';
 import { MATERIALS, RARITY_LABEL, RARITY_ORDER, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { BrewEvidence } from '@alloy/frontier';
@@ -13,6 +13,7 @@ import { BrewPuzzle } from './BrewPuzzle';
 import { detailCard, statCell } from './DetailCard';
 import { h } from './dom';
 import { blueprintBody, blueprintTip, gearEffects, gearMakings, gearStats, gearTip, itemArt, materialBody, materialKind, materialRarity, materialTip, needsRow, pct, ratingBadge, typeName, wearLine, wearMeter, wornFor } from './GearDetails';
+import { herbPicker, potionPicker } from './Herbs';
 import { icon } from './icons';
 import { provenanceText, sourceLabel, tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
@@ -31,7 +32,7 @@ export interface InventoryDeps {
   equip: (id: string) => void;
   unequip: (slot: EquipSlot) => void;
   discard: (id: string) => Promise<boolean>;
-  brew: (recipe: string, qty: number, evidence?: BrewEvidence) => Promise<unknown>;
+  brew: (recipe: string, qty: number, evidence?: BrewEvidence, herbs?: string[]) => Promise<unknown>;
   consume: (item: string) => Promise<unknown>;
   scrap: (scroll: string) => Promise<unknown>;
   /** Giving to a player next to you; null when not signed in to the shared world. */
@@ -50,6 +51,8 @@ export class InventoryScreen {
   private givingTo = false;
   private dropQty = new Map<string, number>();
   private brewing: BrewPuzzle | null = null;
+  /** Herbs to add to the recipe shown (kept while brewing more of it). */
+  private herbs: MaterialId[] = [];
   private readonly well = new Well();
 
   constructor(private d: InventoryDeps) {
@@ -74,6 +77,7 @@ export class InventoryScreen {
   }
 
   private pick(c: Choice): void {
+    if (c.id !== this.choice?.id) this.herbs = [];
     this.choice = c;
     this.leave();
   }
@@ -399,7 +403,8 @@ export class InventoryScreen {
     const output = plain ? plain.output : found!.brew!.output;
     const drink = BREWS[output as keyof typeof BREWS];
     const inputs = plain ? (Object.entries(plain.inputs) as Array<[MaterialId, number]>).map(([materialId, quantity]) => ({ materialId, quantity })) : found!.brew!.inputs;
-    const afford = (n: number) => inputs.every((m) => materialTotal(this.inv, m.materialId) >= m.quantity * n);
+    const herbs = this.herbs;
+    const afford = (n: number) => inputs.every((m) => materialTotal(this.inv, m.materialId) >= m.quantity * n) && herbs.every((id) => materialTotal(this.inv, id) >= n);
     const n = materialTotal(inv, output);
     const q = averageQuality(inv, output);
     const eff = consumableEffect(drink.id, q ?? 0.5);
@@ -407,7 +412,7 @@ export class InventoryScreen {
     const alch = s.data.progression.professions.alchemy?.level ?? 1;
     const gate = found ? branchGate(s.data.progression, found.piece as never, found.rarity) : null;
     const lock = !found ? null : alch < found.requirement.level ? `Alchemy ${found.requirement.level}` : gate && !gate.ok ? `${branchLabel(gate.branch)} ${gate.need}` : null;
-    const brew = (k: number) => void this.d.brew(id, k).then(() => this.d.redraw());
+    const brew = (k: number) => void this.d.brew(id, k, undefined, herbs).then(() => this.d.redraw());
     return detailCard(
       'bag-card',
       found?.rarity ?? 'common',
@@ -424,6 +429,7 @@ export class InventoryScreen {
         ),
         h('h4', { class: 'bag-h' }, 'Brew from'),
         needsRow(this.inv, inputs),
+        herbPicker({ inv, level: alch, own: recipeHerbs(inputs), added: herbs, onChange: (added) => ((this.herbs = added), (this.brewing = null), this.d.redraw()) }), // (an open chart was drawn without them)
         h(
           'div',
           { class: 'bag-brew' },
@@ -432,6 +438,7 @@ export class InventoryScreen {
           tip(h('button', { class: 'cs-btn small', 'data-testid': `brew-careful-${id}`, disabled: !!lock || !afford(1), onclick: () => this.careful(id, drink.name, afford) }, 'Brew carefully'), 'Steer the brew on the essence chart yourself for a better potion'),
         ),
         lock ? h('div', { class: 'bad small' }, `Needs ${lock}`) : null,
+        potionPicker(inv, drink.id, output === 'healing_salve' ? '5' : '6', this.d.redraw),
         found ? null : h('p', { class: 'cs-note bag-flavour' }, 'Emberleaf grows along the trail. Cut it with a sickle.'),
       ],
       [h('button', { class: 'cs-btn primary bag-main', 'data-testid': `use-${drink.id}`, disabled: n <= 0 || cd > 0, onclick: () => void this.d.consume(drink.id).then(() => this.d.redraw()) }, cd > 0 ? `Ready in ${Math.ceil(cd)}s` : 'Drink')],
@@ -440,7 +447,8 @@ export class InventoryScreen {
 
   /** The Brew puzzle takes the bag's place while it's open, on the same board the authority will replay it on. */
   private careful(recipe: string, name: string, canBrew: (qty: number) => boolean): void {
-    const board = brewBoardFor(this.inv, recipe);
+    const herbs = [...this.herbs];
+    const board = brewBoardFor(this.inv, recipe, herbs);
     if (!board) return;
     this.brewing = new BrewPuzzle({
       board,
@@ -449,7 +457,7 @@ export class InventoryScreen {
       canBrew,
       onBottle: (evidence, qty) => {
         this.brewing = null;
-        void this.d.brew(recipe, qty, evidence).then(() => this.d.redraw());
+        void this.d.brew(recipe, qty, evidence, herbs).then(() => this.d.redraw());
       },
       onCancel: () => {
         this.brewing = null;
