@@ -161,7 +161,8 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   // The maker's perks (proficiency tree): checked here, where the forge happens, from the authority's copy.
   const perks = new Set(Array.isArray(req.maker?.perks) ? req.maker.perks : []);
   // What goes in: the recipe as written, with the smith's choices in its slots.
-  const rarity = knownBlueprint(inv, bp.id)?.rarity ?? 'common';
+  const found = knownBlueprint(inv, bp.id);
+  const rarity = found?.rarity ?? 'common';
   const pattern = patternOf(bp);
   if (req.slots !== undefined && (!pattern || !req.slots || typeof req.slots !== 'object')) return fail('no_slots', `${bp.name} is made from its own recipe`);
   let filled: FilledSlot[] | undefined;
@@ -254,6 +255,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
       // A learned found blueprint isn't in the standard table: hand its definition over.
       blueprint: bp,
       ...(filled ? { slots: filled, patternRarity: rarity } : {}),
+      ...(found?.set ? { set: found.set } : {}),
       ...(opts.forecast ? { forecast: true } : {}),
       ...perkBonus(perks, bp),
       source: req.mode === 'quick' ? 'quick_forge' : 'masterwork_forge',

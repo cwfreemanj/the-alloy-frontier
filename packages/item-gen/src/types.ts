@@ -102,8 +102,8 @@ export interface Affix {
   id: string;
   name: string;
   description: string;
-  /** What a material in this slot added (slots.ts). Missing: rolled with the piece's rarity. */
-  slot?: SlotId;
+  /** What a material in this slot, or the found pattern itself, added (slots.ts). Missing: rolled with the piece's rarity. */
+  slot?: SlotId | 'pattern';
 }
 
 /** The parts of a forged piece a smith chooses materials for (docs/forge-rules.md). */
@@ -141,6 +141,8 @@ export interface ForgeRecord {
   level?: number;
   /** What multiplied the pattern's base: the item level's power, or `smithFactor` when that is more. */
   power?: number;
+  /** The set it belongs to, when its blueprint is one of a set's (worn together they give bonuses: sets.ts in @alloy/session). */
+  set?: { id: string; name: string };
   /** The maker's perks that shaped this item (proficiency tree). Only present when there were some. */
   perks?: string[];
 }

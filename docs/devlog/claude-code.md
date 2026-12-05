@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 17:44 — What makes found blueprints special: notes, sets and newer weapons
+- **PR:** 109
+- **Asked for:** Neal: keep developing. This is phase 4 of cwfreemanj's ingredient design (PR 104), built on PR 108, which is still open: Neal hasn't said to merge it.
+- **Done:** Found weapon, shield and armor patterns add a smith's note (one small effect, worked out from the blueprint's id, so ones players already have get one) and 5% when made exactly as written. Wearing 2, 4 or 6 pieces of one of the 13 sets gives a bonus (packages/session/src/sets.ts), counted in the shared character stats, so the server applies it. The paths drop short swords, greatswords, daggers, axes, staves and bows. Scrolls, the anvil's list, Bram's offers, item details and the character screen show it. Fixed: the Emberhold Watch and the Foundry Core had pieces that never dropped, and the Regalia sets counted pieces the game can't make. Also: armor is no longer labelled 'Tool' in item details, the inventory's Drop buttons fit their tiles, and tags on the anvil's cards aren't cut off.
+- **Not done / deferred:** Design phase 5 (workbench and alchemy). Tools, workbench recipes and brews have no notes. The first slice's areas still don't drop the newer weapons. Blueprints already found keep the piece count they were sealed with, but the bonuses go by the set's real one. All bonuses and names are stand-ins for the creative director (NEEDED.md, item 14).
+- **Verified:** Typecheck, 652 unit tests (9 new), the build and 44 of 44 browser tests (1 new) pass locally. A test finds every piece of all 13 sets with the real generators, and another compares a character's stats with and without the set at each piece. Looked at screenshots of the character screen, an item, scrolls and the anvil. The set bonuses are tested in the shared rules, not with two players online. Not played through by hand.
+
 ## 2026-12-04 17:24 — Choosing materials at the anvil
 - **PR:** 108
 - **Asked for:** Neal: merge PR 107 and start the anvil screen. This is phase 3 of cwfreemanj's ingredient design (PR 104).

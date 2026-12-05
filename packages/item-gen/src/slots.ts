@@ -7,12 +7,16 @@
  *   that level into damage or defense. It never gives less than the old skill formula did.
  * - Shards, crystals and infusions each add one small effect, stronger the rarer they are.
  *
+ * - A found pattern adds something of its own: a better share, a note its smith left, and a little more when it's made
+ *   exactly as written.
+ *
  * A blueprint's own recipe always works, exactly as written. The limits are on swapping materials in.
  *
  * The numbers (shares, the curve, the cap, the effects) are STAND-INS for the creative director to set.
  */
 import type { BlueprintDefinition, MaterialRequirement } from './blueprints';
 import { smithFactor, type StatModifier } from './formulas';
+import { hash53 } from './rng';
 import { FRONTIER_MATERIALS } from './frontierMaterials';
 import { MATERIALS, materialName } from './materials';
 import { RARITY_ORDER, SLOT_IDS, type Affix, type GearBonuses, type ItemFamily, type MaterialId, type MaterialRole, type Rarity, type SlotId } from './types';
@@ -256,13 +260,31 @@ export interface SlotEffects {
   bonuses: GearBonuses;
 }
 
+type WeaponEffect = Effect['weapon'];
+type ArmorEffect = Effect['armor'];
+
 const STAT_LABEL: Record<string, string> = { damage: 'damage', attackSpeed: 'attack speed', stagger: 'stagger', staminaCostMultiplier: 'stamina cost', critChance: 'critical chance', defense: 'defense', maxHealth: 'max health', maxStamina: 'max stamina' };
 const pct = (x: number) => `${x < 0 ? '-' : '+'}${Math.round(Math.abs(x) * 1000) / 10}%`;
 
+const none = (): SlotEffects => ({ affixes: [], weapon: [], defense: 1, flat: 0, bonuses: {} });
+
+function list(out: SlotEffects, slot: SlotId | 'pattern', name: string, description: string): void {
+  out.affixes.push({ id: `${slot}_${name.toLowerCase().replace(/[^a-z]+/g, '_')}`, name, description, slot });
+}
+
+/** Add one effect. It's rounded first, so what the text says is exactly what is applied. */
+function add(out: SlotEffects, slot: SlotId | 'pattern', name: string, [stat, amount]: WeaponEffect | ArmorEffect): void {
+  const flat = stat === 'maxHealth' || stat === 'maxStamina';
+  const v = flat ? Math.round(amount) : Math.round(amount * 1000) / 1000;
+  if (stat === 'maxHealth' || stat === 'maxStamina') out.bonuses[stat] = (out.bonuses[stat] ?? 0) + v;
+  else if (stat === 'defense') out.defense *= 1 + v;
+  else out.weapon.push({ [stat]: stat === 'critChance' ? v : 1 + v });
+  list(out, slot, name, `${flat ? `+${v}` : pct(v)} ${STAT_LABEL[stat]}`);
+}
+
 /** What the frame, shards, crystal and infusion of a piece add to it. Every effect is one the game applies today. */
 export function slotEffects(pattern: Pattern, filled: readonly FilledSlot[], armor: boolean): SlotEffects {
-  const out: SlotEffects = { affixes: [], weapon: [], defense: 1, flat: 0, bonuses: {} };
-  const give = (slot: SlotId, name: string, description: string) => out.affixes.push({ id: `${slot}_${name.toLowerCase().replace(/[^a-z]+/g, '_')}`, name, description, slot });
+  const out = none();
   for (const f of filled) {
     const m = forgeMaterial(f.materialId);
     if (!m || f.slot === 'core') continue;
@@ -280,25 +302,64 @@ export function slotEffects(pattern: Pattern, filled: readonly FilledSlot[], arm
         }
         if (m.tier) out.weapon.push({ staminaCostMultiplier: 1 - FRAME_TIER.staminaCost * m.tier }), parts.push(`${pct(-FRAME_TIER.staminaCost * m.tier)} stamina cost`);
       }
-      if (parts.length) give('frame', `${materialName(f.materialId)} frame`, parts.join(', '));
+      if (parts.length) list(out, 'frame', `${materialName(f.materialId)} frame`, parts.join(', '));
       continue;
     }
     // Flux steadies the forge and nothing else, in a slot or out of it.
     if (MATERIALS[f.materialId].kind === 'buffer') continue;
     if (m.tier === 0) {
       out.flat += 1;
-      give(f.slot, materialName(f.materialId), `+1 ${armor ? 'defense' : 'damage'}`);
+      list(out, f.slot, materialName(f.materialId), `+1 ${armor ? 'defense' : 'damage'}`);
       continue;
     }
     const e = f.slot === 'shards' ? SHARD_EFFECT : ((f.slot === 'crystal' ? CRYSTAL_EFFECT : INFUSION_EFFECT)[m.lead] ?? SHARD_EFFECT);
     const [stat, base] = armor ? e.armor : e.weapon;
-    // Rounded first, so what the text says is exactly what is applied.
-    const flat = stat === 'maxHealth' || stat === 'maxStamina';
-    const v = flat ? Math.round(base * EFFECT_POWER[m.tier]) : Math.round(base * EFFECT_POWER[m.tier] * 1000) / 1000;
-    if (stat === 'maxHealth' || stat === 'maxStamina') out.bonuses[stat] = (out.bonuses[stat] ?? 0) + v;
-    else if (stat === 'defense') out.defense *= 1 + v;
-    else out.weapon.push({ [stat]: stat === 'critChance' ? v : 1 + v });
-    give(f.slot, e.name, `${flat ? `+${v}` : pct(v)} ${STAT_LABEL[stat]}`);
+    add(out, f.slot, e.name, [stat, base * EFFECT_POWER[m.tier]] as WeaponEffect | ArmorEffect);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- what a found pattern adds
+
+/** Every found blueprint's id starts this way; the standard patterns' don't. */
+export const isFoundPattern = (id: string): boolean => id.startsWith('gbp_');
+
+/** What the smith who drew a found pattern worked out: one of these, by the pattern, stronger the rarer it is. */
+const NOTE_WEAPON: readonly WeaponEffect[] = [['damage', 0.03], ['critChance', 0.02], ['attackSpeed', 0.025], ['stagger', 0.06], ['staminaCostMultiplier', -0.04]];
+const NOTE_ARMOR: readonly ArmorEffect[] = [['defense', 0.04], ['maxHealth', 8], ['maxStamina', 7]];
+export const NOTE_NAME = 'Smith’s note';
+/** Making a found pattern exactly as it is written. */
+export const TO_THE_LETTER = 0.05;
+export const TO_THE_LETTER_NAME = 'To the letter';
+
+/**
+ * What a found pattern adds to any piece made from it, whatever goes in: its smith's note (uncommon and rarer). The same
+ * pattern always has the same one, worked out from its id, so blueprints found before this have theirs too.
+ */
+export function patternNote(bp: BlueprintDefinition, rarity: Rarity): SlotEffects {
+  const out = none();
+  const tier = RARITY_ORDER.indexOf(rarity);
+  if (!isFoundPattern(bp.id) || tier < 1 || !patternOf(bp)) return out;
+  const pool = bp.baseDefense !== undefined ? NOTE_ARMOR : NOTE_WEAPON;
+  const [stat, base] = pool[hash53(`${bp.id}|note`) % pool.length];
+  add(out, 'pattern', NOTE_NAME, [stat, base * EFFECT_POWER[tier]] as WeaponEffect | ArmorEffect);
+  return out;
+}
+
+/** Everything a piece's materials and its pattern add to it. */
+export function pieceEffects(bp: BlueprintDefinition, pattern: Pattern, filled: readonly FilledSlot[], rarity: Rarity = 'common'): SlotEffects {
+  const armor = bp.baseDefense !== undefined;
+  const made = slotEffects(pattern, filled, armor);
+  if (!isFoundPattern(bp.id)) return made;
+  const own = patternNote(bp, rarity);
+  // Every slot as the recipe has it, and nothing added.
+  if (filled.every((f) => f.materialId === pattern.slots.find((s) => s.slot === f.slot)?.recipe)) add(own, 'pattern', TO_THE_LETTER_NAME, armor ? ['defense', TO_THE_LETTER] : ['damage', TO_THE_LETTER]);
+  const sum = (k: 'maxHealth' | 'maxStamina') => (made.bonuses[k] ?? 0) + (own.bonuses[k] ?? 0);
+  return {
+    affixes: [...own.affixes, ...made.affixes],
+    weapon: [...own.weapon, ...made.weapon],
+    defense: own.defense * made.defense,
+    flat: made.flat,
+    bonuses: { ...(sum('maxHealth') ? { maxHealth: sum('maxHealth') } : {}), ...(sum('maxStamina') ? { maxStamina: sum('maxStamina') } : {}) },
+  };
 }

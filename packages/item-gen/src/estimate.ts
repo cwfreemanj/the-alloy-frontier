@@ -7,7 +7,7 @@
  */
 import type { BlueprintDefinition } from './blueprints';
 import { SPECIALIZATIONS, TEMPERS, bufferFactor, forgeFactor, formulaDamage, materialFactor, smithFactor } from './formulas';
-import { fillSlots, patternOf, powerOf, slotEffects } from './slots';
+import { fillSlots, patternOf, pieceEffects, powerOf } from './slots';
 import type { Rarity } from './types';
 
 export interface StatEstimate {
@@ -29,7 +29,7 @@ export function estimateStats(bp: BlueprintDefinition, level: number = bp.master
   const pattern = patternOf(bp);
   const own = pattern ? fillSlots(pattern, undefined, level, rarity) : null;
   const power = own?.ok ? powerOf(bp, own.filled, level, rarity).power : smithFactor(level);
-  const fx = pattern && own?.ok ? slotEffects(pattern, own.filled, armor) : null;
+  const fx = pattern && own?.ok ? pieceEffects(bp, pattern, own.filled, rarity) : null;
   const added = fx ? (armor ? fx.defense : fx.weapon.reduce((k, m) => k * (m.damage ?? 1), 1)) : 1;
   const bf = bufferFactor(bp.buffer.min, bp.buffer.standardBatch);
   const masterwork = bp.modes.includes('masterwork');
