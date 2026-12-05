@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, GuildChestQuery, GuildChestReply, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
 import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
@@ -86,6 +86,7 @@ export class Online {
   private waiting = new Map<number, (r: ActReply) => void>();
   private marketSeq = 0;
   private marketWaiting = new Map<number, (r: MarketReply) => void>();
+  private chestWaiting = new Map<number, (r: GuildChestReply) => void>();
   /** Enemies the server added (raiders); they exist only while online. */
   private spawned = new Set<string>();
 
@@ -140,11 +141,27 @@ export class Online {
     });
   }
 
+  /** A guild chest request (docs/guilds.md); resolves with the server's answer. */
+  guildChest(q: GuildChestQuery): Promise<GuildChestReply> {
+    const fail = (message: string): GuildChestReply => ({ id: 0, ok: false, message, chest: null });
+    if (!this.client || !this.online) return Promise.resolve(fail('The guild chest needs the world server, and you are playing offline.'));
+    const id = ++this.marketSeq;
+    this.client.send({ t: 'guildChest', id, q });
+    return new Promise((resolve) => {
+      this.chestWaiting.set(id, resolve);
+      setTimeout(() => {
+        if (this.chestWaiting.delete(id)) resolve(fail('The server did not answer. Try again.'));
+      }, ACT_TIMEOUT_MS);
+    });
+  }
+
   private failWaiting(): void {
     for (const r of this.waiting.values()) r({ ok: false, error: 'offline', message: 'Lost connection to the world.' });
     this.waiting.clear();
     for (const r of this.marketWaiting.values()) r({ id: 0, ok: false, message: 'Lost connection to the world.', mine: [], mail: { coins: 0, goods: 0 }, now: Date.now() });
     this.marketWaiting.clear();
+    for (const r of this.chestWaiting.values()) r({ id: 0, ok: false, message: 'Lost connection to the world.', chest: null });
+    this.chestWaiting.clear();
   }
 
   disconnect(): void {
@@ -354,6 +371,12 @@ export class Online {
       case 'marketResult': {
         const r = this.marketWaiting.get(m.id);
         this.marketWaiting.delete(m.id);
+        r?.(m);
+        break;
+      }
+      case 'guildChestResult': {
+        const r = this.chestWaiting.get(m.id);
+        this.chestWaiting.delete(m.id);
         r?.(m);
         break;
       }

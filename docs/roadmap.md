@@ -77,9 +77,9 @@ looking-for-group list ([parties.md](parties.md)).**
 
 ### 5. Social (Social 4 → 6). Agents.
 
-**Status (2026-12-05): guild names over heads and ignoring a player are built ([guilds.md](guilds.md),
-[chat.md](chat.md#ignoring-a-player)); the friends list with online status was built 2026-12-01
-([friends.md](friends.md)). Still to do: chat history across reconnects, and the guild bank.**
+**Status (2026-12-05): guild names over heads, ignoring a player and the guild bank (a guild chest at Bram's stall)
+are built ([guilds.md](guilds.md), [chat.md](chat.md#ignoring-a-player)); the friends list with online status was built
+2026-12-01 ([friends.md](friends.md)). Still to do: chat history across reconnects.**
 - Guild tags over heads.
 - Mute and ignore.
 - A friends list with online status.

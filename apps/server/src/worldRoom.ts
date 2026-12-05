@@ -18,7 +18,8 @@ import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
-import { Market } from './market';
+import { Market, atStall } from './market';
+import { GuildChests } from './guildChest';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
@@ -150,6 +151,8 @@ export class WorldRoom {
   readonly trades: TradeDesk;
   /** The trading post at Bram's stall (docs/trading-post.md); saved by the world server when there is storage. */
   readonly market: Market;
+  /** Guild chests at Bram's stall (docs/guilds.md). */
+  readonly chests: GuildChests;
   private marketTimer = 0;
   /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
   readonly guilds = new GuildBook();
@@ -179,6 +182,7 @@ export class WorldRoom {
       pushChar: (c, events) => this.pushChar(c as Member, events, true),
       byKey: (key) => [...this.members.values()].find((m) => m.char?.accountId === key),
     });
+    this.chests = new GuildChests({ now: () => this.now(), host: this.host, pushChar: (c, events) => this.pushChar(c as Member, events, true) });
     this.trades = new TradeDesk({
       member: (id) => this.members.get(id),
       inWorld: () => [...this.members.values()].filter((m) => m.state),
@@ -299,6 +303,7 @@ export class WorldRoom {
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
     else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
     else if (msg.t === 'ignore') this.ignore(me, msg, t);
+    else if (msg.t === 'guildChest') this.guildChest(me, msg);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -913,6 +918,19 @@ export class WorldRoom {
     return system(`You’re no longer ignoring ${name ?? 'them'}.`);
   }
 
+  // ---------------- The guild chest (docs/guilds.md) ----------------
+
+  private guildChest(me: Member, msg: Extract<WorldClientMsg, { t: 'guildChest' }>): void {
+    const no = (message: string): void => me.send({ t: 'guildChestResult', id: msg.id, ok: false, message, chest: null });
+    if (!me.state) return no('Enter the world first.');
+    if (!atStall(me.state)) return no('The guild chests are at Bram’s stall.');
+    if (!me.char) return no('Sign in to use a guild chest: guilds are kept with your character.');
+    const g = this.guilds.guildOf(me.char.accountId);
+    const rank = g?.members[me.char.accountId]?.rank;
+    if (!g || !rank) return no('You are not in a guild.');
+    this.chests.handle({ c: me, ch: me.char, guild: { id: g.id, name: g.name }, rank }, msg.id, msg.q);
+  }
+
   // ---------------- Looking for a group (docs/parties.md) ----------------
 
   /**
@@ -1204,7 +1222,9 @@ export class WorldRoom {
     this.ignores.dropCharacter(key);
     const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
     const r = this.guilds.leave(key);
-    if ('error' in r || r.ended) return;
+    if ('error' in r) return;
+    // The last member's character going ends the guild, and with it the chest (its holder confirmed deleting it).
+    if (r.ended) return this.chests.ended(r.guild.id);
     this.sendGuild(r.guild.id);
     this.tellGuild(r.guild.id, `${name}'s character was deleted, so it left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
   }
@@ -1253,11 +1273,14 @@ export class WorldRoom {
         return;
       }
       case 'leave': {
+        // The last member leaving ends the guild: not while its chest holds anything.
+        const mine = this.guilds.guildOf(key);
+        if (mine && Object.keys(mine.members).length === 1 && this.chests.holds(mine.id)) return system('You’re the last member, so leaving ends the guild: take everything out of the guild chest at Bram’s stall first.');
         const r = this.guilds.leave(key);
         if ('error' in r) return system(r.error);
         me.send({ t: 'guild', guild: null });
         system(`You left ${r.guild.name}.`);
-        if (r.ended) return;
+        if (r.ended) return this.chests.ended(r.guild.id);
         this.sendGuild(r.guild.id);
         return this.tellGuild(r.guild.id, `${me.name} left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
       }
@@ -1286,8 +1309,11 @@ export class WorldRoom {
         return this.tellGuild(r.id, msg.text ? `Message of the day: ${msg.text}` : 'The message of the day was cleared.');
       }
       case 'disband': {
+        const mine = this.guilds.guildOf(key);
+        if (mine?.members[key]?.rank === 'leader' && this.chests.holds(mine.id)) return system('Take everything out of the guild chest at Bram’s stall before disbanding the guild.');
         const r = this.guilds.disband(key);
         if ('error' in r) return system(r.error);
+        this.chests.ended(r.guild.id);
         for (const m of this.byKeys(r.keys)) {
           m.send({ t: 'guild', guild: null });
           m.send({ t: 'chat', ch: 'system', text: `${r.guild.name} was disbanded.` });
