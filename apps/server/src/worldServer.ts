@@ -4,7 +4,7 @@
  * No secrets, no paid services; runs the same on a PC or a free cloud host.
  */
 import { charKey } from './accounts/service';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -75,6 +75,19 @@ const TYPES: Record<string, string> = {
   '.ktx2': 'image/ktx2',
   '.wasm': 'application/wasm',
 };
+
+/**
+ * The game file the page loads ("index-AbC123.js"), named in /world-info so a copy of an older game kept in a browser
+ * (docs/waking.md) can tell and reload. Null without a built client.
+ */
+export function clientFile(root: string | null): string | null {
+  if (!root) return null;
+  try {
+    return /\/assets\/(index-[\w-]+\.js)"/.exec(readFileSync(join(root, 'index.html'), 'utf8'))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function serveStatic(root: string, req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(req.url ?? '/', 'http://x');
@@ -152,12 +165,13 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
     room.chests.persist = (rows) => accounts.kv.putMany(rows);
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
+  const client = clientFile(root);
   const allowed = new Set(opts.allowedOrigins ?? []);
   const http = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     if (path === '/world-info' || path === '/healthz') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
-      res.end(JSON.stringify({ ok: true, game: 'alloy-frontier', players: room.activeCount, accounts: accounts ? accounts.kv.kind : 'off', ...(path === '/world-info' ? { areas: room.observer.snapshot() } : {}) }));
+      res.end(JSON.stringify({ ok: true, game: 'alloy-frontier', players: room.activeCount, accounts: accounts ? accounts.kv.kind : 'off', ...(client ? { client } : {}), ...(path === '/world-info' ? { areas: room.observer.snapshot() } : {}) }));
       return;
     }
     if (path.startsWith('/api/')) {

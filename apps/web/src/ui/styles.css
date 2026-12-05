@@ -317,6 +317,14 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 /* Accounts on the title screen */
 .acct { display: grid; gap: 8px; margin: 4px 0 6px; text-align: left; }
 .acct-form { display: grid; gap: 8px; }
+/* Waking the world (docs/waking.md): the bar fills over about a minute, then glows while it keeps waiting. */
+.acct.waking { padding: 10px 12px; border: 1px solid rgba(255, 138, 61, 0.35); border-radius: 4px; background: rgba(255, 138, 61, 0.06); }
+.waking-head { display: flex; align-items: baseline; justify-content: space-between; font: 18px var(--display); letter-spacing: 0.06em; color: var(--ember); }
+.waking-time { font: 14px var(--mono); color: var(--muted); }
+.waking-bar { height: 4px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+.waking-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--ember-deep), var(--ember)); transition: width 1s linear; }
+.acct.waking.over .waking-fill { animation: waking-glow 1.6s ease-in-out infinite; }
+@keyframes waking-glow { 50% { opacity: 0.45; } }
 .acct-who { display: flex; align-items: baseline; gap: 6px; }
 .acct-who .linkish { margin-left: auto; }
 .linkish { background: none; border: 0; color: var(--cyan, #45e0ff); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; padding: 0; }

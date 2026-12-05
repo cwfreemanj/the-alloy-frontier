@@ -6,6 +6,7 @@ import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
 import { h } from './dom';
+import { wakingCard } from './Waking';
 import { drawShowcase } from './ItemThumbs';
 import { itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
 
@@ -154,6 +155,8 @@ export function pausePanel(opts: {
 // ---------------- Title ----------------
 export type AccountView =
   | { state: 'checking' }
+  /** The world server is asleep and waking (docs/waking.md), since this time. */
+  | { state: 'waking'; since: number }
   | { state: 'unavailable' }
   | { state: 'signed_out'; busy?: boolean; error?: string }
   /** slots: both character slots (null while loading); canImport: this browser has a guest character. */
@@ -359,6 +362,8 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
     accountBlock = h('div', { class: 'acct' }, form);
   } else if (a.state === 'checking') {
     accountBlock = h('div', { class: 'acct small muted' }, 'Connecting to the server…');
+  } else if (a.state === 'waking') {
+    accountBlock = wakingCard(a.since);
   } else {
     accountBlock = h('div', { class: 'acct small muted' }, 'Accounts are unavailable right now (offline). You can still play as a guest.');
   }

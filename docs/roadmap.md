@@ -88,14 +88,16 @@ online status was built 2026-12-01 ([friends.md](friends.md)).**
 
 ### 6. Servers and scale (Servers 3 → 5, Getting in +1). TD; one step needs approval.
 
-**Status (2026-12-05): interest management is built (see [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md)).
-The cold start still needs the owner's decision.**
+**Status (2026-12-05): interest management is built (see [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md)),
+and so is the "waking the world" screen for returning players ([waking.md](waking.md)). The cold start itself still
+needs the owner's decision.**
 - **Interest management:** send each player only the players and enemies near them. This cuts bandwidth and raises
   the 64-player cap.
 - **No cold start:** the free server sleeps after 15 minutes, so a new player waits about a minute.
   - **Needs the owner's approval:** an always-on Render instance (about $7 a month), or another way to keep it awake
     that the owner chooses.
-- A clear "waking the world" screen while it starts, so the wait doesn't look broken.
+- A clear "waking the world" screen while it starts, so the wait doesn't look broken. Built for returning players (the
+  browser keeps a copy of the game); a first visit still sees Render's own page.
 
 ### 7. Combat feel (Combat 5 → 6). Agents; CD for effects and animations.
 - Hit-stop and camera shake tuning.

@@ -7,7 +7,10 @@ import WebSocket from 'ws';
 import { ENEMIES } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { ENEMY_SPAWNS } from '@alloy/world';
-import { startWorldServer, type RunningWorldServer } from '../src/worldServer';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { clientFile, startWorldServer, type RunningWorldServer } from '../src/worldServer';
 import { WorldRoom } from '../src/worldRoom';
 
 let server: RunningWorldServer | null = null;
@@ -86,6 +89,25 @@ describe('shared world (auto-join, presence)', () => {
     server = await startWorldServer({ port: 0 });
     const info = await (await fetch(`http://127.0.0.1:${server.port}/world-info`)).json();
     expect(info).toMatchObject({ ok: true, game: 'alloy-frontier' });
+  });
+
+  it('names the game file it serves, so a kept copy of an older game can tell (docs/waking.md)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'alloy-client-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), '<script type="module" crossorigin src="/assets/index-AbC_12-x.js"></script>');
+      expect(clientFile(dir)).toBe('index-AbC_12-x.js');
+      server = await startWorldServer({ port: 0, staticDir: dir });
+      const info = await (await fetch(`http://127.0.0.1:${server.port}/world-info`)).json();
+      expect(info.client).toBe('index-AbC_12-x.js');
+      // The service worker is served like any page file: never cached by the browser, so updates reach players.
+      writeFileSync(join(dir, 'sw.js'), '/* sw */');
+      const sw = await fetch(`http://127.0.0.1:${server.port}/sw.js`);
+      expect(sw.headers.get('cache-control')).toBe('no-cache');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(clientFile(null)).toBeNull();
+    expect(clientFile(join(tmpdir(), 'no-such-alloy-dir'))).toBeNull();
   });
 
   it('cleans player names', async () => {
