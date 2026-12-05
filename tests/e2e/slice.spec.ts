@@ -931,6 +931,58 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   expect(errors).toEqual([]);
 });
 
+test('choosing materials at the workbench: a stone for a ring, a cloth and a lining for a cape', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { crafting?: { level: number; xp: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.crafting = { level: 20, xp: 0 };
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'emberleaf', 'starsteel', 'ember_opal', 'dawn_topaz', 'rime_down', 'scav_leather']) a.give(m, 8, 0.6);
+    a.teleport(-18.86, 13.33);
+    (a.game as unknown as { openWorkbench: () => void }).openWorkbench();
+  });
+  const bag = () =>
+    page.evaluate(() => {
+      const inv = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { items: Record<string, { displayName: string; forge: { slots?: object }; result: { bonuses?: { attributes?: Record<string, number> } } }>; itemOrder: string[]; lots: { materialId: string; quantity: number }[] } } }).data.inventory;
+      const last = inv.items[inv.itemOrder[inv.itemOrder.length - 1]] ?? null;
+      return { last, has: (['ember_opal', 'rime_down', 'scav_leather', 'iron_ore', 'emberleaf'] as const).map((m) => inv.lots.reduce((n, l) => n + (l.materialId === m ? l.quantity : 0), 0)) };
+    });
+  // A ring: its stone gives an attribute. One that needs more Crafting says so.
+  await page.locator('[data-recipe="iron_band"]').click();
+  await page.getByTestId('slot-crystal').click();
+  await expect(page.getByTestId('pick-dawn_topaz')).toContainText('Needs Crafting 30');
+  await expect(page.getByTestId('pick-rime_down')).toHaveCount(0); // cloth isn't a stone
+  await expect(page.getByTestId('pick-ember_opal')).toContainText('+2 Strength');
+  await page.getByTestId('pick-ember_opal').click();
+  await page.getByTestId('slot-core').click();
+  await page.getByTestId('pick-starsteel').click();
+  await page.getByTestId('craft-iron_band').click();
+  await expect(page.getByTestId('crafted')).toContainText('Starsteel Signet Band');
+  let b = await bag();
+  expect(b.last!.forge.slots).toEqual({ core: 'starsteel', crystal: 'ember_opal' });
+  expect(b.last!.result.bonuses!.attributes!.strength).toBeGreaterThanOrEqual(4);
+  expect(b.has).toEqual([7, 8, 8, 8, 8]);
+  // Another recipe starts from its own materials. A cape takes a hide or a fibre, and a lining.
+  await page.locator('[data-recipe="emberleaf_cloak"]').click();
+  await expect(page.getByTestId('slot-core')).toContainText('Emberleaf');
+  await page.getByTestId('slot-core').click();
+  await page.getByTestId('pick-rime_down').click();
+  await page.getByTestId('slot-lining').click();
+  await expect(page.getByTestId('pick-scav_leather')).toContainText('max health');
+  await page.getByTestId('pick-scav_leather').click();
+  await page.getByTestId('craft-emberleaf_cloak').click();
+  await expect(page.getByTestId('crafted')).toContainText('Rime Down Weave Cloak');
+  b = await bag();
+  expect(b.last!.forge.slots).toEqual({ core: 'rime_down', lining: 'scav_leather', frame: 'ironwood' });
+  expect(b.has).toEqual([7, 4, 6, 8, 8]);
+  // Back to the recipe undoes it.
+  await page.getByTestId('slots-reset').click();
+  await expect(page.getByTestId('slot-core')).toContainText('Emberleaf');
+  expect(errors).toEqual([]);
+});
+
 test('a careful cut at the workbench: lay the pattern on the hide, make a Masterwork ring (frontier stage 6b)', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;

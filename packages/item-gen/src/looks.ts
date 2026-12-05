@@ -9,7 +9,7 @@
 import { blueprintOf } from './generate';
 import type { BlueprintDefinition } from './blueprints';
 import { patternOf } from './slots';
-import type { ItemInstance, MaterialRole, SlotId } from './types';
+import type { ItemInstance, MaterialId, MaterialRole, SlotId } from './types';
 
 export type MadeOf = Partial<Record<MaterialRole, string>>;
 export interface PieceLook extends NonNullable<BlueprintDefinition['look']> {
@@ -29,18 +29,53 @@ export function madeOf(item: Pick<ItemInstance, 'blueprintId' | 'blueprint' | 'f
   if (!used || !pattern) return undefined;
   const made: MadeOf = {};
   for (const role of ROLES) {
-    const slot = SLOT_OF[role];
-    const id = used[slot];
-    if (id && id !== pattern.slots.find((s) => s.slot === slot)?.recipe) made[role] = id;
+    const s = pattern.slots.find((x) => x.slot === SLOT_OF[role]);
+    const id = used[SLOT_OF[role]];
+    // A cape's core is cloth, which the generator has no role for (see CLOTH_BLEND).
+    if (id && s?.takes === role && id !== s.recipe) made[role] = id;
   }
   return Object.keys(made).length ? made : undefined;
+}
+
+/**
+ * The generator weaves a cape from a blend, not from a hide or a fibre. One made of another cloth than its recipe's takes
+ * the blend nearest that cloth's own colours. STAND-INS for the creative director to set.
+ */
+export const CLOTH_BLEND: Partial<Record<MaterialId, string>> = {
+  flax_fibre: 'ironwood_ranger',
+  ashgoat_wool: 'coalward',
+  rime_down: 'frostglass',
+  veil_silk: 'briarheart',
+  scav_leather: 'emberhold_smithy',
+  slag_hide: 'foundry_core',
+  stalker_pelt: 'moonwire',
+  colossus_hide: 'quarry_glass',
+  magma_scale: 'prism_ember',
+  heartbark: 'solar_aurorium',
+};
+
+/** The blend of the cloth a cape was made of instead of its recipe's, or undefined. */
+function clothBlend(item: Pick<ItemInstance, 'blueprintId' | 'blueprint' | 'forge'>): string | undefined {
+  const cloth = item.forge?.slots?.core;
+  const bp = cloth ? blueprintOf(item) : undefined;
+  const core = bp ? patternOf(bp)?.slots.find((s) => s.slot === 'core') : undefined;
+  return cloth && core?.takes === 'cloth' && cloth !== core.recipe ? CLOTH_BLEND[cloth] : undefined;
+}
+
+/** A ring that had no stone needs somewhere to set one: the workshop's prong setting. */
+function stoneShape(item: Pick<ItemInstance, 'blueprintId' | 'blueprint' | 'forge'>): string | undefined {
+  const bp = item.forge?.slots?.crystal ? blueprintOf(item) : undefined;
+  return bp?.family === 'ring' && !patternOf(bp)?.slots.find((s) => s.slot === 'crystal')?.recipe ? 'setting' : undefined;
 }
 
 /** A piece's look, or undefined if its blueprint has none. */
 export function lookOfPiece(item: Pick<ItemInstance, 'blueprintId' | 'blueprint' | 'forge'>): PieceLook | undefined {
   const look = blueprintOf(item)?.look;
-  const made = look ? madeOf(item) : undefined;
-  return look && made ? { ...look, made } : look;
+  if (!look) return undefined;
+  const made = madeOf(item);
+  const blend = clothBlend(item);
+  const shape = stoneShape(item);
+  return made || blend || shape ? { ...look, ...(shape ? { shape } : {}), ...(blend ? { blend } : {}), ...(made ? { made } : {}) } : look;
 }
 
 /** A look as the network carries it. */
@@ -66,5 +101,5 @@ export function lookFromCode(s: string | undefined): PieceLook | undefined {
  */
 export function sentLook(item: Pick<ItemInstance, 'blueprintId' | 'blueprint' | 'forge'>): string | undefined {
   const l = lookOfPiece(item);
-  return item.blueprint?.look || l?.made ? lookCode(l) : undefined;
+  return item.blueprint?.look || l !== blueprintOf(item)?.look ? lookCode(l) : undefined;
 }

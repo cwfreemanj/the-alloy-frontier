@@ -1,5 +1,5 @@
 /** Shared item presentation: stat tables with comparison, provenance, sword preview drawing. */
-import { IMBUEMENTS, RARITY_LABEL, SLOT_IDS, blueprintOf, processFor, getBlueprint, itemDisplayName, madeOf, materialName, type BlueprintDefinition, type ItemInstance, type MaterialId } from '@alloy/item-gen';
+import { IMBUEMENTS, RARITY_LABEL, SLOT_IDS, blueprintOf, processFor, getBlueprint, itemDisplayName, materialName, patternOf, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { icon } from './icons';
@@ -83,8 +83,10 @@ export function sourceLabel(item: ItemInstance): string {
 
 /** A piece's tier line: its blueprint's ("Basic steel"), or "Starsteel core" when it's made of another core than the recipe's. */
 export function tierText(item: ItemInstance): string {
-  const core = madeOf(item)?.metal;
-  return core ? `${materialName(core as MaterialId)} core` : (blueprintOf(item)?.tier ?? '');
+  const bp = blueprintOf(item);
+  const core = item.forge.slots?.core;
+  const s = core && bp ? patternOf(bp)?.slots.find((x) => x.slot === 'core') : undefined;
+  return core && s && core !== s.recipe ? (s.of === 'forged' ? `${materialName(core)} core` : materialName(core)) : (bp?.tier ?? '');
 }
 
 export function itemHeader(item: ItemInstance): HTMLElement {

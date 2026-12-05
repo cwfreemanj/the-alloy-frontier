@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-const WORLD = 'http://localhost:2569';
+const WORLD = `http://localhost:${process.env.PW_WORLD_PORT ?? 2569}`;
 
 type W = { status: string; id: string | null; name: string; others: Array<{ id: string; name: string; x: number; z: number; hp: number | null }> };
 type S = { world: W; quest: { step: string }; enemies: Array<{ id: string; type: string; state: string; hp: number; x: number; z: number }>; pos: { x: number; z: number } };

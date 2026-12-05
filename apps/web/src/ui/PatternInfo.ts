@@ -1,5 +1,5 @@
 /** What's special about a found pattern and a set, in words: on scrolls, at the anvil, in Bram's shop and on the character. */
-import { PATTERN_REACH, PATTERN_SHARE, RARITY_LABEL, RARITY_ORDER, TO_THE_LETTER, TO_THE_LETTER_NAME, isFoundPattern, patternNote, patternOf, type GeneratedBlueprint } from '@alloy/item-gen';
+import { PATTERN_REACH, PATTERN_SHARE, RARITY_LABEL, RARITY_ORDER, TO_THE_LETTER_NAME, isFoundPattern, letterText, patternNote, patternOf, type GeneratedBlueprint } from '@alloy/item-gen';
 import { SET_DEFS, setBonusText, setPieceName, type SetDef } from '@alloy/session';
 import { h } from './dom';
 import { icon } from './icons';
@@ -7,7 +7,7 @@ import { tip } from './Tip';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** A found forge pattern's extras, each with an icon and why (none for the workbench's, a tool's or a brew's). */
+/** A found pattern's extras, each with an icon and why (none for a tool's or a brew's). */
 export function patternParts(bp: GeneratedBlueprint): Array<{ icon: string; name: string; text: string; why: string }> {
   if (!isFoundPattern(bp.piece.id) || !patternOf(bp.piece)) return [];
   const tier = RARITY_ORDER.indexOf(bp.rarity);
@@ -15,8 +15,8 @@ export function patternParts(bp: GeneratedBlueprint): Array<{ icon: string; name
   return [
     ...(tier ? [{ icon: 'up', name: 'Stronger pattern', text: `+${pct(tier * PATTERN_SHARE)}`, why: 'Found patterns make stronger pieces: 5% more for each rarity.' }] : []),
     ...(note ? [{ icon: 'scroll', name: note.name, text: note.description, why: 'On every piece made from this blueprint, whatever goes in it.' }] : []),
-    { icon: 'check', name: TO_THE_LETTER_NAME, text: `+${pct(TO_THE_LETTER)}`, why: 'When it’s made exactly as written, with nothing swapped or added.' },
-    { icon: 'crystal', name: 'Takes up to', text: RARITY_LABEL[RARITY_ORDER[Math.min(5, tier + PATTERN_REACH)]], why: 'The rarest materials you can choose for it at the anvil.' },
+    { icon: 'check', name: TO_THE_LETTER_NAME, text: letterText(bp.piece), why: 'When it’s made exactly as written, with nothing swapped or added.' },
+    { icon: 'crystal', name: 'Takes up to', text: RARITY_LABEL[RARITY_ORDER[Math.min(5, tier + PATTERN_REACH)]], why: 'The rarest materials you can choose for it.' },
   ];
 }
 
