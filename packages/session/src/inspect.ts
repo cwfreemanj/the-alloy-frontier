@@ -7,7 +7,7 @@
  * guest's things live in their browser, so for them the inspector shows only what their avatar shows.
  */
 import { ATTRIBUTE_IDS, BRANCH_INFO, branchLevel, shownTitle, type CraftBranch } from '@alloy/game-rules';
-import { blueprintOf, itemDisplayName, type ItemInstance } from '@alloy/item-gen';
+import { itemDisplayName, lookCode, lookOfPiece, type ItemInstance } from '@alloy/item-gen';
 import { isBroken } from '@alloy/crafting';
 import { characterStats } from './actions';
 import type { Session } from './session';
@@ -15,7 +15,7 @@ import type { Session } from './session';
 /** One worn piece, as much as the inspector shows. */
 export interface InspectPiece {
   slot: string;
-  /** Blueprint id, rarity and found look ("type:shape:blend"), for its picture. */
+  /** Blueprint id, rarity and look (lookCode in @alloy/item-gen), for its picture. */
   bp: string;
   rar: string;
   lk?: string;
@@ -44,10 +44,7 @@ export interface InspectView {
   gear: InspectPiece[];
 }
 
-const lookOf = (item: ItemInstance): string | undefined => {
-  const l = blueprintOf(item)?.look;
-  return l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined;
-};
+const lookOf = (item: ItemInstance): string | undefined => lookCode(lookOfPiece(item));
 
 /** What another player sees of this character. */
 export function inspectView(s: Session, id: string, name: string): InspectView {

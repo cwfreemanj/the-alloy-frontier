@@ -40,7 +40,7 @@ import { rangedOf,
   milestones,
   perkById,
   TITLES, shownTitle, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, blueprintOf, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
+import { BLUEPRINTS, RARITY_LABEL, RARITY_ORDER, estimateStats, itemDisplayName, materialName, type ItemInstance, type Rarity, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import { BRANCHES, xpToNext, type BrewEvidence } from '@alloy/frontier';
 import { BRANCH_MAX, BREW_BRANCH, brewBoardFor, branchGate, branchLabel, branchOf, characterStats, durabilityOf, maxDurabilityOf, itemBranchLevel, nextBranchMilestone, weaponDamageType, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -50,7 +50,7 @@ import type { WornGear } from '../entities/Gear';
 import { clear, h } from './dom';
 import { BrewPuzzle } from './BrewPuzzle';
 import { icon } from './icons';
-import { provenanceText, sourceLabel, statTable, traitsBlock } from './ItemView';
+import { provenanceText, sourceLabel, tierText, statTable, traitsBlock } from './ItemView';
 import { drawItem, thumb } from './ItemThumbs';
 import { materialsGrid } from './MaterialsGrid';
 import { proficiencyTree, type TreeData } from './ProficiencyTree';
@@ -711,7 +711,7 @@ export class CharacterWindow {
         { class: 'cs-panel-body' },
         h('span', { class: 'cs-rarity' }, sel.result.rarity.toUpperCase()),
         h('div', { class: 'cs-item-name' }, itemDisplayName(sel)),
-        h('div', { class: 'cs-note' }, `${fam} · ${sourceLabel(sel)} · ${blueprintOf(sel)?.tier ?? ''}${made}`),
+        h('div', { class: 'cs-note' }, `${fam} · ${sourceLabel(sel)} · ${tierText(sel)}${made}`),
         h('div', { class: 'cs-item-stage' }, canvas),
         traitsBlock(sel),
         gearLine(sel),

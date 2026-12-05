@@ -45,7 +45,7 @@ export interface AvatarState {
   hp: number;
   mhp: number;
   /** Equipped weapon look. */
-  /** lk: a found weapon's look ("type:shape:blend"), optional. */
+  /** lk: the look of a found weapon, or one made of other materials than its recipe's (lookCode in @alloy/item-gen). Optional. */
   wpn: { bp: string; spec: string; imb: boolean; rar: string; lk?: string } | null;
   /** Chosen character model (e.g. 'maria', 'exo'). Optional: older clients omit it. */
   mdl?: string;
@@ -56,7 +56,7 @@ export interface AvatarState {
   gr?: { o?: string; or?: string; ol?: string; h?: string; hr?: string; hl?: string };
   /**
    * Worn body armour that shows (docs/armour-lab.md): chest, shoulders, hands, legs, feet, cape. Each piece's blueprint
-   * id, rarity and, for a found blueprint, its look ("type:shape:blend"). Optional: older clients omit it, and older
+   * id, rarity and, when others need it to draw the piece, its look (as `lk`). Optional: older clients omit it, and older
    * servers relay it unchecked (they don't know the field); this server checks it.
    */
   ar?: Array<{ b: string; r: string; l?: string }>;
@@ -394,9 +394,9 @@ function armour(v: unknown): boolean {
   });
 }
 
-/** A look in the short form "type:shape:blend" (plain ids only). */
+/** A look in the short form "type:shape:blend", then the swapped materials "metal,shards,crystal,infusion" if any (plain ids only). */
 function look(v: unknown): boolean {
-  return str(v, 80) && /^[a-z0-9_]+(:[a-z0-9_]*){0,2}$/.test(v as string);
+  return str(v, 160) && /^[a-z0-9_]+(:[a-z0-9_]*){0,2}$|^[a-z0-9_]+(:[a-z0-9_]*){2}:[a-z0-9_]*(,[a-z0-9_]*){3}$/.test(v as string);
 }
 
 /** Shape check of a trading post request. What it names is checked against the character by the server. */

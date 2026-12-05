@@ -5,7 +5,7 @@
  *
  * What can be pictured:
  * - an item, or a blueprint at a rarity (before it's made): the Model Workshop model the character wears or holds
- *   (same seed, rarity, shape and blend);
+ *   (same seed, rarity, shape and materials);
  * - a found blueprint scroll: the piece it makes, on a parchment;
  * - a material: the forge's refined specimen, or a herb, skein, hide, food or potion (entities/MaterialModels.ts).
  *
@@ -14,15 +14,15 @@
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { blueprintOf, getBlueprint, type BlueprintDefinition, type GeneratedBlueprint, type ItemInstance } from '@alloy/item-gen';
-import { gearLook, lookToNet } from '../entities/Gear';
+import { getBlueprint, lookOfPiece, type BlueprintDefinition, type GeneratedBlueprint, type ItemInstance, type PieceLook } from '@alloy/item-gen';
+import { gearLook, lookToNet, remember } from '../entities/Gear';
 import { materialColour, materialModel } from '../entities/MaterialModels';
 import { drawSword } from './ItemView';
 
 /** The picture's size (px): enough for the largest tile at 2× pixel density. */
 const SIZE = 192;
 
-type LookSpec = NonNullable<BlueprintDefinition['look']>;
+type LookSpec = PieceLook;
 
 /** What a picture shows. */
 export type Pictured =
@@ -65,7 +65,7 @@ function setup(): boolean {
 
 /** The blueprint, rarity and look a subject is drawn as, or null for a material. */
 export function gearOf(s: Pictured): { id: string; rarity: string; look: LookSpec | undefined } | null {
-  if ('item' in s) return { id: s.item.blueprintId, rarity: s.item.result.rarity, look: blueprintOf(s.item)?.look };
+  if ('item' in s) return { id: s.item.blueprintId, rarity: s.item.result.rarity, look: lookOfPiece(s.item) };
   if ('blueprint' in s) return { id: s.blueprint, rarity: s.rarity ?? 'common', look: s.look ?? (s.def ?? getBlueprint(s.blueprint))?.look };
   if ('scroll' in s) return { id: s.scroll.piece.id, rarity: s.scroll.rarity, look: s.scroll.piece.look };
   return null;
@@ -162,7 +162,9 @@ function posed(model: THREE.Object3D, look: LookSpec): THREE.Object3D {
   return holder;
 }
 
+/** The last few wide pictures (each is a couple of megabytes). */
 const wide = new Map<string, Promise<HTMLCanvasElement | null>>();
+const MAX_WIDE = 24;
 
 /**
  * A wide picture (the forge's showcase strip over the anvil), at the canvas's own shape: the piece as it will be
@@ -185,8 +187,8 @@ export function drawShowcase(canvas: HTMLCanvasElement, s: Pictured): void {
       return gl ? renderModel(posed(gl.group.clone(), look), gl.meta.space === 'item', w, hh) : null;
     });
     queue = p.catch(() => null);
-    wide.set(key, p);
   }
+  remember(wide, key, p, MAX_WIDE);
   void p.then((pic) => {
     if (!pic || !canvas.isConnected) return;
     canvas.width = w;

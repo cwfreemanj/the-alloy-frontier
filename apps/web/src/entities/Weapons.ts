@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { gearLook, holdable } from './Gear';
-import { blueprintOf, getBlueprint, type BlueprintDefinition, type ItemInstance, type Rarity, type ToolKind } from '@alloy/item-gen';
+import { blueprintOf, getBlueprint, lookOfPiece, type BlueprintDefinition, type ItemInstance, type PieceLook, type Rarity, type ToolKind } from '@alloy/item-gen';
 
 export const RARITY_COLORS: Record<Rarity, string> = {
   common: '#b9b4aa',
@@ -30,7 +30,8 @@ export function buildSword(item: ItemInstance | null): SwordVisual {
   const bp = (item ? blueprintOf(item) : undefined) ?? getBlueprint(item?.blueprintId ?? 'worn_longsword') ?? getBlueprint('iron_longsword')!;
   // Every weapon with a forge look is held as that look (longswords too since playtest 3 Dec: the same as in the
   // forge); it loads on demand. The drawn sword below is for anything without one.
-  if (bp.look) return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', bp.look, !!item?.result.imbuements.includes('storm_arc'), () => drawnSword(item, bp));
+  const look = item ? (lookOfPiece(item) ?? bp.look) : bp.look;
+  if (look) return buildWorkshopWeapon(bp.id, item?.result.rarity ?? 'common', look, !!item?.result.imbuements.includes('storm_arc'), () => drawnSword(item, bp));
   return drawnSword(item, bp);
 }
 
@@ -170,7 +171,7 @@ export function buildShield(): THREE.Group {
  * the look has been built. The tip starts at a typical one-handed reach and moves to the real one. If the look can't
  * be had (its code is gone from the server after a redeploy, say), `fallback` is held instead: never an empty hand.
  */
-export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: BlueprintDefinition['look'], stormArc = false, fallback: () => { group: THREE.Group; tip?: THREE.Object3D } = () => drawnSword(null, getBlueprint(blueprintId) ?? getBlueprint('iron_longsword')!)): SwordVisual {
+export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: PieceLook, stormArc = false, fallback: () => { group: THREE.Group; tip?: THREE.Object3D } = () => drawnSword(null, getBlueprint(blueprintId) ?? getBlueprint('iron_longsword')!)): SwordVisual {
   const g = new THREE.Group();
   const tip = new THREE.Object3D();
   tip.position.y = -0.7;

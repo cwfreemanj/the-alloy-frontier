@@ -130,6 +130,17 @@ export function fillSlots(pattern: Pattern, choice: SlotChoice | undefined, skil
   return { ok: true, filled };
 }
 
+/**
+ * What a piece is called. A standard pattern is named for its core ("Iron Longsword"), so one made of something else
+ * says so instead: "Starsteel Longsword", "Tempered Cobalt Steel Longsword". Found patterns keep the name they came with.
+ */
+export function pieceName(bp: BlueprintDefinition, filled: readonly FilledSlot[]): string {
+  const core = filled.find((f) => f.slot === 'core')?.materialId;
+  if (!core || core === patternOf(bp)?.slots[0].recipe) return bp.name;
+  const made = materialName(core).replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
+  return bp.name.replace(/^(Tempered )?(Iron|Ironwood|Steel) /, (_, tempered: string | undefined) => `${tempered ?? ''}${made} `);
+}
+
 // ---------------------------------------------------------------- power
 
 /** The power budget of an item level (28 Nov, D26): 22 at level 1, 37 at 10, 79 at 30, 320 at 100. */

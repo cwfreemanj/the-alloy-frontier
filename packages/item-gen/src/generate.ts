@@ -27,7 +27,7 @@ import {
 import { MATERIALS } from './materials';
 import { RARITY_AFFIX_COUNT, armorRating, equipmentRating, minRarity, rarityFromScore } from './rating';
 import { Rng, hashHex, stableStringify } from './rng';
-import { patternOf, powerOf, slotEffects, type FilledSlot, type SlotEffects } from './slots';
+import { patternOf, pieceName, powerOf, slotEffects, type FilledSlot, type SlotEffects } from './slots';
 import type {
   Affix,
   ConsumedMaterial,
@@ -396,7 +396,7 @@ function seal(bp: BlueprintDefinition, input: GenerationInput, x: Sealed): ItemI
     balanceVersion: BALANCE_VERSION,
     blueprintId: bp.id,
     family: bp.family,
-    displayName: bp.name,
+    displayName: made && input.slots ? pieceName(bp, input.slots) : bp.name,
     source: input.source,
     materials: input.materials.map((m) => ({ ...m })),
     materialQuality: round(materialQuality, 4),
