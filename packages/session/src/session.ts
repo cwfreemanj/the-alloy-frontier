@@ -51,10 +51,14 @@ import {
 } from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
-import { replayBrew, replayCut } from '@alloy/frontier';
+import { BIOMES, benchMark, foundBlueprint, replayBrew, replayCut } from '@alloy/frontier';
 import { BRANCH_MAX, BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchLevelFor, branchMilestones, branchOf, type BranchId } from './branches';
 import {
+  ENEMIES,
   QUEST_EDGE_YOU_MAKE,
+  QUEST_LINE,
+  type QuestDef,
+  type QuestState,
   ATTRIBUTE_XP,
   ALLOCATED_MAX,
   addAttributeXp,
@@ -148,6 +152,9 @@ export function newSessionData(now: number): SessionData {
     summary: null,
   };
 }
+
+/** Adventurer XP for the first reading of a bench mark, times how far out it is (1 to 3). */
+const MARK_XP = 40;
 
 export class Session {
   data: SessionData;
@@ -334,8 +341,21 @@ export class Session {
   totals(): Record<string, number> {
     return materialTotals(this.data.inventory);
   }
+  /** The quest being done now, and how far: the first that isn't finished (each opens when the one before is). Null: all are. */
+  activeQuest(): { def: QuestDef; state: QuestState } | null {
+    for (const def of QUEST_LINE) {
+      const state = def === QUEST_LINE[0] ? this.data.quest : (this.data.quests?.[def.id] ?? createQuestState(def));
+      if (!state.completed) return { def, state };
+    }
+    return null;
+  }
   step() {
-    return currentStep(QUEST_EDGE_YOU_MAKE, this.data.quest);
+    const q = this.activeQuest();
+    return q ? currentStep(q.def, q.state) : null;
+  }
+  private setQuest(def: QuestDef, state: QuestState): void {
+    if (def === QUEST_LINE[0]) this.data.quest = state;
+    else (this.data.quests ??= {})[def.id] = state;
   }
 
   /** The inventory after a trade, or put back when a trade couldn't be saved (only the world server calls this). */
@@ -351,15 +371,18 @@ export class Session {
   }
 
   quest(ev: QuestEvent): void {
-    const u = applyQuestEvent(QUEST_EDGE_YOU_MAKE, this.data.quest, ev, Date.now());
+    const active = this.activeQuest();
+    if (!active) return;
+    const { def } = active;
+    const u = applyQuestEvent(def, active.state, ev, Date.now());
     if (u.completedSteps.length === 0) {
       // Partial progress (e.g. 3/5 iron ore) must be kept so the tracker can show it.
-      const prev = this.data.quest.progress;
+      const prev = active.state.progress;
       const next = u.state.progress;
       const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
       const changed = [...keys].some((k) => prev[k] !== next[k]);
       if (changed) {
-        this.data.quest = u.state;
+        this.setQuest(def, u.state);
         if (ev.type === 'inventory') {
           const step = this.step();
           if (step?.objective.type === 'have') {
@@ -372,19 +395,20 @@ export class Session {
       }
       return;
     }
-    this.data.quest = u.state;
+    this.setQuest(def, u.state);
     for (const s of u.completedSteps) {
       const next = this.step();
       this.emit({ type: 'quest_step', title: s.title, next: next?.title ?? null });
-      this.gainAdventurer(40);
+      this.gainAdventurer(s.xp ?? 40);
     }
     if (u.questCompleted) {
-      this.data.stats.completedAt = Date.now();
+      if (def === QUEST_LINE[0]) this.data.stats.completedAt = Date.now();
       this.emit({ type: 'quest_complete' });
     }
     // A newly current step may already be satisfied by existing state.
     const s = this.step();
     if (s?.objective.type === 'have') this.quest({ type: 'inventory', totals: this.totals() });
+    if (s?.objective.type === 'marks') this.quest({ type: 'marks', read: this.data.marks ?? [] });
     if (s?.id === 'equip') {
       const eq = this.equipped();
       if (eq && (eq.source === 'quick_forge' || eq.source === 'masterwork_forge')) this.quest({ type: 'event', event: 'equip_crafted' });
@@ -399,6 +423,24 @@ export class Session {
   /** True once the quest has progressed past the given step. */
   passed(id: string): boolean {
     return this.data.quest.completed || this.data.quest.stepIndex > this.stepIndexOf(id);
+  }
+
+  /**
+   * Read a bench mark (docs/bench-marks.md). The stones at the far ends have a boss on them, which has to have been beaten.
+   * The first reading of each gives XP, whether or not a quest asks for it yet.
+   */
+  readMark(id: string): { ok: true } | { ok: false; error: string; message: string } {
+    const m = benchMark(id);
+    if (!m) return { ok: false, error: 'unknown_mark', message: 'There’s no stone here.' };
+    if (m.guard && !(this.data.stats.kills[m.guard] > 0)) return { ok: false, error: 'guarded', message: `The ${ENEMIES[m.guard].name} has settled on this one. Beat it first.` };
+    const read = this.data.marks ?? [];
+    if (!read.includes(id)) {
+      this.data.marks = [...read, id];
+      this.emit({ type: 'toast', text: `Bench mark read: ${m.place}.`, tone: 'good' });
+      this.gainAdventurer(MARK_XP * m.depth);
+    }
+    this.quest({ type: 'marks', read: this.data.marks ?? [] });
+    return { ok: true };
   }
 
   gather(nodeId: string, material: MaterialId, quantity: number, quality: number, traits: Record<string, number>): boolean {
@@ -487,6 +529,10 @@ export class Session {
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
+    // The second quest's: something made of materials the player chose.
+    const chose = r.item.forge.slots && req.slots ? Object.keys(req.slots) : [];
+    if (chose.length && bp.branch === 'crafting') this.quest({ type: 'event', event: 'craft_bench' });
+    if (chose.includes('core') && bp.branch !== 'crafting') this.quest({ type: 'event', event: 'craft_core' });
     return r;
   }
 
@@ -977,6 +1023,7 @@ export class Session {
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
     this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${r.herbs.length ? ` ${mixText(r.herbs)}` : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
+    if (r.herbs.length) this.quest({ type: 'event', event: 'brew_herbs' });
     // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
     if (found) this.learnByMaking(recipe);
     return { ok: true };
@@ -1101,6 +1148,25 @@ export class Session {
       // Orla's thanks include a blueprint (AF-025): a quest-reward blueprint, found in the foundry.
       this.addBlueprint(questBlueprint(String(this.data.createdAt), 'report'));
     }
+    if (npc === 'orla' && step) this.markThanks(step.id);
     this.quest({ type: 'talk', npc });
+  }
+
+  /** What Orla gives for each part of "Bench Marks". The last two patterns are the kind found where the stones stand. */
+  private markThanks(step: string): void {
+    const pattern = (depth: number, level: number) => foundBlueprint(`bench-marks:${this.data.createdAt}:${step}`, { area: BIOMES[this.data.createdAt % BIOMES.length].id as 'ashfall', source: 'quest', sourceId: 'orla', level, depth });
+    if (step === 'near_report') {
+      this.addCoins(60);
+      // Enough to make something at the workbench and brew with a herb, for anyone who didn't stop to gather.
+      for (const [id, n] of [['flax_fibre', 6], ['ironwood', 1], ['binding_flux', 2], ['emberleaf', 4], ['mossbell', 2]] as Array<[MaterialId, number]>) this.gather('orla', id, n, 0.6, {});
+    }
+    if (step === 'middle_report') {
+      this.addCoins(150);
+      this.addBlueprint(pattern(2, 14));
+    }
+    if (step === 'level') {
+      this.addCoins(400);
+      this.addBlueprint(pattern(3, 26));
+    }
   }
 }

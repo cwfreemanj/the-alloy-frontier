@@ -548,6 +548,58 @@ test('herbs in a potion: add two, choose which key 5 drinks, and they work until
   expect(errors).toEqual([]);
 });
 
+test('Bench Marks: Orla sends you out, a stone is read where it stands, and the tracker counts them in any order', async ({ page }) => {
+  const errors = await newGame(page);
+  type S = { data: { quest: { stepIndex: number; completed: boolean }; marks?: string[]; stats: { kills: Record<string, number> } }; step: () => { id: string } | null };
+  const at = () => page.evaluate(() => (window as unknown as { __alloy: { session: () => S } }).__alloy.session().step()?.id ?? 'done');
+  await page.evaluate(() => {
+    const q = (window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.quest;
+    q.stepIndex = 10;
+    q.completed = true;
+  });
+  await expect(page.getByTestId('objective')).toContainText('Bench Marks · 1/10');
+  await call(page, 'teleport', -9, 4.6);
+  await expect(async () => {
+    await page.keyboard.press('KeyE');
+    await expect(page.locator('[data-option="0"]')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await page.locator('[data-option="0"]').click();
+  await expect.poll(at).toBe('near_marks');
+  await expect(page.getByTestId('objective')).toContainText('○ Frostbit Pass');
+  // Stand in front of one and read it: what it says shows without stopping the game.
+  const marks = (await call(page, 'marks')) as Array<{ id: string; place: string; x: number; z: number; yaw: number }>;
+  const go = async (id: string) => {
+    const m = marks.find((x) => x.id === id)!;
+    await call(page, 'heal');
+    await call(page, 'teleport', m.x + Math.sin(m.yaw) * 1.2, m.z + Math.cos(m.yaw) * 1.2);
+    await expect(page.getByTestId('prompt')).toContainText('Read the bench mark');
+  };
+  const readIt = async (id: string) => {
+    await expect(async () => {
+      await go(id);
+      await page.keyboard.press('KeyE');
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.marks ?? []), { timeout: 2500 }).toContain(id);
+    }).toPass({ timeout: 30_000 });
+  };
+  await readIt('frostbit_pass');
+  await expect(page.getByTestId('caption')).toContainText('Bench mark · Frostbit Pass');
+  await expect(page.getByTestId('caption')).toContainText(/three fingers low/i);
+  expect((await state(page)).modal).toBeNull();
+  await expect(page.getByTestId('objective')).toContainText('✓ Frostbit Pass');
+  await expect(page.getByTestId('objective')).toContainText('○ Cinder Steps');
+  // One with a boss on it says so until the boss has been beaten.
+  await go('root_terrace');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast.warn', { hasText: 'Grove Matriarch' }).first()).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.stats.kills.grove_matriarch = 1));
+  await readIt('root_terrace');
+  await readIt('cinder_steps');
+  await readIt('briar_gate');
+  await expect.poll(at).toBe('near_report');
+  await expect(page.getByTestId('objective')).toContainText('Three Fingers Low');
+  expect(errors).toEqual([]);
+});
+
 test('careful brew: steer the Brew puzzle into the target for a better potion (frontier stage 6)', async ({ page }) => {
   const errors = await newGame(page);
   await call(page, 'give', 'emberleaf', 6, 0.6);

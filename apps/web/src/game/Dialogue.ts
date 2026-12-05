@@ -80,6 +80,74 @@ export function orlaDialogue(s: Session): DialogueSpec {
         lines: ['"You came back. And the Warden didn\'t. Let me see that blade."'],
         options: [{ label: 'Show Orla your weapon', kind: 'talk', primary: true }],
       };
+    // The second quest, "Bench Marks" (docs/bench-marks.md).
+    case 'survey':
+      return {
+        lines: [
+          '"Before the Compact laid a road anywhere, it sent the Survey, and the Survey cut stones. A level groove with an arrow under it: a bench mark. Rest your staff in it and you know how high you stand."',
+          '"There are nine out along the three paths, every one measured from this anvil. Nobody has read them since the Foundry woke. Take the staff by the door and start with the near ones."',
+        ],
+        options: [{ label: 'I\'ll read them', kind: 'talk', primary: true }],
+      };
+    case 'near_marks':
+      return {
+        lines: ['"East gate for the Cinder Steps, west for Frostbit Pass, south past the last house for Briar Gate. Each stone is at the far side of its ground. Any order you like."'],
+        options: [{ label: 'On my way', kind: 'close', primary: true }],
+      };
+    case 'near_report':
+      return {
+        lines: [
+          '"Three fingers low. All three?" Orla looks at the anvil for a while.',
+          '"A stone can sink. Three stones don\'t sink the same three fingers. Go farther out, and we\'ll see if it\'s the ground or the staff."',
+          '"Not dressed like that, though. Take this flax and use the workbench by the wall. Choose what goes in it yourself. And brew something with a herb in it for the road."',
+        ],
+        options: [{ label: 'Take the flax and mossbell', kind: 'talk', primary: true }],
+      };
+    case 'bench':
+      return { lines: ['"The bench is downstairs, by the wall. Click a part and pick what it\'s made of. A cape from that flax would do."'], options: [{ label: 'Right', kind: 'close', primary: true }] };
+    case 'brew':
+      return { lines: ['"Open your bag and choose a potion, then add a herb before you brew it. Mossbell mends you while you walk."'], options: [{ label: 'Right', kind: 'close', primary: true }] };
+    case 'middle_marks':
+      return {
+        lines: ['"Slagfall Gorge, the Glasswake Caves, Thornveil Deep. It\'s harder country than the near ground. Don\'t go until you\'re ready for it."'],
+        options: [
+          { label: 'Use the forge first', kind: 'forge' },
+          { label: 'I\'ll be back', kind: 'close', primary: true },
+        ],
+      };
+    case 'middle_report':
+      return {
+        lines: [
+          '"Six stones and one mistake. So the mistake isn\'t out there."',
+          '"The last three are up the side trails at the end of each path, and the Survey stopped going. You\'ll want harder metal than I gave you. Choose the core yourself this time. You know enough."',
+        ],
+        options: [{ label: 'Take Orla\'s pattern', kind: 'talk', primary: true }],
+      };
+    case 'core':
+      return {
+        lines: ['"Any weapon, shield or armor, so long as the core\'s your own choice. What metal have you brought back?"'],
+        options: [
+          { label: 'Use the forge', kind: 'forge', primary: true },
+          { label: 'Later', kind: 'close' },
+        ],
+      };
+    case 'far_marks':
+      return {
+        lines: ['"The Caldera Rim, the Glacier Crown, the Root Terrace. Something big has settled on every one of them. That\'s not work for one pair of hands, if you can find another."'],
+        options: [
+          { label: 'Use the forge first', kind: 'forge' },
+          { label: 'To the last stones', kind: 'close', primary: true },
+        ],
+      };
+    case 'level':
+      return {
+        lines: [
+          '"Nine stones, and three fingers every time. They haven\'t sunk." Orla lays her palm flat on the anvil.',
+          '"We\'ve risen. All of Emberhold, three fingers since the Foundry woke, and nobody spilled a cup. Something under us is getting to its feet."',
+          '"And those three beasts weren\'t sitting on the stones. They were looking after them. I\'ll write to the Survey. You keep that edge on."',
+        ],
+        options: [{ label: 'Take Orla\'s last pattern', kind: 'talk', primary: true }],
+      };
     default:
       return { lines: ['"Mm?"'], options: [{ label: 'Farewell', kind: 'close' }] };
   }

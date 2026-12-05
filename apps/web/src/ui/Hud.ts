@@ -1,7 +1,8 @@
 /** Main HUD (GDD 7.2): vitals upper-left, minimap + objective upper-right, abilities bottom-centre. */
 import { POTION_COOLDOWN } from '@alloy/crafting';
+import { benchMark } from '@alloy/frontier';
 import * as THREE from 'three';
-import { ATTACKS, QUEST_EDGE_YOU_MAKE, STAMINA_CONFIG, describeProgress, weaponXpToNext, type AttackId, type PlayerCombat, WEAPON_FAMILIES } from '@alloy/game-rules';
+import { ATTACKS, QUEST_LINE, STAMINA_CONFIG, describeProgress, weaponXpToNext, type AttackId, type PlayerCombat, WEAPON_FAMILIES } from '@alloy/game-rules';
 import { IMBUEMENTS, itemDisplayName, materialName, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
@@ -151,6 +152,7 @@ export class Hud {
       this.gatherBar,
       this.toasts,
       this.banner,
+      this.captionEl,
       this.raidEl,
       this.perf,
       this.death,
@@ -172,6 +174,16 @@ export class Hud {
       if (s) s.el.textContent = names?.[id as 'light' | 'heavy'] ?? s.melee;
     }
   }
+
+  /** Something read in the world, shown for a while without stopping the game (a bench mark out where there are beasts). */
+  caption(title: string, lines: readonly string[], seconds = 11): void {
+    this.captionEl.replaceChildren(h('b', null, title), ...lines.map((l) => h('p', null, l)));
+    this.captionEl.classList.add('show');
+    window.clearTimeout(this.captionTimer);
+    this.captionTimer = window.setTimeout(() => this.captionEl.classList.remove('show'), seconds * 1000);
+  }
+  private readonly captionEl = h('div', { class: 'caption', role: 'status', 'data-testid': 'caption' });
+  private captionTimer = 0;
 
   toast(text: string, tone: 'info' | 'good' | 'warn' = 'info'): void {
     const t = h('div', { class: `toast ${tone}` }, text);
@@ -271,21 +283,24 @@ export class Hud {
 
     // Objective tracker
     const step = session.step();
+    const quest = session.activeQuest();
     let objHtml: string;
-    if (!step) {
-      objHtml = `<div class="q">${QUEST_EDGE_YOU_MAKE.name}</div><div class="t">Complete</div><div class="d">The forge remains open. Experiment with recipes and specializations.</div>`;
+    if (!step || !quest) {
+      objHtml = `<div class="q">${QUEST_LINE[QUEST_LINE.length - 1].name}</div><div class="t">Complete</div><div class="d">The forge remains open. Experiment with recipes and specializations.</div>`;
     } else {
-      const prog = describeProgress(QUEST_EDGE_YOU_MAKE, session.data.quest)
+      const prog = describeProgress(quest.def, quest.state)
         .map((s) => {
           const [k, v] = s.includes(':') ? s.split(':') : ['', s];
           const [have, need] = v.split('/').map(Number);
           const done = have >= need;
+          const stone = step.objective.type === 'marks' ? benchMark(k) : null;
+          if (stone) return `<div class="pl${done ? ' done' : ''}">${done ? '✓' : '○'} ${stone.place}</div>`;
           const label = k ? `${materialName(k as MaterialId)} ` : 'Progress ';
           return `<div class="pl${done ? ' done' : ''}">${done ? '✓' : '○'} ${label}<b>${have}</b>/${need}</div>`;
         })
         .join('');
-      const idx = session.data.quest.stepIndex + 1;
-      objHtml = `<div class="q">${QUEST_EDGE_YOU_MAKE.name} · ${idx}/${QUEST_EDGE_YOU_MAKE.steps.length}</div><div class="t">${step.title}</div><div class="d">${step.description}</div>${prog ? `<div class="p">${prog}</div>` : ''}`;
+      const idx = quest.state.stepIndex + 1;
+      objHtml = `<div class="q">${quest.def.name} · ${idx}/${quest.def.steps.length}</div><div class="t">${step.title}</div><div class="d">${step.description}</div>${prog ? `<div class="p">${prog}</div>` : ''}`;
     }
     if (objHtml !== this.lastObjective) {
       this.objective.innerHTML = objHtml;

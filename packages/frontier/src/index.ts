@@ -9,3 +9,4 @@ export * from './puzzles';
 export * from './added';
 export * from './game';
 export * from './found';
+export * from './marks';

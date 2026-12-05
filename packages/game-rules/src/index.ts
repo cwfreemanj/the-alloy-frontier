@@ -4,6 +4,7 @@ export * from './combat';
 export * from './enemy';
 export * from './progression';
 export * from './quest';
+export * from './benchMarks';
 export * from './attributes';
 export * from './damage';
 export * from './movement';

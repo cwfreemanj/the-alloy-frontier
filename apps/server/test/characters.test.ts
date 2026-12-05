@@ -8,7 +8,7 @@ import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { equipItem, grantItem, itemSeedFor } from '@alloy/crafting';
 import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
-import { replayBrew, replayCut } from '@alloy/frontier';
+import { BENCH_MARKS, replayBrew, replayCut } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, SAVE_DELAY_MS } from '../src/characters';
 import { WorldRoom, worldColliders } from '../src/worldRoom';
@@ -427,6 +427,24 @@ describe('server-owned characters', () => {
     p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: [1] } as never);
     p.act({ k: 'consume', item: 'healing_salve', mix: 7 } as never);
     expect(ctx.room.stats.malformed).toBe(malformed + 3);
+  });
+
+  it('reads a bench mark only for a player standing at it, and only once its boss is beaten (docs/bench-marks.md)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-marks');
+    const near = BENCH_MARKS.find((m) => m.id === 'briar_gate')!;
+    const far = BENCH_MARKS.find((m) => m.guard)!;
+    expect(p.act({ k: 'mark', id: near.id })).toMatchObject({ ok: false, error: 'out_of_range' });
+    p.at(near.pos.x + 1, near.pos.z);
+    expect(p.act({ k: 'mark', id: near.id }).ok).toBe(true);
+    expect(p.lastChar()!.data.marks).toEqual([near.id]);
+    p.at(far.pos.x + 1, far.pos.z);
+    expect(p.act({ k: 'mark', id: far.id })).toMatchObject({ ok: false, error: 'guarded' });
+    p.char.session.recordKill(far.guard!);
+    expect(p.act({ k: 'mark', id: far.id }).ok).toBe(true);
+    const malformed = ctx.room.stats.malformed;
+    p.act({ k: 'mark', id: 7 } as never);
+    expect(ctx.room.stats.malformed).toBe(malformed + 1);
   });
 
   it('replays a careful brew on the server and rejects malformed moves (frontier stage 6)', async () => {
