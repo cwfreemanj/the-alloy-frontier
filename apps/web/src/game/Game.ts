@@ -908,8 +908,8 @@ export class Game {
       this.input.exitPointerLock();
     }
     this.hud.setVisible(m !== 'title');
-    // The character screens have their own top bar; the world-status pill would sit on it.
-    if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' ? 'none' : '';
+    // The character screens have their own top bar, and the trade window its own; the world-status pill would sit on it.
+    if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' || m === 'trade' ? 'none' : '';
     if (this.chat) this.chat.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
     if (this.party) this.party.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
   }

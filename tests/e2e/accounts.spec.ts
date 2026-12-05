@@ -335,18 +335,21 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   for (const p of [a, b]) await expect(p.getByTestId('trade')).toBeVisible();
 
   // A puts in the sword and the blueprint; B sees them, and puts in coins.
+  await a.getByTestId(`trade-pick-${sword}`).click();
   await a.getByTestId(`trade-add-${sword}`).click();
   await expect(a.getByTestId('trade-mine')).toContainText('Longsword');
+  await a.getByTestId(`trade-pick-${scroll}`).click();
   await a.getByTestId(`trade-add-${scroll}`).click();
-  await expect(b.getByTestId('trade-theirs')).toContainText('Blueprint:');
+  await expect(b.getByTestId('trade-theirs')).toContainText('blueprint');
   await expect(b.getByTestId('trade-theirs')).toContainText('Longsword');
   // Materials too: choose how many of a lot (playtest, 2 Dec).
+  await a.getByTestId(`trade-pick-${glass.lotId}`).click();
   await a.getByTestId(`trade-amount-${glass.lotId}`).fill('3');
   await a.getByTestId(`trade-add-${glass.lotId}`).click();
   await expect(b.getByTestId('trade-theirs')).toContainText('3 × Ironglass');
   await b.getByTestId('trade-coins').fill('15');
   await b.getByTestId('trade-coins').press('Enter');
-  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 15');
+  await expect(a.getByTestId('trade-their-coins')).toHaveText('15');
 
   // A accepts; B changing the offer takes it back.
   await a.getByTestId('trade-accept').click();
@@ -354,7 +357,7 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await b.getByTestId('trade-coins').fill('12');
   await b.getByTestId('trade-coins').press('Enter');
   await expect(a.getByTestId('trade-me-status')).toContainText('not yet');
-  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 12');
+  await expect(a.getByTestId('trade-their-coins')).toHaveText('12');
 
   // Both accept: the window closes and the things change hands.
   await a.getByTestId('trade-accept').click();
@@ -508,6 +511,7 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await openPost(a);
   const coinsA = (await inv(a)).coins;
   await a.getByTestId('post-tab-sell').click();
+  await a.locator('[data-sell^="lot-"]').first().click();
   const priceBox = a.locator('[data-testid^="post-price-lot-"]').first();
   const lot = ((await priceBox.getAttribute('data-testid')) ?? '').replace('post-price-', '');
   await a.getByTestId(`post-qty-${lot}`).fill('5');
@@ -520,11 +524,12 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await openPost(b);
   await b.getByTestId('post-search').fill('flux');
   await b.getByTestId('post-go').click();
-  const row = b.getByTestId('post-results').locator('.post-row').first();
+  const row = b.getByTestId('post-results').locator('[data-listing]').first();
   await expect(row).toContainText('Binding Flux ×5');
-  await expect(row).toContainText('10 c');
+  await expect(row.locator('.price')).toHaveText('10');
+  await row.click();
   const coinsB = (await inv(b)).coins;
-  await row.getByRole('button', { name: 'Buy' }).click();
+  await b.locator('[data-testid^="post-buy-"]').click();
   await expect(b.getByTestId('post-note')).toHaveText('Bought Binding Flux ×5.');
   await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 10);
   expect((await inv(b)).lots.some((l) => l.origin === 'trading-post' && l.quantity === 5)).toBe(true);

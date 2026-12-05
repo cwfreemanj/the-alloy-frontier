@@ -3,7 +3,7 @@
  * drinks, and the strip on the main screen while a potion's herbs are working. The rules are @alloy/crafting's herbs.ts.
  */
 import './alchemy.css';
-import { HERB_IDS, MAX_HERBS, herbLevel, herbText, lastingText, lasts, materialTotal, mixEffects, potionStacks, type ConsumableId, type InventoryState } from '@alloy/crafting';
+import { HERB_IDS, MAX_HERBS, herbLevel, herbText, herbsOf, lastingText, lasts, materialTotal, mixEffects, potionStacks, type ConsumableId, type InventoryState } from '@alloy/crafting';
 import { RARITY_LABEL, materialName, type MaterialId } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { materialColour } from '../entities/MaterialModels';
@@ -12,7 +12,7 @@ import { effectRow } from './DetailCard';
 import { h } from './dom';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
-import { materialRarity } from './MaterialsGrid';
+import { materialRarity } from './GearDetails';
 import { tip, tipBox } from './Tip';
 
 export interface HerbPickerOptions {
@@ -73,6 +73,12 @@ export function herbPicker(o: HerbPickerOptions): HTMLElement {
         )
       : null,
   );
+}
+
+/** What the herbs in a potion do, a line each, for its card wherever it's shown. Null for a plain one, or anything else. */
+export function potionHerbs(traits: Record<string, number> | undefined): HTMLElement | null {
+  const herbs = herbsOf(traits);
+  return herbs.length ? h('div', { class: 'bag-fxs', 'data-testid': 'potion-herbs' }, ...herbs.map((id) => effectRow(thumb({ material: id }, 'bag-fx-pic', materialName(id)), materialName(id), herbText(id), `Brewed with ${materialName(id).toLowerCase()}`))) : null;
 }
 
 /** The kinds carried, when there's more than one or any has herbs: the one chosen is what its key drinks. Null otherwise. */

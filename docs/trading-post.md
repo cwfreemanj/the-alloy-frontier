@@ -11,7 +11,7 @@ The trading post is a tab in Bram's window (press E at his stall), shown while c
   - Search by words, filter by category (weapons, armour, tools, rings/necks/capes, blueprints, materials and
     potions) and sort by price or newest. There are 30 results a page.
   - Each listing shows rarity and rating (items), worth (blueprints) or quality (materials), the seller and the time
-    left. Hover for affixes or lore.
+    left. Click one for its details.
   - **Buy** pays at once and puts it in your bag.
 - **Sell:**
   - Set a price (for materials, choose how many from a lot) and **List**.

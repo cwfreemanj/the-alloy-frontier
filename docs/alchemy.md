@@ -47,7 +47,8 @@ Choosing materials at the anvil and the workbench is in [forge-rules.md](forge-r
   the browser, not on the character.
 - **While herbs are working,** a strip over the skill bar says what they give and how long is left. The character screen's
   stats include them.
-- **The Codex** says what each herb does in a potion, once it's been found.
+- **A herb's card** in the bag, and in the Codex once it's been found, says what it does in a potion. A potion's card in a
+  trade or at the trading post says what its herbs do.
 
 ## 3. In the code
 

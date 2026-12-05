@@ -95,8 +95,10 @@ Those need new combat rules, so nothing here promises them.
 
 ## 7. The anvil screen
 
-- **Under the picture, one card per part:** what's in it, how many you carry of how many it takes, and what it adds.
-  Parts the recipe leaves empty say "Optional".
+The screen's layout is in [menus.md](menus.md).
+
+- **Under the picture, one card per part:** what's in it, and how many you carry of how many it takes. What it adds is in
+  its tooltip and in the result. Parts the recipe leaves empty say "Optional".
 - **Clicking a part shows the materials you carry that fit it,** the best you can use first. A core says the damage or
   defense it would give, and the others say what they add.
 - **What you can't use yet is greyed, with the reason:** "Needs Smithing 30", "Needs an uncommon pattern or better",

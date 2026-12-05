@@ -1,45 +1,50 @@
 /**
- * Bram's shop (playtest 3 Dec: "merchant shops ... individualized to the players and update/advance with better
- * higher tier equipment, resources, blueprints, etc. as you trade with him. Bram's store also needs a visual overhaul";
- * "make it possible to sell resources/materials").
+ * Bram's shop (playtest 3 Dec: "merchant shops ... individualized to the players and update/advance with better higher tier
+ * equipment, resources, blueprints, etc. as you trade with him"; laid out again 4 Dec 2026, docs/menus.md).
  *
- * - The header: Bram, the coins carried, and the standing with him as a track of the five standings.
- * - **Buy:** this player's own shelves (session.shelves(): they grow with the standing), pictured, by kind, and what
- *   the next standing puts on them, locked.
- * - **Sell:** every material carried, pictured, with what he pays (the worst lots go first); and found blueprints.
+ * Every tab is the bag's layout: tiles with a price on the left, and the chosen thing's details on the right with the button
+ * that buys or sells it at their foot.
+ * - **Buy:** this player's own shelves (session.shelves(): they grow with the standing), and what the next standing puts on
+ *   them, shut.
+ * - **Sell:** every material carried, with what he pays (the worst lots go first), and found blueprints.
  * - **Blueprints:** the day's shared ones and those kept aside for this player.
  * - **Trading post** (online): the players' market.
  *
  * Every sale and purchase is asked of the authority (the server for accounts, this browser for guests).
  */
-import { materialTotal, merchantPreview, type StockEntry } from '@alloy/crafting';
+import { averageQuality, consumableEffect, materialTotal, merchantPreview, type StockEntry } from '@alloy/crafting';
 import { BRAM_WONT_BUY, REPUTATION_TIERS, bramNextShelf, materialBuyPrice, quoteMaterialSale, type ShelfEntry } from '@alloy/session';
-import { MATERIALS, RARITY_LABEL, estimateStats, itemDisplayName, materialName, type MaterialId } from '@alloy/item-gen';
-import { RARITY_COLORS } from '../entities/Weapons';
+import { MATERIALS, RARITY_LABEL, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { Session } from '../state/Session';
+import { detailCard, statCell } from './DetailCard';
 import { clear, h } from './dom';
+import { blueprintBody, blueprintTip, gearEffects, gearStats, gearTip, itemArt, materialBody, materialKind, materialRarity, materialTip, pct, ratingBadge, typeName, wornFor } from './GearDetails';
 import { icon } from './icons';
+import { tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
-import { statTable } from './ItemView';
-import { patternText, setText } from './PatternInfo';
-import { materialRarity, materialsGrid } from './MaterialsGrid';
+import { MATERIAL_SHELVES, carriedByKind } from './MaterialsGrid';
+import { once, price, stationFrame } from './Station';
+import { Well, count, kindBar, mark, shelf, tile } from './Tiles';
+import { hideTip, tip, tipBox } from './Tip';
 
 type Tab = 'buy' | 'sell' | 'blueprints' | 'post';
-type Filter = 'all' | 'gear' | 'materials' | 'potions';
+type Show = 'all' | 'gear' | 'materials' | 'potions' | 'blueprints';
+type Offer = ReturnType<Session['blueprintOffers']>[number];
 
-const BLURB: Record<string, string> = {
-  healing_salve: 'Restores health. Drink it with key 5.',
-  stamina_tonic: 'Restores stamina. Drink it with key 6.',
-  binding_flux: 'Buffer material for every forge recipe.',
-};
+/** "Iron Ore (market grade)" is just "Iron Ore" here: its quality is beside it. */
+const plain = (name: string): string => name.replace(' (market grade)', '');
 
 export class MerchantPanel {
-  readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Merchant' });
+  readonly el = h('div', { class: 'cs station shop-screen', role: 'dialog', 'aria-label': 'Merchant' });
   private tab: Tab = 'buy';
-  private filter: Filter = 'all';
-  /** How many of each material the Sell tab would sell (typed by the player). */
-  private sellQty = new Map<string, number>();
+  /** The kind shown on Buy and on Sell. */
+  private show: Record<'buy' | 'sell', Show> = { buy: 'all', sell: 'all' };
+  /** What's chosen on each tab: a shelf entry's id, a material's or scroll's, an offer's place. */
+  private chosen: Record<'buy' | 'sell' | 'blueprints', string | null> = { buy: null, sell: null, blueprints: null };
+  /** How many of each material to buy or sell (typed by the player). */
+  private qty = new Map<string, number>();
   private busy = false;
+  private readonly wells = { buy: new Well(), sell: new Well(), blueprints: new Well() };
 
   constructor(
     private session: Session,
@@ -70,189 +75,295 @@ export class MerchantPanel {
 
   render(): void {
     clear(this.el);
-    const inv = this.session.inventory;
-    const st = this.session.standing('bram');
-    // The standing as a track: each standing a pip, the bar filling toward the next.
-    const into = st.next ? (st.points - REPUTATION_TIERS[st.tier].at) / (st.next.at - REPUTATION_TIERS[st.tier].at) : 1;
-    const track = h(
-      'div',
-      { class: 'bram-track', title: 'Buying from Bram and selling him materials and blueprints raises your standing. Each standing puts better goods on your shelves; from Known he keeps a blueprint aside for you each day, two from Trusted.' },
-      ...REPUTATION_TIERS.map((t, i) => h('div', { class: `bram-pip ${i <= st.tier ? 'on' : ''} ${i === st.tier ? 'now' : ''}` }, h('span', null, t.name))),
-      h('div', { class: 'bram-track-bar' }, h('div', { style: `width:${((st.tier + Math.min(1, into)) / (REPUTATION_TIERS.length - 1)) * 100}%` })),
-    );
-    const head = h(
-      'div',
-      { class: 'bram-head' },
-      h('div', { class: 'bram-crest' }, icon('coin')),
-      h(
-        'div',
-        { class: 'bram-title' },
-        h('h2', null, 'Bram’s Frontier Goods'),
-        h('div', { class: 'small muted' }, '"Honest steel at an honest price. Trade with me a while and I’ll show you the good shelf."'),
-        h(
-          'div',
-          { class: 'small', 'data-testid': 'bram-standing' },
-          'Your standing with Bram: ',
-          h('b', null, st.name),
-          h('span', { class: 'muted' }, st.next ? ` · ${st.points} of ${st.next.at} for ${st.next.name}` : ` · ${st.points}`),
-        ),
-        track,
+    hideTip();
+    const tabs: Array<{ id: Tab; icon: string; label: string }> = [
+      { id: 'buy', icon: 'box', label: 'Buy' },
+      { id: 'sell', icon: 'coin', label: 'Sell' },
+      { id: 'blueprints', icon: 'scroll', label: 'Blueprints' },
+      ...(this.post ? [{ id: 'post' as const, icon: 'users', label: 'Trading post' }] : []),
+    ];
+    if (this.tab === 'post') this.post?.render();
+    this.el.append(
+      stationFrame(
+        {
+          icon: 'scales',
+          name: 'Bram’s Frontier Goods',
+          tabs: tabs.map((t) => ({ ...t, attrs: { 'data-testid': `merchant-tab-${t.id === 'buy' ? 'goods' : t.id}` } })),
+          open: this.tab,
+          onTab: (id) => ((this.tab = id as Tab), this.render()),
+          right: [this.standing()],
+          coins: this.session.inventory.coins,
+          coinsId: 'bram-coins',
+          onClose: this.onClose,
+        },
+        this.tab === 'buy' ? this.renderBuy() : this.tab === 'sell' ? this.renderSell() : this.tab === 'blueprints' ? this.renderBlueprints() : this.post!.el,
       ),
-      h('div', { class: 'bram-coins', 'data-testid': 'bram-coins' }, icon('coin'), h('b', null, String(inv.coins)), h('span', { class: 'small muted' }, 'coins')),
-      h('button', { class: 'close-x bram-close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: this.onClose }, '✕'),
     );
-    const tabBtn = (id: Tab, label: string) => h('button', { class: `bram-tab ${this.tab === id ? 'on' : ''}`, role: 'tab', 'aria-selected': String(this.tab === id), 'data-testid': `merchant-tab-${id === 'buy' ? 'goods' : id}`, onclick: () => ((this.tab = id), this.render()) }, label);
-    const tabs = h('div', { class: 'bram-tabs', role: 'tablist' }, tabBtn('buy', 'Buy'), tabBtn('sell', 'Sell'), tabBtn('blueprints', 'Blueprints'), this.post ? tabBtn('post', 'Trading post') : null);
-    const body = h('div', { class: 'bram-body' });
-    if (this.tab === 'buy') body.append(this.renderBuy());
-    else if (this.tab === 'sell') body.append(this.renderSell());
-    else if (this.tab === 'blueprints') body.append(this.renderBlueprints());
-    else if (this.post) {
-      this.post.render();
-      body.append(this.post.el);
-    }
-    this.el.append(h('div', { class: 'panel bram', role: 'document' }, head, tabs, body));
   }
 
-  // ---------------- Buy ----------------
-  private kindOf(e: StockEntry): Filter {
+  /** How Bram counts this player, and how far it is to the next standing. */
+  private standing(): HTMLElement {
+    const st = this.session.standing('bram');
+    const into = st.next ? (st.points - REPUTATION_TIERS[st.tier].at) / (st.next.at - REPUTATION_TIERS[st.tier].at) : 1;
+    return tip(
+      h('span', { class: 'st-level st-standing', 'data-testid': 'bram-standing', tabindex: '0' }, icon('laurel'), h('b', null, st.name), h('span', { class: 'thin-bar' }, h('span', { style: `width:${Math.round(100 * Math.min(1, into))}%` }))),
+      () =>
+        tipBox(
+          `Bram counts you as ${st.name}`,
+          st.next ? `${st.points} of ${st.next.at} for ${st.next.name}` : `${st.points} points: as high as it goes`,
+          h('div', { class: 'muted' }, 'Trading with him raises it. Each standing puts better goods on your shelves.'),
+          h('div', { class: 'muted' }, 'From Known he keeps a blueprint aside for you each day, two from Trusted.'),
+        ),
+    );
+  }
+
+  private layout(tab: 'buy' | 'sell' | 'blueprints', attrs: Record<string, unknown>, bar: HTMLElement | null, card: HTMLElement | null, ...shelves: Array<HTMLElement | null>): HTMLElement {
+    return h('div', { class: 'cs-cols cs-cols-inv' }, h('section', { class: 'cs-panel bag' }, bar, this.wells[tab].el(attrs, ...shelves)), card ?? h('section', { class: 'cs-panel bag-card' }));
+  }
+
+  private bar(tab: 'buy' | 'sell', tabs: Array<{ id: Show; icon: string; label: string; n: number }>): HTMLElement {
+    return kindBar(
+      tabs.map((t) => ({ ...t, attrs: { 'data-filter': t.id } })),
+      this.show[tab],
+      (id) => ((this.show[tab] = id as Show), this.wells[tab].reset(), this.render()),
+      false,
+    );
+  }
+
+  /**
+   * A number to type with a step to each side. Typing tells `say`, which puts it on the button beside it: redrawing the
+   * screen instead would take the button from under a click that comes straight from the number.
+   */
+  private amount(id: string, now: number, max: number, label: string, say: (n: number) => void, attrs: Record<string, unknown> = {}): HTMLElement {
+    const clamp = (n: number): number => Math.max(1, Math.min(max, Math.floor(n) || 1));
+    const input = h('input', { ...attrs, type: 'number', min: '1', max: String(max), value: String(now), 'aria-label': label }) as HTMLInputElement;
+    input.addEventListener('input', () => {
+      this.qty.set(id, clamp(Number(input.value)));
+      say(clamp(Number(input.value)));
+    });
+    input.addEventListener('change', () => (input.value = String(clamp(Number(input.value)))));
+    const step = (d: number, text: string) => h('button', { class: 'cs-btn', 'aria-label': d < 0 ? 'Fewer' : 'More', disabled: d < 0 ? now <= 1 : now >= max, onclick: () => (this.qty.set(id, clamp((this.qty.get(id) ?? now) + d)), this.render()) }, text);
+    return h('span', { class: 'amount' }, step(-1, '−'), input, step(1, '+'));
+  }
+  /** How many is asked for now (`fallback`: until something's typed). */
+  private amountOf(id: string, max: number, fallback: number): number {
+    return Math.max(1, Math.min(max, this.qty.get(id) ?? fallback));
+  }
+
+  // ---------------------------------------------------------------- buy
+
+  private kindOf(e: StockEntry): Show {
     if (e.kind === 'item') return 'gear';
     return MATERIALS[e.materialId as MaterialId]?.kind === 'consumable' ? 'potions' : 'materials';
   }
 
-  private card(e: ShelfEntry, locked: boolean): HTMLElement {
-    const inv = this.session.inventory;
-    const coins = inv.coins;
-    const preview = e.kind === 'item' ? merchantPreview(e) : null;
-    const eq = preview ? this.session.equipped() : null;
-    const pic = preview ? thumb({ item: preview }, 'bram-pic', e.name) : thumb({ material: e.materialId! }, 'bram-pic', e.name);
-    const rar = e.kind === 'material' ? materialRarity(e.materialId!) : 'common';
-    const owned = e.kind === 'material' ? materialTotal(inv, e.materialId!) : null;
-    const buyButtons = locked
-      ? [h('span', { class: 'tag dim' }, icon('lock'), ` ${REPUTATION_TIERS[e.tier].name}`)]
-      : e.kind === 'item'
-        ? [h('button', { class: 'btn primary small', 'data-buy': e.id, disabled: coins < e.price || this.busy, onclick: () => this.run(() => this.onBuy(e.id, 1)) }, 'Buy')]
-        : [1, 5, 10].map((n) => h('button', { class: 'btn small', 'data-buy': `${e.id}x${n}`, disabled: coins < e.price * n || this.busy, onclick: () => this.run(() => this.onBuy(e.id, n)) }, `×${n}`));
-    return h(
-      'div',
-      { class: `bram-card ${locked ? 'locked' : ''}`, 'data-stock': e.id, style: `--rar:${RARITY_COLORS[rar]}` },
-      h('div', { class: 'bram-card-pic' }, pic, e.tier > 0 && !locked ? h('span', { class: 'bram-new', title: `On your shelves from ${REPUTATION_TIERS[e.tier].name}` }, REPUTATION_TIERS[e.tier].name) : null),
-      h('div', { class: 'bram-card-name' }, e.name),
-      h(
-        'div',
-        { class: 'small muted bram-card-sub' },
-        preview
-          ? `${preview.result.defense !== undefined ? `${Math.round(preview.result.defense)} defense` : `${Math.round(preview.result.damage)} damage`} · rating ${Math.round(preview.result.rating)}`
-          : (BLURB[e.materialId!] ?? `${RARITY_LABEL[rar]} · market grade q ${Math.round((e.quality ?? 0.5) * 100)}%`),
-        owned !== null ? ` · owned ${owned}` : null,
-      ),
-      preview && !locked ? h('details', { class: 'bram-stats' }, h('summary', { class: 'small' }, 'Stats'), statTable(preview, eq, eq ? `vs ${itemDisplayName(eq).split(' ').slice(-1)[0]}` : '')) : null,
-      h('div', { class: 'bram-card-foot' }, h('span', { class: 'ember mono' }, `${e.price} c${e.kind === 'material' ? ' each' : ''}`), h('span', { class: 'spacer' }), ...buyButtons),
-    );
-  }
-
   private renderBuy(): HTMLElement {
-    const shelves = this.session.shelves();
+    const inv = this.session.inventory;
+    const now = this.session.shelves();
     const next = bramNextShelf(this.session.standing('bram').tier);
-    const keep = (e: StockEntry) => this.filter === 'all' || this.kindOf(e) === this.filter;
-    const chip = (id: Filter, label: string) => h('button', { class: `wb-filter ${this.filter === id ? 'on' : ''}`, 'data-filter': id, onclick: () => ((this.filter = id), this.render()) }, label);
-    const wrap = h('div', { class: 'bram-buy' });
-    wrap.append(
-      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, chip('all', 'All'), chip('gear', 'Gear'), chip('materials', 'Materials'), chip('potions', 'Potions'), h('span', { class: 'spacer' }), h('span', { class: 'small muted' }, 'Shop gear is made plainly (Common, mastery 0): what you forge yourself is better.')),
-      h('div', { class: 'bram-grid', 'data-testid': 'bram-shelves' }, ...shelves.filter(keep).map((e) => this.card(e, false))),
+    const of = (k: Show) => now.filter((e) => k === 'all' || this.kindOf(e) === k);
+    const keep = (e: StockEntry) => this.show.buy === 'all' || this.kindOf(e) === this.show.buy;
+    const all = [...now, ...next];
+    const chosen = all.find((e) => e.id === this.chosen.buy) ?? now.find(keep) ?? now[0] ?? null;
+    const entry = (e: ShelfEntry, shut: boolean) => {
+      const it = e.kind === 'item' ? merchantPreview(e) : null;
+      const worn = it ? wornFor(inv, it) : null;
+      const id = e.materialId as MaterialId;
+      return tile({
+        rarity: it ? it.result.rarity : materialRarity(id),
+        art: it ? itemArt(it) : thumb({ material: id }, 'bag-art', e.name),
+        label: `${plain(e.name)}, ${e.price} coins${shut ? `, at ${REPUTATION_TIERS[e.tier].name}` : ''}`,
+        tip: () => (it ? gearTip(it, inv) : materialTip(id, e.quality ?? 0.5, shut ? `At ${REPUTATION_TIERS[e.tier].name}` : undefined)),
+        on: e === chosen,
+        cls: `priced ${shut ? 'shut' : ''} ${inv.coins < e.price ? 'dear' : ''}`,
+        attrs: { 'data-stock': e.id },
+        marks: [price(e.price), shut ? mark('lock', 'lock') : worn && it!.result.rating > worn.result.rating ? mark('better', 'up') : null, it || shut ? null : count(materialTotal(inv, id))],
+        pick: () => ((this.chosen.buy = e.id), this.render()),
+      });
+    };
+    const bar = this.bar('buy', [
+      { id: 'all', icon: 'grid', label: 'All', n: now.length },
+      { id: 'gear', icon: 'weapon', label: 'Gear', n: of('gear').length },
+      { id: 'materials', icon: 'ore', label: 'Materials', n: of('materials').length },
+      { id: 'potions', icon: 'flask', label: 'Potions', n: of('potions').length },
+    ]);
+    const soon = next.filter(keep);
+    const groups: Array<[Show, string]> = this.show.buy === 'all' ? [['gear', 'Gear'], ['materials', 'Materials'], ['potions', 'Potions']] : [[this.show.buy, '']];
+    return this.layout(
+      'buy',
+      { 'data-testid': 'bram-shelves' },
+      bar,
+      chosen ? this.buyCard(chosen, next.includes(chosen)) : null,
+      ...groups.map(([k, label]) => shelf(label || null, of(k).map((e) => entry(e, false)), label ? undefined : 'Nothing of that kind on your shelves yet.')),
+      soon.length ? h('div', { 'data-testid': 'bram-next-shelf' }, shelf(`At ${REPUTATION_TIERS[next[0].tier].name}`, soon.map((e) => entry(e, true)))) : null,
     );
-    const locked = next.filter(keep);
-    if (locked.length)
-      wrap.append(
-        h('div', { class: 'bram-next' }, icon('lock'), ` At ${REPUTATION_TIERS[next[0].tier].name}, Bram puts these on your shelves:`),
-        h('div', { class: 'bram-grid', 'data-testid': 'bram-next-shelf' }, ...locked.map((e) => this.card(e, true))),
-      );
-    return wrap;
   }
 
-  // ---------------- Sell ----------------
+  private buyCard(e: ShelfEntry, shut: boolean): HTMLElement {
+    const inv = this.session.inventory;
+    const it: ItemInstance | null = e.kind === 'item' ? merchantPreview(e) : null;
+    const id = e.materialId as MaterialId;
+    const most = it ? 1 : Math.max(1, Math.min(99, Math.floor(inv.coins / Math.max(1, e.price))));
+    const n = it ? 1 : this.amountOf(e.id, most, 1);
+    const short = inv.coins < e.price * n;
+    const why = shut ? `On your shelves at ${REPUTATION_TIERS[e.tier].name}` : short ? `You need ${(e.price * n).toLocaleString('en-US')} coins` : null;
+    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': 'shop-buy', disabled: shut || short || this.busy, onclick: () => this.run(() => this.onBuy(e.id, it ? 1 : this.amountOf(e.id, most, 1))) });
+    const say = (k: number): void => go.replaceChildren('Buy', price(e.price * k));
+    say(n);
+    const foot = [why ? h('span', { class: `${shut ? 'muted' : 'bad'} foot-why` }, why) : null, it || shut ? null : this.amount(e.id, n, most, `How many ${plain(e.name)}`, say, { 'data-testid': 'shop-qty' }), go];
+    if (it) {
+      const worn = wornFor(inv, it);
+      return detailCard('shop-card', it.result.rarity, itemArt(it), plain(e.name), `${typeName(it)} · ${tierText(it)}`, ratingBadge(it, worn), [gearStats(it, worn), gearEffects(it), h('p', { class: 'cs-note bag-flavour' }, 'Made plainly, by the dozen. What you forge yourself is better.')], foot);
+    }
+    const owned = materialTotal(inv, id);
+    return detailCard('shop-card', materialRarity(id), thumb({ material: id }, 'bag-art', materialName(id)), plain(e.name), materialKind(id), tip(h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${owned}`)), 'What you carry'), this.goods(id, e.quality ?? 0.5), foot);
+  }
+
+  /** A material's body, with what a potion does. */
+  private goods(id: MaterialId, quality: number): Array<Node | null> {
+    if (MATERIALS[id].kind !== 'consumable') return materialBody(id, quality, this.session.smithMastery);
+    const eff = consumableEffect(id as never, quality);
+    return [
+      h('div', { class: 'bag-stats' }, statCell(eff.heal ? 'health' : 'stamina', eff.heal ? 'Health' : 'Stamina', `+${eff.heal || eff.stamina}`, `Drink it with key ${eff.heal ? 5 : 6}`), statCell('rating', 'Quality', pct(quality), 'Better potions do more. Brew your own for the best.')),
+      h('p', { class: 'cs-note bag-flavour' }, MATERIALS[id].description),
+    ];
+  }
+
+  // ---------------------------------------------------------------- sell
+
   private renderSell(): HTMLElement {
     const inv = this.session.inventory;
-    const wrap = h('div', { class: 'bram-sell' });
-    wrap.append(h('div', { class: 'small muted' }, '"I’ll take what you gather, at a fair trader’s price. Better quality, better coin." He takes your worst lots first, so the best stay with you.'));
-    wrap.append(
-      materialsGrid(inv, {
-        testid: 'bram-mat',
-        empty: 'Nothing to sell yet: gather ore, timber, herbs and hides along the trails.',
-        action: (id, total) => {
-          if (BRAM_WONT_BUY.has(id)) return h('div', { class: 'small dim' }, 'He sells this');
-          const want = Math.max(1, Math.min(total, this.sellQty.get(id) ?? total));
-          const quote = quoteMaterialSale(inv, id, want);
-          const qty = h('input', { class: 'bram-qty', type: 'number', min: '1', max: String(total), value: String(want), 'aria-label': `How many ${materialName(id)}`, 'data-testid': `sell-qty-${id}` }) as HTMLInputElement;
-          qty.addEventListener('change', () => (this.sellQty.set(id, Math.max(1, Math.min(total, Math.floor(Number(qty.value) || 1)))), this.render()));
-          return h(
-            'div',
-            { class: 'bram-sell-row' },
-            qty,
-            h(
-              'button',
-              { class: 'btn small primary', 'data-testid': `sell-mat-${id}`, disabled: !quote || this.busy, title: `${materialBuyPrice(id, 0.5)} c each at quality 50%; more for better quality.`, onclick: () => this.run(() => this.onSellMaterial(id, want)) },
-              quote ? `Sell · ${quote.coins} c` : 'Sell',
-            ),
-          );
-        },
-      }),
-    );
-    // Found blueprints: Bram buys scrolls at their worth (learned ones stay learned).
+    // The plainest first, so the one chosen to begin with isn't the one you'd miss.
+    const shelves = carriedByKind(inv).map((s) => ({ ...s, ids: [...s.ids].reverse() }));
     const scrolls = Object.entries(inv.scrolls ?? {});
-    if (scrolls.length) {
-      const sell = h('div', { class: 'bram-section', 'data-testid': 'sell-scrolls' }, h('h3', null, 'Blueprints'), h('div', { class: 'small muted' }, '"Good plans fetch a fair price." Selling a scroll keeps what you learned from it.'));
-      for (const [id, bp] of scrolls) {
-        const known = !!inv.learned?.[bp.id];
-        sell.append(
-          h(
-            'div',
-            { class: 'bram-line' },
-            thumb({ scroll: bp }, 'thumb', bp.name),
-            h('div', null, h('div', { style: `color:${RARITY_COLORS[bp.rarity]}` }, bp.name), h('div', { class: 'small muted' }, `${RARITY_LABEL[bp.rarity]}${known ? ' · learned' : ''}`)),
-            h('span', { class: 'spacer' }),
-            h('button', { class: 'btn small', 'data-testid': `sell-${id}`, disabled: this.busy, onclick: () => this.run(() => this.onSellScroll(id)) }, `Sell · ${bp.worth} c`),
-          ),
-        );
-      }
-      wrap.append(sell);
-    }
-    return wrap;
+    const potion = (label: string) => label === MATERIAL_SHELVES[MATERIAL_SHELVES.length - 1].label;
+    const shown = shelves.filter((s) => this.show.sell === 'all' || (this.show.sell === 'potions' ? potion(s.label) : this.show.sell === 'materials' && !potion(s.label)));
+    const mats = shown.flatMap((s) => s.ids).filter((id) => !BRAM_WONT_BUY.has(id));
+    const withScrolls = this.show.sell === 'all' || this.show.sell === 'blueprints';
+    const there = (id: string) => mats.includes(id as MaterialId) || (withScrolls && !!inv.scrolls?.[id]);
+    // Once something's sold out, the next thing is chosen, so a bagful goes with one button.
+    const chosen = this.chosen.sell && there(this.chosen.sell) ? this.chosen.sell : (mats[0] ?? (withScrolls ? scrolls[0]?.[0] : undefined) ?? null);
+    const matTile = (id: MaterialId) => {
+      const n = materialTotal(inv, id);
+      const wont = BRAM_WONT_BUY.has(id);
+      const q = wont ? null : quoteMaterialSale(inv, id, n);
+      return tile({
+        rarity: materialRarity(id),
+        art: thumb({ material: id }, 'bag-art', materialName(id)),
+        label: `${materialName(id)}, ${n}${q ? `, ${q.coins} coins for all of it` : ', he sells this himself'}`,
+        tip: () => materialTip(id, averageQuality(inv, id), wont ? 'He sells this himself' : `${materialBuyPrice(id, averageQuality(inv, id) ?? 0.5)} coins each`),
+        on: id === chosen,
+        cls: `priced ${wont ? 'shut' : ''}`,
+        attrs: { 'data-sell': id, 'aria-disabled': String(wont) },
+        marks: [q ? price(q.coins) : h('span', { class: 'price' }, '—'), count(n)],
+        pick: () => {
+          if (wont) return;
+          this.chosen.sell = id;
+          this.render();
+        },
+      });
+    };
+    const scrollTile = ([id, bp]: [string, GeneratedBlueprint]) =>
+      tile({
+        rarity: bp.rarity,
+        art: thumb({ scroll: bp }, 'bag-art', bp.name),
+        label: `${bp.name}, ${RARITY_LABEL[bp.rarity]} blueprint, ${bp.worth} coins`,
+        tip: () => blueprintTip(bp, inv.learned?.[bp.id] ? 'Already learned' : null),
+        on: id === chosen,
+        cls: 'priced',
+        attrs: { 'data-sell': id },
+        marks: [price(bp.worth), inv.learned?.[bp.id] ? mark('worn', 'check') : null],
+        pick: () => ((this.chosen.sell = id), this.render()),
+      });
+    const kinds = shelves.reduce((n, s) => n + (potion(s.label) ? 0 : s.ids.length), 0);
+    const potions = shelves.find((s) => potion(s.label))?.ids.length ?? 0;
+    const bar = this.bar('sell', [
+      { id: 'all', icon: 'grid', label: 'All', n: kinds + potions + scrolls.length },
+      { id: 'materials', icon: 'ore', label: 'Materials', n: kinds },
+      { id: 'potions', icon: 'flask', label: 'Potions', n: potions },
+      { id: 'blueprints', icon: 'scroll', label: 'Blueprints', n: scrolls.length },
+    ]);
+    const scrollShelf = withScrolls && scrolls.length ? h('div', { 'data-testid': 'sell-scrolls' }, shelf('Blueprints', scrolls.map(scrollTile))) : null;
+    const nothing = shown.length || scrollShelf ? null : shelf(null, [], 'Nothing to sell yet. Gather ore, timber, herbs and hides along the trails.');
+    const scroll = chosen ? inv.scrolls?.[chosen] : undefined;
+    return this.layout('sell', { 'data-testid': 'bram-sell' }, bar, scroll ? this.sellScrollCard(chosen!, scroll) : chosen ? this.sellCard(chosen as MaterialId) : null, ...shown.map((s) => shelf(s.label, s.ids.map(matTile))), scrollShelf, nothing);
   }
 
-  // ---------------- Blueprints ----------------
+  private sellCard(id: MaterialId): HTMLElement {
+    const inv = this.session.inventory;
+    const total = materialTotal(inv, id);
+    const key = `sell-${id}`;
+    const n = this.amountOf(key, total, total);
+    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-mat-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellMaterial(id, this.amountOf(key, total, total)).then(() => this.qty.delete(key)))) });
+    const say = (k: number): void => go.replaceChildren('Sell', price(quoteMaterialSale(inv, id, k)?.coins ?? 0));
+    say(n);
+    return detailCard(
+      'shop-card',
+      materialRarity(id),
+      thumb({ material: id }, 'bag-art', materialName(id)),
+      materialName(id),
+      materialKind(id),
+      tip(h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${total}`)), 'What you carry'),
+      this.goods(id, averageQuality(inv, id) ?? 0.5),
+      [h('span', { class: 'muted foot-why' }, 'He takes your worst first'), this.amount(key, n, total, `How many ${materialName(id)}`, say, { 'data-testid': `sell-qty-${id}` }), go],
+    );
+  }
+
+  private sellScrollCard(id: string, bp: GeneratedBlueprint): HTMLElement {
+    return this.blueprintCard(bp, 'shop-card', {}, [
+      h('span', { class: 'muted foot-why' }, this.session.inventory.learned?.[bp.id] ? 'You keep what you learned from it' : 'You haven’t learned it yet'),
+      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellScroll(id))) }, 'Sell', price(bp.worth)),
+    ]);
+  }
+
+  private blueprintCard(bp: GeneratedBlueprint, testid: string, ids: Parameters<typeof blueprintBody>[2], foot: Array<Node | null>): HTMLElement {
+    const known = !!this.session.inventory.learned?.[bp.id];
+    return detailCard(testid, bp.rarity, thumb({ scroll: bp }, 'bag-art', bp.name), bp.name, 'Blueprint', known ? h('div', { class: 'bag-rating' }, h('span', { class: 'good' }, 'Learned')) : null, [...blueprintBody(bp, this.session, ids), h('p', { class: 'cs-note bag-flavour' }, bp.lore)], foot);
+  }
+
+  // ---------------------------------------------------------------- blueprints
+
   private renderBlueprints(): HTMLElement {
+    const inv = this.session.inventory;
     const offers = this.session.blueprintOffers();
-    const coins = this.session.inventory.coins;
     const st = this.session.standing('bram');
-    const shop = h('div', { class: 'bram-section', 'data-testid': 'blueprint-offers' }, h('h3', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day, the same for everyone, and only so many copies."'));
-    offers.forEach((o, i) => {
-      const out = o.shared && o.left === 0 && !o.sold;
-      const known = !!this.session.inventory.learned?.[o.bp.id];
-      // What the blueprint makes, so a buyer can judge it before paying (the same range a scroll shows).
-      const est = estimateStats(o.bp.piece, o.bp.requirement.level, o.bp.rarity);
-      shop.append(
-        h(
-          'div',
-          { class: `bram-line ${o.shared ? '' : 'kept'}` },
-          thumb({ scroll: o.bp }, 'thumb-lg', o.bp.name),
-          h(
-            'div',
-            { style: 'display:grid;gap:3px' },
-            o.shared ? null : h('div', { class: 'small good' }, `"Kept this one aside for you." (${st.name})`),
-            h('div', { style: `color:${RARITY_COLORS[o.bp.rarity]};font-weight:600` }, o.bp.name),
-            h('div', { class: 'small muted' }, `${RARITY_LABEL[o.bp.rarity]} · needs ${o.bp.requirement.branch === 'crafting' ? 'Crafting' : 'Smithing'} ${o.bp.requirement.level}${known ? ' · learned' : ''}`),
-            est ? h('div', { class: 'small muted', 'data-testid': `shop-estimate-${i}`, title: `From the worst craft to the best at level ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`) : null,
-            patternText(o.bp) ? h('div', { class: 'small muted' }, patternText(o.bp)) : null,
-            o.bp.set ? h('div', { class: 'small muted' }, `One piece of the ${o.bp.set.name} set${setText(o.bp.set.id) ? `. ${setText(o.bp.set.id)}` : ''}`) : null,
-            o.shared && o.left !== null ? h('span', { class: `small ${o.left ? 'muted' : 'bad'}`, 'data-testid': `blueprint-left-${i}` }, o.left ? `${o.left} left` : 'sold out') : null,
-          ),
-          h('span', { class: 'spacer' }),
-          h('button', { class: 'btn small primary', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || out || coins < o.price || this.busy, onclick: () => this.run(() => this.onBuyBlueprint(i)) }, o.sold ? 'Bought' : out ? 'Sold out' : `Buy · ${o.price} c`),
-        ),
-      );
-    });
-    if (st.tier < 1) shop.append(h('div', { class: 'small muted', style: 'margin-top:8px' }, icon('lock'), ' At Known, Bram keeps a blueprint aside for you each day; at Trusted, two.'));
-    return shop;
+    const i = Math.min(Math.max(0, Number(this.chosen.blueprints ?? 0)), offers.length - 1);
+    const gone = (o: Offer) => o.shared && o.left === 0 && !o.sold;
+    const offer = (o: Offer, k: number) =>
+      tile({
+        rarity: o.bp.rarity,
+        art: thumb({ scroll: o.bp }, 'bag-art', o.bp.name),
+        label: `${o.bp.name}, ${RARITY_LABEL[o.bp.rarity]} blueprint, ${o.price} coins${o.sold ? ', bought' : gone(o) ? ', sold out' : ''}`,
+        tip: () => blueprintTip(o.bp, o.sold ? 'Bought today' : gone(o) ? 'Sold out until tomorrow' : o.shared && o.left !== null ? `${o.left} left` : null),
+        on: k === i,
+        cls: `priced ${o.sold || gone(o) ? 'shut' : ''} ${inv.coins < o.price ? 'dear' : ''}`,
+        attrs: { 'data-offer': String(k) },
+        marks: [price(o.price), o.sold ? mark('worn', 'check') : gone(o) ? mark('lock', 'lock') : null, o.shared && o.left ? tip(h('span', { class: 'bag-n' }, String(o.left)), `${o.left} left for everyone`) : null],
+        pick: () => ((this.chosen.blueprints = String(k)), this.render()),
+      });
+    const pick = (shared: boolean) => offers.flatMap((o, k) => (o.shared === shared ? [offer(o, k)] : []));
+    const kept = pick(false);
+    return this.layout(
+      'blueprints',
+      { 'data-testid': 'blueprint-offers', class: 'large-tiles' },
+      null,
+      offers[i] ? this.offerCard(offers[i], i) : null,
+      shelf('Today, for everyone', pick(true), 'None today.'),
+      shelf('Kept aside for you', kept, kept.length ? undefined : st.tier < 1 ? 'At Known, Bram keeps one for you each day. At Trusted, two.' : 'None today.'),
+    );
+  }
+
+  private offerCard(o: Offer, i: number): HTMLElement {
+    const short = this.session.inventory.coins < o.price;
+    const out = o.shared && o.left === 0 && !o.sold;
+    const why = o.sold ? null : out ? 'Sold out until tomorrow' : short ? `You need ${o.price.toLocaleString('en-US')} coins` : null;
+    return this.blueprintCard(o.bp, 'shop-card', { estimate: `shop-estimate-${i}` }, [
+      why
+        ? h('span', { class: 'bad foot-why', 'data-testid': out ? `blueprint-left-${i}` : undefined }, why)
+        : o.shared && o.left !== null && !o.sold
+          ? h('span', { class: 'muted foot-why', 'data-testid': `blueprint-left-${i}` }, `${o.left} left, for everyone`)
+          : null,
+      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || out || short || this.busy, onclick: () => this.run(() => this.onBuyBlueprint(i)) }, ...(o.sold ? ['Bought'] : ['Buy', price(o.price)])),
+    ]);
   }
 }
