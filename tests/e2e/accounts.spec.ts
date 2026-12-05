@@ -394,6 +394,8 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await expect(b.getByTestId('guild-invite')).toContainText(guildName);
   await b.keyboard.press('y');
   await expect(a.getByTestId('chat-log')).toContainText(`${bName} joined ${guildName}.`);
+  // The guild shows under the new member's name over their head.
+  await expect.poll(async () => a.locator('.player-label .gt').allTextContents(), { timeout: 10_000 }).toContain(`‹${guildName}›`);
 
   await chat(b, '/g hello guild');
   await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`${bName}: hello guild`);

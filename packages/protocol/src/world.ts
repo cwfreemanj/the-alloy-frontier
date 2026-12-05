@@ -22,6 +22,7 @@ import type { TradeOp, TradeView } from './trade';
 import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import type { FriendOp, FriendsView } from './friend';
 import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
+import type { IgnoreOp, IgnoreView } from './ignore';
 import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction, DropView, InspectView } from '@alloy/session';
@@ -66,6 +67,8 @@ export interface AvatarState {
    * with the title it knows; guests can't show one.
    */
   ttl?: string;
+  /** The guild they're in, shown under their name (docs/guilds.md). Set by the server for signed-in players. */
+  gt?: string;
 }
 
 export interface EnemyNetState {
@@ -154,7 +157,9 @@ export type WorldClientMsg =
   /** Go down into the Foundry Depths at the way down, or back up at the stairs (docs/foundry-depths.md). */
   | { t: 'depths'; op: 'enter' | 'leave' }
   /** Looking for a group (docs/parties.md): list yourself (or your party), stop, or ask a listed player to take you. */
-  | ({ t: 'lfg' } & LfgOp);
+  | ({ t: 'lfg' } & LfgOp)
+  /** Ignore a player, or stop ignoring them (docs/chat.md). */
+  | ({ t: 'ignore' } & IgnoreOp);
 
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
@@ -237,6 +242,8 @@ export type WorldServerMsg =
   | { t: 'lfg'; list: LfgEntry[] }
   /** Someone asks to join this player (who is listed as looking for a group). */
   | { t: 'lfgAsk'; from: string; name: string }
+  /** This player's ignore list, on joining and whenever it changes. Older clients ignore it. */
+  | ({ t: 'ignores' } & IgnoreView)
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -404,6 +411,7 @@ function avatar(v: unknown): v is AvatarState {
     (w === null || (!!w && str(w.bp, 64) && str(w.spec, 32) && bool(w.imb) && str(w.rar, 16) && (w.lk === undefined || look(w.lk)))) &&
     (s.mdl === undefined || (str(s.mdl, 16) && /^[a-z]+$/.test(s.mdl))) &&
     (s.ttl === undefined || (str(s.ttl, 32) && /^[a-z_]+$/.test(s.ttl))) &&
+    (s.gt === undefined || str(s.gt, GUILD_LIMITS.nameMax)) &&
     gear(s.gr) &&
     armour(s.ar)
   );
@@ -596,6 +604,10 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       if (o.op === 'list') return isLfgWhat(o.what) ? { t: 'lfg', op: 'list', what: o.what } : null;
       if (o.op === 'clear') return { t: 'lfg', op: 'clear' };
       if (o.op === 'ask') return str(o.id, 32) ? { t: 'lfg', op: 'ask', id: o.id as string } : null;
+      return null;
+    case 'ignore':
+      if (o.op === 'add') return str(o.name, 64) ? { t: 'ignore', op: 'add', name: o.name as string } : null;
+      if (o.op === 'remove') return str(o.key, 80) ? { t: 'ignore', op: 'remove', key: o.key as string } : null;
       return null;
     default:
       return null;

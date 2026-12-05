@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
 import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
@@ -59,6 +59,8 @@ export interface OnlineGameHooks {
   depths?(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void;
   /** Who is looking for a group, and someone asking to join us (docs/parties.md). */
   lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
+  /** Our ignore list (docs/chat.md). */
+  ignores?(v: IgnoreView): void;
 }
 
 /** The server's answer to a character action. */
@@ -305,6 +307,9 @@ export class Online {
       case 'lfg':
       case 'lfgAsk':
         this.g.lfg?.(m);
+        break;
+      case 'ignores':
+        this.g.ignores?.({ list: m.list });
         break;
       case 'depths':
         // Somewhere else: the players there come in 'joined' straight after.

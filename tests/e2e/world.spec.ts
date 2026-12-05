@@ -158,6 +158,39 @@ test('looking for a group: list yourself in the people list, another asks to joi
   await ctxB.close();
 });
 
+test('ignoring a player: from the people list, their chat stops reaching you, and /unignore undoes it (docs/chat.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b] = [await ctxA.newPage(), await ctxB.newPage()];
+  await enter(a, 'Quiet');
+  await enter(b, 'Loud');
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Loud (guest)');
+  const lines = (p: Page) => p.getByTestId('chat-log').locator('.chat-line').allTextContents();
+  await call(b, 'chat', 'first');
+  await expect.poll(async () => (await lines(a)).some((l) => l.includes('Loud (guest): first'))).toBe(true);
+  // Ignore from the people list.
+  await a.keyboard.press('Enter');
+  await a.getByTestId('chat-people-btn').click();
+  await a.getByTestId('ignore-Loud').click();
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('You won’t hear from Loud (guest)');
+  await call(b, 'chat', 'second');
+  await b.waitForTimeout(1500);
+  expect((await lines(a)).some((l) => l.includes('second'))).toBe(false);
+  // Their invites are refused before they reach you.
+  await call(b, 'chat', '/invite quiet');
+  await expect(b.getByTestId('chat-log').locator('.chat-line').last()).toContainText('isn’t taking invites from you');
+  await expect(a.getByTestId('party-invite')).toHaveCount(0);
+  // Undo.
+  await call(a, 'chat', '/unignore Loud');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('no longer ignoring');
+  await b.waitForTimeout(2100);
+  await call(b, 'chat', 'third');
+  await expect.poll(async () => (await lines(a)).some((l) => l.includes('Loud (guest): third'))).toBe(true);
+  await ctxA.close();
+  await ctxB.close();
+});
+
 // Last in this file: a lost raid leaves the Raider Captain camped on the trail for later tests.
 test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves the Captain camped (AF-011)', async ({ browser }) => {
   test.setTimeout(180_000);
