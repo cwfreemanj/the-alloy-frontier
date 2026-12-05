@@ -71,6 +71,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    suit them. See [menus.md](menus.md). About 20 minutes.
 16. **Herbs in potions** (the last of your ingredient design): brew a few from the bag, then set what each herb does, how
    strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
+17. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
+   See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
 
 ## Technical director (git name `Neal`)
 

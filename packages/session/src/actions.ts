@@ -16,7 +16,7 @@ import { setBonus, wornSets } from './sets';
 import type { ShopStock } from './reputation';
 import type { DropTable, DropView, GroundGoods } from './drops';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
-import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
+import { MARK_RANGE, benchMark, foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
@@ -63,6 +63,8 @@ export type CharAction =
   | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence; herbs?: string[] }
   /** mix: which of them (the herbs in it, mixKey in @alloy/crafting; "" for plain). Without it, the best. */
   | { k: 'consume'; item: string; mix?: string }
+  /** Read a bench mark (docs/bench-marks.md), standing at it. */
+  | { k: 'mark'; id: string }
   | { k: 'search'; id: string }
   /** Repair a broken tool at the anvil, for coins (stage 3). */
   | { k: 'repair'; item: string }
@@ -369,6 +371,13 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       if (!near(ctx, def.pos, SEARCH_RANGE)) return no('out_of_range', 'Move closer to search.');
       if (ctx.y !== undefined && Math.abs(ctx.y - (terrainHeight(def.pos.x, def.pos.z) + def.floor)) > SEARCH_HEIGHT) return no('out_of_range', 'Move closer to search.');
       const { value: r, events } = captureEvents(s, () => searchContainer(s, a.id));
+      return r.ok ? { ok: true, events } : no(r.error, r.message, events);
+    }
+    case 'mark': {
+      const m = benchMark(a.id);
+      if (!m) return no('unknown_mark', 'There’s no stone here.');
+      if (!near(ctx, m.pos, MARK_RANGE)) return no('out_of_range', 'Move closer to read it.');
+      const { value: r, events } = captureEvents(s, () => s.readMark(a.id));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'consume': {

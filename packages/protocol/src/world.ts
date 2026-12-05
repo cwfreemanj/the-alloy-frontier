@@ -291,6 +291,8 @@ function charAction(v: unknown): CharAction | null {
       return (v.op === 'take' || v.op === 'turnIn' || v.op === 'drop') && str(v.id, 32) ? { k: 'contract', op: v.op, id: v.id } : null;
     case 'search':
       return str(v.id, 40) ? { k: 'search', id: v.id } : null;
+    case 'mark':
+      return str(v.id, 32) ? { k: 'mark', id: v.id } : null;
     case 'consume':
       return str(v.item, 32) && (v.mix === undefined || v.mix === '' || str(v.mix, 80)) ? { k: 'consume', item: v.item, ...(v.mix === undefined ? {} : { mix: v.mix as string }) } : null;
     case 'skillbar':

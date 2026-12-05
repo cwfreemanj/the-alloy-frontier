@@ -33,7 +33,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
 import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
-import { foundBlueprint } from '@alloy/frontier';
+import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
@@ -78,6 +78,8 @@ const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES } from '@alloy/session';
 import { EmberholdWorld } from '../world/EmberholdWorld';
 import { orlaDialogue } from './Dialogue';
+import { READINGS } from './Readings';
+import { BenchMarkStones } from '../world/BenchMarkStones';
 import type { RemotePlayer } from '../entities/RemotePlayer';
 import { findWorld } from '../net/WorldClient';
 import { AccountClient, type ApiError, type CharacterSlot, type CharacterSummary } from '../net/Accounts';
@@ -113,7 +115,7 @@ function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
 
-type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'player' | 'pickup';
+type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup';
 type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
@@ -146,6 +148,8 @@ export class Game {
   readonly activity: ActivityLog;
   /** Things dropped on the ground (playtest 3 Dec). */
   readonly ground: GroundItems;
+  /** The Survey's bench marks out on the paths (docs/bench-marks.md). */
+  private readonly stones = new BenchMarkStones();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
   readonly hud: Hud;
@@ -235,6 +239,7 @@ export class Game {
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene);
     this.ground = new GroundItems(this.scene);
+    this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
@@ -1133,6 +1138,14 @@ export class Game {
     this.panel = p;
   }
 
+  /** Read a bench mark (docs/bench-marks.md): the rules say whether it can be, and what it says shows without stopping the game. */
+  private async readMark(id: string): Promise<void> {
+    const r = await this.act({ k: 'mark', id });
+    if (!r.ok) return;
+    this.audio.sfx('click');
+    this.hud.caption(`Bench mark · ${benchMark(id)?.place ?? ''}`, READINGS[id] ?? []);
+  }
+
   /** Examine something in the world (lore card). */
   private openInspect(id: string): void {
     const it = INSPECTABLES.find((x) => x.id === id);
@@ -1234,6 +1247,7 @@ export class Game {
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
     this.ground.update(rawDt);
+    this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
     this.projectiles.update(rawDt);
     this.world.render(this.time);
     this.updateLabels();
@@ -1807,6 +1821,10 @@ export class Game {
     if (dw < 2.2 && this.player.position.y - terrainHeight(WORKBENCH.x, WORKBENCH.z) < 1) consider('bench', 'bench', 'Use the workbench', dw - 0.6);
     const db = dist2(CONTRACT_BOARD, p);
     if (db < RANGE.board) consider('board', 'board', 'Read the contract board', db);
+    for (const m of BENCH_MARKS) {
+      const d = dist2(m.pos, p);
+      if (d < MARK_RANGE - 0.2) consider('mark', m.id, this.session.data.marks?.includes(m.id) ? 'Read the bench mark again' : 'Read the bench mark', d - 0.3);
+    }
     for (const c of CONTAINERS) {
       const d = dist2(c.pos, p);
       if (d >= SEARCH_RANGE - 0.2 || Math.abs(this.player.position.y - (terrainHeight(c.pos.x, c.pos.z) + c.floor)) > SEARCH_HEIGHT) continue;
@@ -1855,6 +1873,8 @@ export class Game {
       this.openWorkbench();
     } else if (it.kind === 'board') {
       this.openContracts();
+    } else if (it.kind === 'mark') {
+      void this.readMark(it.id);
     } else if (it.kind === 'search') {
       if (containerCooldown(this.session, it.id) > 0) this.hud.toast('Already searched. It refills over time.', 'info');
       else void this.act({ k: 'search', id: it.id });
@@ -2020,6 +2040,11 @@ export class Game {
   }
 
   // ---------------- Presentation helpers ----------------
+  /** The bench marks the quest asks for now and hasn't got yet. */
+  private marksWanted(): string[] {
+    const o = this.session.step()?.objective;
+    return o?.type === 'marks' ? o.ids.filter((id) => !this.session.data.marks?.includes(id)) : [];
+  }
   private objectivePos(): { x: number; z: number } | null {
     const step = this.session.step();
     if (!step) return null;
@@ -2030,6 +2055,13 @@ export class Game {
         return NPCS.bram.pos;
       case 'forge':
         return FORGE_ANVIL;
+      case 'bench':
+        return WORKBENCH;
+      case 'mark': {
+        // The nearest of the stones still to read.
+        const left = this.marksWanted().flatMap((id) => benchMark(id)?.pos ?? []);
+        return left.sort((a, b) => dist2(a, this.player.pos2) - dist2(b, this.player.pos2))[0] ?? null;
+      }
       case 'trail':
         return this.enemies.find((e) => e.spawn.type === 'scavenger' && e.brain.alive)?.pos2 ?? { x: 8, z: 58 };
       case 'foundry':
@@ -2252,6 +2284,8 @@ export class Game {
         return id ? (await this.act({ k: 'equip', item: id })).ok : false;
       },
       heal: () => this.player.combat.revive(),
+      /** Where the bench marks stand (docs/bench-marks.md), for tests. */
+      marks: () => BENCH_MARKS.map((m) => ({ id: m.id, place: m.place, x: m.pos.x, z: m.pos.z, yaw: m.yaw })),
       /** The best layout of a careful cut on this character's next hide (frontier stage 6b), for tests. */
       cutLayout: (bp: string, pattern: string) => cutBoardFor(this.session.inventory, bp, pattern)?.best.layout ?? null,
       /** Where another player's chest is on the screen (clientX/Y), for clicking them in tests. */
