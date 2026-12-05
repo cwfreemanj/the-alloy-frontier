@@ -1,11 +1,14 @@
 /** The menus' own sums: where the tree's branches go, what a description's numbers are, and the Codex's shelves. */
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, PERKS } from '@alloy/game-rules';
-import { MATERIALS, MATERIAL_IDS, PROCESSES } from '@alloy/item-gen';
+import { materialTotal, type InventoryState } from '@alloy/crafting';
+import { BLUEPRINTS, CRAFTABLE_BLUEPRINTS, MATERIALS, MATERIAL_IDS, PROCESSES } from '@alloy/item-gen';
 import { BRANCHES, FRONTIER_SPAWNS, foundBlueprint } from '@alloy/frontier';
 import { PERK_ICON, placeBranches, trunkY, type TreeBranch } from '../src/ui/ProficiencyTree';
 import { SIDES } from '../src/ui/ProficiencyScreen';
-import { numbersIn } from '../src/ui/InventoryScreen';
+import { canMake, recipeNeeds, stocked } from '../src/ui/RecipeList';
+import { carriedByKind } from '../src/ui/MaterialsGrid';
+import { materialKind, materialUses, numbersIn } from '../src/ui/GearDetails';
 import { levelsOf, sortOf } from '../src/ui/Codex';
 import { patternParts } from '../src/ui/PatternInfo';
 import { hasIcon } from '../src/ui/icons';
@@ -63,6 +66,48 @@ describe('the bag', () => {
       }
     }
     expect(seen).toBeGreaterThan(20);
+  });
+});
+
+describe('the stations', () => {
+  const bag = (lots: Array<[string, number, number]>) => ({ lots: lots.map(([materialId, quantity, quality], i) => ({ lotId: `l${i}`, materialId, quantity, quality, origin: 'test' })) }) as unknown as InventoryState;
+
+  it('lists what every recipe takes once each, with the flux last', () => {
+    for (const bp of CRAFTABLE_BLUEPRINTS) {
+      const needs = recipeNeeds({ bp, flux: bp.buffer.min });
+      expect(new Set(needs.map((n) => n.materialId)).size, bp.id).toBe(needs.length);
+      const flux = bp.materials.filter((m) => m.materialId === bp.buffer.materialId).reduce((n, m) => n + m.quantity, bp.buffer.min);
+      expect(needs.find((n) => n.materialId === bp.buffer.materialId)?.quantity ?? 0, bp.id).toBe(flux);
+      if (flux) expect(needs.at(-1)!.materialId, bp.id).toBe(bp.buffer.materialId);
+    }
+  });
+
+  it('can make what it has the makings of, and shows a piece as if what is missing were there', () => {
+    const bp = BLUEPRINTS.iron_longsword;
+    const r = { bp, flux: bp.buffer.min };
+    const some = bag([['iron_ore', 1, 0.9]]);
+    expect(canMake(some, r)).toBe(false);
+    const full = stocked(some, recipeNeeds(r));
+    expect(canMake(full, r)).toBe(true);
+    expect(materialTotal(full, 'iron_ore')).toBe(bp.materials.find((m) => m.materialId === 'iron_ore')!.quantity);
+    expect(some.lots).toHaveLength(1); // the real bag is left alone
+    expect(stocked(full, recipeNeeds(r))).toBe(full);
+  });
+
+  it('has a shelf for every material that can be carried', () => {
+    const all = bag(MATERIAL_IDS.map((id) => [id, 3, 0.5]));
+    expect(carriedByKind(all).flatMap((s) => s.ids).sort()).toEqual([...MATERIAL_IDS].sort());
+    expect(carriedByKind(bag([]))).toEqual([]);
+  });
+
+  it('says what each material is and is for, in words that fit', () => {
+    for (const id of MATERIAL_IDS) {
+      expect(materialKind(id), id).toMatch(/^[A-Z][a-z]+$/);
+      for (const u of materialUses(id)) {
+        expect(hasIcon(u.icon), u.icon).toBe(true);
+        expect(u.text.length, `${id}: ${u.text}`).toBeLessThan(60);
+      }
+    }
   });
 });
 

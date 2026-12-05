@@ -27,7 +27,7 @@
   background: #090706 url('./img/forge-hall.webp') center bottom / cover;
 }
 .cs .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.cs-frame { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; }
+.cs-frame { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 
 /* The bar across the top */
 .cs-top { position: relative; display: flex; align-items: stretch; gap: 0; height: clamp(48px, 5.9vh, 78px); padding: 0 clamp(14px, 2.1vw, 60px) 0 clamp(16px, 3.4vw, 90px); background: linear-gradient(180deg, rgba(8, 7, 6, 0.96), rgba(12, 10, 8, 0.82)); border-bottom: 1px solid var(--gold-line); }
@@ -69,10 +69,6 @@
 .cs .cs-h .ico { width: 1.75em; height: 1.75em; color: #cf9a58; stroke-width: 1.2; }
 .cs-h::before { content: ''; position: absolute; left: 0; right: 0; bottom: 3px; height: 1px; background: linear-gradient(90deg, rgba(214, 160, 92, 0.1), rgba(214, 160, 92, 0.65) 45%, rgba(214, 160, 92, 0.65) 55%, rgba(214, 160, 92, 0.1)); }
 .cs-h::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; border: 1px solid #d6a05c; background: #14100d; transform: rotate(45deg); }
-
-/* Material tiles everywhere else (forge, workbench, shops, trade) stand off their panels the same way. */
-.mat-tile { background: linear-gradient(180deg, #302a24, #241f1b); border-color: color-mix(in srgb, var(--rar, #57493a) 45%, #40362b); }
-.mat-name { color: #f1e7d6; }
 
 /* Tooltips */
 .ui-tip { position: fixed; z-index: 1000; max-width: 290px; padding: 9px 12px; pointer-events: none; font: 13px/1.4 var(--font); color: #efe6d6; background: #0d0b0a; border: 1px solid #80643e; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7); }
@@ -124,7 +120,10 @@
 .bag-rating b { font-size: 16px; color: var(--words); }
 .cs .bag-rating .ico { width: 16px; height: 16px; color: var(--gold); }
 .bag-card-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding: 12px; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }
+.bag-card { container-type: inline-size; }
 .bag-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+@container (max-width: 325px) { .bag-stats:has(i) { grid-template-columns: 1fr; } }
+@container (max-width: 275px) { .bag-stats { grid-template-columns: 1fr; } }
 .bag-stat { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; font-size: 12px; background: #292420; border-radius: 3px; }
 .bag-stat span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b3a793; }
 .bag-stat b { font: 600 13px var(--mono); color: var(--words); white-space: nowrap; }

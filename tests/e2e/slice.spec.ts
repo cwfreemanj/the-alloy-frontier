@@ -196,8 +196,8 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   await page.keyboard.press('KeyE');
   // Orla explains the current step in plain words.
   await expect(page.getByTestId('forge-guide')).toContainText('Quick Forge makes a solid blade');
-  // Everything on the forge screen is visible at once: no column overflows (no scrollbars).
-  expect(await page.evaluate(() => [...document.querySelectorAll('.fx .forge-col')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
+  // Everything on the forge screen is visible at once: no panel overflows.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.craft-cols > *')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
   // Nothing covers the Forge button and the game hasn't captured the mouse (a late pointer lock
   // would send every click to the game canvas instead).
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
@@ -597,13 +597,14 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
     await page.locator(`[data-category="${tab}"]`).click();
     await page.locator(`[data-blueprint="${bp}"]`).click();
     // Armor shows defense; the mace shows damage.
-    await expect(page.locator('.stat-table').filter({ hasText: 'Equipment rating' }).first()).toContainText(bp === 'iron_mace' ? 'Damage' : 'Defense');
+    await expect(page.getByTestId('forge-stats')).toContainText(bp === 'iron_mace' ? 'Damage' : 'Defense');
     await page.getByTestId('quick-forge-confirm').click();
     await page.getByTestId('equip-result').click();
     await expect(page.getByTestId('equip-result')).toHaveText('Equipped');
     await page.getByRole('button', { name: 'Forge another' }).click();
   }
-  // Body armour holds more blueprints than fit: the list scrolls with the mouse wheel, down to the last one.
+  // In a small window body armour holds more blueprints than fit: the list scrolls with the mouse wheel, down to the last one.
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('[data-category="body"]').click();
   const bpList = page.getByTestId('forge-blueprints');
   expect(await bpList.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -682,7 +683,7 @@ test('choosing materials at the anvil: what each adds, what is locked, the piece
     (a.game as unknown as { openForge: () => void }).openForge();
   });
   const core = page.getByTestId('slot-core');
-  const damage = async () => Number(await page.locator('.forge-col').last().locator('.stat-table').first().locator('tr', { hasText: 'Damage' }).locator('td').nth(1).textContent());
+  const damage = async () => Number(await page.getByTestId('forge-stats').locator('[data-stat="Damage"] b').textContent());
   await expect(core).toContainText('Iron Ore');
   await expect(page.getByTestId('slot-shards')).toContainText('Optional');
   const iron = await damage();
@@ -713,7 +714,7 @@ test('choosing materials at the anvil: what each adds, what is locked, the piece
   const made = page.getByTestId('forge-result');
   await expect(made).toContainText('Starsteel Longsword');
   await expect(made).toContainText('Starsteel core');
-  await expect(made.getByTestId('made-of')).toHaveText('Made of Starsteel, Ironwood, Storm-quartz slivers');
+  expect(await made.getByTestId('made-of').locator('[data-part]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.part))).toEqual(['starsteel', 'ironwood', 'storm_quartz']);
   // The next one starts with the same materials; one click goes back to the recipe.
   await made.getByRole('button', { name: 'Forge another' }).click();
   await expect(core).toContainText('9/3');
@@ -735,6 +736,54 @@ test('choosing materials at the anvil: what each adds, what is locked, the piece
   expect(errors).toEqual([]);
 });
 
+test('the stations fit the window, from a small laptop to a large monitor, with a full bag', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; inventory: { coins: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.inventory.coins = 5000;
+    s.data.progression.professions.blacksmithing.mastery = 40;
+    for (const m of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux', 'starsteel', 'storm_quartz', 'ember_opal', 'emberleaf', 'ashwood', 'copper']) a.give(m, 90, 0.6);
+    for (let i = 0; i < 12; i++) a.blueprint(['village', 'trail', 'quarry', 'foundry'][i % 4], `e2e-fit-${i}`, 8);
+  });
+  // Nothing sticks out of the window, and the button that does the work is in it.
+  const fits = async (button: string, where: string) => {
+    await expect(page.getByTestId(button), where).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => [...document.querySelectorAll('.cs-frame, .cs-top, .cs-main, .cs-main section')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.className)), where).toEqual([]);
+  };
+  const open = (fn: string, x: number, z: number) =>
+    page.evaluate(([f, px, pz]) => {
+      const a = (window as unknown as { __alloy: A }).__alloy;
+      a.teleport(px, pz);
+      (a.game as unknown as Record<string, () => void>)[f as string]();
+    }, [fn, x, z] as const);
+  for (const [width, height] of [[1100, 680], [1366, 768], [1920, 1080], [2560, 1440]]) {
+    const at = `${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await open('openForge', -14, 13.5);
+    await fits('quick-forge-confirm', `forge ${at}`);
+    await page.getByTestId('slot-core').click();
+    await expect(page.getByTestId('pick-starsteel'), at).toBeInViewport();
+    await page.locator('[data-mode="masterwork"]').click();
+    await fits('mw-begin', `masterwork ${at}`);
+    await page.getByTestId('mw-begin').click();
+    await page.getByTestId('mw-heat-confirm').click();
+    await fits('mw-hammer-done', `hammering ${at}`);
+    await expect(page.locator('.cell').last(), at).toBeInViewport({ ratio: 1 });
+    await open('openWorkbench', -18.86, 13.33);
+    await page.locator('[data-recipe="iron_band"]').click();
+    await fits('craft-iron_band', `workbench ${at}`);
+    await open('openMerchant', 11, 6.5);
+    await fits('shop-buy', `shop ${at}`);
+    await page.getByTestId('merchant-tab-sell').click();
+    await page.locator('[data-sell="iron_ore"]').click();
+    await fits('sell-mat-iron_ore', `selling ${at}`);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a bow: forge one, shoot the training post from afar, and see its attacks on the Skills screen', async ({ page }) => {
   const errors = await newGame(page);
   await page.evaluate(() => {
@@ -746,7 +795,7 @@ test('a bow: forge one, shoot the training post from afar, and see its attacks o
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
   });
-  await page.locator('[data-category]', { hasText: 'Bows' }).click();
+  await page.locator('[data-category="ranged"]').click();
   await page.locator('[data-blueprint="ironwood_bow"]').click();
   await page.getByTestId('quick-forge-confirm').click();
   await page.getByTestId('equip-result').click();
@@ -791,7 +840,7 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   // The scroll shows the range of stats it makes (the creative director's yes, 28 Nov).
   await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^(Damage|Defense)\d+–\d+$/);
   await page.keyboard.press('Escape');
-  // Forge it: it is listed under its category, marked Found.
+  // Forge it: it is listed under its category, in its rarity's colour.
   const bp = await page.evaluate(() => {
     const a = (window as unknown as { __alloy: A }).__alloy;
     const inv = (a.session() as { data: { inventory: { scrolls: Record<string, { id: string; rarity: string; piece: { family: string } }> } } }).data.inventory;
@@ -802,10 +851,10 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   const tab = ({ longsword: 'swords', mace: 'maces', shield: 'shields', helmet: 'helmets', chest: 'body', legs: 'body' } as Record<string, string>)[bp.piece.family];
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
-  await expect(card).toContainText('Found');
+  await expect(card).toHaveAttribute('data-found', bp.rarity);
   await expect(card.locator('canvas[data-picture="forge"]')).toBeVisible(); // its own picture, not a blank card
   const learnNeed = ({ common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 } as Record<string, number>)[bp.rarity];
-  await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`Learning 0/${learnNeed}`);
+  await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`0/${learnNeed}`);
   // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).
   const branch = ({ longsword: 'long_sword', mace: 'mace', shield: 'shield', helmet: 'helm', chest: 'plate', legs: 'platelegs' } as Record<string, string>)[bp.piece.family];
   const need = ({ common: 0, uncommon: 3, rare: 8, epic: 15, legendary: 25, mythic: 35 } as Record<string, number>)[bp.rarity];
@@ -820,7 +869,9 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
     await page.locator(`[data-category="${tab}"]`).click();
     await expect(page.getByTestId(`lock-${bp.id}`)).toHaveCount(0);
   }
-  await expect(page.getByTestId(`trains-${bp.id}`)).toContainText('Trains');
+  // What it trains, and everything else about it, is in its tooltip.
+  await card.hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Trains');
   await card.click();
   await page.getByTestId('quick-forge-confirm').click();
   await expect(page.getByTestId('equip-result')).toBeVisible();
@@ -915,7 +966,7 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
   await expect(page.locator('[data-recipe]')).toHaveCount(9); // 4 accessories + 5 tools (stage 3)
-  await expect(page.locator('[data-recipe="ironglass_ring"]')).toContainText('Crafting 5'); // locked at level 1
+  await expect(page.getByTestId('lock-ironglass_ring')).toHaveText('5'); // locked at level 1
   // Pick the recipe from the list; its detail (picture, needs, Craft) is on the right (playtest 3 Dec).
   await page.locator('[data-recipe="iron_band"]').click();
   await page.getByTestId('craft-iron_band').click();
@@ -957,8 +1008,7 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
     for (; rot !== p.rot; rot = (rot + 1) % 4) await page.getByTestId('cut-rotate').click();
     await page.getByTestId(`cut-cell-${p.x}-${p.y}`).click();
   }
-  await expect(page.getByTestId('cut-score')).toContainText('All 3 pieces laid');
-  await expect(page.getByTestId('cut-score')).toContainText('cut 100%');
+  await expect(page.getByTestId('cut-score')).toHaveText('A cut of 100%');
   await page.getByTestId('cut-make').click();
   await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');
   const made = await page.evaluate(() => {
@@ -1034,18 +1084,20 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await expect(page.getByTestId('bram-shelves')).toBeVisible();
   await page.getByTestId('merchant-tab-sell').click();
   const before = await coins();
+  await page.locator(`[data-sell="${scroll}"]`).click();
   await page.getByTestId(`sell-${scroll}`).click();
   await expect.poll(coins).toBeGreaterThan(before);
-  await expect(page.getByTestId(`sell-${scroll}`)).toHaveCount(0);
+  await expect(page.locator(`[data-sell="${scroll}"]`)).toHaveCount(0);
   // He buys materials too: the whole stack, at his price.
   await page.evaluate(() => (window as unknown as { __alloy: A }).__alloy.give('iron_ore', 4, 0.8));
   await page.keyboard.press('Escape');
   await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
   await page.getByTestId('merchant-tab-sell').click();
   const beforeOre = await coins();
+  await page.locator('[data-sell="iron_ore"]').click();
   await page.getByTestId('sell-mat-iron_ore').click();
   await expect.poll(coins).toBeGreaterThan(beforeOre);
-  await expect(page.getByTestId('sell-mat-iron_ore')).toHaveCount(0);
+  await expect(page.locator('[data-sell="iron_ore"]')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {
     const d = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number }; reputation?: Record<string, number> } }).data;
@@ -1058,7 +1110,7 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.getByTestId('merchant-tab-blueprints').click();
   await expect(page.getByTestId('blueprint-offers')).toBeVisible();
   // Each offer shows the stats it makes, as a scroll does (the shop's pieces are weapons or armour).
-  await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
+  await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^(Damage|Defense)\d+–\d+$/);
   const scrolls = () => page.evaluate(() => Object.keys(((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { scrolls?: object } } }).data.inventory.scrolls ?? {}).length);
   const had = await scrolls();
   await page.getByTestId('buy-blueprint-0').click();
@@ -1067,7 +1119,8 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   expect(await scrolls()).toBe(had + 1);
   // Trading raised the standing with Bram (docs/reputation.md): from Known he keeps one more blueprint aside.
   await expect(page.getByTestId('bram-standing')).not.toContainText('Stranger');
-  await expect(page.getByTestId('blueprint-offers')).toContainText('Kept this one aside for you');
+  await expect(page.getByTestId('blueprint-offers')).toContainText('Kept aside for you');
+  await page.locator('[data-offer="2"]').click();
   await expect(page.getByTestId('buy-blueprint-2')).toBeEnabled();
   await page.keyboard.press('Escape');
   // A title: earned at Smithing 25, shown from the Proficiencies screen.

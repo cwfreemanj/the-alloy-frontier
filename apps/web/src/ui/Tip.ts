@@ -5,7 +5,7 @@
  */
 import { h } from './dom';
 
-type What = string | (() => string | Node | null);
+export type What = string | (() => string | Node | null);
 const tips = new WeakMap<Element, What>();
 
 let box: HTMLElement | null = null;

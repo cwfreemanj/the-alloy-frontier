@@ -1,7 +1,7 @@
 /**
- * Choosing what goes into a piece at the anvil (docs/forge-rules.md): a strip with one card per part, and under it, for
- * the part being chosen, every material carried that fits it. What a smith can't use yet is there too, greyed, with the
- * reason. The rules (slots, levels, effects) are @alloy/item-gen's: this only shows them.
+ * Choosing what goes into a piece at the anvil (docs/forge-rules.md): a card for each part, and for the part being chosen,
+ * every material carried that fits it. What a smith can't use yet is there too, greyed, with the reason. The rules (slots,
+ * levels, effects) are @alloy/item-gen's: this only shows them.
  */
 import { materialTotal, type InventoryState } from '@alloy/crafting';
 import {
@@ -24,7 +24,9 @@ import {
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
+import { icon } from './icons';
 import { thumb } from './ItemThumbs';
+import { tip, tipBox } from './Tip';
 
 export interface SlotPickerOptions {
   inv: InventoryState;
@@ -35,14 +37,13 @@ export interface SlotPickerOptions {
   rarity: Rarity;
   armor: boolean;
   /** The part whose materials are showing. */
-  open: SlotId | null;
+  open: string | null;
   disabled: boolean;
   /** What the piece's damage or defense would be with this in that part ("61 defense"), or null if it can't be made. */
   stat: (slot: SlotId, id: MaterialId) => string | null;
   onOpen: (slot: SlotId | null) => void;
   /** null: what the recipe has there (nothing, for an optional part). */
   onChoose: (slot: SlotId, id: MaterialId | null) => void;
-  onReset: () => void;
 }
 
 /** What each part is for, in a sentence. */
@@ -64,102 +65,108 @@ export function slotText(o: Pick<SlotPickerOptions, 'pattern' | 'armor' | 'skill
   return fx ? fx.description : s.slot === 'frame' ? 'No change' : 'Adds nothing';
 }
 
-function card(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
-  const id = o.choice[s.slot] ?? s.recipe;
-  const on = o.open === s.slot;
-  const have = id ? materialTotal(o.inv, id) : 0;
-  const swapped = o.choice[s.slot] !== undefined;
-  return h(
-    'button',
-    {
-      class: `fxm-card ${on ? 'on' : ''} ${swapped ? 'swapped' : ''} ${id ? '' : 'empty'}`,
-      'data-testid': `slot-${s.slot}`,
-      'data-material': id ?? '',
-      'aria-expanded': String(on),
-      'aria-label': `${SLOT_NAME[s.slot]}: ${id ? materialName(id) : 'empty'}. Choose.`,
-      title: `${SLOT_NAME[s.slot]}. ${ABOUT[s.slot][o.armor ? 'armor' : 'weapon']}`,
-      style: id ? `--rar:${RARITY_COLORS[rarityOf(id)]}` : '',
-      disabled: o.disabled,
-      onclick: () => o.onOpen(on ? null : s.slot),
-    },
-    id ? thumb({ material: id }, 'fxm-pic', materialName(id)) : h('span', { class: 'fxm-pic plus' }, '+'),
-    h(
-      'span',
-      { class: 'fxm-text' },
-      h('span', { class: 'fxm-name' }, SLOT_NAME[s.slot]),
-      h('b', null, id ? materialName(id) : 'Optional'),
-      id ? h('span', { class: have >= s.quantity ? 'good' : 'bad' }, `${have}/${s.quantity}`) : h('span', { class: 'dim' }, `Takes ${s.quantity}`),
-      id && !(s.slot === 'frame' && id === s.recipe) ? h('span', { class: 'dim fxm-fx' }, slotText(o, s, id)) : null,
-    ),
-  );
+export interface PartCardOptions {
+  name: string;
+  /** null: nothing in it. */
+  id: MaterialId | null;
+  have: number;
+  need: number;
+  color: string;
+  on?: boolean;
+  swapped?: boolean;
+  tip: () => Node;
+  attrs?: Record<string, unknown>;
+  disabled?: boolean;
+  /** Open what it can be changed to. Absent: it's as the recipe has it. */
+  pick?: () => void;
 }
 
-function tray(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
+/** One part of a piece: what it's called, what's in it, and how many are carried of how many it takes. */
+export function partCard(o: PartCardOptions): HTMLElement {
+  const cls = `part ${o.on ? 'on' : ''} ${o.swapped ? 'swapped' : ''} ${o.id ? '' : 'empty'} ${o.pick ? '' : 'fixed'}`;
+  const body = [
+    h('span', { class: 'part-name' }, o.name),
+    o.id ? thumb({ material: o.id }, 'part-pic', materialName(o.id)) : h('span', { class: 'part-pic plus' }, '+'),
+    h('b', null, o.id ? materialName(o.id) : 'Optional'),
+    o.id ? h('i', { class: o.have >= o.need ? 'good' : 'bad' }, `${o.have}/${o.need}`) : null,
+  ];
+  const attrs = { ...o.attrs, class: cls, style: `--rar:${o.color}` };
+  return tip(o.pick ? h('button', { ...attrs, 'aria-expanded': String(!!o.on), 'aria-label': `${o.name}: ${o.id ? materialName(o.id) : 'empty'}. Choose.`, disabled: o.disabled, onclick: o.pick }, ...body) : h('div', { ...attrs, tabindex: '0' }, ...body), o.tip);
+}
+
+/** A card for each part of the pattern. */
+export function slotCards(o: SlotPickerOptions): HTMLElement[] {
+  return o.pattern.slots.map((s) => {
+    const id = o.choice[s.slot] ?? s.recipe ?? null;
+    return partCard({
+      name: SLOT_NAME[s.slot],
+      id,
+      have: id ? materialTotal(o.inv, id) : 0,
+      need: s.quantity,
+      color: id ? RARITY_COLORS[rarityOf(id)] : 'transparent',
+      on: o.open === s.slot,
+      swapped: o.choice[s.slot] !== undefined,
+      tip: () => tipBox(SLOT_NAME[s.slot], ABOUT[s.slot][o.armor ? 'armor' : 'weapon'], id ? h('div', { class: 'ember' }, `${materialName(id)}: ${slotText(o, s, id).toLowerCase()}`) : `Takes ${s.quantity}`, h('div', { class: 'tip-key' }, 'Click to choose what goes in it')),
+      attrs: { 'data-testid': `slot-${s.slot}`, 'data-material': id ?? '' },
+      disabled: o.disabled,
+      pick: () => o.onOpen(o.open === s.slot ? null : s.slot),
+    });
+  });
+}
+
+/** The head of what opens under the parts: what it's for, and a way back. */
+export const trayHead = (name: string, about: string, onDone: () => void): HTMLElement =>
+  h('div', { class: 'pick-head' }, h('h3', { class: 'prof-h' }, name), h('span', { class: 'cs-note' }, about), h('button', { class: 'cs-btn small', 'data-testid': 'slot-tray-close', onclick: onDone }, 'Done'));
+
+/** The materials for the part being chosen. */
+export function slotTray(o: SlotPickerOptions): HTMLElement | null {
+  const s = o.pattern.slots.find((x) => x.slot === o.open);
+  if (!s) return null;
   const role = SLOT_ROLE[s.slot];
   const now = o.choice[s.slot] ?? s.recipe;
-  const ids = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => forgeMaterial(id)?.role === role && (materialTotal(o.inv, id) > 0 || id === s.recipe || id === now));
-  const options = ids
+  const options = (Object.keys(MATERIALS) as MaterialId[])
+    .filter((id) => forgeMaterial(id)?.role === role && (materialTotal(o.inv, id) > 0 || id === s.recipe || id === now))
     .map((id) => {
-      const check = checkSlot(s, id, o.skill, o.rarity);
       const have = materialTotal(o.inv, id);
-      return { id, have, enough: have >= s.quantity, check, tier: forgeMaterial(id)!.tier };
+      return { id, have, enough: have >= s.quantity, check: checkSlot(s, id, o.skill, o.rarity), tier: forgeMaterial(id)!.tier };
     })
     // What can be used now first, the rarest of it at the front.
     .sort((a, b) => Number(b.check.ok) - Number(a.check.ok) || Number(b.enough) - Number(a.enough) || b.tier - a.tier || materialName(a.id).localeCompare(materialName(b.id)));
-  const tile = (x: (typeof options)[number]) => {
+  const row = (x: (typeof options)[number]) => {
     const usable = x.check.ok && x.enough;
     const rarity = rarityOf(x.id);
     const stat = usable && s.slot === 'core' ? o.stat(s.slot, x.id) : null;
     const why = x.check.ok ? (x.enough ? null : `Needs ${s.quantity}`) : x.check.message.replace(`${materialName(x.id)} needs`, 'Needs').replace(`${materialName(x.id)} is ${rarity}: it needs`, 'Needs').replace(/\.$/, '');
-    return h(
-      'button',
-      {
-        class: `fxm-opt ${x.id === now ? 'on' : ''} ${usable ? '' : 'locked'}`,
-        'data-testid': `pick-${x.id}`,
-        style: `--rar:${RARITY_COLORS[rarity]}`,
-        'aria-pressed': String(x.id === now),
-        'aria-disabled': String(!usable),
-        title: `${materialName(x.id)} (${RARITY_LABEL[rarity]})\n${MATERIALS[x.id].description}`,
-        onclick: () => {
-          if (usable) o.onChoose(s.slot, x.id === s.recipe ? null : x.id);
+    return tip(
+      h(
+        'button',
+        {
+          class: `pick ${x.id === now ? 'on' : ''} ${usable ? '' : 'locked'}`,
+          'data-testid': `pick-${x.id}`,
+          style: `--rar:${RARITY_COLORS[rarity]}`,
+          'aria-pressed': String(x.id === now),
+          'aria-disabled': String(!usable),
+          onclick: () => {
+            if (usable) o.onChoose(s.slot, x.id === s.recipe ? null : x.id);
+          },
         },
-      },
-      thumb({ material: x.id }, 'fxm-opt-pic', materialName(x.id)),
-      h('b', null, materialName(x.id)),
-      h('span', { class: 'small' }, h('span', { class: x.enough ? 'good' : 'bad' }, `${x.have}/${s.quantity}`), x.id === s.recipe ? h('span', { class: 'dim' }, ' · recipe') : null),
-      why ? h('span', { class: 'small bad' }, why) : h('span', { class: 'small muted' }, stat ?? slotText(o, s, x.id)),
+        thumb({ material: x.id }, 'pick-pic', materialName(x.id)),
+        h('span', null, h('b', null, materialName(x.id)), why ? h('small', { class: 'bad' }, why) : h('small', null, stat ?? slotText(o, s, x.id))),
+        x.id === now ? icon('check') : h('i', { class: x.enough ? '' : 'bad' }, String(x.have)),
+      ),
+      () => tipBox(materialName(x.id), h('div', { class: 'muted' }, `${RARITY_LABEL[rarity]} · ${x.have} carried, takes ${s.quantity}${x.id === s.recipe ? ' · what the recipe asks for' : ''}`), why ? h('div', { class: 'bad' }, why) : null, MATERIALS[x.id].description),
     );
   };
   return h(
     'div',
-    { class: 'fxm-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${SLOT_NAME[s.slot].toLowerCase()}` },
-    h('div', { class: 'row fxm-tray-head' }, h('b', null, SLOT_NAME[s.slot]), h('span', { class: 'small muted' }, ABOUT[s.slot][o.armor ? 'armor' : 'weapon']), h('span', { class: 'spacer' }), h('button', { class: 'btn small', 'data-testid': 'slot-tray-close', onclick: () => o.onOpen(null) }, 'Done')),
-    options.length ? null : h('div', { class: 'small muted', 'data-testid': 'slot-none' }, `You carry no ${WHERE[s.slot]}. Gather them along the trails.`),
+    { class: 'pick-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${SLOT_NAME[s.slot].toLowerCase()}` },
+    trayHead(SLOT_NAME[s.slot], ABOUT[s.slot][o.armor ? 'armor' : 'weapon'], () => o.onOpen(null)),
     h(
       'div',
-      { class: 'fxm-opts' },
-      s.recipe || !now ? null : h('button', { class: 'fxm-opt none', 'data-testid': 'pick-none', onclick: () => o.onChoose(s.slot, null) }, h('span', { class: 'fxm-opt-pic plus' }, '–'), h('b', null, 'Nothing'), h('span', { class: 'small muted' }, 'Leave it empty')),
-      ...options.map(tile),
+      { class: 'bag-well pick-list' },
+      options.length ? null : h('div', { class: 'cs-note', 'data-testid': 'slot-none' }, `You carry no ${WHERE[s.slot]}. Gather them along the trails.`),
+      s.recipe || !now ? null : h('button', { class: 'pick', 'data-testid': 'pick-none', style: '--rar:transparent', onclick: () => o.onChoose(s.slot, null) }, h('span', { class: 'pick-pic plus' }, '–'), h('span', null, h('b', null, 'Nothing'), h('small', null, 'Leave it empty'))),
+      ...options.map(row),
     ),
-  );
-}
-
-/** The strip of parts, and the materials for the one being chosen. */
-export function slotPicker(o: SlotPickerOptions): HTMLElement {
-  const open = o.open ? o.pattern.slots.find((s) => s.slot === o.open) : undefined;
-  const changed = Object.keys(o.choice).length > 0;
-  return h(
-    'div',
-    { class: 'fxm', 'data-testid': 'forge-slots' },
-    h(
-      'div',
-      { class: 'row' },
-      h('div', { class: 'fx-sub-h' }, '→ Materials'),
-      h('span', { class: 'small dim' }, 'Click a part to change what it’s made of.'),
-      h('span', { class: 'spacer' }),
-      changed ? h('button', { class: 'linkish', 'data-testid': 'slots-reset', disabled: o.disabled, onclick: () => o.onReset() }, 'Back to the recipe') : null,
-    ),
-    h('div', { class: 'fxm-strip' }, ...o.pattern.slots.map((s) => card(o, s))),
-    open ? tray(o, open) : null,
   );
 }

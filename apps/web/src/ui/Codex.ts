@@ -17,7 +17,7 @@ import { detailCard, effectRow, statCell } from './DetailCard';
 import { h } from './dom';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
-import { materialRarity } from './MaterialsGrid';
+import { materialRarity } from './GearDetails';
 import { tip, tipBox } from './Tip';
 
 export type CodexTab = 'resources' | 'blueprints' | 'bestiary';
