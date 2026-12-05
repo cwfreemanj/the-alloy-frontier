@@ -54,6 +54,25 @@ The shared rules are in `packages/protocol/src/chat.ts`:
   sending messages too quickly."
 - **Only players in the world can chat.** A player still on the title screen is told "Enter the world to chat."
 
+## History
+
+Built 2026-12-05. What was said isn't lost to a reconnect, a reload or a short time away.
+
+- **Coming into the world,** the server sends the recent lines you'd have heard: the last 50 of world chat, the last 50
+  of your guild's chat (from when you joined the guild), and your last 30 whispers, sent and received. They're added to
+  the log under a line: "Recently" on a fresh log, "While you were away" after a reload or a reconnect.
+- **A reload of the page** keeps the log (the last 80 lines) for the same character, in this browser tab only
+  (`sessionStorage`). Signing in as another character starts that character's own log.
+- **Each line is shown once:** the server gives every kept line an id, and a line already in the log isn't added again.
+- **Not kept:** say chat (it's for whoever was standing there), party chat (a party ends for a player who disconnects),
+  emotes and the server's own answers.
+- **Rules (server-owned):**
+  - Who a kept line goes to is decided as when it was said, so you get only lines you could have heard then.
+  - Nothing from a player you now ignore.
+  - The history is kept in the server's memory (`apps/server/src/chatHistory.ts`). A server restart, such as a deploy,
+    starts it again; nothing about chat is written to the database.
+  - A deleted character's whispers, and an ended guild's chat, go at once.
+
 ## Ignoring a player
 
 Built 2026-12-05. Ignoring someone is one way: you stop hearing from them, and they can still hear you.
@@ -89,6 +108,9 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 - Server → client: `{ t: 'chat', ch, text, from?, name?, to? }` (`ch: 'system'` for the server's own answers),
   `{ t: 'emote', from, name, e }`, and `{ t: 'ignores', list: [{ key, name }] }` (sent on entering the world when
   signed in, and whenever the list changes).
+- Chat lines also carry `lid` (an id) and `at` (when, server time). On entering the world the server sends
+  `{ t: 'chatHistory', lines }`: chat lines without `from` (a connection id means nothing after a reconnect), with
+  `self: true` on the player's own lines.
 - Compatibility:
   - Older clients ignore the new server messages.
   - An older server answers `malformed` to them.
@@ -108,6 +130,6 @@ An emote plays for up to 8 s, or until the player moves or attacks.
 
 ## Not built yet
 
-- Chat history: the log is per session and is not saved.
+- Chat history that survives a server restart, or older than the last 50 lines of a channel.
 - A profanity filter, reporting a player, and moderation.
 - Emote targets (e.g. "/wave Bram").

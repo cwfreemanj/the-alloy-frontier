@@ -165,6 +165,24 @@ export type WorldClientMsg =
   /** The guild chest at Bram's stall (docs/guilds.md); answered with a guildChestResult of the same id. */
   | { t: 'guildChest'; id: number; q: GuildChestQuery };
 
+/**
+ * A chat line. from/name: who said it (absent for 'system' lines, the server's answers such as "no one by that name").
+ * to: for a whisper, the name it was sent to. Lines the server keeps (world, guild, whispers) carry `lid`, an id to
+ * tell them apart, and `at`, when they were said; `self` marks, in history, a line this player said (their connection
+ * id has changed since). Older clients ignore what they don't know.
+ */
+export interface ChatLineMsg {
+  t: 'chat';
+  ch: ChatChannel | 'system';
+  text: string;
+  from?: string;
+  name?: string;
+  to?: string;
+  lid?: string;
+  at?: number;
+  self?: boolean;
+}
+
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
   day: number;
@@ -214,11 +232,10 @@ export type WorldServerMsg =
   | { t: 'correct'; x: number; z: number }
   /** The answer to a trading post request. Older clients ignore it. */
   | ({ t: 'marketResult' } & MarketReply)
-  /**
-   * A chat line. from/name: who said it (absent for 'system' lines, the server's answers such as "no one
-   * by that name"). to: for a whisper, the name it was sent to. Older clients ignore it.
-   */
-  | { t: 'chat'; ch: ChatChannel | 'system'; text: string; from?: string; name?: string; to?: string }
+  /** A chat line (see ChatLineMsg). */
+  | ChatLineMsg
+  /** Recent world, guild and whisper lines, on coming into the world (docs/chat.md, "History"). Older clients ignore it. */
+  | { t: 'chatHistory'; lines: ChatLineMsg[] }
   /** A player played an emote (sent to players near them, and to them). */
   | { t: 'emote'; from: string; name: string; e: string }
   /** This player's party changed (null: not in one). Older clients ignore it. */

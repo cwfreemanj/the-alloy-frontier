@@ -20,6 +20,7 @@ import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
 import { Market, atStall } from './market';
 import { GuildChests } from './guildChest';
+import { ChatHistory } from './chatHistory';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
@@ -153,6 +154,8 @@ export class WorldRoom {
   readonly market: Market;
   /** Guild chests at Bram's stall (docs/guilds.md). */
   readonly chests: GuildChests;
+  /** Recent world, guild and whisper lines, sent on coming into the world (docs/chat.md, "History"). */
+  readonly chatHistory = new ChatHistory();
   private marketTimer = 0;
   /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
   readonly guilds = new GuildBook();
@@ -539,6 +542,12 @@ export class WorldRoom {
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // Their ignore list (signed-in players keep theirs).
     if (char) send({ t: 'ignores', ...this.ignores.view(char.accountId) });
+    // What was said recently that they'd have heard (docs/chat.md, "History").
+    const key = this.keyOf(m);
+    const g = char ? this.guilds.guildOf(char.accountId) : null;
+    const since = g && char ? g.members[char.accountId]?.joinedAt : undefined;
+    const lines = this.chatHistory.replay({ key, guild: g && since !== undefined ? { id: g.id, since } : null }, (from) => this.ignores.has(key, from));
+    if (lines.length) send({ t: 'chatHistory', lines });
     // Who is looking for a group (docs/parties.md).
     const lfg = this.lfgList();
     if (lfg.length) send({ t: 'lfg', list: lfg });
@@ -1113,14 +1122,16 @@ export class WorldRoom {
     const guild = me.char ? this.guilds.guildOf(me.char.accountId) : null;
     if (msg.ch === 'guild' && !guild) return system('You are not in a guild.');
     if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
-    const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
+    const line = this.chatHistory.stamp({ t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name }, t);
     // Those ignoring this player don't hear them (docs/chat.md).
     const hear = (m: Member | undefined): void => {
       if (m && !this.ignoring(m, me)) m.send(line);
     };
     if (msg.ch === 'world') {
+      this.chatHistory.keepWorld(line, this.keyOf(me));
       for (const m of this.members.values()) if (m.state) hear(m);
     } else if (msg.ch === 'guild') {
+      this.chatHistory.keepGuild(guild!.id, line, this.keyOf(me));
       for (const m of this.guildMembers(guild!.id)) hear(m);
     } else if (msg.ch === 'party') {
       for (const id of this.parties.partyOf(me.id)!.members) hear(this.members.get(id));
@@ -1132,7 +1143,8 @@ export class WorldRoom {
       if (!to) return system(`No one called ${msg.to} is in the world.`);
       if (to === me) return system('You can’t whisper to yourself.');
       if (this.ignoring(to, me)) return system(`${to.name} isn’t taking whispers from you.`);
-      const w: WorldServerMsg = { ...line, to: to.name };
+      const w = { ...line, to: to.name };
+      this.chatHistory.keepWhisper(w, this.keyOf(me), this.keyOf(to));
       to.send(w);
       me.send(w);
     }
@@ -1218,15 +1230,22 @@ export class WorldRoom {
   /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving) and every friends list. */
   characterDeleted(key: string): void {
     this.sendFriends(this.friends.forget(key));
-    // Its ignore list goes, and it leaves others' (a new character could be given its key).
+    // Its ignore list goes, and it leaves others' (a new character could be given its key); so do its whispers.
     this.ignores.dropCharacter(key);
+    this.chatHistory.dropCharacter(key);
     const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
     const r = this.guilds.leave(key);
     if ('error' in r) return;
     // The last member's character going ends the guild, and with it the chest (its holder confirmed deleting it).
-    if (r.ended) return this.chests.ended(r.guild.id);
+    if (r.ended) return this.guildEnded(r.guild.id);
     this.sendGuild(r.guild.id);
     this.tellGuild(r.guild.id, `${name}'s character was deleted, so it left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
+  }
+
+  /** A guild ended: its chest and its chat history go. */
+  private guildEnded(id: string): void {
+    this.chests.ended(id);
+    this.chatHistory.dropGuild(id);
   }
 
   /** Connected members with these character keys. */
@@ -1280,7 +1299,7 @@ export class WorldRoom {
         if ('error' in r) return system(r.error);
         me.send({ t: 'guild', guild: null });
         system(`You left ${r.guild.name}.`);
-        if (r.ended) return this.chests.ended(r.guild.id);
+        if (r.ended) return this.guildEnded(r.guild.id);
         this.sendGuild(r.guild.id);
         return this.tellGuild(r.guild.id, `${me.name} left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
       }
@@ -1313,7 +1332,7 @@ export class WorldRoom {
         if (mine?.members[key]?.rank === 'leader' && this.chests.holds(mine.id)) return system('Take everything out of the guild chest at Bram’s stall before disbanding the guild.');
         const r = this.guilds.disband(key);
         if ('error' in r) return system(r.error);
-        this.chests.ended(r.guild.id);
+        this.guildEnded(r.guild.id);
         for (const m of this.byKeys(r.keys)) {
           m.send({ t: 'guild', guild: null });
           m.send({ t: 'chat', ch: 'system', text: `${r.guild.name} was disbanded.` });

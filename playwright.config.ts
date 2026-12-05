@@ -55,7 +55,10 @@ export default defineConfig({
       // Accounts for tests live in a throwaway file, never the dev data.
       // Empty DATABASE_URL wins over .env.local, so tests never touch the real database.
       // ALLOW_TELEPORT: the tests use the ?debug teleport hook, which the speed check would refuse.
-      env: { PORT: String(WORLD), DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1' },
+      // TRUST_PROXY: each test browser says its own address (x-forwarded-for, see freshBrowser in accounts.spec.ts), as
+      // players on different computers would. Every test runs from this one machine, and the sign-in limit (20 attempts
+      // in 10 minutes from one address) would otherwise stop the later account tests.
+      env: { PORT: String(WORLD), DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1', TRUST_PROXY: '1' },
       reuseExistingServer: false,
       timeout: 120_000,
     },
