@@ -5,7 +5,7 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, basePlayableSdf, buildWorldColliders, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, basePlayableSdf, buildWorldColliders, depthsWalls, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
 import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
@@ -203,7 +203,10 @@ export function addFrontierColliders(world: ColliderWorld): ColliderWorld {
 
 /** The whole world's colliders: the first slice's and the new paths'. Server and browser build the same. */
 export function buildGameColliders(): ColliderWorld {
-  return addFrontierColliders(buildWorldColliders());
+  const world = addFrontierColliders(buildWorldColliders());
+  // The Foundry Depths' walls (their doors are each copy's own).
+  for (const w of depthsWalls()) world.add(w);
+  return world;
 }
 
 /** Every gatherable node in the game: the first slice's and the new paths'. */

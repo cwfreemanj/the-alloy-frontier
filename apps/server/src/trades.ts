@@ -15,6 +15,8 @@ export interface Trader {
   name: string;
   state: AvatarState | null;
   char: LiveCharacter | null;
+  /** The Foundry Depths copy they're in (null: the world). Players in different places can't trade. */
+  space?: string | null;
   send(m: WorldServerMsg): void;
 }
 
@@ -127,7 +129,7 @@ export class TradeDesk {
   }
 
   private near(a: Trader, b: Trader): boolean {
-    return !!a.state && !!b.state && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
+    return !!a.state && !!b.state && (a.space ?? null) === (b.space ?? null) && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
   }
 
   private view(t: Trade, me: Trader, them: Trader): TradeView {
