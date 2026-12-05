@@ -23,7 +23,7 @@ export interface ChatHooks {
   /** Other commands (parties: /invite, /leave...). True if it was one. */
   command(cmd: string, arg: string): boolean;
   /** The people list: who is in the world, and what this player may do with them. */
-  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend' | 'section'>;
+  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend' | 'isIgnored' | 'section'>;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -43,6 +43,7 @@ const HELP = [
   'Trade: stand near someone and type /trade Name',
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
+  'Ignore: /ignore Name (no chat, invites or requests from them)   /unignore Name   /ignored',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 
@@ -85,6 +86,8 @@ export class ChatBox {
       trade: (name) => this.hooks.command('trade', name),
       guild: (name) => this.hooks.command('ginvite', name),
       friend: (name) => this.hooks.command('friend', name),
+      ignore: (name) => this.hooks.command('ignore', name),
+      unignore: (name) => this.hooks.command('unignore', name),
     };
     this.people = new PeopleList(this.actions);
     const peopleBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Players in the world', 'data-testid': 'chat-people-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.people.toggle() }, '👥');

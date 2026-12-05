@@ -16,6 +16,7 @@ import { CharacterHost, accountCharacterStore, type CharacterStore } from './cha
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
 import { FRIENDS_KEY } from './friends';
+import { IGNORES_KEY } from './ignores';
 
 /** Messages already made into text, while they're being sent to several players. */
 const texts = new WeakMap<object, string>();
@@ -125,10 +126,13 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
     try {
       const saved = await accounts.kv.get<unknown>(FRIENDS_KEY);
       if (saved !== null && !room.friends.restore(saved)) console.warn('Saved friends lists were unreadable; starting without them.');
+      const ignored = await accounts.kv.get<unknown>(IGNORES_KEY);
+      if (ignored !== null && !room.ignores.restore(ignored)) console.warn('Saved ignore lists were unreadable; starting without them.');
     } catch (e) {
       console.error(`Could not load the friends lists: ${String((e as Error).message).split(/\r?\n/)[0]}`);
     }
     room.friends.persist = (data) => accounts.kv.put(FRIENDS_KEY, data);
+    room.ignores.persist = (data) => accounts.kv.put(IGNORES_KEY, data);
     accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
     // The trading post (docs/trading-post.md): listings and collection boxes.
     try {

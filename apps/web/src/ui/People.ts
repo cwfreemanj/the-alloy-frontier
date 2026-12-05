@@ -22,6 +22,10 @@ export interface PersonActions {
   party(name: string): void;
   trade(name: string): void;
   guild(name: string): void;
+  /** Stop hearing from them, or hear them again (docs/chat.md). */
+  ignore(name: string): void;
+  unignore(name: string): void;
+  isIgnored(name: string): boolean;
   /** What this player may do: invite to a party (not in one, or leading it), trade and keep friends (signed in), invite to a guild (leader or officer). */
   can(): { party: boolean; trade: boolean; guild: boolean };
   isFriend(name: string): boolean;
@@ -53,6 +57,7 @@ export function personButtons(p: Person, a: PersonActions, cls: string, done: ()
     p.inParty ? null : btn('Invite to party', 'party-invite', () => a.party(base), can.party ? null : 'Only your party’s leader can invite.'),
     can.guild ? btn('Invite to guild', 'guild-invite', () => a.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
     btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
+    a.isIgnored(p.name) ? btn('Unignore', 'unignore', () => a.unignore(p.name), null) : btn('Ignore', 'ignore', () => a.ignore(base), null),
   ].filter((b) => b !== null) as HTMLElement[];
 }
 
@@ -117,6 +122,7 @@ export class PeopleList {
           h('span', { class: 'small muted' }, p.dist === null ? '' : ` ${Math.round(p.dist)} m`),
           p.inParty ? h('span', { class: 'tag good' }, 'Party') : null,
           this.hooks.isFriend(p.name) ? h('span', { class: 'tag' }, 'Friend') : null,
+          this.hooks.isIgnored(p.name) ? h('span', { class: 'tag' }, 'Ignored') : null,
           h('span', { class: 'spacer' }),
           ...personButtons(p, this.hooks, 'party-btn', () => this.close()),
         ),

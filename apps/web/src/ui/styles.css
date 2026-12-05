@@ -299,6 +299,8 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .world-status.wait::before { background: #e0b040; }
 .player-label { position: absolute; transform: translate(-50%, -100%); text-align: center; pointer-events: none; text-shadow: 0 1px 2px #000; }
 .player-label .nm { font-size: 12px; font-weight: 600; color: #9fe6ff; }
+.player-label .gt { font-size: 10px; color: #cfc2ad; }
+.player-label .gt:empty { display: none; }
 .player-label .bar { width: 64px; height: 4px; margin: 2px auto 0; background: rgba(0,0,0,0.55); border-radius: 2px; overflow: hidden; }
 .player-label .fill { height: 100%; background: linear-gradient(90deg, #2e8a52, #4fd07a); }
 .player-label.down .nm { color: #b0a8a0; text-decoration: line-through; }

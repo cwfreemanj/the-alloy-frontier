@@ -14,6 +14,7 @@ Built 2026-12-01. It follows chat ([chat.md](chat.md)), parties ([parties.md](pa
   - **Invite to party** (not shown if they're in yours).
   - **Invite to guild** (shown to a guild's leader and officers).
   - **Trade** (within 8 m).
+  - **Ignore** / **Unignore**: see [chat.md](chat.md#ignoring-a-player).
 - A button that can't be used now is greyed out, and its tooltip says why ("Sign in to trade.", "Stand within 8 m to
   trade.", "Only your party's leader can invite.").
 - **Closing it:** pick an action, click anywhere else, or press Esc (which doesn't open the pause menu).
@@ -61,5 +62,4 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 ## Not built yet
 
 - Seeing where an online friend is, or joining them.
-- Blocking a player.
 - Right-click on a player while the mouse is captured. Right-click is block, so the menu needs Alt first.

@@ -76,6 +76,10 @@ looking-for-group list ([parties.md](parties.md)).**
 - Then a looking-for-group list in the people list, so solo players can find a party.
 
 ### 5. Social (Social 4 → 6). Agents.
+
+**Status (2026-12-05): guild names over heads and ignoring a player are built ([guilds.md](guilds.md),
+[chat.md](chat.md#ignoring-a-player)); the friends list with online status was built 2026-12-01
+([friends.md](friends.md)). Still to do: chat history across reconnects, and the guild bank.**
 - Guild tags over heads.
 - Mute and ignore.
 - A friends list with online status.
@@ -83,6 +87,9 @@ looking-for-group list ([parties.md](parties.md)).**
 - A guild bank: shared storage, using the trading post's escrow code.
 
 ### 6. Servers and scale (Servers 3 → 5, Getting in +1). TD; one step needs approval.
+
+**Status (2026-12-05): interest management is built (see [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md)).
+The cold start still needs the owner's decision.**
 - **Interest management:** send each player only the players and enemies near them. This cuts bandwidth and raises
   the 64-player cap.
 - **No cold start:** the free server sleeps after 15 minutes, so a new player waits about a minute.

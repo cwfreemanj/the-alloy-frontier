@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-05 11:34 — Ignoring a player, and guild names over heads
+- **PR:** 120
+- **Asked for:** Neal: merge #119 and continue developing. Picked roadmap item 5 (social): mute/ignore and guild tags over heads.
+- **Done:** Ignore lists kept and enforced by the server (apps/server/src/ignores.ts, worldRoom): an ignored player's say/world/party/guild chat, emotes, whispers, party/guild/friend invites, trade requests and looking-for-group asks don't reach you; whispers, invites and requests are refused with 'X isn't taking ... from you'. One way: they still hear you. Signed-in lists saved as one kv row ignores:v1 next to friends; guests' lists last the session, and a guest who leaves comes off others' lists (the owners are sent the new list). Deleting a character drops its list and takes it off others'. Client: /ignore (/block), /unignore (/unblock), /ignored, an Ignore/Unignore button in the people list and player menu, an Ignored tag. Guild name shown under a player's name as ‹Name›, set by the server from the guild they're in (a client-sent gt is dropped; guests show none). Name-tag text is now written only when it changes. Docs: chat.md 'Ignoring a player', guilds.md, friends.md, roadmap items 5 and 6 status. Protocol additions are additive, WORLD_PROTOCOL unchanged.
+- **Not done / deferred:** No separate mute (ignore covers it). No short guild tag chosen apart from the name. Chat history across reconnects and the guild bank (rest of roadmap item 5) not started. A profanity filter and reporting a player not started.
+- **Verified:** npm run typecheck clean; npm test 105 files / 761 tests passed (4 new in apps/server/test/ignore.test.ts); npm run build ok; full npm run test:e2e 53 passed (14.9m), including the new 'ignoring a player' test in world.spec.ts and the guild-tag check added to the guilds test in accounts.spec.ts; after a last small client change (exact-name matching for the Ignored tag), reran the 5 people/ignore/guild/player-menu browser tests: 5 passed.
+
 ## 2026-12-05 10:27 — Looking for a group
 - **PR:** 119
 - **Asked for:** Neal: merge PR 118 (the performance fixes), then keep developing. The roadmap's next piece is item 4's last stage: a looking-for-group list, so a player alone can find a party. Merged 118 after its required check passed (CI's informational browser tests failed with the usual timeouts); the live game serves 05343ba.
