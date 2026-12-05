@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 18:39 — The menus laid out again: bag, proficiencies, character, skills, Codex
+- **PR:** 110
+- **Asked for:** Neal (4 Dec), with three screenshots: fewer words and more icons and tooltips, clearer contrast between item boxes and their frames, better size and spacing, fewer sections to scroll through, a smaller panel for the chosen item, and a redesigned proficiency tree and screen.
+- **Done:** Inventory: equal tiles with one number each, buttons for All/Weapons/Armor/Tools/Materials/Potions/Blueprints, one details panel, double-click to wear. Proficiencies: three columns with nothing to scroll; the tree redrawn with the items themselves as branches; perks and titles for the chosen discipline only; weapon masteries as medallions. Character and Skills: two panels each. Codex: the same tiles and panel, with enemy portraits, weaknesses, attacks and drops. Tooltips (Tip.ts) for the words that were on the screen, by pointer and keyboard. Forge thumbnails no longer touch the names beside them. New docs/menus.md with the layout and the rules for the next menus. About 100 unused style rules removed.
+- **Not done / deferred:** The forge, workbench, Bram's shop and trading keep their layouts (only their material tiles and the forge's thumbnail spacing changed). Enemies on the three paths share the Scavenger's and Warden's models, so their portraits look alike. Not checked on a phone or with touch. Not tried by a person yet.
+- **Verified:** Typecheck, build, 659 unit tests (7 new, in apps/web/test/menus.test.ts) and all 45 browser tests (one new, for the bag; the menu tests now check the new layout) pass on this computer. Looked at the screens at 1100x680, 1366x768, 1920x1080 and 2560x1440 in screenshots; the Codex wasn't looked at at 1366x768.
+
 ## 2026-12-04 17:44 — What makes found blueprints special: notes, sets and newer weapons
 - **PR:** 109
 - **Asked for:** Neal: keep developing. This is phase 4 of cwfreemanj's ingredient design (PR 104), built on PR 108, which is still open: Neal hasn't said to merge it.
