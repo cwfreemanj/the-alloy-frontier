@@ -30,6 +30,15 @@ const CREDIT_WINDOW_MS = 30_000;
 /** Extra reach allowed on reported hits (latency and enemy movement between frames). */
 const HIT_SLACK = 2.5;
 const RESPAWN_CLEAR_RADIUS = 35;
+/**
+ * How far away another player is sent to you (m). Past it they're beyond the fog; your party is sent wherever they are.
+ * Sending everyone to everyone cost each player about 150 KB/s with 40 online (docs/perf/2026-12-05-evaluation.md).
+ */
+const INTEREST_RANGE = 160;
+/** Players further than this (and not in your party) are sent a third as often: they're small on screen, and smoothed. */
+const NEAR_RANGE = 60;
+/** How far away the world's enemies are sent to you (m): beyond it they're out of sight, and sent in full on coming back. */
+const ENEMY_RANGE = 120;
 /** How often (seconds) the observer updates its tallies and area levels. */
 const OBSERVE_INTERVAL = 2;
 /** Minimum time between two gathers (the browser channels for GATHER_SECONDS). */
@@ -64,6 +73,10 @@ interface Member {
   chat: ChatBucket;
   /** The Foundry Depths copy they're in (docs/foundry-depths.md); null: the world. */
   space: string | null;
+  /** The other players this one is sent (in range, or in their party): changes are announced quietly. */
+  seen: Set<string>;
+  /** The world's enemies this one has been sent and is in range of (only their changes are sent). */
+  enemiesSeen: Set<string>;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -139,6 +152,8 @@ export class WorldRoom {
   readonly guilds = new GuildBook();
   /** Friends lists (docs/friends.md); saved by the world server when there is storage. */
   readonly friends = new FriendBook();
+  /** Publishes so far (far players are sent every third). */
+  private publishes = 0;
   /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
   readonly depths = new DepthsBook(() => this.now());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
@@ -186,6 +201,7 @@ export class WorldRoom {
           if (i >= 0) this.enemies.splice(i, 1);
           this.lastSent.delete(id);
           this.contributors.delete(id);
+          for (const m of this.members.values()) m.enemiesSeen.delete(id);
           this.broadcast({ t: 'despawn', ids: [id] });
         },
         broadcast: (msg) => this.broadcast(msg),
@@ -500,7 +516,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)) };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // What lies on the ground (playtest 3 Dec).
@@ -788,22 +804,54 @@ export class WorldRoom {
     if (this.members.size === 0) return;
     const t = this.now();
     for (const m of this.members.values()) if (m.char?.due && t - m.char.lastSentAt >= CHAR_PUSH_INTERVAL_MS) this.sendChar(m);
-    // Each player sees the others in the same place: the world, or their party's copy of the Depths.
+    // Each player is sent the others in the same place (the world, or their party's copy of the Depths) who are near
+    // them or in their party. Someone coming into range is introduced, and someone leaving it is quietly let go.
     if (this.members.size > 1) {
-      const bySpace = new Map<string | null, Array<{ id: string; s: AvatarState }>>();
-      for (const m of this.members.values()) {
-        if (!m.state) continue;
-        let list = bySpace.get(m.space);
-        if (!list) bySpace.set(m.space, (list = []));
-        list.push({ id: m.id, s: m.state });
-      }
-      for (const m of this.members.values()) {
-        const list = bySpace.get(m.space);
-        if (list?.some((p) => p.id !== m.id)) m.send({ t: 'players', list });
+      const inWorld = [...this.members.values()].filter((m) => m.state);
+      const fullRate = this.publishes++ % 3 === 0;
+      for (const m of inWorld) {
+        const me = m.state!;
+        const mates = new Set(this.parties.mates(m.id));
+        const list: Array<{ id: string; s: AvatarState }> = [];
+        const now = new Set<string>();
+        for (const o of inWorld) {
+          if (o === m || o.space !== m.space) continue;
+          const d = Math.hypot(o.state!.x - me.x, o.state!.z - me.z);
+          const mate = mates.has(o.id);
+          if (!mate && d > INTEREST_RANGE) continue;
+          now.add(o.id);
+          if (mate || d <= NEAR_RANGE || fullRate || !m.seen.has(o.id)) list.push({ id: o.id, s: o.state! });
+          if (!m.seen.has(o.id)) m.send({ t: 'joined', player: { id: o.id, name: o.name, state: o.state }, quiet: true });
+        }
+        for (const id of m.seen) {
+          const o = this.members.get(id);
+          if (!now.has(id) && o) m.send({ t: 'left', id, name: o.name, quiet: true });
+        }
+        m.seen = now;
+        if (list.length) m.send({ t: 'players', list });
       }
     }
-    const changed = changedStates(this.enemies, this.lastSent);
-    if (changed.length) this.toSpace(null, { t: 'enemies', list: changed });
+    // The world's enemies: each player is sent those in range, their changes, and in full any that just came into range.
+    const changed = new Map(changedStates(this.enemies, this.lastSent).map((s) => [s.id, s]));
+    for (const m of this.members.values()) {
+      if (m.space) continue;
+      const list: EnemyNetState[] = [];
+      for (const e of this.enemies) {
+        const near = !m.state || Math.hypot(e.x - m.state.x, e.z - m.state.z) <= ENEMY_RANGE;
+        if (!near) {
+          m.enemiesSeen.delete(e.id);
+          continue;
+        }
+        if (!m.enemiesSeen.has(e.id)) {
+          m.enemiesSeen.add(e.id);
+          list.push(changed.get(e.id) ?? netState(e));
+        } else {
+          const s = changed.get(e.id);
+          if (s) list.push(s);
+        }
+      }
+      if (list.length) m.send({ t: 'enemies', list });
+    }
     for (const c of this.depths.all) {
       if (!c.members.size) continue;
       const list = changedStates(c.enemies, c.lastSent);
@@ -881,6 +929,7 @@ export class WorldRoom {
     me.send({ t: 'despawn', ids: copy.enemies.map((e) => e.id) });
     // The world as it is now: its enemies moved on while they were below.
     me.send({ t: 'enemies', list: this.enemies.map(netState) });
+    me.enemiesSeen = new Set(this.enemies.map((e) => e.id));
     this.meet(me);
     this.sendDepths(copy);
   }
@@ -904,6 +953,8 @@ export class WorldRoom {
 
   /** A player arrives somewhere: they and the players already there see each other (without "entered the world"). */
   private meet(me: Member): void {
+    me.seen = new Set();
+    for (const o of this.members.values()) o.seen.delete(me.id);
     for (const o of this.members.values()) {
       if (o === me || !o.state || o.space !== me.space) continue;
       o.send({ t: 'joined', player: { id: me.id, name: me.name, state: me.state }, quiet: true });

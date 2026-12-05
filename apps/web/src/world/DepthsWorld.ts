@@ -86,11 +86,18 @@ export class DepthsWorld {
       [1000, 6.4, 56, '#ffb074', 42],
       [1000, 6.6, 96, '#ff9a5a', 52],
     ];
-    for (const [x, y, z, color, distance] of quality === 'low' ? lamps.filter((_, i) => i % 2 === 1) : lamps) {
+    for (const [x, y, z, color, distance] of lamps) {
       const light = new THREE.PointLight(color, quality === 'low' ? 90 : 60, distance, 1.3);
       light.position.set(x, DEPTHS_FLOOR + y, z);
       this.group.add(light);
       this.lights.push({ light, base: light.intensity, phase: z * 0.37 });
+    }
+    // Nothing here moves but the gates (and the lamps' brightness): the rest isn't recomputed every frame.
+    const gates = new Set([...this.gates.values()].map((g) => g.obj));
+    for (const c of this.group.children) {
+      if (gates.has(c)) continue;
+      c.updateMatrixWorld(true);
+      c.matrixWorldAutoUpdate = false;
     }
   }
 

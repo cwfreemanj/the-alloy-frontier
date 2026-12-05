@@ -109,3 +109,6 @@ Most important first. When an item is done, remove it here in the same pull requ
    players in their copy and out of shut doors. There's a new `depths` message each way and an optional `mh` on enemy
    states. No protocol bump. See section 3 of [foundry-depths.md](foundry-depths.md), and section 5 for what's worth a
    look. About 30 minutes.
+9. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
+   one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
+   [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.

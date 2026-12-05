@@ -165,6 +165,8 @@ export class Enemy {
     this.far = far;
     if (far) this.object.visible = false;
     else this.object.visible = this.brain.alive || this.deadTime < 4.5;
+    // Out of sight, its seventy-odd parts aren't recomputed every frame either.
+    this.object.matrixWorldAutoUpdate = !far;
   }
 
   /** Take this enemy out of the scene (raiders the server removed). */
