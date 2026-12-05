@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-04 21:25 — A second quest: Bench Marks
+- **PR:** 115
 - **Asked for:** Neal: continue developing. A second quest chain is on the roadmap: after The Edge You Make, something that leads players through the three paths. Also, at Neal's word, merged PR 114 after its required check passed; the live game was serving b82d7c8.
 - **Done:** Bench Marks opens when the first quest is done, also for characters who finished it long ago. It has ten steps: nine cut stones to read along the three paths, a third at a time and in any order, the last three by the three bosses; and between them a piece at the workbench from a chosen material, a potion with a herb in it and a piece at the anvil with a chosen core. XP at every step, coins, materials for the first two pieces and two found patterns. Reading a stone shows its words for a few seconds without stopping the game; the minimap points to the nearest one left. The server checks that the player stands at the stone and, for the last three, has beaten the boss. A bench mark is a surveyor's sign: a level groove cut in stone with an arrow under it. docs/bench-marks.md.
 - **Not done / deferred:** Escort contracts. The story, words, rewards and the stones' look are stand-ins for the creative director (docs/NEEDED.md item 17). Not tried by a person yet.
