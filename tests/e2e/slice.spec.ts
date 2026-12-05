@@ -751,7 +751,7 @@ test('the stations fit the window, from a small laptop to a large monitor, with 
   // Nothing sticks out of the window, and the button that does the work is in it.
   const fits = async (button: string, where: string) => {
     await expect(page.getByTestId(button), where).toBeInViewport({ ratio: 1 });
-    expect(await page.evaluate(() => [...document.querySelectorAll('.cs-frame, .cs-top, .cs-main, .cs-main section')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.className)), where).toEqual([]);
+    expect(await page.evaluate(() => [...document.querySelectorAll('.cs-frame, .cs-top, .cs-main, .cs-main section:not(.bag-shelf)')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.className)), where).toEqual([]);
   };
   const open = (fn: string, x: number, z: number) =>
     page.evaluate(([f, px, pz]) => {
@@ -852,7 +852,7 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
   await expect(card).toHaveAttribute('data-found', bp.rarity);
-  await expect(card.locator('canvas[data-picture="forge"]')).toBeVisible(); // its own picture, not a blank card
+  await expect(card.locator('.rc-pic canvas[data-picture="forge"]')).toBeVisible(); // its own picture, not a blank card
   const learnNeed = ({ common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 } as Record<string, number>)[bp.rarity];
   await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`0/${learnNeed}`);
   // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).

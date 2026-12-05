@@ -43,7 +43,7 @@
 .bag-bar.compact .bag-tab { padding: 8px; }
 .bag-bar.compact .bag-tab-name { display: none; }
 @container (min-width: 375px) { .bag-bar.compact .bag-tab[aria-pressed='true'] .bag-tab-name { display: inline; white-space: nowrap; } }
-@container (max-width: 300px) { .bag-bar.compact .bag-tab { padding: 8px 7px; } }
+@container (max-width: 300px) { .bag-bar.compact .bag-tab { padding: 8px 6px; } }
 .bag-tab:focus-visible, .rc-row:focus-visible, .part:focus-visible, .pick:focus-visible, .choice:focus-visible, .cell:focus-visible, .st-level:focus-visible, .st-standing:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* ---------- What can be made: a row each ---------- */
