@@ -66,8 +66,9 @@ Most important first. When an item is done, remove it here in the same pull requ
    better core should do more for epic and rarer materials while gear is capped at level 30, and for pickaxes. See
    section 12 of [forge-rules.md](forge-rules.md). The workbench has the same for rings, necklaces and capes (section 10).
    About 35 minutes.
-15. **Look over the new menus** (press I): the bag, the proficiency tree, the Codex. Say what still takes too long to
-   find or read, and whether the icons chosen for the perks suit them. See [menus.md](menus.md). About 10 minutes.
+15. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
+   shop and the trading post. Say what still takes too long to find or read, and whether the icons chosen for the perks
+   suit them. See [menus.md](menus.md). About 20 minutes.
 
 ## Technical director (git name `Neal`)
 

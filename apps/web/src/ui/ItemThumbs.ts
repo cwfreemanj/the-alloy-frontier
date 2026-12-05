@@ -290,8 +290,10 @@ function parchment(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.restore();
 }
 
-/** Until a picture is ready (or where there's none): the flat drawing for gear, a swatch for a material, nothing for an enemy. */
+/** Until a picture is ready (or where there's none): the flat drawing for gear, a swatch for a material, nothing for an enemy or what has no drawing. */
 function placeholder(canvas: HTMLCanvasElement, s: Pictured): void {
+  const worn = 'item' in s ? s.item.family : 'blueprint' in s ? (s.def ?? getBlueprint(s.blueprint))?.family : undefined;
+  if (worn === 'ring' || worn === 'necklace' || worn === 'cape') return void sized(canvas)?.clearRect(0, 0, canvas.width, canvas.height);
   if ('item' in s) return drawSword(canvas, s.item);
   if ('blueprint' in s) return drawSword(canvas, null, s.blueprint, s.def ?? getBlueprint(s.blueprint));
   const ctx = sized(canvas);

@@ -38,6 +38,7 @@ import { setBlock } from './PatternInfo';
 import { drawItem } from './ItemThumbs';
 import { InventoryScreen } from './InventoryScreen';
 import { ProficiencyScreen } from './ProficiencyScreen';
+import { SLOT_DEFS } from './Slots';
 import { hideTip, tip, tipBox } from './Tip';
 import { CodexScreen } from './Codex';
 
@@ -52,25 +53,6 @@ const TABS: Array<{ id: CharacterTab; label: string }> = [
 
 const TOOL_KIND: Partial<Record<EquipSlot, ToolKind>> = { tool: 'mining', tool_wood: 'woodcutting', tool_herb: 'herbalism' };
 
-const SLOT_DEFS: Record<EquipSlot, { label: string; icon: string }> = {
-  head: { label: 'Head', icon: 'head' },
-  shoulders: { label: 'Shoulders', icon: 'shoulders' },
-  neck: { label: 'Neck', icon: 'neck' },
-  cape: { label: 'Cape', icon: 'cape' },
-  chest: { label: 'Chest', icon: 'chest' },
-  belt: { label: 'Belt', icon: 'belt' },
-  hands: { label: 'Hands', icon: 'hands' },
-  legs: { label: 'Legs', icon: 'legs' },
-  feet: { label: 'Feet', icon: 'feet' },
-  ring1: { label: 'Ring', icon: 'ring' },
-  ring2: { label: 'Ring', icon: 'ring' },
-  tool: { label: 'Pickaxe', icon: 'tool' },
-  tool_wood: { label: 'Axe', icon: 'tool' },
-  tool_herb: { label: 'Sickle', icon: 'tool' },
-  weapon: { label: 'Main hand', icon: 'weapon' },
-  offhand: { label: 'Off-hand', icon: 'offhand' },
-};
-export const SLOT_LABEL: Record<EquipSlot, string> = Object.fromEntries(Object.entries(SLOT_DEFS).map(([k, v]) => [k, v.label])) as Record<EquipSlot, string>;
 /** The paper doll: a column each side of the model, hands below. */
 const LEFT_SLOTS: EquipSlot[] = ['head', 'cape', 'chest', 'hands', 'ring1', 'ring2'];
 const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet'];
@@ -156,7 +138,7 @@ export class CharacterWindow {
     giving: { nearby: () => { id: string; name: string }[]; give: (scroll: string, to: string) => Promise<unknown>; giveItem: (item: string, to: string) => Promise<unknown> } | null = null,
   ) {
     const redraw = () => this.render();
-    this.bag = new InventoryScreen({ session, redraw, equip: onEquip, unequip: onUnequip, discard: onDiscard, brew: onBrew, consume: onConsume, scrap: onScrap, giving, drop: () => this.drop, slotLabel: SLOT_LABEL });
+    this.bag = new InventoryScreen({ session, redraw, equip: onEquip, unequip: onUnequip, discard: onDiscard, brew: onBrew, consume: onConsume, scrap: onScrap, giving, drop: () => this.drop });
     this.proficiencies = new ProficiencyScreen({ session, redraw, perk: onPerk, repick: onPerkRespec, title: onTitle });
     this.codex = new CodexScreen(session, redraw);
     window.addEventListener('keydown', this.onKey);
