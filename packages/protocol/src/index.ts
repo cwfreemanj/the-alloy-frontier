@@ -134,3 +134,4 @@ export * from './party';
 export * from './trade';
 export * from './guild';
 export * from './friend';
+export * from './lfg';

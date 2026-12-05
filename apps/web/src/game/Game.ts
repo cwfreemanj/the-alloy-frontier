@@ -57,6 +57,7 @@ import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
 import { PartyFrame } from '../ui/Party';
+import { Lfg } from '../ui/Lfg';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
 import { GuildUI } from '../ui/Guild';
@@ -169,6 +170,8 @@ export class Game {
   readonly trade: TradeUI;
   /** The guild window and invites (docs/guilds.md). */
   readonly guild: GuildUI;
+  /** Looking for a group (docs/parties.md). */
+  private lfg!: Lfg;
   /** Friends (docs/friends.md), and the menu that opens on a player clicked in the world. */
   readonly friends: FriendsUI;
   private playerMenu!: PlayerMenu;
@@ -320,6 +323,7 @@ export class Game {
       trade: (m) => this.trade.receive(m),
       guild: (m) => this.guild.receive(m),
       friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
+      lfg: (m) => this.lfg.receive(m),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -344,7 +348,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -353,6 +357,7 @@ export class Game {
           guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
         }),
         isFriend: (name) => this.friends.isFriend(name),
+        section: () => (this.online.online ? this.lfg.section() : null),
       },
     });
     this.chat.onSystem = (text) => this.activity.add(text, 'info');
@@ -375,6 +380,15 @@ export class Game {
       show: (el) => this.setModal('trade', el),
       // Closed by the server (cancelled, declined, finished): never leave the window up (playtest 3 Dec).
       hide: () => (this.modal === 'trade' ? this.closeModal() : this.trade.el.remove()),
+      system: (text) => this.chat.system(text),
+    });
+    this.lfg = new Lfg({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'lfg', ...op }), true) : false),
+      myId: () => this.online.myId,
+      leader: () => this.party.party?.leader ?? null,
+      invite: (name) => void this.party.command('invite', name),
+      whisper: (name) => this.chat.actions.whisper(name),
+      prompts,
       system: (text) => this.chat.system(text),
     });
     this.guild = new GuildUI({

@@ -21,6 +21,7 @@ import type { PartyInfo, PartyOp } from './party';
 import type { TradeOp, TradeView } from './trade';
 import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import type { FriendOp, FriendsView } from './friend';
+import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
 import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction, DropView, InspectView } from '@alloy/session';
@@ -151,7 +152,9 @@ export type WorldClientMsg =
   /** Look at another player (playtest 3 Dec): what they wear and their stats. Older servers answer 'malformed'. */
   | { t: 'inspect'; id: string }
   /** Go down into the Foundry Depths at the way down, or back up at the stairs (docs/foundry-depths.md). */
-  | { t: 'depths'; op: 'enter' | 'leave' };
+  | { t: 'depths'; op: 'enter' | 'leave' }
+  /** Looking for a group (docs/parties.md): list yourself (or your party), stop, or ask a listed player to take you. */
+  | ({ t: 'lfg' } & LfgOp);
 
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
@@ -230,6 +233,10 @@ export type WorldServerMsg =
    * server has put them (move there). Older clients ignore it.
    */
   | { t: 'depths'; view: DepthsView | null; at?: { x: number; z: number; yaw: number } }
+  /** Everyone looking for a group, whenever it changes (docs/parties.md). Older clients ignore it. */
+  | { t: 'lfg'; list: LfgEntry[] }
+  /** Someone asks to join this player (who is listed as looking for a group). */
+  | { t: 'lfgAsk'; from: string; name: string }
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -585,6 +592,11 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return str(o.id, 32) ? { t: 'inspect', id: o.id as string } : null;
     case 'depths':
       return o.op === 'enter' || o.op === 'leave' ? { t: 'depths', op: o.op } : null;
+    case 'lfg':
+      if (o.op === 'list') return isLfgWhat(o.what) ? { t: 'lfg', op: 'list', what: o.what } : null;
+      if (o.op === 'clear') return { t: 'lfg', op: 'clear' };
+      if (o.op === 'ask') return str(o.id, 32) ? { t: 'lfg', op: 'ask', id: o.id as string } : null;
+      return null;
     default:
       return null;
   }
