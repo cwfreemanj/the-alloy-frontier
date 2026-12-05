@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-05 18:40 — Combat feel: hits by weapon weight, and heavy attacks marked red
+- **PR:** 124
 - **Asked for:** Neal picked combat feel (roadmap section 7) as the next thing to build.
 - **Done:** Hit-stop and camera shake come from one table now (apps/web/src/fx/hitFeel.ts): the weapon's weight (dagger 0.65 up to greatsword 1.45), plus heavy attacks, crits, staggers and kills (a kill lingers at least 0.1 s); guarded hits and shots are softer; at most 0.14 s. Hits taken: heavy ones freeze a moment too, blocks are soft, dodges nothing. The shake is a smooth wobble across and up the view with a slight roll, instead of a new random offset every frame; 'Reduce camera shake' keeps a quarter. Online, the server's crit or kill adds a small jolt. Attack markers: the ground markers already existed for every enemy attack, so the roadmap's 'telegraphs' item became telling them apart: heavy attacks red with a thicker edge that pulses faster as the blow nears, light ones amber. New docs/combat-feel.md; roadmap updated.
 - **Not done / deferred:** Duels between players (next PR) and new enemy types. How the freeze and shake feel can only be judged by playing: the numbers are in one table to adjust.
