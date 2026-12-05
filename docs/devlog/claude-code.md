@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-04 20:56 — Herbs in potions: one or two, each with its own effect
+- **PR:** 114
 - **Asked for:** Neal: yes, start alchemy. It's the last part of phase 5 of cwfreemanj's ingredient design (PR 104): a base and one or two herbs, each adding its effect. Also, at Neal's word, merged PR 112 after its required check passed; the live game was serving 00653fe.
 - **Done:** A potion takes one or two herbs (the ten herbs, berries and honey) on top of its recipe. Some work at once, the rest for one to three minutes, longer from a better potion: defense, damage, critical hits, max health and stamina, health over time. Rarer herbs need more Alchemy; a found recipe's own herbs work too. The server keeps what's working and works hits out with it. Potions with different herbs are kept apart, keep their herbs when traded, listed or dropped, and the player picks which one keys 5 and 6 drink. A strip over the skill bar shows what's working. Merged main with PRs 111 and 113 in and fitted it into their bag, trade window and trading post. docs/alchemy.md.
 - **Not done / deferred:** New kinds of potion, an alchemy table, cooking and rime trout. The effects and numbers are stand-ins for the creative director. Which potion a key drinks is kept in the browser, not on the character.
