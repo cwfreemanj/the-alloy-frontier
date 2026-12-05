@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-04 21:58 — Weapon skills: three for every weapon, and two habits
+- **PR:** 116
+- **Asked for:** Neal: continue developing. This is item 3 of the roadmap: each kind of weapon gets skills of its own, learned by using it. Before this only the longsword had any.
+- **Done:** Each of the eight weapons teaches three skills (mastery 3, 6 and 12) and two small passives called habits (9 and 18): 22 new skills, with ways past a guard or armor, for groups, for distance and to finish. Each weapon has its own skill bar. The Skills screen shows any weapon, its bar and what it teaches. The server works out the new effects from its own copy of the character, and one use of an attack with a wait now hits each enemy once. A simulation showed that using melee skills did less damage than plain swings, true of Lunging Thrust and Final Slash too, so all were retuned and a test keeps each worth its time and stamina. Fixed on the way: the mastery numbers on the Proficiencies screen were stretched over the weapons' names. The finished playtest list of 3 Dec is out of docs/handoff. docs/weapon-skills.md has the skills, the numbers and where each name comes from.
+- **Not done / deferred:** Animations of their own (every skill borrows one) and a choice between skills: it's a line, not the tree the roadmap says. Spears and shields aren't weapon families. Names, words and numbers are stand-ins for the creative director (docs/NEEDED.md item 18). No person has fought with them yet.
+- **Verified:** Typecheck, build, 727 unit tests (18 new) and all 50 browser tests (1 new) pass on this computer. All 24 skills used on the training post in the running game, before the final damage and stamina numbers, and looked at in screenshots. With the final numbers, two guests in one world: the other sees the skills, and five of them damaged the server's enemies. The Skills screen looked at in screenshots at 1600x900, 1366x768 and 1100x680.
+
 ## 2026-12-04 21:25 — A second quest: Bench Marks
 - **PR:** 115
 - **Asked for:** Neal: continue developing. A second quest chain is on the roadmap: after The Edge You Make, something that leads players through the three paths. Also, at Neal's word, merged PR 114 after its required check passed; the live game was serving b82d7c8.

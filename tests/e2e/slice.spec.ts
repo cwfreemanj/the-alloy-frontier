@@ -412,6 +412,58 @@ test('skills: learned at a mastery milestone, used from the skill bar, rearrange
   expect(errors).toEqual([]);
 });
 
+test('weapon skills: each weapon has its own bar, three skills and two habits, and a bow leaps back as it shoots', async ({ page }) => {
+  const errors = await newGame(page);
+  const hold = (bp: string, family: string, level: number) =>
+    page.evaluate(
+      async ([b, f, l]) => {
+        const a = (window as unknown as { __alloy: { wear: (bp: unknown) => Promise<boolean>; session: () => { data: { progression: { weaponMastery: Record<string, unknown> } } } } }).__alloy;
+        a.session().data.progression.weaponMastery[f as string] = { level: l, xp: 0 };
+        await a.wear(b);
+      },
+      [bp, family, level] as const,
+    );
+  // A mace at mastery 6: two skills on its bar, and nothing on key 3 yet.
+  await hold('iron_mace', 'mace', 6);
+  await expect(page.getByTestId('skill-slot-1')).toContainText('Stave');
+  await expect(page.getByTestId('skill-slot-2')).toContainText('Knell');
+  await page.keyboard.press('Digit3');
+  await expect(page.getByText('Mace mastery 12 teaches Pestle')).toBeVisible();
+  // A bow at 12: its own three. Parting Shot hits the post and takes the archer away from it.
+  await hold('ironwood_bow', 'bow', 12);
+  await expect(page.getByTestId('skill-slot-1')).toContainText('Parting');
+  await call(page, 'teleport', 5, 0);
+  await call(page, 'face', Math.PI);
+  await page.waitForTimeout(500);
+  const post = async () => (await state(page)).enemies.find((e) => e.id === 'dummy-1') as unknown as { hp: number; x: number; z: number };
+  const from = async () => {
+    const [s, p] = [await state(page), await post()];
+    return Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
+  };
+  const before = { hp: (await post()).hp, far: await from() };
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => (await post()).hp).toBeLessThan(before.hp);
+  expect(await from()).toBeGreaterThan(before.far + 2);
+  // The Skills screen opens on the weapon in hand, and shows any other's lessons and bar.
+  await page.waitForTimeout(600);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await expect(page.getByTestId('lessons')).toHaveAttribute('data-family', 'bow');
+  await expect(page.locator('[data-skill]')).toHaveCount(3);
+  await expect(page.locator('[data-habit="9"]')).toContainText('Always');
+  await expect(page.locator('[data-habit="18"]')).toContainText('Bow 18');
+  await page.getByTestId('skills-of-mace').click();
+  await expect(page.getByTestId('skill-status-pestle')).toContainText('Mace 12');
+  await page.getByTestId('assign-knell-4').click();
+  await expect(page.getByTestId('skill-key-4')).toContainText('Knell');
+  await expect(page.getByTestId('skill-key-2')).toContainText('Empty');
+  await page.keyboard.press('KeyI');
+  await expect(page.getByTestId('skill-slot-4')).toHaveText(/—/); // the bow's bar is as it was
+  await hold('iron_mace', 'mace', 6);
+  await expect(page.getByTestId('skill-slot-4')).toContainText('Knell');
+  expect(errors).toEqual([]);
+});
+
 test('versioned build and performance report (M4 evidence)', async ({ page }) => {
   const errors = await newGame(page);
   // The title screen showed the build; the pause menu shows it too, with the performance report.

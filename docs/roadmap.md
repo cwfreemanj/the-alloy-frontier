@@ -57,6 +57,9 @@ still to do.**
   at a boss.
 
 ### 3. Builds: weapon disciplines (Builds 3 → 5, Combat +1). Agents; CD for new animations.
+
+**Status (2026-12-04): built for the eight weapons the game has, three skills and two passives each, see
+[weapon-skills.md](weapon-skills.md). They come in a line, not a tree: there's no choice between them yet.**
 - Each weapon family (sword, mace, spear, axe, shield) gets a discipline tree, levelled by using it. Each tree has
   2-3 active skills on the skill bar and passives.
 - Weapon XP and the skill bar already exist, so this builds on them.

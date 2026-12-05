@@ -4,6 +4,7 @@
  * The model faces +Z; the character's right side is -X.
  */
 import * as THREE from 'three';
+import { MOVE_POSE, SKILL_MOVES } from './models/skillMoves';
 
 export type Joint =
   | 'hips'
@@ -299,8 +300,7 @@ export const ATTACK_POSES: Record<string, [Pose, Pose]> = {
 };
 
 // Skills borrow the closest existing poses (procedural rig fallback).
-ATTACK_POSES.lunging_thrust = ATTACK_POSES.light3;
-ATTACK_POSES.final_slash = ATTACK_POSES.heavy;
+for (const [id, move] of Object.entries(SKILL_MOVES)) ATTACK_POSES[id] = ATTACK_POSES[MOVE_POSE[move]];
 
 export const POSE_DODGE: Pose = {
   spine: [0.6, 0, 0],

@@ -62,9 +62,15 @@ import {
   ATTRIBUTE_XP,
   ALLOCATED_MAX,
   addAttributeXp,
+  ATTACKS,
   SKILL_BAR_SIZE,
+  cooldownAt,
+  fillSkillBar,
+  habitsAt,
   learnedSkills,
   normalizeSkillBar,
+  type HabitEffects,
+  type SkillBar,
   type SkillDef,
   addProficiencyXp,
   type ProficiencyId,
@@ -932,20 +938,24 @@ export class Session {
     const family = this.weaponFamily;
     if (!(xp > 0) || !family) return;
     const before = this.learnedSkills().map((x) => x.id);
+    const bar = this.skillBarOf(family);
     const g = addWeaponXp(this.data.progression, family, xp);
     this.data.progression = g.state;
     if (g.levelsGained > 0) this.emit({ type: 'progress', kind: 'weapon', levels: g.levelsGained, family });
-    // New skills from a mastery milestone go on the bar's first free slot.
-    for (const sk of this.learnedSkills()) {
-      if (before.includes(sk.id)) continue;
-      const bar = this.skillBar;
-      const free = bar.indexOf(null);
-      if (free >= 0) {
-        bar[free] = sk.id;
-        this.data.progression.skillBar = bar;
-      }
-      this.emit({ type: 'skill_learned', skill: sk.id });
-    }
+    // New skills from a mastery milestone go on the first free key of that weapon's bar.
+    const learned = this.learnedSkills().filter((x) => !before.includes(x.id));
+    if (learned.length) this.saveSkillBar(family, fillSkillBar(bar, learned.map((x) => x.id)));
+    for (const sk of learned) this.emit({ type: 'skill_learned', skill: sk.id });
+  }
+
+  /** What the weapon in hand's habits give at its mastery (skills.ts). */
+  habits(): HabitEffects {
+    return habitsAt(this.weaponFamily, this.weaponLevel);
+  }
+  /** Seconds before an attack can be made again: a skill's, less the weapon's habits (0 for attacks without one). */
+  cooldownOf(attackId: string): number {
+    const cd = (ATTACKS as Record<string, { cooldown?: number } | undefined>)[attackId]?.cooldown ?? 0;
+    return cooldownAt(attackId, cd, this.weaponFamily, this.weaponLevel);
   }
 
   /** Skills learned at weapon mastery milestones. */
@@ -959,17 +969,40 @@ export class Session {
       .filter((x) => x.family === f)
       .map((x) => x.id);
   }
-  /** The skill bar (keys 1-4), cleaned against what is learned. */
-  get skillBar(): Array<string | null> {
-    return normalizeSkillBar(this.data.progression.skillBar, this.learnedSkills().map((x) => x.id));
+  /**
+   * A weapon's skill bar (keys 1-4), cleaned against what is learned. Until it has been changed it holds the learned skills
+   * in order; for longswords, starting from the one bar there was before each weapon had its own.
+   */
+  skillBarOf(family: WeaponFamily): SkillBar {
+    const p = this.data.progression;
+    const learned = this.learnedSkills()
+      .filter((x) => x.family === family)
+      .map((x) => x.id);
+    const saved = p.skillBars?.[family];
+    return saved ? normalizeSkillBar(saved, learned) : fillSkillBar(normalizeSkillBar(p.skillBar, learned), learned);
   }
-  /** Put a learned skill in a skill bar slot (or empty it); a skill moves if it was elsewhere. */
-  setSkillBar(slot: number, skill: string | null): { ok: true } | { ok: false; error: string; message: string } {
+  /** The skill bar of the weapon in hand (empty with none). */
+  get skillBar(): SkillBar {
+    const f = this.weaponFamily;
+    return f ? this.skillBarOf(f) : normalizeSkillBar(undefined, []);
+  }
+  private saveSkillBar(family: WeaponFamily, bar: SkillBar): void {
+    const p = this.data.progression;
+    this.data.progression = { ...p, skillBars: { ...p.skillBars, [family]: bar } };
+  }
+  /**
+   * Put a learned skill on a key of its weapon's bar; it moves if it was on another. With no skill, empty that key of
+   * `family`'s bar (the weapon in hand's if it isn't said).
+   */
+  setSkillBar(slot: number, skill: string | null, family?: string): { ok: true } | { ok: false; error: string; message: string } {
     if (!Number.isInteger(slot) || slot < 0 || slot >= SKILL_BAR_SIZE) return { ok: false, error: 'invalid_slot', message: 'Invalid skill slot.' };
-    if (skill !== null && !this.learnedSkills().some((x) => x.id === skill)) return { ok: false, error: 'not_learned', message: 'You have not learned that skill.' };
-    const bar = this.skillBar.map((x) => (x === skill ? null : x));
+    const def = skill === null ? null : this.learnedSkills().find((x) => x.id === skill);
+    if (def === undefined) return { ok: false, error: 'not_learned', message: 'You have not learned that skill.' };
+    const of = def ? def.family : family && isWeaponFamily(family) ? family : this.weaponFamily;
+    if (!of) return { ok: false, error: 'no_weapon', message: 'Take a weapon in hand first.' };
+    const bar = this.skillBarOf(of).map((x) => (x === skill ? null : x));
     bar[slot] = skill;
-    this.data.progression.skillBar = bar;
+    this.saveSkillBar(of, bar);
     this.emit({ type: 'skillbar' });
     return { ok: true };
   }

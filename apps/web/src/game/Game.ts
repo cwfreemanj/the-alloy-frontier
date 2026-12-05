@@ -10,7 +10,11 @@ import * as THREE from 'three';
 import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
-  finisherMultiplier,
+  targetMultiplier,
+  isSkill,
+  HABITS,
+  HABIT_LEVELS,
+  habitText,
   type ActionKind,
   STAT_POINTS_PER_RANK,
   incomingContest,
@@ -42,6 +46,8 @@ import { PLAYER_RADIUS, Player } from '../entities/Player';
 import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
+import { skillEffect } from '../fx/skillEffects';
+import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
 import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
@@ -701,6 +707,7 @@ export class Game {
       this.effects.lightning(r.position, a.range);
       return;
     }
+    if (isSkill(a.id)) skillEffect(this.effects, a, r.position, r.yaw);
     if (a.projectile) {
       // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
       const dir = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
@@ -710,6 +717,7 @@ export class Game {
       this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
       return;
     }
+    if (isSkill(a.id)) return;
     const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
     this.effects.slash(r.position, r.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : r.state?.wpn?.imb ? '#7ff0ff' : '#ffe6c8' });
   }
@@ -787,7 +795,7 @@ export class Game {
           break;
         case 'skill_learned': {
           const sk = SKILLS[e.skill];
-          const key = this.session.skillBar.indexOf(e.skill);
+          const key = sk ? this.session.skillBarOf(sk.family).indexOf(e.skill) : -1;
           this.hud.toast(`New skill: ${sk?.name ?? e.skill}${key >= 0 ? ` · key ${key + 1}` : ' · assign it in I → Skills'}`, 'good');
           this.audio.sfx('levelUp');
           this.panel?.render();
@@ -824,7 +832,12 @@ export class Game {
             this.audio.sfx('levelUp');
             this.effects.ring(this.player.position, '#ffd27a', 2.4, 0.8);
           }
-          if (e.kind === 'weapon') this.hud.toast(`${WEAPON_FAMILIES[e.family ?? 'longsword'].name} mastery ${this.session.masteryOf(e.family ?? 'longsword')} (+${e.levels})`, 'good');
+          if (e.kind === 'weapon') {
+            const f = e.family ?? 'longsword';
+            const now = this.session.masteryOf(f);
+            this.hud.toast(`${WEAPON_FAMILIES[f].name} mastery ${now} (+${e.levels})`, 'good');
+            HABIT_LEVELS.forEach((l, i) => l <= now && l > now - e.levels && this.hud.toast(`${WEAPON_FAMILIES[f].name}: ${habitText(HABITS[f][i])}`, 'good'));
+          }
           if (e.kind === 'smith') this.hud.toast(`Blacksmithing mastery ${this.session.smithMastery}`, 'good');
           if (e.kind === 'proficiency' && e.proficiency) this.hud.toast(`${PROFICIENCY_NAMES[e.proficiency]} ${this.session.data.progression.professions[e.proficiency]?.level ?? 1}`, 'good');
           if (e.kind === 'adventurer') this.hud.toast(`Adventurer rank ${this.session.data.progression.adventurer.rank} · +${STAT_POINTS_PER_RANK * e.levels} stat points (O)`, 'good');
@@ -1064,7 +1077,7 @@ export class Game {
       async (id) => (await this.act({ k: 'discard', item: id })).ok,
       (attr, n) => this.act({ k: 'allocate', attr, n }),
       () => this.act({ k: 'respec' }),
-      (slot, skill) => this.act({ k: 'skillbar', slot, skill }),
+      (slot, skill, family) => this.act({ k: 'skillbar', slot, skill, family }),
       (recipe, qty, evidence, herbs) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}), ...(herbs?.length ? { herbs } : {}) }),
       (item) => this.usePotion(item),
       (scroll) => this.act({ k: 'scrap', scroll }),
@@ -1347,11 +1360,12 @@ export class Game {
 
   private combatContext(): CombatContext {
     const w = this.weapon();
+    const usable = this.session.usableSkills();
     return {
       weapon: characterStats(this.session).weapon,
       // Imbued abilities plus learned skills usable with the weapon in hand.
-      abilities: [...(w?.result.imbuements ?? []), ...this.session.usableSkills()],
-      abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown },
+      abilities: [...(w?.result.imbuements ?? []), ...usable],
+      abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown, ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])) },
       // A bow or staff shoots instead of swinging (playtest 3 Dec).
       ranged: rangedOf(this.session.weaponFamily),
     };
@@ -1393,7 +1407,6 @@ export class Game {
         if (r === 'no_stamina' || r === 'cooldown' || r === 'unavailable') {
           this.hud.flashSlot(slot);
           if (r === 'unavailable' && kind === 'storm_arc') this.hud.toast('This weapon has no active ability. A strong ironglass masterwork may awaken Storm Arc.', 'info');
-          else if (r === 'unavailable') this.hud.toast(`${SKILLS[kind]?.name ?? 'That skill'} needs a ${WEAPON_FAMILIES[SKILLS[kind]?.family ?? 'longsword'].name.toLowerCase()} in hand.`, 'info');
         }
       };
       if (this.player.grounded) {
@@ -1411,7 +1424,7 @@ export class Game {
           if (sk) tryAct(sk as ActionKind, key);
           else {
             this.hud.flashSlot(key);
-            this.hud.toast('No skill on this key. Skills unlock with weapon mastery (I → Skills).', 'info');
+            this.hud.toast(noSkillText(this.session, i), 'info');
           }
         });
       }
@@ -1497,18 +1510,14 @@ export class Game {
       this.audio.sfx(a.heavy ? 'swingHeavy' : 'swing');
       const w = this.weapon();
       const col = w?.result.imbuements.length ? '#7ff0ff' : '#ffe6c8';
-      if (a.projectile) {
+      if (isSkill(a.id)) {
+        const shake = skillEffect(this.effects, a, this.player.position, this.player.yaw);
+        if (shake) this.cam.addShake(this.settings.reducedShake ? 0.05 : shake);
+      } else if (a.projectile) {
         // A shot: the arrow or bolt is the effect (loose()).
       } else if (a.id === 'storm_arc') {
         this.effects.lightning(this.player.position, a.range);
         this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.25);
-      } else if (a.id === 'lunging_thrust') {
-        this.effects.slash(this.player.position, this.player.yaw, { radius: a.range + 0.6, arcDeg: 24, tilt: 0, color: '#9fe8ff' });
-        this.effects.ring(this.player.position, '#9fe8ff', 1.6, 0.3);
-      } else if (a.id === 'final_slash') {
-        this.effects.slash(this.player.position, this.player.yaw, { radius: a.range + 0.4, arcDeg: a.arcDeg, tilt: 1.35, color: '#ffb03a' });
-        this.effects.ring(this.player.position, '#ff8a3d', a.range + 1, 0.5);
-        this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.3);
       } else {
         const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
         this.effects.slash(this.player.position, this.player.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : col });
@@ -1647,7 +1656,7 @@ export class Game {
     {
       const out = hitAgainst(this.session, a, Math.random(), e.def.attributes);
       const landed = damageAgainst(this.session, out.damage, e.def, a.id);
-      const dmg = landed.damage * finisherMultiplier(a.id, { staggered: e.brain.state === 'stagger', healthFraction: e.brain.health / e.def.maxHealth });
+      const dmg = landed.damage * targetMultiplier(a.id, e.brain);
       if (this.online.online && e.def.kind !== 'dummy') {
         // The server decides the outcome; show impact now, numbers when it answers.
         this.online.sendHit(e, a.id, dmg, out.stagger, a.guardBreak, out.crit);

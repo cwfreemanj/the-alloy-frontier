@@ -312,7 +312,7 @@ export class Hud {
     if (weapon) {
       this.weaponLine.innerHTML = `<b style="color:${RARITY_COLORS[weapon.result.rarity]}">${itemDisplayName(weapon)}</b> · ${weapon.result.damage} dmg · rating ${weapon.result.rating}${weapon.result.imbuements.length ? ` · <span class="cyan">⚡ ${weapon.result.imbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}</span>` : ''}`;
     } else this.weaponLine.textContent = 'Unarmed — speak with Orla';
-    const mult = weapon?.result.staminaCostMultiplier ?? 1;
+    const mult = (weapon?.result.staminaCostMultiplier ?? 1) * (1 - session.habits().staminaCost);
     const costs: Record<string, number> = {
       light: STAMINA_CONFIG.costs.light * mult,
       heavy: STAMINA_CONFIG.costs.heavy * mult,
@@ -335,16 +335,15 @@ export class Hud {
     }
     // Skill bar
     const bar = session.skillBar;
-    const usable = session.usableSkills();
     this.skillSlots.forEach((s, i) => {
       const id = bar[i];
       const def = id ? ATTACKS[id as AttackId] : null;
       const label = def ? def.name.replace(' ', '\n') : '—';
       if (s.name.textContent !== label) s.name.textContent = label;
-      s.el.classList.toggle('locked', !def || !usable.includes(id!));
-      s.el.title = def ? (usable.includes(id!) ? `${def.name} (${i + 1})` : `${def.name}: needs its weapon in hand`) : 'Empty: skills unlock with weapon mastery (I → Skills)';
+      s.el.classList.toggle('locked', !def);
+      s.el.title = def ? `${def.name} (${i + 1})` : 'Empty: using a weapon teaches its skills (I → Skills)';
       s.cost.textContent = def ? (STAMINA_CONFIG.costs[def.stamina] * mult).toFixed(1) : '';
-      const total = def?.cooldown ?? 0;
+      const total = id ? session.cooldownOf(id) : 0;
       const remaining = id ? (combat.cooldowns[id] ?? 0) : 0;
       s.cd.style.height = total > 0 ? `${(remaining / total) * 100}%` : '0';
       s.cdText.textContent = remaining > 0 ? remaining.toFixed(1) : '';

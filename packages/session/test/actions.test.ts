@@ -3,6 +3,7 @@ import { grantItem } from '@alloy/crafting';
 import { BLUEPRINTS, type BlueprintDefinition } from '@alloy/item-gen';
 import { FORGE_ANVIL, GROVE_NODES, HERB_NODES, NPCS, RESOURCE_NODES } from '@alloy/world';
 import { NODE_MAX_CHARGES, NODE_RESPAWN_SECONDS, RANGE_SLACK, Session, applyAction, ensureNodes, nodeState, characterStats, damageAgainst, hitAgainst, newSessionData, playerHit, rewardHit, rewardHitTaken, rewardKill } from '../src';
+import { deserialize, serialize } from '@alloy/save';
 import { ATTACKS, BASE_MAX_HEALTH, ENEMIES, adventurerXpToNext, attributeXpToNext, mitigate, GATHER_PROFICIENCY_XP, PROFICIENCY_MAX, proficiencyXpToNext } from '@alloy/game-rules';
 
 const fresh = () => new Session(newSessionData(1000));
@@ -381,6 +382,67 @@ describe('combat skills in the session', () => {
     expect(applyAction(s, { k: 'skillbar', slot: 3, skill: null }, { pos: null }).ok).toBe(true);
     expect(s.skillBar[3]).toBeNull();
     expect(applyAction(s, { k: 'skillbar', slot: 9, skill: null }, { pos: null }).ok).toBe(false);
+  });
+
+  it('keeps a bar for each weapon', () => {
+    const s = fresh();
+    s.talk('orla');
+    toLevel(s, 6);
+    s.data.progression.weaponMastery.mace = { level: 7, xp: 0 };
+    // A weapon never set up has its skills in order; the longsword's stays as it was.
+    expect(s.skillBarOf('mace')).toEqual(['stave_in', 'knell', null, null]);
+    expect(applyAction(s, { k: 'skillbar', slot: 3, skill: 'knell' }, { pos: null }).ok).toBe(true);
+    expect(s.skillBarOf('mace')).toEqual(['stave_in', null, null, 'knell']);
+    expect(s.skillBar).toEqual(['lunging_thrust', 'final_slash', null, null]);
+    // Emptying a key: of the weapon it says, or the one in hand.
+    expect(applyAction(s, { k: 'skillbar', slot: 0, skill: null, family: 'mace' }, { pos: null }).ok).toBe(true);
+    expect(applyAction(s, { k: 'skillbar', slot: 1, skill: null }, { pos: null }).ok).toBe(true);
+    expect(s.skillBarOf('mace')).toEqual([null, null, null, 'knell']);
+    expect(s.skillBar).toEqual(['lunging_thrust', null, null, null]);
+    s.unequip('weapon');
+    expect(s.skillBar).toEqual([null, null, null, null]);
+    expect(applyAction(s, { k: 'skillbar', slot: 1, skill: null }, { pos: null })).toMatchObject({ ok: false, error: 'no_weapon' });
+  });
+
+  it('starts the longsword’s bar from the one older saves had, with what it has learned since', () => {
+    const s = fresh();
+    s.talk('orla');
+    s.data.progression.weaponMastery.longsword.level = 12;
+    s.data.progression.skillBar = [null, 'final_slash', null, 'lunging_thrust'];
+    expect(s.skillBar).toEqual(['moulinet', 'final_slash', null, 'lunging_thrust']);
+    expect(deserialize(serialize(s.data, 1000)).ok).toBe(true);
+    s.setSkillBar(0, null);
+    expect(s.skillBar).toEqual([null, 'final_slash', null, 'lunging_thrust']); // taken off, and it stays off
+    const again = deserialize(serialize(s.data, 1000));
+    expect(again.ok && new Session(again.data).skillBar).toEqual([null, 'final_slash', null, 'lunging_thrust']);
+    (s.data.progression as { skillBars: unknown }).skillBars = { longsword: ['x'.repeat(50)] };
+    expect(deserialize(serialize(s.data, 1000))).toMatchObject({ ok: false, reason: 'Skill bars invalid' });
+  });
+
+  it('a weapon’s habits show in the character’s stats, with that weapon in hand', () => {
+    const s = fresh();
+    s.talk('orla');
+    const at = (level: number) => {
+      s.data.progression.weaponMastery.longsword.level = level;
+      return characterStats(s).weapon;
+    };
+    const before = at(8);
+    expect(at(9).staminaCostMultiplier).toBeCloseTo(before.staminaCostMultiplier * 0.9, 9);
+    expect(at(9).attackSpeed).toBe(before.attackSpeed);
+    expect(s.cooldownOf('final_slash')).toBe(15);
+    at(18);
+    expect(s.cooldownOf('final_slash')).toBeCloseTo(13.2, 9);
+    expect(s.cooldownOf('guardbreaker')).toBe(8); // not a weapon's skill
+    s.unequip('weapon');
+    expect(characterStats(s).weapon.staminaCostMultiplier).toBe(1);
+  });
+
+  it('some skills go past armor', () => {
+    const s = fresh();
+    s.talk('orla');
+    const armored = { defense: 100 };
+    expect(damageAgainst(s, 100, armored, 'light1').damage).toBeCloseTo(50, 6);
+    expect(damageAgainst(s, 100, armored, 'in_the_gap').damage).toBeCloseTo(80, 6); // a quarter of the defense left
   });
 
   it('refuses a skill hit when it is not learned or its weapon is not in hand', () => {

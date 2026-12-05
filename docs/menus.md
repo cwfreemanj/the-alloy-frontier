@@ -43,7 +43,7 @@ ember light.
 | Character | equipment around the live model, hands and tools below | | attributes, stats, records |
 | Inventory | the bag: All, Weapons, Armor, Tools, Materials, Potions, Blueprints | | the chosen thing |
 | Proficiencies | the three disciplines, each with its gathering under it; weapon masteries | the chosen discipline's tree | its perks and titles, or the chosen branch's path |
-| Skills | the skill bar and the weapon's skills | | attacks |
+| Skills | the eight weapons; the chosen one's skill bar, skills and habits | | attacks |
 | Codex | Resources, Blueprints, Bestiary | | the chosen entry |
 | Forge: Quick, Masterwork | what can be made, one kind at a time, or your materials | the piece, its parts and flux, and the Masterwork's step | what it will be, against what you wear; **Forge** |
 | Forge: Repairs | what's worn down, with what mending costs | | the chosen piece; **Repair** |
@@ -89,7 +89,8 @@ ember light.
 
 ## Code (`apps/web/src/ui`)
 
-- `CharacterWindow.ts`: the window, its tabs, and the Character and Skills screens.
+- `CharacterWindow.ts`: the window, its tabs, and the Character screen.
+- `SkillsScreen.ts`: the Skills screen ([weapon-skills.md](weapon-skills.md)).
 - `InventoryScreen.ts`, `ProficiencyScreen.ts` (with `ProficiencyTree.ts` and `ItemPath.ts`), `Codex.ts`: one each.
 - `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
 - `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,

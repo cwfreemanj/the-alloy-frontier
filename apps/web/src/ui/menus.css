@@ -196,7 +196,7 @@
 .prof-weapon .pt-ring, .prof-weapon .pt-pic { width: var(--node); height: var(--node); }
 .prof-weapon .pt-ring { position: absolute; top: 0; left: calc(50% - var(--node) / 2); z-index: 1; }
 .prof-weapon .pt-pic { box-shadow: 0 0 0 1px #6f5a43; }
-.prof-weapon .pt-level { top: calc(var(--node) - 12px); bottom: auto; min-width: 18px; padding: 0 4px; border-radius: 9px; font-size: 12px; line-height: 16px; border-color: #8a673f; }
+.prof-weapon .pt-level { top: calc(var(--node) - 12px); bottom: auto; min-width: 18px; height: auto; padding: 0 4px; border-radius: 9px; font-size: 12px; line-height: 16px; border-color: #8a673f; }
 .prof-weapon .pt-name { position: static; margin-top: 7px; max-width: 100%; font-size: clamp(11px, 0.74vw, 17px); white-space: normal; text-align: center; transform: none; }
 .prof-weapon.held .pt-pic { box-shadow: 0 0 0 2px #ffbe70, 0 0 18px rgba(255, 145, 55, 0.75); }
 .prof-weapon.held .pt-name { color: #ffb866; }
@@ -374,18 +374,26 @@ button.prof-option:hover { background: linear-gradient(180deg, rgba(104, 60, 28,
 
 /* ---------- Skills ---------- */
 .cs-cols-two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.skill-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 18px; }
-.skill-key { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 92px; padding: 10px 6px; font-size: 12px; text-align: center; color: #7d7160; background: #171411; border: 1px dashed #4a4035; border-radius: 4px; }
+.skill-weapons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px 4px; }
+.skill-weapon { padding: 4px 0 6px; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; --node: clamp(40px, 2.9vw, 64px); }
+.skill-weapon .pt-ring { top: 4px; }
+.skill-weapon .pt-level { top: calc(var(--node) - 7px); }
+.skill-weapon .pt-name { margin-top: 10px; }
+.skill-weapon:hover .pt-pic { filter: brightness(1.2); }
+.skill-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.skill-key { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 84px; padding: 10px 6px; font-size: 12px; text-align: center; color: #7d7160; background: #171411; border: 1px dashed #4a4035; border-radius: 4px; }
 .skill-key kbd { position: absolute; top: 6px; left: 6px; }
 .skill-key.set { color: var(--words); background: linear-gradient(180deg, var(--tile), #3f2c1b); border: 1px solid #c9803f; }
-.skill-key.idle { opacity: 0.55; }
 .cs .skill-key .ico { width: 34px; height: 34px; color: #ffcf8a; }
-.skill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; margin-top: 8px; }
-.skill-card { display: grid; gap: 8px; padding: 10px; background: #292420; border-radius: 4px; }
+.skill-cards { display: grid; gap: 6px; margin-top: 12px; }
+.skill-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 10px; background: #292420; border-radius: 4px; }
+.skill-habit { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding-block: 6px; background: none; border: 1px solid #332b24; }
 .skill-card.locked, .skill-row.locked { opacity: 0.55; }
-.skill-card-top { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.skill-card-top { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .skill-card-name { display: grid; gap: 2px; }
 .skill-card-name small { font-size: 12px; }
+.skill-facts { color: #cfc2ad; }
+.skill-nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
 .skill-pic { display: grid; place-items: center; width: 42px; height: 42px; background: var(--well); border: 1px solid var(--tile-edge); border-radius: 4px; }
 .cs .skill-pic .ico { width: 24px; height: 24px; color: #ffcf8a; }
 .skill-num { display: inline-flex; align-items: center; gap: 5px; min-width: 46px; font: 13px var(--mono); color: var(--words); }

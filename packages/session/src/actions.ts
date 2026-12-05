@@ -59,7 +59,8 @@ export type CharAction =
   /** Proficiency tree: choose a perk at a reached milestone; re-pick a branch's perks at Orla's. */
   | { k: 'perk'; perk: string }
   | { k: 'perkRespec'; branch: 'smithing' | 'crafting' | 'alchemy' }
-  | { k: 'skillbar'; slot: number; skill: string | null }
+  /** family: whose bar to empty a key of, when skill is null (a skill's own family is known). */
+  | { k: 'skillbar'; slot: number; skill: string | null; family?: string }
   | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence; herbs?: string[] }
   /** mix: which of them (the herbs in it, mixKey in @alloy/crafting; "" for plain). Without it, the best. */
   | { k: 'consume'; item: string; mix?: string }
@@ -385,7 +386,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'skillbar': {
-      const { value: r, events } = captureEvents(s, () => s.setSkillBar(a.slot, a.skill));
+      const { value: r, events } = captureEvents(s, () => s.setSkillBar(a.slot, a.skill, a.family));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'perk': {
@@ -546,12 +547,20 @@ export function characterStats(s: Session): CharacterStats {
   const set = setBonus(wornSets(s.data.inventory, s.gear()));
   // The herbs of the last potion, while they last (herbs.ts).
   const brew = s.brewEffects();
+  // What using this kind of weapon has taught (skills.ts).
+  const habit = s.habits();
   return {
     maxHealth: Math.round(b.maxHealth + health + set.maxHealth + brew.maxHealth),
     maxStamina: Math.round(b.maxStamina + stamina + set.maxStamina + brew.maxStamina),
     defense: Math.round(defense * (1 + set.defense + brew.defense) * 10) / 10,
-    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage + brew.damage,
-    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance + set.critChance + brew.critChance) },
+    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage + brew.damage + habit.damage,
+    weapon: {
+      ...base,
+      attackSpeed: base.attackSpeed * (1 + habit.attackSpeed),
+      stagger: base.stagger * (1 + habit.stagger),
+      staminaCostMultiplier: base.staminaCostMultiplier * (1 - habit.staminaCost),
+      critChance: Math.min(1, base.critChance + b.critChance + set.critChance + brew.critChance + habit.critChance),
+    },
   };
 }
 
@@ -579,10 +588,12 @@ export function weaponDamageType(s: Session): DamageType {
  * weapon's damage type. The same function runs on the server and for guests.
  */
 export function damageAgainst(s: Session, rawDamage: number, enemy: { defense: number; resist?: Partial<Record<DamageType, number>> }, attackId?: string): { damage: number; type: DamageType; multiplier: number } {
-  // A skill may deal its own damage type (Lunging Thrust pierces).
-  const type = (attackId ? SKILLS[attackId]?.damageType : undefined) ?? weaponDamageType(s);
+  // A skill may deal its own damage type (Lunging Thrust pierces) and go past some of the armor (Bodkin).
+  const skill = attackId ? SKILLS[attackId] : undefined;
+  const type = skill?.damageType ?? weaponDamageType(s);
   const multiplier = resistanceMultiplier(enemy.resist, type);
-  return { damage: mitigate(rawDamage, enemy.defense) * multiplier, type, multiplier };
+  const defense = enemy.defense * (1 - (skill?.ignoreDefense ?? 0)) * (1 - s.habits().ignoreDefense);
+  return { damage: mitigate(rawDamage, defense) * multiplier, type, multiplier };
 }
 
 /** Weapon mastery and attribute XP for a landed hit (none from dummies). */
