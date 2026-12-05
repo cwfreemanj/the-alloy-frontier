@@ -144,4 +144,11 @@ export const DEPTHS_SPAWNS: readonly DepthsSpawn[] = [
   { key: 'warden', type: 'warden', room: 'bosh', pos: { x: 1000, z: 62 }, yaw: Math.PI, level: 20 },
   { key: 'sentinel-3', type: 'sentinel', room: 'bosh', pos: { x: 991, z: 54 }, yaw: Math.PI, level: 19 },
   { key: 'sentinel-4', type: 'sentinel', room: 'bosh', pos: { x: 1009, z: 54 }, yaw: Math.PI, level: 19 },
+  { key: 'sow', type: 'sow', room: 'pig_bed', pos: { x: 1000, z: 113 }, yaw: Math.PI, level: 22 },
 ];
+
+/** The Sow's moulds along both walls of the Pig Bed: where its pigs come out. */
+export const SOW_MOULDS: readonly Vec2[] = [80, 85, 90, 95, 100, 105].flatMap((z) => [
+  { x: 985.5, z },
+  { x: 1014.5, z },
+]);

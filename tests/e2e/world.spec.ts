@@ -85,6 +85,45 @@ test('two players share one world: presence, movement, a shared fight and shared
   await ctxA.close();
 });
 
+test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs, and back up (docs/foundry-depths.md)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxC = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b, c] = [await ctxA.newPage(), await ctxB.newPage(), await ctxC.newPage()];
+  await enter(a, 'Delver');
+  await enter(b, 'Digger');
+  await enter(c, 'Loner');
+  await call(a, 'chat', '/invite digger');
+  await expect(b.getByTestId('party-invite')).toContainText('invites you');
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('party')).toContainText('Party 2/5');
+  // E at the way down, beside the Foundry's core: the party in one copy, the one alone in another.
+  for (const p of [a, b, c]) {
+    await call(p, 'teleport', -7, 265.5);
+    await expect(p.getByTestId('prompt')).toContainText('Foundry Depths');
+    await p.keyboard.press('e');
+    await expect.poll(async () => (await state(p)).pos.x, { timeout: 8_000 }).toBeGreaterThan(900);
+  }
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 8_000 }).toEqual(['Digger (guest)']);
+  await expect.poll(async () => (await state(c)).world.others.length, { timeout: 4_000 }).toBe(0);
+  // The first two rooms beaten (a test server's shortcut): their gates open for the party, not for the one alone.
+  await call(a, 'depthsSkip');
+  await expect.poll(async () => (await state(b)).enemies.filter((e) => e.id.startsWith('d') && e.id.includes('.') && e.state === 'dead').length, { timeout: 8_000 }).toBeGreaterThan(5);
+  expect((await state(c)).enemies.filter((e) => e.id.includes('.') && e.state === 'dead').length).toBe(0);
+  // In the Pig Bed, the Sow wakes and casts pigs from the moulds.
+  for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 92);
+  await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 15_000 }).toBeGreaterThan(2);
+  // Back up the stairs: in the world again, at the way down.
+  await call(c, 'teleport', 1000, 1.5);
+  await expect(c.getByTestId('prompt')).toContainText('Climb back up');
+  await c.keyboard.press('e');
+  await expect.poll(async () => (await state(c)).pos.x, { timeout: 8_000 }).toBeLessThan(100);
+  await ctxA.close();
+  await ctxB.close();
+  await ctxC.close();
+});
+
 // Last in this file: a lost raid leaves the Raider Captain camped on the trail for later tests.
 test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves the Captain camped (AF-011)', async ({ browser }) => {
   test.setTimeout(180_000);

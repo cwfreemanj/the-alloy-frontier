@@ -685,7 +685,7 @@ export class Game {
       y: r(p.position.y),
       z: r(p.position.z),
       yaw: r(p.yaw, 1000),
-      spd: r(this.avatarSpeed, 10),
+      spd: r(Math.min(this.avatarSpeed, 60), 10),
       ph,
       atk: c.attack?.id ?? null,
       pr: r(Math.min(1, c.t / Math.max(0.01, dur))),
@@ -1449,7 +1449,10 @@ export class Game {
     const lungeRoom = this.lungeRoom();
     this.player.update(dt, { dir, sprint: inp.held('sprint'), jump: inp.pressed('jump') }, face, lungeRoom);
     const moved = Math.hypot(this.player.position.x - this.lastAvatarPos.x, this.player.position.z - this.lastAvatarPos.z);
-    this.avatarSpeed += (moved / Math.max(dt, 1e-3) - this.avatarSpeed) * Math.min(1, dt * 12);
+    // A jump (respawning, the server moving us into the Depths, a correction) isn't movement: others would see a blur,
+    // and the server refuses a speed no one can run at.
+    if (moved > 4) this.avatarSpeed = 0;
+    else this.avatarSpeed += (moved / Math.max(dt, 1e-3) - this.avatarSpeed) * Math.min(1, dt * 12);
     this.lastAvatarPos = this.player.pos2;
 
     this.updateEnemies(dt);
@@ -1813,6 +1816,7 @@ export class Game {
   /** The server moved us into or out of the Foundry Depths, or our copy changed (a door opened). */
   private depthsChanged(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void {
     const before = this.depths.view?.open ?? [];
+    const hardened = this.depths.view?.hardened ?? 0;
     const change = this.depths.apply(view);
     if (at) {
       this.player.spawn(at.x, at.z, at.yaw);
@@ -1828,6 +1832,7 @@ export class Game {
     }
     const room = view ? this.depths.opened(before, view.open) : null;
     if (room && !change) this.hud.toast(`A gate grinds open: ${room.name}.`, 'good');
+    if ((view?.hardened ?? 0) > hardened) this.hud.toast(`A pig got back in: the Sow heals and hardens (${view!.hardened}). Break them before they reach it.`, 'warn');
   }
 
   private updateDeath(rawDt: number): void {
@@ -2347,6 +2352,8 @@ export class Game {
       },
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
+      // Beat the first two rooms of our copy of the Depths (local test servers only).
+      depthsSkip: () => this.online.client?.send({ t: 'debugDepths' }),
       hurt: (n: number) => (this.player.combat.health = Math.max(1, this.player.combat.health - n)),
       face: (yaw: number) => {
         this.player.yaw = yaw;

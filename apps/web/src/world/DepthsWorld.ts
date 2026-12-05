@@ -4,7 +4,7 @@
  * materials, for the creative director to replace. Hidden unless the player is down here.
  */
 import * as THREE from 'three';
-import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, depthsWalls, type DepthsDoor } from '@alloy/world';
+import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULDS, depthsWalls, type DepthsDoor } from '@alloy/world';
 import { gameModel, themeMaterial } from './WorkshopModels';
 
 /** A box whose texture repeats every `tile` metres on each face (the workshop's materials are detail maps). */
@@ -151,10 +151,10 @@ export class DepthsWorld {
     strip(1000, 56, 0.5, 22);
     // The Pig Bed: the sow (the main channel) and the pigs (moulds) off it on both sides.
     strip(1000, 96, 0.9, 40);
-    for (let z = 80; z <= 108; z += 5) {
-      strip(993, z, 12, 0.35);
-      strip(1007, z, 12, 0.35);
-      for (const x of [986.5, 1013.5]) strip(x, z, 2.6, 1.2);
+    for (const m of SOW_MOULDS) {
+      const x = m.x < 1000 ? m.x + 1.6 : m.x - 1.6;
+      strip(m.x, m.z, 2.4, 1.2);
+      strip((x + 1000) / 2, m.z, Math.abs(1000 - x), 0.3);
     }
   }
 

@@ -1,6 +1,7 @@
 /** The Foundry Depths on the server (docs/foundry-depths.md): copies, going down and up, and keeping copies apart. */
 import { describe, expect, it } from 'vitest';
 import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
+import { SOW_FIGHT } from '@alloy/game-rules';
 import { DEPTHS_ARRIVAL, DEPTHS_DOORS, DEPTHS_EXIT, DEPTHS_SPAWNS, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, crossesClosedDoor, depthsRoomAt, depthsSdf, inDepths, playableSdf, terrainHeight, zoneAt } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
 import { DepthsBook, DepthsCopy, EMPTY_COPY_MS, MAX_COPIES } from '../src/depths';
@@ -254,5 +255,118 @@ describe('going down and coming up', () => {
     expect(a.last('depths')!.view!.players).toBe(2);
     room.leave(b.id);
     expect(a.last('depths')!.view!.players).toBe(1);
+  });
+});
+
+describe("the Sow's fight", () => {
+  const copyAtSow = () => {
+    let r = 0;
+    const c = new DepthsCopy('d1', 'p', 0, () => (r = (r + 0.37) % 1));
+    for (const d of DEPTHS_DOORS) c.open.add(d.id);
+    return c;
+  };
+  const step = (c: DepthsCopy, seconds: number, players: Array<{ id: string; pos: { x: number; z: number } }>) => {
+    const out = { spawned: 0, removed: [] as string[], changed: 0 };
+    for (let t = 0; t < seconds; t += 0.1) {
+      const f = c.stepFight(0.1, players);
+      out.spawned += f.spawned.length;
+      out.removed.push(...f.removed);
+      if (f.changed) out.changed++;
+    }
+    return out;
+  };
+  const inBed = [{ id: 'p1', pos: { x: 1000, z: 90 } }];
+
+  it('starts when someone walks into the Pig Bed, sized to the party, and casts pigs that crawl back to it', () => {
+    const c = copyAtSow();
+    c.members.add('p1').add('p2');
+    const sow = c.sow!;
+    expect(step(c, 5, [{ id: 'p1', pos: { x: 1000, z: 60 } }]).spawned).toBe(0);
+    const base = sow.def.maxHealth;
+    const s = step(c, SOW_FIGHT.firstCast + 0.5, inBed);
+    expect(sow.def.maxHealth).toBeGreaterThan(base); // two players
+    expect(s.spawned).toBe(SOW_FIGHT.pigs(1));
+    const pigs = c.enemies.filter((e) => c.isPig(e));
+    expect(pigs.length).toBe(SOW_FIGHT.pigs(1));
+    const d0 = Math.hypot(pigs[0].x - sow.x, pigs[0].z - sow.z);
+    step(c, 2, inBed);
+    expect(Math.hypot(pigs[0].x - sow.x, pigs[0].z - sow.z)).toBeLessThan(d0);
+  });
+
+  it('a pig that gets back in heals and hardens it; a broken one is cleared away', () => {
+    const c = copyAtSow();
+    c.members.add('p1');
+    const sow = c.sow!;
+    step(c, SOW_FIGHT.firstCast + 0.5, inBed);
+    const [broken, ...rest] = c.enemies.filter((e) => c.isPig(e));
+    broken.brain.receiveHit({ damage: 1e6, stagger: 0, guardBreak: false });
+    sow.brain.health = sow.def.maxHealth / 2;
+    const defense = sow.def.defense;
+    const s = step(c, 30, inBed);
+    expect(s.removed).toContain(broken.id);
+    for (const p of rest) expect(s.removed).toContain(p.id);
+    expect(c.hardened).toBeGreaterThan(0);
+    expect(sow.brain.health).toBeGreaterThan(sow.def.maxHealth / 2);
+    expect(sow.def.defense).toBeGreaterThan(defense);
+    expect(c.view().hardened).toBe(c.hardened);
+    expect(s.changed).toBeGreaterThan(0);
+  });
+
+  it('stops when nobody is left in the Pig Bed: the pigs go and it softens again', () => {
+    const c = copyAtSow();
+    c.members.add('p1');
+    step(c, SOW_FIGHT.firstCast + 4, inBed);
+    expect(c.enemies.some((e) => c.isPig(e))).toBe(true);
+    const s = step(c, 1, []);
+    expect(c.enemies.some((e) => c.isPig(e))).toBe(false);
+    expect(s.removed.length).toBeGreaterThan(0);
+    expect(c.hardened).toBe(0);
+  });
+
+  it('on the server: pigs are spawned for the copy and give nothing when broken; the Sow gives each helper a blueprint', async () => {
+    const { room, clock } = setup();
+    const host = (room as unknown as { host: CharacterHost }).host;
+    const char = await host.open('acct-sow');
+    char.session.data.player.x = DEPTHS_WAY_DOWN.x;
+    char.session.data.player.z = DEPTHS_WAY_DOWN.z;
+    const inbox: WorldServerMsg[] = [];
+    const id = room.join('Echo', (m) => inbox.push(m), 'acct-sow', () => {}, char)!;
+    const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
+    send({ t: 'state', s: avatar(DEPTHS_WAY_DOWN.x, DEPTHS_WAY_DOWN.z) });
+    send({ t: 'depths', op: 'enter' });
+    const copy = room.depths.copyOf(id)!;
+    for (const e of copy.enemies) if (copy.roomOf(e) !== 'pig_bed') e.brain.receiveHit({ damage: 1e6, stagger: 0, guardBreak: false });
+    copy.openDoors();
+    // Stand in the Pig Bed (walk there: the position check is on).
+    let z: number = DEPTHS_ARRIVAL.z;
+    while (z < 100) {
+      z = Math.min(100, z + 2);
+      clock.advance(300);
+      send({ t: 'state', s: avatar(1000, z) });
+    }
+    for (let i = 0; i < (SOW_FIGHT.firstCast + 1) * 20; i++) {
+      clock.advance(50);
+      room.step(0.05);
+    }
+    const spawned = inbox.filter((m) => m.t === 'spawn').flatMap((m) => (m.t === 'spawn' ? m.list : []));
+    expect(spawned.filter((s) => s.type === 'pig').length).toBe(SOW_FIGHT.pigs(1));
+    // Break a pig: no coins, no XP.
+    const coins = char.session.inventory.coins;
+    const pig = copy.enemies.find((e) => copy.isPig(e))!;
+    pig.brain.health = 1;
+    pig.x = 1000;
+    pig.z = 101;
+    send({ t: 'hit', enemyId: pig.id, attackId: 'light1', damage: 10, stagger: 0, guardBreak: false, crit: false });
+    expect(pig.brain.alive).toBe(false);
+    expect(char.session.inventory.coins).toBe(coins);
+    // The Sow: a blueprint for the one who beat it.
+    const scrolls = Object.keys(char.session.data.inventory.scrolls ?? {}).length;
+    const sow = copy.sow!;
+    sow.brain.health = 1;
+    clock.advance(2000);
+    send({ t: 'state', s: avatar(1000, 108) });
+    send({ t: 'hit', enemyId: sow.id, attackId: 'light1', damage: 10, stagger: 0, guardBreak: false, crit: false });
+    expect(sow.brain.alive).toBe(false);
+    expect(Object.keys(char.session.data.inventory.scrolls ?? {}).length).toBe(scrolls + 1);
   });
 });

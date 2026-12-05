@@ -8,11 +8,11 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
+import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import type { CharacterHost, LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
@@ -262,6 +262,7 @@ export class WorldRoom {
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
+    else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
@@ -637,8 +638,10 @@ export class WorldRoom {
     this.toSpace(copy?.id ?? null, { t: 'enemies', list: [netState(e)] });
     this.toSpace(copy?.id ?? null, { t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
     const captain = this.raids.killed(e.id);
+    // The Sow's pigs are broken, not beaten: nothing for them (or a long fight would be a farm).
+    const rewarded = copy?.isPig(e) ? [] : list;
     // Rewards for signed-in contributors are rolled here; guests roll their own.
-    for (const id of list) {
+    for (const id of rewarded) {
       const m = this.members.get(id);
       if (!m?.char) continue;
       const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, blueprintWhereOf(this.areaOf(e)));
@@ -647,7 +650,9 @@ export class WorldRoom {
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];
       const flux = r.flux + (captain ? CAPTAIN_FLUX : 0);
       const loot = `${e.def.name} defeated · +${r.coins} coins${flux ? ` · +${flux} Binding Flux` : ''}`;
-      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra], true);
+      // The Sow leaves each of them a blueprint of the Foundry's own.
+      const boss = e.spawn.type === 'sow' ? rewardSow(m.char.session, `${e.id}:${m.char.accountId}:${t}`) : [];
+      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra, ...boss], true);
     }
     // In the Depths, a beaten room opens its door.
     if (copy && copy.openDoors().length) this.sendDepths(copy);
@@ -826,7 +831,16 @@ export class WorldRoom {
       if (!c.members.size) continue;
       const players = everyone.filter((p) => p.m.space === c.id);
       const seen = players.map((p) => ({ id: p.m.id, pos: p.pos }));
+      // The Sow's fight: pigs cast, crawling and taken in (they don't fight, so they don't step like the rest).
+      const f = c.stepFight(dt, seen);
+      if (f.spawned.length) {
+        this.toSpace(c.id, { t: 'spawn', list: f.spawned.map(spawnInfo) });
+        this.toSpace(c.id, { t: 'enemies', list: f.spawned.map(netState) });
+      }
+      if (f.removed.length) this.toSpace(c.id, { t: 'despawn', ids: f.removed });
+      if (f.changed) this.sendDepths(c);
       for (const e of c.enemies) {
+        if (c.isPig(e)) continue;
         const target = c.targetFor(e, seen);
         e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
         this.resolveEnemyAttack(e, players);
@@ -868,6 +882,15 @@ export class WorldRoom {
     // The world as it is now: its enemies moved on while they were below.
     me.send({ t: 'enemies', list: this.enemies.map(netState) });
     this.meet(me);
+    this.sendDepths(copy);
+  }
+
+  /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */
+  private debugDepths(me: Member): void {
+    const copy = this.depths.byId(me.space);
+    if (!copy) return;
+    for (const e of copy.enemies) if (copy.roomOf(e) !== 'pig_bed' && e.brain.alive) e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
+    copy.openDoors();
     this.sendDepths(copy);
   }
 
@@ -1247,5 +1270,6 @@ export function netState(e: EnemySim): EnemyNetState {
     s.cx = Math.round(e.attackCenter.x * 100) / 100;
     s.cz = Math.round(e.attackCenter.z * 100) / 100;
   }
+  if (e.def.maxHealth !== scaledArchetype(ENEMIES[e.spawn.type], e.level).maxHealth) s.mh = e.def.maxHealth;
   return s;
 }

@@ -366,6 +366,8 @@ export class Online {
 
   /** Go down into the Foundry Depths, or back up (the server checks where we stand). */
   sendDepths(op: 'enter' | 'leave'): void {
+    // Where we stand now, first: positions go out a few times a second, and the server checks this one.
+    this.client?.send({ t: 'state', s: this.g.localAvatar() });
     this.client?.send({ t: 'depths', op });
   }
 

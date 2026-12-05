@@ -81,6 +81,8 @@ export interface EnemyNetState {
   lv?: number;
   cx?: number;
   cz?: number;
+  /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */
+  mh?: number;
 }
 
 /** An enemy the server added to the world (raiders, AF-011). The browser creates it. */
@@ -130,6 +132,8 @@ export type WorldClientMsg =
   | { t: 'act'; id: number; a: CharAction }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
+  /** Local test servers only: beat the first two rooms of this player's copy of the Depths. */
+  | { t: 'debugDepths' }
   /** The trading post at Bram's stall (docs/trading-post.md). Older servers answer 'malformed'. */
   | { t: 'market'; id: number; q: MarketQuery }
   /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
@@ -162,6 +166,8 @@ export interface DepthsView {
   open: string[];
   /** Players in it. */
   players: number;
+  /** Pigs the Sow has taken back in lately: it takes less damage for each (docs/foundry-depths.md, section 2). */
+  hardened?: number;
 }
 
 export type WorldServerMsg =
@@ -489,6 +495,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     }
     case 'debugRaid':
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
+    case 'debugDepths':
+      return { t: 'debugDepths' };
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;

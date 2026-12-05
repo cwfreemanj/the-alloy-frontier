@@ -3,9 +3,9 @@
  * doors and fight. Every copy is at the same coordinates (DEPTHS_REGION in @alloy/world); the world room keeps them apart
  * by sending a player only their own copy, and lets enemies reach only the players in theirs.
  */
-import { dist2, type Vec2 } from '@alloy/game-rules';
+import { SOW, SOW_FIGHT, dist2, sowFor, turnToward, yawTo, type Vec2 } from '@alloy/game-rules';
 import type { DepthsView } from '@alloy/protocol';
-import { ColliderWorld, DEPTHS_DOORS, DEPTHS_ROOMS, DEPTHS_SPAWNS, EnemySim, depthsRoomAt, depthsWalls, doorCollider, type Collider, type DepthsRoomId } from '@alloy/world';
+import { ColliderWorld, DEPTHS_DOORS, DEPTHS_ROOMS, DEPTHS_SPAWNS, EnemySim, SOW_MOULDS, depthsRoomAt, depthsWalls, doorCollider, terrainHeight, type Collider, type DepthsRoomId } from '@alloy/world';
 
 /** At most this many copies at once (each runs its own enemies). */
 export const MAX_COPIES = 16;
@@ -17,6 +17,19 @@ export interface CopyPlayer {
   id: string;
   pos: Vec2;
 }
+
+/** What the Sow's fight did this step, for the world room to tell the copy's players. */
+export interface FightStep {
+  /** Pigs cast from the moulds. */
+  spawned: EnemySim[];
+  /** Pigs gone: taken back into the Sow, broken some time ago, or cleared when the fight stopped. */
+  removed: string[];
+  /** How many pigs are in the Sow now changed (its view is sent again). */
+  changed: boolean;
+}
+
+/** How long a broken pig lies there before it's cleared away (s). */
+const PIG_LINGER = 1.5;
 
 export class DepthsCopy {
   readonly members = new Set<string>();
@@ -30,12 +43,18 @@ export class DepthsCopy {
   emptySince: number | null;
   private doors = new Map<string, Collider>();
   private rooms = new Map<string, DepthsRoomId>();
+  /** The Sow's fight: whether it's on, the players it was sized for, when it next casts, and its pigs taken in (when each wears off). */
+  private fight = { on: false, players: 1, castIn: 0, hardened: [] as number[] };
+  private pigs = 0;
+  /** Seconds the copy has run (the fight's own clock). */
+  private clock = 0;
 
   constructor(
     readonly id: string,
     /** The party it was made for (a party id, or the player's own id when alone). */
     readonly party: string,
     now: number,
+    private rng: () => number = Math.random,
   ) {
     this.emptySince = now;
     for (const w of depthsWalls()) this.colliders.add(w);
@@ -101,8 +120,104 @@ export class DepthsCopy {
     return DEPTHS_DOORS.every((d) => order.indexOf(d.from) >= at || this.open.has(d.id));
   }
 
+  get sow(): EnemySim | undefined {
+    return this.enemies.find((e) => e.spawn.type === 'sow');
+  }
+
+  isPig(e: EnemySim): boolean {
+    return e.spawn.type === 'pig';
+  }
+
+  /** Pigs the Sow has in it now (each hardens it). */
+  get hardened(): number {
+    return this.fight.hardened.length;
+  }
+
+  /**
+   * The Sow's fight, a step on: it starts when a player walks into the Pig Bed (sized to the party then) and stops when
+   * nobody living is there, clearing its pigs. While it's on, the Sow casts pigs from the moulds every so often; they
+   * crawl back to it, and each that arrives heals it and hardens it for a while.
+   */
+  stepFight(dt: number, players: readonly CopyPlayer[]): FightStep {
+    const out: FightStep = { spawned: [], removed: [], changed: false };
+    this.clock += dt;
+    const sow = this.sow;
+    const inBed = players.filter((p) => depthsRoomAt(p.pos)?.id === 'pig_bed');
+    // Broken pigs are cleared away after a moment.
+    for (const e of [...this.enemies]) if (this.isPig(e) && !e.brain.alive && e.deadFor >= PIG_LINGER) this.removePig(e, out);
+    for (const e of this.enemies) if (this.isPig(e) && !e.brain.alive) e.deadFor += dt;
+    if (!sow?.brain.alive || !inBed.length) {
+      if (this.fight.on) {
+        // Nobody left to fight it: the Sow takes its pigs back and settles.
+        this.fight.on = false;
+        for (const e of this.enemies.filter((x) => this.isPig(x))) this.removePig(e, out);
+        if (this.fight.hardened.length) out.changed = true;
+        this.fight.hardened = [];
+        if (sow?.brain.alive) sow.brain.setDef(sowFor(SOW, this.fight.players, 0));
+      }
+      return out;
+    }
+    if (!this.fight.on) {
+      this.fight = { on: true, players: Math.max(1, this.members.size), castIn: SOW_FIGHT.firstCast, hardened: [] };
+      sow.brain.setDef(sowFor(SOW, this.fight.players, 0));
+    }
+    // Hardening wears off.
+    const before = this.fight.hardened.length;
+    this.fight.hardened = this.fight.hardened.filter((t) => t > this.clock);
+    // A cast.
+    this.fight.castIn -= dt;
+    if (this.fight.castIn <= 0) {
+      this.fight.castIn = SOW_FIGHT.castEvery;
+      const moulds = [...SOW_MOULDS];
+      for (let i = 0; i < SOW_FIGHT.pigs(inBed.length) && moulds.length; i++) {
+        const at = moulds.splice(Math.floor(this.rng() * moulds.length), 1)[0];
+        const pig = new EnemySim({ id: `${this.id}.pig-${++this.pigs}`, type: 'pig', pos: at, yaw: yawTo(at, sow.pos2) }, this.colliders);
+        this.enemies.push(pig);
+        this.rooms.set(pig.id, 'pig_bed');
+        out.spawned.push(pig);
+      }
+    }
+    // The pigs crawl back to it.
+    for (const pig of [...this.enemies]) {
+      if (!this.isPig(pig) || !pig.brain.alive) continue;
+      const d = dist2(pig.pos2, sow.pos2);
+      if (d <= sow.def.radius + pig.def.radius + 0.4) {
+        this.removePig(pig, out);
+        sow.brain.health = Math.min(sow.def.maxHealth, sow.brain.health + sow.def.maxHealth * SOW_FIGHT.heal);
+        if (this.fight.hardened.length < SOW_FIGHT.hardenMax) this.fight.hardened.push(this.clock + SOW_FIGHT.hardenSeconds);
+        continue;
+      }
+      // Hit and staggered, a pig stops for a moment.
+      if (pig.brain.state === 'stagger') {
+        pig.brain.update(dt, { distToPlayer: 99, angleToPlayer: 0, playerAlive: false, distFromHome: 0, atWaypoint: true, hasPatrol: false });
+        continue;
+      }
+      pig.yaw = turnToward(pig.yaw, yawTo(pig.pos2, sow.pos2), pig.def.turnRate * dt);
+      const step = Math.min(d, SOW_FIGHT.pigSpeed * dt);
+      pig.x += Math.sin(pig.yaw) * step;
+      pig.z += Math.cos(pig.yaw) * step;
+      pig.y = terrainHeight(pig.x, pig.z);
+      pig.speedNow = SOW_FIGHT.pigSpeed;
+      pig.brain.state = 'chase';
+    }
+    if (this.fight.hardened.length !== before) out.changed = true;
+    // Its defense follows the pigs in it (its health keeps its share).
+    const want = sowFor(SOW, this.fight.players, this.fight.hardened.length);
+    if (want.defense !== sow.def.defense || want.maxHealth !== sow.def.maxHealth) sow.brain.setDef(want);
+    return out;
+  }
+
+  private removePig(pig: EnemySim, out: FightStep): void {
+    const i = this.enemies.indexOf(pig);
+    if (i < 0) return;
+    this.enemies.splice(i, 1);
+    this.rooms.delete(pig.id);
+    this.lastSent.delete(pig.id);
+    out.removed.push(pig.id);
+  }
+
   view(): DepthsView {
-    return { id: this.id, open: [...this.open], players: this.members.size };
+    return { id: this.id, open: [...this.open], players: this.members.size, ...(this.hardened ? { hardened: this.hardened } : {}) };
   }
 }
 

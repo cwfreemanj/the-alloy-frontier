@@ -19,6 +19,10 @@ const STYLES: Record<string, RigStyle> = {
   raider: { kind: 'organic', skin: '#a77d62', body: '#6a2a1a', armor: '#4a3028', legs: '#3a2420', boots: '#2a1610', accent: '#ff5a1a', scale: 1 },
   raider_captain: { kind: 'organic', skin: '#a77d62', body: '#7a2414', armor: '#5a3a2a', legs: '#3a2420', boots: '#2a1610', accent: '#ff7a2e', scale: 1.3 },
   glass_wisp: { kind: 'construct', skin: '#9fe8ff', body: '#7fcfe8', armor: '#cfefff', legs: '#6aa8c0', boots: '#4a7a90', accent: '#e8fbff', core: '#bff4ff', scale: 0.95, bulk: 0.8 },
+  // The Foundry Depths (docs/foundry-depths.md): stand-ins until the creative director's models. The Sow is a hulk of
+  // cooling iron with the furnace in it; its pigs are small and still glowing.
+  sow: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4a3a30', legs: '#2a2624', boots: '#201c1a', accent: '#ff6a1a', core: '#ff5a10', scale: 2.6, bulk: 1.9 },
+  pig: { kind: 'construct', skin: '#5a4a40', body: '#4a3a32', armor: '#6a4a3a', legs: '#3a2e28', boots: '#2a221e', accent: '#ff8a3a', core: '#ff7a2a', scale: 0.6, bulk: 1.3 },
   dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
 };
 
@@ -41,6 +45,9 @@ const TINTS: Record<string, [THREE.Color, number]> = {
   thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.09],
   bramble_beast: [new THREE.Color('#5a8a2a'), 0.14],
   grove_matriarch: [new THREE.Color('#ffd65a'), 0.12],
+  // The Depths: still glowing from the furnace, so the pigs stand out in the dark.
+  sow: [new THREE.Color('#ff4a12'), 0.18],
+  pig: [new THREE.Color('#ff6a1a'), 0.45],
 };
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
@@ -215,6 +222,8 @@ export class Enemy {
   applyNet(s: EnemyNetState): void {
     // The server's level for this enemy's area (adaptive world): same scaled stats here.
     if (s.lv !== undefined && s.lv !== this.sim.level) this.sim.setLevel(s.lv);
+    // A boss scaled to the party (the Sow): its full health as the server has it.
+    if (s.mh !== undefined && s.mh !== this.def.maxHealth) this.brain.setDef({ ...this.def, maxHealth: s.mh });
     const b = this.brain;
     const wasDead = !b.alive;
     if (s.s !== b.state || s.a !== (b.attack?.id ?? null)) {

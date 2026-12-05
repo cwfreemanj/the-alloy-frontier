@@ -132,7 +132,7 @@ export type FrontierEnemyType = 'cinder_scavenger' | 'slaghound' | 'magma_warden
 
 export interface EnemySpawn {
   id: string;
-  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain' | FrontierEnemyType;
+  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain' | 'sow' | 'pig' | FrontierEnemyType;
   pos: Vec2;
   yaw: number;
   patrol?: Vec2[];

@@ -481,6 +481,17 @@ export function playerHit(s: Session, attackId: string, rng: () => number, targe
   return { ...hitAgainst(s, atk, rng(), target), guardBreak: !!atk.guardBreak };
 }
 
+/**
+ * The Sow's reward (docs/foundry-depths.md): a found blueprint of the Foundry's own, made at the highest level its finds
+ * have, for each player who helped beat it. `seed` makes it theirs.
+ */
+export function rewardSow(s: Session, seed: string): SessionEvent[] {
+  return captureEvents(s, () => {
+    // addBlueprint says what was found (or that there's no room for it).
+    s.addBlueprint(foundBlueprint(`sow:${seed}`, { area: 'foundry', source: 'quest', sourceId: 'sow', level: 10 }));
+  }).events;
+}
+
 /** Bare-handed stats when nothing is equipped. */
 export const UNARMED: WeaponStats = { damage: 8, attackSpeed: 1, stagger: 8, staminaCostMultiplier: 1, critChance: 0 };
 
