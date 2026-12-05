@@ -21,7 +21,7 @@ import { sourceLabel, tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { canMake, recipeNeeds, recipeRow, stocked, type Recipe } from './RecipeList';
-import { levelChip, stationFrame } from './Station';
+import { levelChip, once, stationFrame } from './Station';
 import { Well, kindBar } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -187,7 +187,7 @@ export class WorkbenchPanel {
       ],
       [
         why ? h('span', { class: 'bad foot-why', 'data-testid': 'craft-refused' }, why) : null,
-        h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `craft-${bp.id}`, disabled: off, onclick: () => this.craft(r) }, icon('gear'), 'Craft'),
+        h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `craft-${bp.id}`, disabled: off, onclick: once(() => this.craft(r)) }, icon('gear'), 'Craft'),
         bp.modes.includes('masterwork') ? tip(h('button', { class: 'cs-btn', 'data-testid': `cut-${bp.id}`, disabled: off, onclick: () => this.openCut(r) }, 'Cut carefully'), 'Lay the pattern out on the hide yourself for a better piece') : null,
       ],
     );

@@ -76,5 +76,13 @@ export function levelChip(ic: string, level: number, frac: number, what: () => N
   );
 }
 
+/**
+ * For the buttons that make, buy and sell: they stay in one place while what they act on changes, so the second click of a
+ * double-click would act on the next thing. Only the first counts.
+ */
+export const once = (run: () => void) => (e: MouseEvent): void => {
+  if (e.detail < 2) run();
+};
+
 /** A price, on a tile or a button. */
 export const price = (n: number): HTMLElement => h('span', { class: 'price' }, icon('coin'), n.toLocaleString('en-US'));

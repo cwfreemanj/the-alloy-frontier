@@ -38,7 +38,7 @@ count.
     host's sleep doesn't hand out new copies.
 - **Protocol:** additive. `welcome` gains an optional `shop`, and a new `{ t: 'shop', shop: { day, left } }` is sent to
   everyone after each blueprint sale. Older clients ignore both. `WORLD_PROTOCOL` is unchanged.
-- **Client:** Bram's window (`apps/web/src/ui/Panels.ts`) shows the standing, the copies left, and the kept-aside
+- **Client:** Bram's window (`apps/web/src/ui/Merchant.ts`) shows the standing, the copies left, and the kept-aside
   blueprint.
 
 ## Orla's standing
@@ -75,8 +75,8 @@ sell materials. Both are rules in `packages/session/src/shop.ts`, checked by the
   selling one unit at a time never earns more than selling the lot at once (tested).
 - **Protocol:** one new action, `{ k: 'sellMat', mat, qty }`. An older server rejects it as malformed, and the browser
   shows "The server did not answer" after its timeout; older clients never send it. No save change: what's on the shelves follows from the standing.
-- **The window** has Buy, Sell, Blueprints and Trading post tabs, with pictures throughout, and the standing as a track
-  of the five standings.
+- **The window** has Buy, Sell, Blueprints and Trading post tabs, with pictures throughout, and the standing in the bar
+  over them, with a line to the next one (laid out again on 4 Dec, [menus.md](menus.md)).
 
 ## Not done yet
 

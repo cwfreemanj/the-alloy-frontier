@@ -8,11 +8,11 @@ Built 2026-11-30, the third social feature. It comes after chat ([chat.md](chat.
   and choose **Trade** ([friends.md](friends.md)). They see a question and
   press **Y** to trade or **N** to decline. Requests last 60 s.
 - **The trade window** opens for both players:
-  - **Your bag** lists what you can put in, with **Add**. Equipped and broken things stay out: unequip or repair
-    them first.
-  - **You offer** shows what you've put in, with **Remove**, and the coins you're offering.
-  - **The other side** shows what they offer: each item's rarity and rating, and each blueprint's rarity and worth.
-    Hover for affixes or lore.
+  - **Your bag** shows what you can put in. Choose something and press **Put it in** (for materials, say how many), or
+    double-click it. Equipped and broken things stay out: unequip or repair them first.
+  - **You give** shows what you've put in, with an ✕ to take it back, and the coins you're offering.
+  - **You get** shows what they offer: each item's rarity and rating, each blueprint's rarity, each material's amount
+    and quality. Click one for its details, against what you wear.
 - **Accepting:**
   - **Accept trade** marks your side.
   - **Any change to either offer takes both accepts back**, so nobody can swap something at the last moment.

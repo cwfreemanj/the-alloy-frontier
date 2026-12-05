@@ -1,6 +1,7 @@
 # The menus
 
-How the character screens (I) are laid out since the menu pass of 4 Dec 2026, and the rules they follow. It replaces the
+How the menus are laid out since the menu pass of 4 Dec 2026, and the rules they follow: the character screens (I), Orla's
+forge, the workbench, Bram's shop with the trading post, and the trade window. It replaces the
 layouts described in [character-screens.md](character-screens.md) and [frontier-stage-8.md](frontier-stage-8.md). What the
 screens do hasn't changed, only how they show it.
 
@@ -16,7 +17,8 @@ fewer sections to scroll through, and a proficiency screen that isn't a mess.
 3. **A colour means one thing.** Rarity is on edges. Ember is what's chosen or lit. Green is better and red is worse.
 4. **Categories instead of sections.** If a screen would need scrolling past one kind of thing to reach another, give it
    buttons to show one kind at a time.
-5. **One place for details.** Whatever is chosen opens in the same panel, on the right (`DetailCard.ts`).
+5. **One place for details, and for acting on them.** Whatever is chosen opens in the same panel, on the right
+   (`DetailCard.ts`). The button that uses it (Equip, Forge, Craft, Buy, Sell, Repair) is always at that panel's foot.
 6. **The main screens fit the window.** Only a long list scrolls, inside its own box. Checked at 1100 × 680, 1366 × 768,
    1920 × 1080 and 2560 × 1440.
 
@@ -43,6 +45,12 @@ ember light.
 | Proficiencies | the three disciplines, each with its gathering under it; weapon masteries | the chosen discipline's tree | its perks and titles, or the chosen branch's path |
 | Skills | the skill bar and the weapon's skills | | attacks |
 | Codex | Resources, Blueprints, Bestiary | | the chosen entry |
+| Forge: Quick, Masterwork | what can be made, one kind at a time, or your materials | the piece, its parts and flux, and the Masterwork's step | what it will be, against what you wear; **Forge** |
+| Forge: Repairs | what's worn down, with what mending costs | | the chosen piece; **Repair** |
+| Workbench | recipes, one kind at a time, or your materials | | the chosen recipe; **Craft**, **Cut carefully** |
+| Shop: Buy, Sell, Blueprints | tiles with a price | | the chosen thing; how many; **Buy** or **Sell** |
+| Shop: Trading post | Find, Sell, My listings | | the chosen thing; **Buy**, **List** or **Take down** |
+| Trade window | your bag | what you get, what you give | the chosen thing; **Put it in** |
 
 - **The bag.**
   - A tile shows the picture, the rating or how many, a tick on what's worn, an arrow on what's better than that, and a
@@ -60,15 +68,43 @@ ember light.
   - Resources are on shelves by what they're for at the anvil, found ones first, with a blank for each still to find.
   - The Bestiary is by place, with a portrait of each enemy you've beaten, what it's weak to, its attacks and its drops.
 
+- **The forge.**
+  - A recipe is a row: picture, name, its materials as small pictures with how many it takes (outlined red if you're
+    short), and a tick if you can make it now or a padlock with the level it needs. The rest is in its tooltip.
+  - What it will be shows before you have the makings, as if what's missing were there at middling quality.
+  - A part opens what can go in it, in the place of the Masterwork's choices. Flux is one of the parts.
+  - "How it adds up" and "In other hands" are folded under the result.
+  - **The materials drawer is gone.** It repeated the bag and took a third of the list. Each recipe and part now says what
+    you carry, and the box over the list shows everything you carry in the list's place (the creative director asked on
+    3 Dec for a way to see it at every station).
+  - Orla's advice shows until a smith has made two things. After that it's behind the "i" over the anvil, unless it's
+    switched on there.
+- **The shop.**
+  - Goods that come with the next standing are grey, with a padlock, under the ones on sale now.
+  - On Sell, the plainest things come first, and once something is sold the next is chosen, so a bagful goes with one
+    button.
+  - The standing with Bram is in the bar. What it does is in its tooltip.
+- **The trade window** lies over the world instead of covering it, so the chat stays in view. Offers are rows with names
+  and not tiles, so what's agreed to is read and not guessed at.
+
 ## Code (`apps/web/src/ui`)
 
 - `CharacterWindow.ts`: the window, its tabs, and the Character and Skills screens.
 - `InventoryScreen.ts`, `ProficiencyScreen.ts` (with `ProficiencyTree.ts` and `ItemPath.ts`), `Codex.ts`: one each.
 - `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
-- `menus.css`: all the styles above, loaded after `styles.css`.
+- `ForgePanel.ts` (with `SlotPicker.ts`), `WorkbenchPanel.ts` (with `CutPuzzle.ts`), `Merchant.ts`, `TradingPost.ts`,
+  `Trade.ts`: the stations, one each.
+- Shared by all of them:
+  - `Station.ts`: the bar over a station.
+  - `Tiles.ts`: the tile, the bar of kinds, the shelf, and the well that remembers how far it was scrolled.
+  - `GearDetails.ts`: what an item, material or blueprint is, for the panel and for tooltips.
+  - `RecipeList.ts`: the recipe rows. `MaterialsGrid.ts`: everything carried, on shelves by kind.
+- `menus.css`: the character screens, and the tiles and panels everything uses. `stations.css`: the stations. Both are
+  loaded after `styles.css`.
 
 ## Not done
 
-- The forge, the workbench, Bram's shop and trading keep their layouts. Their material tiles have the new contrast.
+- The dialogs, the contract board, the guild and friends windows, the player box and the pause menu keep their older look.
+- None of it has been tried on a phone or with touch.
 - Enemies on the three paths borrow the Scavenger's and the Warden's models until they have their own, so their portraits
   look alike too.

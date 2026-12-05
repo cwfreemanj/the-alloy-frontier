@@ -1095,8 +1095,13 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.getByTestId('merchant-tab-sell').click();
   const beforeOre = await coins();
   await page.locator('[data-sell="iron_ore"]').click();
+  // Some of it: the click straight after typing counts.
+  await page.getByTestId('sell-qty-iron_ore').fill('1');
   await page.getByTestId('sell-mat-iron_ore').click();
   await expect.poll(coins).toBeGreaterThan(beforeOre);
+  await expect(page.locator('[data-sell="iron_ore"] .bag-n')).toHaveText('3');
+  // Then the rest.
+  await page.getByTestId('sell-mat-iron_ore').click();
   await expect(page.locator('[data-sell="iron_ore"]')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {

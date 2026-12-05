@@ -23,7 +23,7 @@ import { icon } from './icons';
 import { tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
 import { MATERIAL_SHELVES, carriedByKind } from './MaterialsGrid';
-import { price, stationFrame } from './Station';
+import { once, price, stationFrame } from './Station';
 import { Well, count, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -130,19 +130,23 @@ export class MerchantPanel {
     );
   }
 
-  /** A number to type with a step to each side. */
-  private amount(id: string, max: number, label: string, attrs: Record<string, unknown> = {}): HTMLElement {
-    const now = this.amountOf(id, max);
-    const set = (n: number): void => {
-      this.qty.set(id, Math.max(1, Math.min(max, Math.floor(n) || 1)));
-      this.render();
-    };
+  /**
+   * A number to type with a step to each side. Typing tells `say`, which puts it on the button beside it: redrawing the
+   * screen instead would take the button from under a click that comes straight from the number.
+   */
+  private amount(id: string, now: number, max: number, label: string, say: (n: number) => void, attrs: Record<string, unknown> = {}): HTMLElement {
+    const clamp = (n: number): number => Math.max(1, Math.min(max, Math.floor(n) || 1));
     const input = h('input', { ...attrs, type: 'number', min: '1', max: String(max), value: String(now), 'aria-label': label }) as HTMLInputElement;
-    input.addEventListener('change', () => set(Number(input.value)));
-    const step = (d: number, text: string) => h('button', { class: 'cs-btn', 'aria-label': d < 0 ? 'Fewer' : 'More', disabled: d < 0 ? now <= 1 : now >= max, onclick: () => set(now + d) }, text);
+    input.addEventListener('input', () => {
+      this.qty.set(id, clamp(Number(input.value)));
+      say(clamp(Number(input.value)));
+    });
+    input.addEventListener('change', () => (input.value = String(clamp(Number(input.value)))));
+    const step = (d: number, text: string) => h('button', { class: 'cs-btn', 'aria-label': d < 0 ? 'Fewer' : 'More', disabled: d < 0 ? now <= 1 : now >= max, onclick: () => (this.qty.set(id, clamp((this.qty.get(id) ?? now) + d)), this.render()) }, text);
     return h('span', { class: 'amount' }, step(-1, '−'), input, step(1, '+'));
   }
-  private amountOf(id: string, max: number, fallback = 1): number {
+  /** How many is asked for now (`fallback`: until something's typed). */
+  private amountOf(id: string, max: number, fallback: number): number {
     return Math.max(1, Math.min(max, this.qty.get(id) ?? fallback));
   }
 
@@ -200,14 +204,13 @@ export class MerchantPanel {
     const it: ItemInstance | null = e.kind === 'item' ? merchantPreview(e) : null;
     const id = e.materialId as MaterialId;
     const most = it ? 1 : Math.max(1, Math.min(99, Math.floor(inv.coins / Math.max(1, e.price))));
-    const n = it ? 1 : this.amountOf(e.id, most);
+    const n = it ? 1 : this.amountOf(e.id, most, 1);
     const short = inv.coins < e.price * n;
     const why = shut ? `On your shelves at ${REPUTATION_TIERS[e.tier].name}` : short ? `You need ${(e.price * n).toLocaleString('en-US')} coins` : null;
-    const foot = [
-      why ? h('span', { class: `${shut ? 'muted' : 'bad'} foot-why` }, why) : null,
-      it || shut ? null : this.amount(e.id, most, `How many ${plain(e.name)}`),
-      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': 'shop-buy', 'data-buy': it ? e.id : `${e.id}x${n}`, disabled: shut || short || this.busy, onclick: () => this.run(() => this.onBuy(e.id, n)) }, 'Buy', price(e.price * n)),
-    ];
+    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': 'shop-buy', disabled: shut || short || this.busy, onclick: () => this.run(() => this.onBuy(e.id, it ? 1 : this.amountOf(e.id, most, 1))) });
+    const say = (k: number): void => go.replaceChildren('Buy', price(e.price * k));
+    say(n);
+    const foot = [why ? h('span', { class: `${shut ? 'muted' : 'bad'} foot-why` }, why) : null, it || shut ? null : this.amount(e.id, n, most, `How many ${plain(e.name)}`, say, { 'data-testid': 'shop-qty' }), go];
     if (it) {
       const worn = wornFor(inv, it);
       return detailCard('shop-card', it.result.rarity, itemArt(it), plain(e.name), `${typeName(it)} · ${tierText(it)}`, ratingBadge(it, worn), [gearStats(it, worn), gearEffects(it), h('p', { class: 'cs-note bag-flavour' }, 'Made plainly, by the dozen. What you forge yourself is better.')], foot);
@@ -289,10 +292,12 @@ export class MerchantPanel {
   private sellCard(id: MaterialId): HTMLElement {
     const inv = this.session.inventory;
     const total = materialTotal(inv, id);
-    const n = this.amountOf(`sell-${id}`, total, total);
-    const q = quoteMaterialSale(inv, id, n);
-    if (!this.qty.has(`sell-${id}`)) this.qty.set(`sell-${id}`, n);
-    const card = detailCard(
+    const key = `sell-${id}`;
+    const n = this.amountOf(key, total, total);
+    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-mat-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellMaterial(id, this.amountOf(key, total, total)).then(() => this.qty.delete(key)))) });
+    const say = (k: number): void => go.replaceChildren('Sell', price(quoteMaterialSale(inv, id, k)?.coins ?? 0));
+    say(n);
+    return detailCard(
       'shop-card',
       materialRarity(id),
       thumb({ material: id }, 'bag-art', materialName(id)),
@@ -300,19 +305,14 @@ export class MerchantPanel {
       materialKind(id),
       tip(h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${total}`)), 'What you carry'),
       this.goods(id, averageQuality(inv, id) ?? 0.5),
-      [
-        h('span', { class: 'muted foot-why' }, 'He takes your worst first'),
-        this.amount(`sell-${id}`, total, `How many ${materialName(id)}`, { 'data-testid': `sell-qty-${id}` }),
-        h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-mat-${id}`, disabled: !q || this.busy, onclick: () => this.run(() => this.onSellMaterial(id, n).then(() => this.qty.delete(`sell-${id}`))) }, 'Sell', price(q?.coins ?? 0)),
-      ],
+      [h('span', { class: 'muted foot-why' }, 'He takes your worst first'), this.amount(key, n, total, `How many ${materialName(id)}`, say, { 'data-testid': `sell-qty-${id}` }), go],
     );
-    return card;
   }
 
   private sellScrollCard(id: string, bp: GeneratedBlueprint): HTMLElement {
     return this.blueprintCard(bp, 'shop-card', {}, [
       h('span', { class: 'muted foot-why' }, this.session.inventory.learned?.[bp.id] ? 'You keep what you learned from it' : 'You haven’t learned it yet'),
-      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-${id}`, disabled: this.busy, onclick: () => this.run(() => this.onSellScroll(id)) }, 'Sell', price(bp.worth)),
+      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellScroll(id))) }, 'Sell', price(bp.worth)),
     ]);
   }
 

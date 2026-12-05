@@ -15,7 +15,7 @@ import { blueprintBody, blueprintTip, gearEffects, gearMakings, gearStats, gearT
 import { icon } from './icons';
 import { tierText } from './ItemView';
 import { thumb } from './ItemThumbs';
-import { price } from './Station';
+import { once, price } from './Station';
 import { Well, count, kindBar, shelf, tile } from './Tiles';
 import { tip } from './Tip';
 
@@ -160,7 +160,7 @@ export class TradingPost {
     const why = !this.hooks.signedIn() ? 'Sign in to buy' : l.mine ? 'Your own listing' : inv.coins < l.price ? `You need ${l.price.toLocaleString('en-US')} coins` : null;
     const card = goodsCard('post-card', l.goods, inv, [
       h('span', { class: `${why ? 'bad' : 'muted'} foot-why` }, why ?? `Sold by ${l.seller}`),
-      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `post-buy-${l.id}`, disabled: !!why || this.busy, onclick: () => void this.send({ op: 'buy', listing: l.id, price: l.price }) }, 'Buy', price(l.price)),
+      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `post-buy-${l.id}`, disabled: !!why || this.busy, onclick: once(() => void this.send({ op: 'buy', listing: l.id, price: l.price })) }, 'Buy', price(l.price)),
     ]);
     return [[kinds, well, ...(pages ? [pages] : [])], card];
   }
@@ -213,7 +213,7 @@ export class TradingPost {
         fee,
         qty ? h('label', { class: 'amount-box' }, icon('box'), qty) : null,
         h('label', { class: 'amount-box' }, icon('coin'), ask),
-        h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `post-list-${now}`, disabled: this.busy, onclick: list }, 'List'),
+        h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `post-list-${now}`, disabled: this.busy, onclick: once(list) }, 'List'),
       ]),
     ];
   }
@@ -236,6 +236,6 @@ export class TradingPost {
       h('button', { class: `cs-btn small ${has ? 'primary' : ''}`, 'data-testid': 'post-collect', disabled: !has || this.busy, onclick: () => void this.send({ op: 'collect' }) }, 'Collect'),
     );
     const well = this.well.el({ class: 'rc-list wide', 'data-testid': 'post-mine' }, ...(all.length ? all.map((x) => this.listing(x)) : [h('div', { class: 'cs-note' }, `You have nothing for sale. You can list up to ${MARKET_LIMITS.perSeller} things.`)]));
-    return [[box, well], l ? goodsCard('post-card', l.goods, inv, [h('button', { class: 'cs-btn bag-main', 'data-testid': `post-cancel-${l.id}`, disabled: this.busy, onclick: () => void this.send({ op: 'cancel', listing: l.id }) }, 'Take down')]) : null];
+    return [[box, well], l ? goodsCard('post-card', l.goods, inv, [h('button', { class: 'cs-btn bag-main', 'data-testid': `post-cancel-${l.id}`, disabled: this.busy, onclick: once(() => void this.send({ op: 'cancel', listing: l.id })) }, 'Take down')]) : null];
   }
 }

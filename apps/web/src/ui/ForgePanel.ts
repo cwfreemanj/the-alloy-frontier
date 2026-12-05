@@ -65,7 +65,7 @@ import { drawShowcase } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { canMake, recipeRow, stocked, type Recipe } from './RecipeList';
 import { partCard, slotCards, slotTray, trayHead, type SlotPickerOptions } from './SlotPicker';
-import { levelChip, price, stationFrame } from './Station';
+import { levelChip, once, price, stationFrame } from './Station';
 import { Well, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -141,6 +141,8 @@ export class ForgePanel {
   private readonly list = new Well();
   private readonly repairs = new Well();
   private cardEl: HTMLElement | null = null;
+  /** What's unfolded under the result (the panel is redrawn with every choice and strike). */
+  private readonly unfolded = new Set<string>();
 
   constructor(
     private session: Session,
@@ -863,7 +865,7 @@ export class ForgePanel {
     // A refusal can be tried again; missing materials can't.
     const off = !!why && !this.refused;
     const go = (testid: string, ic: string, label: string, disabled: boolean, run: () => void, what: string | null = null) =>
-      tip(h('button', { class: 'cs-btn primary bag-main go', 'data-testid': testid, disabled: disabled || this.busy, onclick: run }, icon(ic), label), what);
+      tip(h('button', { class: 'cs-btn primary bag-main go', 'data-testid': testid, disabled: disabled || this.busy, onclick: once(run) }, icon(ic), label), what);
     if (this.mode === 'quick') return [note, go('quick-forge-confirm', 'hammer', this.busy ? 'Forging…' : 'Forge', off, () => this.commit(), 'A sound piece in the plain pattern, up to Uncommon')];
     switch (this.stage) {
       case 'heat':
@@ -884,28 +886,30 @@ export class ForgePanel {
     }
   }
 
+  private fold(id: string, ic: string, label: string, ...rows: Array<Node | null>): HTMLElement {
+    const d = h('details', { class: 'bag-more', 'data-testid': id, open: this.unfolded.has(id) }, h('summary', null, icon(ic), label), h('div', { class: 'bag-fxs' }, ...rows)) as HTMLDetailsElement;
+    d.addEventListener('toggle', () => (d.open ? this.unfolded.add(id) : this.unfolded.delete(id)));
+    return d;
+  }
+
   /** How the number adds up, folded away. */
   private breakdown(item: ItemInstance, bp: BlueprintDefinition, armor: boolean): HTMLElement {
     const f = item.forge;
     const row = (ic: string, label: string, value: string, what: string, cls = '') => effectRow(icon(ic), label, value, what, cls);
-    return h(
-      'details',
-      { class: 'bag-more', 'data-testid': 'forge-why' },
-      h('summary', null, icon('scales'), 'How it adds up'),
-      h(
-        'div',
-        { class: 'bag-fxs' },
-        row('scroll', 'The pattern', String(armor ? bp.baseDefense : bp.baseDamage), armor ? 'How well it protects before any craft' : 'What it deals before any craft'),
-        // The slot rules: your mastery carries a piece as far as its core material goes.
-        f.level !== undefined && (f.power ?? 0) > f.smithFactor
-          ? row('smithing', `You and its core, ${f.level}`, `×${f.power!.toFixed(3)}`, 'Its item level: your Smithing, as far as the core material can carry it. Rarer cores go further.')
-          : row('smithing', `Your Smithing, ${f.mastery}`, `×${f.smithFactor.toFixed(3)}`, 'It grows with every piece you forge'),
-        row('ore', `Materials, ${pct(item.materialQuality)}`, `×${f.materialFactor.toFixed(3)}`, 'The average quality of what goes in it. Rich deposits make better steel.'),
-        row('flask', `Flux, ${item.buffer.quantity}`, `×${f.bufferFactor.toFixed(3)}`, 'More helps a little, less each time'),
-        row('hammer', this.mode === 'quick' ? 'Quick' : `Hammering, ${pct(f.forgeScore)}`, `×${f.forgeFactor.toFixed(3)}`, 'How well the hammering went, or the fixed result of a Quick forge'),
-        armor && this.mode === 'masterwork' ? row('scales', 'Layout and finish', `×${armorChoiceFactor(f.specialization, f.temper).toFixed(3)}`, `What the ${this.process.patternLabel.toLowerCase()} (step 1) and the hardening (step 4) do to defense`) : null,
-        row(armor ? 'defense' : 'damage', armor ? 'Defense' : 'Damage', String(f.formulaDamage), `All of it multiplied, with what the materials add.${armor ? '' : ' The edge and the finish then change it.'} The roll as you forge it decides its rarity and any affixes.`, 'total'),
-      ),
+    return this.fold(
+      'forge-why',
+      'scales',
+      'How it adds up',
+      row('scroll', 'The pattern', String(armor ? bp.baseDefense : bp.baseDamage), armor ? 'How well it protects before any craft' : 'What it deals before any craft'),
+      // The slot rules: your mastery carries a piece as far as its core material goes.
+      f.level !== undefined && (f.power ?? 0) > f.smithFactor
+        ? row('smithing', `You and its core, ${f.level}`, `×${f.power!.toFixed(3)}`, 'Its item level: your Smithing, as far as the core material can carry it. Rarer cores go further.')
+        : row('smithing', `Your Smithing, ${f.mastery}`, `×${f.smithFactor.toFixed(3)}`, 'It grows with every piece you forge'),
+      row('ore', `Materials, ${pct(item.materialQuality)}`, `×${f.materialFactor.toFixed(3)}`, 'The average quality of what goes in it. Rich deposits make better steel.'),
+      row('flask', `Flux, ${item.buffer.quantity}`, `×${f.bufferFactor.toFixed(3)}`, 'More helps a little, less each time'),
+      row('hammer', this.mode === 'quick' ? 'Quick' : `Hammering, ${pct(f.forgeScore)}`, `×${f.forgeFactor.toFixed(3)}`, 'How well the hammering went, or the fixed result of a Quick forge'),
+      armor && this.mode === 'masterwork' ? row('scales', 'Layout and finish', `×${armorChoiceFactor(f.specialization, f.temper).toFixed(3)}`, `What the ${this.process.patternLabel.toLowerCase()} (step 1) and the hardening (step 4) do to defense`) : null,
+      row(armor ? 'defense' : 'damage', armor ? 'Defense' : 'Damage', String(f.formulaDamage), `All of it multiplied, with what the materials add.${armor ? '' : ' The edge and the finish then change it.'} The roll as you forge it decides its rarity and any affixes.`, 'total'),
     );
   }
 
@@ -917,11 +921,14 @@ export class ForgePanel {
     // Bram sells a sword: compare it only with swords.
     const shop = categoryOf(this.bp(this.blueprintId)).id === 'swords' ? merchantPreview(MERCHANT_STOCK[0]) : null;
     const row = (ic: string, name: string, it: ItemInstance, cls = '') => effectRow(icon(ic), name, `${mainStat(it)} ${unit}`, `Rating ${it.result.rating}`, cls);
-    return h(
-      'details',
-      { class: 'bag-more', 'data-testid': 'forge-hands' },
-      h('summary', null, icon('users'), 'In other hands'),
-      h('div', { class: 'bag-fxs' }, novice.ok ? row('character', 'A novice', novice.plan.item) : null, row('check', `You, ${this.mastery}`, item, 'total'), row('smithing', 'Orla, 100', master.plan.item), shop ? row('coin', 'Bram’s shop steel', shop) : null),
+    return this.fold(
+      'forge-hands',
+      'users',
+      'In other hands',
+      novice.ok ? row('character', 'A novice', novice.plan.item) : null,
+      row('check', `You, ${this.mastery}`, item, 'total'),
+      row('smithing', 'Orla, 100', master.plan.item),
+      shop ? row('coin', 'Bram’s shop steel', shop) : null,
     );
   }
 
@@ -1048,7 +1055,7 @@ export class ForgePanel {
       [wearMeter(it, d), h('div', { class: 'bag-fxs' }, effectRow(icon('hammer'), 'Once mended', `${quote.maxAfter}/${quote.maxAfter}`, 'Each repair takes a little off the most it can have')), gearStats(it, null), gearEffects(it)],
       [
         short ? h('span', { class: 'bad foot-why' }, `You need ${quote.coins} coins`) : null,
-        h('button', { class: 'cs-btn primary bag-main', 'data-testid': `repair-${it.itemId}`, disabled: short || this.busy, onclick: mend }, 'Repair', price(quote.coins)),
+        h('button', { class: 'cs-btn primary bag-main', 'data-testid': `repair-${it.itemId}`, disabled: short || this.busy, onclick: once(mend) }, 'Repair', price(quote.coins)),
       ],
     );
   }
