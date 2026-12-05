@@ -18,8 +18,12 @@ async function createIn(page: Page, slot: 1 | 2, name = charName()): Promise<str
 type S = { started: boolean; modal: string | null; quest: { step: string }; equipped: { name: string } | null; coins: number; world: { status: string; name: string; account: string | null; mode: string } };
 const state = (p: Page) => p.evaluate(() => (window as unknown as { __alloy: { state: () => S } }).__alloy.state());
 
+/** Addresses for test browsers (the world server trusts x-forwarded-for in tests: see playwright.config.ts). */
+let browsers = Math.floor(Math.random() * 60_000);
 async function freshBrowser(browser: Browser): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); // separate storage = a different browser
+  const n = ++browsers;
+  // Separate storage = a different browser; its own address = a different computer, for the sign-in limit.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, extraHTTPHeaders: { 'x-forwarded-for': `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}` } });
   const page = await ctx.newPage();
   await page.goto(`${WORLD}/?debug`);
   return page;
@@ -616,6 +620,41 @@ test('the guild chest: a member puts binding flux and coins in at Bram’s stall
   await a.getByTestId('chest-tab-log').click();
   await expect(a.getByTestId('chest-log')).toContainText(`${bName} put in Binding Flux ×4.`);
   await expect(a.getByTestId('chest-log').locator('.chest-log-line').first()).toContainText('took out 3 coins.');
+  await a.context().close();
+  await b.context().close();
+});
+
+test('chat history: a reload keeps the log, and what was said meanwhile arrives once, under "While you were away" (docs/chat.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
+  const lines = (p: Page) => p.getByTestId('chat-log').locator('.chat-line').allTextContents();
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'history-a', true);
+  const aName = await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'history-b', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => ((await state(a)) as unknown as { world: { others: { name: string }[] } }).world.others.map((o) => o.name), { timeout: 15_000 }).toContain(bName);
+  await chat(a, '/world first light');
+  await chat(a, `/w ${bName} just for you`);
+  await expect.poll(async () => (await lines(b)).filter((l) => l.includes('first light') || l.includes('just for you')).length).toBe(2);
+
+  // B reloads the page; while B is on the title screen, A says more.
+  await b.reload();
+  await expect(b.getByTestId('slot-1-play')).toBeVisible({ timeout: 15_000 });
+  await chat(a, '/world while you were gone');
+  await b.getByTestId('slot-1-play').click();
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => (await lines(b)).some((l) => l.includes('while you were gone')), { timeout: 10_000 }).toBe(true);
+  const all = await lines(b);
+  // Kept from before the reload, once each; the whisper still reads as from A.
+  expect(all.filter((l) => l.includes('first light'))).toHaveLength(1);
+  expect(all.filter((l) => l.includes('just for you'))).toEqual([expect.stringContaining(`From ${aName}`)]);
+  // Then a line saying what follows, then what was said meanwhile.
+  const away = all.indexOf('While you were away');
+  expect(away).toBeGreaterThan(all.findIndex((l) => l.includes('just for you')));
+  expect(all.findIndex((l) => l.includes('while you were gone'))).toBeGreaterThan(away);
   await a.context().close();
   await b.context().close();
 });

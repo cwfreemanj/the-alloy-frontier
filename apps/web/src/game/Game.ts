@@ -328,6 +328,7 @@ export class Game {
         if (this.modal === 'merchant') this.panel?.render();
       },
       chat: (m) => this.chat.receive(m),
+      chatHistory: (lines) => this.chat.history(lines),
       party: (m) => this.party.receive(m),
       trade: (m) => this.trade.receive(m),
       guild: (m) => this.guild.receive(m),
@@ -509,6 +510,8 @@ export class Game {
   /** Join the shared world as the current account or guest. */
   private connectWorld(): void {
     if (!this.worldUrl) return;
+    // The chat log is kept across a reload for the same character (docs/chat.md, "History").
+    this.chat.useLog(this.mode === 'account' && this.accounts?.username ? `${this.accounts.username}#${this.slot}` : 'guest');
     if (this.mode === 'account' && this.accounts?.username) this.online.connect(this.worldUrl, this.characterName, this.accounts.token, this.slot);
     else this.online.connect(this.worldUrl, this.playerName);
   }

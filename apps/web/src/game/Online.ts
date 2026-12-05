@@ -47,6 +47,8 @@ export interface OnlineGameHooks {
   inspected?(id: string, view: InspectView | null): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
+  /** Recent lines the server kept, on coming into the world (docs/chat.md, "History"). */
+  chatHistory?(lines: Extract<WorldServerMsg, { t: 'chatHistory' }>['lines']): void;
   /** Our party changed, or someone invited us (docs/parties.md). */
   party(m: Extract<WorldServerMsg, { t: 'party' | 'partyInvite' }>): void;
   /** Our trade window changed, or someone asked to trade (docs/trading.md). */
@@ -301,6 +303,9 @@ export class Online {
       case 'chat':
       case 'emote':
         this.g.chat(m);
+        break;
+      case 'chatHistory':
+        this.g.chatHistory?.(m.lines);
         break;
       case 'party':
       case 'partyInvite':
