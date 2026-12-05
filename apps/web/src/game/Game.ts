@@ -489,7 +489,15 @@ export class Game {
   private async joinWorld(): Promise<void> {
     this.online.message = 'Looking for the world…';
     this.updateWorldStatus();
-    const url = await findWorld();
+    const url = await findWorld({
+      // The hosted world sleeps when no one has played for a while (docs/waking.md).
+      waking: (since) => {
+        this.online.message = 'Waking the world…';
+        this.updateWorldStatus();
+        this.setAccountView({ state: 'waking', since });
+      },
+      canReload: () => !this.started,
+    });
     this.worldUrl = url;
     if (!url) {
       this.online.message = 'Offline: no world server reachable';

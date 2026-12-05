@@ -1,5 +1,6 @@
 /** Browser connection to the shared world. Plain JSON over WebSocket; no secrets. */
 import { WORLD_PROTOCOL, type AvatarState, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
+import { hosted } from './keep';
 
 export type WorldStatus = 'connecting' | 'online' | 'offline';
 
@@ -19,27 +20,71 @@ export function worldSocketUrl(base: string): string | null {
   }
 }
 
-async function probe(httpBase: string): Promise<boolean> {
+/** What /world-info says (apps/server/src/worldServer.ts). */
+export interface WorldInfo {
+  game: string;
+  /** The game file the server serves now ("index-AbC123.js"), to tell an older kept copy from the current game. */
+  client?: string;
+}
+
+async function probe(httpBase: string): Promise<WorldInfo | null> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 6000);
     const r = await fetch(new URL('/world-info', httpBase), { cache: 'no-store', signal: ctrl.signal });
     clearTimeout(t);
-    if (!r.ok) return false;
-    const j = (await r.json()) as { game?: string };
-    return j.game === 'alloy-frontier';
+    if (!r.ok) return null;
+    const j = (await r.json()) as Partial<WorldInfo>;
+    return j.game === 'alloy-frontier' ? (j as WorldInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface FindOptions {
+  /** The world didn't answer and may be asleep (the hosted game): called once, then the search keeps trying. */
+  waking?: (since: number) => void;
+  /** Whether the page may reload for a newer game (not once a character is playing). */
+  canReload?: () => boolean;
+}
+
+/** How often to ask while the world wakes, and after five minutes (it may be down). */
+const WAKE_EVERY = 3000;
+const WAKE_SLOW = 15_000;
+const RELOADED = 'alloy-frontier.reloadedFor';
+
+/** This page's own game file, as the server names it in /world-info. */
+function ownClient(): string | null {
+  const src = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')?.src ?? '';
+  return /\/assets\/(index-[\w-]+\.js)$/.exec(src)?.[1] ?? null;
+}
+
+/**
+ * A kept copy of an older game (docs/waking.md: the server was asleep when the page opened, and has been updated
+ * since): reload for the current one, once per version, unless someone is already playing.
+ */
+function reloadForNewer(info: WorldInfo, canReload: () => boolean): boolean {
+  const ours = ownClient();
+  if (!info.client || !ours || info.client === ours || !canReload()) return false;
+  try {
+    if (sessionStorage.getItem(RELOADED) === info.client) return false;
+    sessionStorage.setItem(RELOADED, info.client);
   } catch {
     return false;
   }
+  location.reload();
+  return true;
 }
 
 /**
  * Where is the world? In order: ?world=<address> (testing), the address baked into this
  * build (VITE_WORLD_URL), the server that served this page, and the local dev server.
- * Returns null when no world is reachable (the game then runs offline).
+ * Returns null when no world is reachable (the game then runs offline), except for the hosted game (or ?waking):
+ * its server sleeps when no one has played for a while, so the search keeps trying while it wakes (docs/waking.md).
  */
-export async function findWorld(): Promise<string | null> {
-  const param = new URLSearchParams(location.search).get('world');
+export async function findWorld(opts: FindOptions = {}): Promise<string | null> {
+  const params = new URLSearchParams(location.search);
+  const param = params.get('world');
   if (param === 'off') return null;
   const candidates: string[] = [];
   if (param) candidates.push(param);
@@ -47,11 +92,26 @@ export async function findWorld(): Promise<string | null> {
   if (baked) candidates.push(baked);
   if (location.protocol.startsWith('http')) candidates.push(location.origin);
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') candidates.push('http://localhost:2568');
-  for (const c of candidates) {
-    const http = c.replace(/^ws/, 'http');
-    if (await probe(http)) return worldSocketUrl(http);
+  const attempt = async (): Promise<{ url: string | null; info: WorldInfo } | null> => {
+    for (const c of candidates) {
+      const http = c.replace(/^ws/, 'http');
+      const info = await probe(http);
+      if (info) return { url: worldSocketUrl(http), info };
+    }
+    return null;
+  };
+  let found = await attempt();
+  if (!found && candidates.length && (hosted() || params.has('waking'))) {
+    const since = Date.now();
+    opts.waking?.(since);
+    while (!found) {
+      await new Promise((r) => setTimeout(r, Date.now() - since > 5 * 60_000 ? WAKE_SLOW : WAKE_EVERY));
+      found = await attempt();
+    }
   }
-  return null;
+  if (!found) return null;
+  if (reloadForNewer(found.info, opts.canReload ?? (() => true))) return new Promise<never>(() => {});
+  return found.url;
 }
 
 export interface WorldHandlers {
@@ -106,10 +166,11 @@ export class WorldClient {
       const wasOnline = this.status === 'online';
       this.status = 'offline';
       this.myId = null;
-      this.handlers.status('offline', wasOnline ? 'Lost connection to the world. Reconnecting…' : 'Could not reach the world server.');
+      this.handlers.status('offline', wasOnline ? 'Lost the world: it may be restarting or waking up. Reconnecting…' : 'Could not reach the world server. Trying again…');
       if (this.stopped) return;
-      // Reconnect with backoff (covers a free host waking up, Wi-Fi blips, server restarts).
-      const delay = Math.min(30_000, 1500 * 2 ** this.retry++);
+      // Reconnect with backoff (covers a free host waking up, Wi-Fi blips, server restarts). At most 10 s apart, so
+      // players are back soon after the server is (a restart for an update takes about a minute).
+      const delay = Math.min(10_000, 1500 * 2 ** this.retry++);
       setTimeout(() => !this.stopped && this.open(), delay);
     };
   }

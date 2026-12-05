@@ -3,6 +3,7 @@ import './ui/menus.css';
 import './ui/stations.css';
 import { Game } from './game/Game';
 import { loadCharacters } from './entities/models/Characters';
+import { keepLoaded, startKeeping } from './net/keep';
 
 const bootStart = performance.now();
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -10,6 +11,8 @@ const ui = document.getElementById('ui-root') as HTMLElement;
 const loading = document.getElementById('boot-loading');
 
 async function boot(): Promise<void> {
+  // A copy of the game kept in this browser, so it can open while the world server sleeps (docs/waking.md).
+  startKeeping();
   // Character models and animations (~5 MB). If they can't load, the game falls back to its
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
@@ -33,6 +36,7 @@ async function boot(): Promise<void> {
     requestAnimationFrame(() => {
       game.perf.loadMs = performance.now();
       loading?.remove();
+      keepLoaded();
     });
   } catch (e) {
     console.error(e);
