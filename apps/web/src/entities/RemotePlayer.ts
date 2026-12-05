@@ -129,6 +129,13 @@ export class RemotePlayer {
     if (want !== this.character) this.setCharacter(want);
   }
 
+  /** Out of sight (too far away, or somewhere else): kept by name, not drawn, until they come back. */
+  hide(): void {
+    this.state = null;
+    this.buffer = [];
+    this.object.visible = false;
+  }
+
   update(dt: number, now: number): void {
     if (!this.state) return;
     const rt = now - INTERP_DELAY;

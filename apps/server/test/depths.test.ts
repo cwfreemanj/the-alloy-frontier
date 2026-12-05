@@ -142,7 +142,7 @@ describe('going down and coming up', () => {
     clock.advance(100);
     room.publish();
     const seen = (p: typeof a) => p.last('players')?.list.map((x) => x.id).sort() ?? [];
-    expect(seen(a)).toEqual([a.id, b.id].sort());
+    expect(seen(a)).toEqual([b.id]); // its party mate (not itself: a browser knows where it is)
     expect(seen(c)).toEqual([]); // alone in its copy
     // Charlie's copy's enemies never reach the others.
     a.walk(1000, 16);

@@ -252,9 +252,14 @@ export class Online {
         break;
       case 'left': {
         if (!this.remotes.has(m.id)) break;
+        // Quiet: out of range or somewhere else, still in the world (kept by name, not drawn).
+        if (m.quiet) {
+          this.remotes.get(m.id)?.hide();
+          break;
+        }
         this.remotes.get(m.id)?.dispose(this.g.scene);
         this.remotes.delete(m.id);
-        if (!m.quiet) this.g.toast(`${m.name} left the world.`, 'info');
+        this.g.toast(`${m.name} left the world.`, 'info');
         this.g.statusChanged();
         break;
       }

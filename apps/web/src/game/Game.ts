@@ -240,6 +240,8 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3;
+    // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
+    this.renderer.debug.checkShaderErrors = this.debug;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
     // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
@@ -442,6 +444,9 @@ export class Game {
     // Bootstrap with a fresh session behind the title screen.
     this.loadSession(newSessionData(Date.now()));
     this.showTitle();
+    // Every lamp lights through the pool (the Depths' and the way down's too), and every shader compiles now.
+    this.world.lightPool.adoptAll(this.scene);
+    this.prewarm();
     this.constructMs = performance.now() - t0;
     this.renderer.setAnimationLoop(() => this.frame());
     this.exposeDebug();
@@ -1470,6 +1475,7 @@ export class Game {
       if (n.def.kind) {
         const near = dist2(n.pos2, this.player.pos2) < FRONTIER_DRAW_DISTANCE;
         n.object.visible = near;
+        n.object.matrixWorldAutoUpdate = near;
         if (!near) continue;
         if (n.needsLook) {
           if (builds-- <= 0) continue;
@@ -1812,6 +1818,26 @@ export class Game {
     this.brewWorking = working;
   }
   private brewWorking = false;
+
+  /**
+   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one deposit or
+   * patch of each kind (the rest are built as you come near), one of each effect out of sight, and everything hidden.
+   */
+  private prewarm(): void {
+    const kinds = new Set<string>();
+    for (const n of this.nodes) {
+      const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
+      if (!n.needsLook || kinds.has(k)) continue;
+      kinds.add(k);
+      n.ensureLook();
+    }
+    const below = new THREE.Vector3(0, -60, 0);
+    this.effects.slash(below, 0, { radius: 2, arcDeg: 90, tilt: 0, color: '#ffffff' });
+    this.effects.ring(below, '#ffffff', 2);
+    this.effects.sparks(below, '#ffffff', 4);
+    this.effects.lightning(below, 2);
+    this.world.compileEverything();
+  }
 
   /** The server moved us into or out of the Foundry Depths, or our copy changed (a door opened). */
   private depthsChanged(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void {

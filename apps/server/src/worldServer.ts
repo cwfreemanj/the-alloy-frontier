@@ -16,6 +16,15 @@ import { CharacterHost, accountCharacterStore, type CharacterStore } from './cha
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
 import { FRIENDS_KEY } from './friends';
+
+/** Messages already made into text, while they're being sent to several players. */
+const texts = new WeakMap<object, string>();
+function textOf(m: unknown): string {
+  if (!m || typeof m !== 'object') return JSON.stringify(m);
+  let t = texts.get(m);
+  if (t === undefined) texts.set(m, (t = JSON.stringify(m)));
+  return t;
+}
 import { MARKET_INDEX } from './market';
 
 export interface WorldServerOptions {
@@ -170,8 +179,9 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
   wss.on('connection', (ws: WebSocket) => {
     let id: string | null = null;
     alive.set(ws, true);
+    // The same message often goes to many players (enemies, chat, kills): it's made into text once.
     const send = (m: unknown) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+      if (ws.readyState === ws.OPEN) ws.send(textOf(m));
     };
     ws.on('pong', () => alive.set(ws, true));
     // A signed-in hello needs an async account lookup; hold later messages until it's done.
