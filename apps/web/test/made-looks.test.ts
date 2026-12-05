@@ -1,6 +1,6 @@
 /** A piece made of other materials than its recipe's is drawn from them (docs/forge-rules.md). */
 import { describe, expect, it } from 'vitest';
-import { BLUEPRINTS, MATERIAL_IDS, forgeMaterial } from '@alloy/item-gen';
+import { BLUEPRINTS, CLOTH_BLEND, MATERIAL_IDS, forgeMaterial } from '@alloy/item-gen';
 import { lookMaterials, remember } from '../src/entities/Gear';
 import { EQUIPMENT_TYPES, generateEquipment } from '../src/world/workshop/equipment.js';
 
@@ -29,6 +29,16 @@ describe('drawing a piece from its materials', () => {
       seen++;
     }
     expect(seen).toBe(82);
+  });
+
+  it('has a blend for every cloth a cape can be made of, and each is a different cape', () => {
+    const cape = BLUEPRINTS.emberleaf_cloak.look!;
+    const drawn = Object.entries(CLOTH_BLEND).map(([cloth, blend]) => {
+      // An unknown blend is drawn as Orla's, so a name that isn't one would be the same cape as hers.
+      expect(blend, cloth).toBeTruthy();
+      return JSON.stringify(generateEquipment(cape.type, { seed: 'emberleaf_cloak', rarity: 'uncommon', ...lookMaterials({ ...cape, blend }) }).parts);
+    });
+    expect(new Set(drawn).size).toBe(drawn.length);
   });
 
   it('draws nonsense from another browser as the blend’s defaults, not a crash', () => {

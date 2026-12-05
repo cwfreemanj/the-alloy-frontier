@@ -32,7 +32,8 @@ import {
   type SlotChoice,
 } from '../src';
 
-const patterns = CRAFTABLE_BLUEPRINTS.filter((b) => patternOf(b));
+/** What the anvil makes (the workbench's pieces: bench-slots.test.ts). */
+const patterns = CRAFTABLE_BLUEPRINTS.filter((b) => patternOf(b)?.kind === 'forged');
 const fill = (bp: BlueprintDefinition, choice?: SlotChoice, skill = 100, rarity: Parameters<typeof fillSlots>[3] = 'mythic'): FilledSlot[] => {
   const r = fillSlots(patternOf(bp)!, choice, skill, rarity);
   if (!r.ok) throw new Error(r.message);
@@ -59,7 +60,7 @@ const make = (bp: BlueprintDefinition, choice: SlotChoice | undefined, skill: nu
 const main = (i: ReturnType<typeof make>) => i.result.defense ?? i.result.damage;
 
 describe('patterns: which pieces have slots', () => {
-  it('reads the slots from the recipe, and leaves the workbench, tools and starter gear alone', () => {
+  it('reads the slots from the recipe, and leaves tools and starter gear alone', () => {
     const slots = (id: string) => patternOf(BLUEPRINTS[id])!.slots.map((s) => `${s.slot}:${s.recipe ?? '-'}x${s.quantity}`);
     expect(slots('iron_longsword')).toEqual(['core:iron_orex3', 'frame:ironwoodx1', 'shards:-x1', 'crystal:-x1', 'infusion:-x1']);
     expect(slots('ironglass_longsword')).toEqual(['core:iron_orex2', 'frame:ironwoodx1', 'shards:-x1', 'crystal:ironglassx3', 'infusion:-x1']);
@@ -68,7 +69,7 @@ describe('patterns: which pieces have slots', () => {
     expect(slots('iron_helmet')[0]).toBe('core:iron_orex2');
     expect(slots('iron_helmet').some((s) => s.startsWith('frame'))).toBe(false);
     expect(slots('iron_chestplate')).toContain('crystal:-x2');
-    for (const id of ['iron_pickaxe', 'iron_band', 'emberleaf_cloak', 'worn_longsword']) expect(patternOf(BLUEPRINTS[id]), id).toBeNull();
+    for (const id of ['iron_pickaxe', 'iron_sickle', 'lashed_axe', 'worn_longsword']) expect(patternOf(BLUEPRINTS[id]), id).toBeNull();
     // Every weapon and piece of armor the anvil makes has slots, a share of the budget, and all its materials in slots.
     for (const b of CRAFTABLE_BLUEPRINTS.filter((x) => x.branch !== 'crafting' && x.family !== 'tool')) {
       expect(patternOf(b), b.id).not.toBeNull();

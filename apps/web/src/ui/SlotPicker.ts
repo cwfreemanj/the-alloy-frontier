@@ -1,20 +1,17 @@
 /**
- * Choosing what goes into a piece at the anvil (docs/forge-rules.md): a strip with one card per part, and under it, for
- * the part being chosen, every material carried that fits it. What a smith can't use yet is there too, greyed, with the
- * reason. The rules (slots, levels, effects) are @alloy/item-gen's: this only shows them.
+ * Choosing what goes into a piece, at the anvil or the workbench (docs/forge-rules.md): a strip with one card per part,
+ * and under it, for the part being chosen, every material carried that fits it. What can't be used yet is there too,
+ * greyed, with the reason. The rules (slots, levels, effects) are @alloy/item-gen's: this only shows them.
  */
 import { materialTotal, type InventoryState } from '@alloy/crafting';
 import {
   MATERIALS,
-  SLOT_NAME,
-  SLOT_ROLE,
   RARITY_LABEL,
   RARITY_ORDER,
   checkSlot,
-  forgeMaterial,
-  itemLevel,
   materialName,
-  slotEffects,
+  slotMaterial,
+  slotName,
   type MaterialId,
   type Pattern,
   type PatternSlot,
@@ -25,6 +22,7 @@ import {
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { thumb } from './ItemThumbs';
+import { slotAbout, slotNone, slotText } from './SlotWords';
 
 export interface SlotPickerOptions {
   inv: InventoryState;
@@ -45,24 +43,7 @@ export interface SlotPickerOptions {
   onReset: () => void;
 }
 
-/** What each part is for, in a sentence. */
-const ABOUT: Record<SlotId, { weapon: string; armor: string }> = {
-  core: { weapon: 'The blade or head. Rarer metal carries your skill further, so it hits harder.', armor: 'The plate itself. Rarer metal carries your skill further, so it protects more.' },
-  frame: { weapon: 'The grip or haft. Metal is heavier than timber, and rarer frames cost less stamina to swing.', armor: 'The backing. Rarer frames add stamina.' },
-  shards: { weapon: 'Worked into the edge, for more critical hits.', armor: 'Worked into the face, for more defense.' },
-  crystal: { weapon: 'Set into the piece. What it adds depends on the crystal.', armor: 'Set into the piece. What it adds depends on the crystal.' },
-  infusion: { weapon: 'Run through the metal. What it adds depends on its element.', armor: 'Run through the metal. What it adds depends on its element.' },
-};
-const WHERE: Record<SlotId, string> = { core: 'metals or timber', frame: 'metals or timber', shards: 'shards', crystal: 'crystals', infusion: 'infusions' };
-
-const rarityOf = (id: MaterialId): Rarity => RARITY_ORDER[forgeMaterial(id)?.tier ?? 0];
-
-/** What a material does in a part, in a few words. */
-export function slotText(o: Pick<SlotPickerOptions, 'pattern' | 'armor' | 'skill'>, s: PatternSlot, id: MaterialId): string {
-  if (s.slot === 'core') return `Item level ${itemLevel(forgeMaterial(id)?.tier ?? 0, o.skill)}`;
-  const fx = slotEffects(o.pattern, [{ slot: s.slot, materialId: id, quantity: s.quantity, recipe: !!s.recipe }], o.armor).affixes[0];
-  return fx ? fx.description : s.slot === 'frame' ? 'No change' : 'Adds nothing';
-}
+const rarityOf = (id: MaterialId): Rarity => RARITY_ORDER[slotMaterial(id)?.tier ?? 0];
 
 function card(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
   const id = o.choice[s.slot] ?? s.recipe;
@@ -76,8 +57,8 @@ function card(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
       'data-testid': `slot-${s.slot}`,
       'data-material': id ?? '',
       'aria-expanded': String(on),
-      'aria-label': `${SLOT_NAME[s.slot]}: ${id ? materialName(id) : 'empty'}. Choose.`,
-      title: `${SLOT_NAME[s.slot]}. ${ABOUT[s.slot][o.armor ? 'armor' : 'weapon']}`,
+      'aria-label': `${slotName(s.slot, s.of)}: ${id ? materialName(id) : 'empty'}. Choose.`,
+      title: `${slotName(s.slot, s.of)}. ${slotAbout(o.pattern, s.slot, o.armor)}`,
       style: id ? `--rar:${RARITY_COLORS[rarityOf(id)]}` : '',
       disabled: o.disabled,
       onclick: () => o.onOpen(on ? null : s.slot),
@@ -86,7 +67,7 @@ function card(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
     h(
       'span',
       { class: 'fxm-text' },
-      h('span', { class: 'fxm-name' }, SLOT_NAME[s.slot]),
+      h('span', { class: 'fxm-name' }, slotName(s.slot, s.of)),
       h('b', null, id ? materialName(id) : 'Optional'),
       id ? h('span', { class: have >= s.quantity ? 'good' : 'bad' }, `${have}/${s.quantity}`) : h('span', { class: 'dim' }, `Takes ${s.quantity}`),
       id && !(s.slot === 'frame' && id === s.recipe) ? h('span', { class: 'dim fxm-fx' }, slotText(o, s, id)) : null,
@@ -95,14 +76,13 @@ function card(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
 }
 
 function tray(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
-  const role = SLOT_ROLE[s.slot];
   const now = o.choice[s.slot] ?? s.recipe;
-  const ids = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => forgeMaterial(id)?.role === role && (materialTotal(o.inv, id) > 0 || id === s.recipe || id === now));
+  const ids = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => id === s.recipe || (slotMaterial(id)?.takes === s.takes && (materialTotal(o.inv, id) > 0 || id === now)));
   const options = ids
     .map((id) => {
       const check = checkSlot(s, id, o.skill, o.rarity);
       const have = materialTotal(o.inv, id);
-      return { id, have, enough: have >= s.quantity, check, tier: forgeMaterial(id)!.tier };
+      return { id, have, enough: have >= s.quantity, check, tier: slotMaterial(id)?.tier ?? 0 };
     })
     // What can be used now first, the rarest of it at the front.
     .sort((a, b) => Number(b.check.ok) - Number(a.check.ok) || Number(b.enough) - Number(a.enough) || b.tier - a.tier || materialName(a.id).localeCompare(materialName(b.id)));
@@ -132,9 +112,9 @@ function tray(o: SlotPickerOptions, s: PatternSlot): HTMLElement {
   };
   return h(
     'div',
-    { class: 'fxm-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${SLOT_NAME[s.slot].toLowerCase()}` },
-    h('div', { class: 'row fxm-tray-head' }, h('b', null, SLOT_NAME[s.slot]), h('span', { class: 'small muted' }, ABOUT[s.slot][o.armor ? 'armor' : 'weapon']), h('span', { class: 'spacer' }), h('button', { class: 'btn small', 'data-testid': 'slot-tray-close', onclick: () => o.onOpen(null) }, 'Done')),
-    options.length ? null : h('div', { class: 'small muted', 'data-testid': 'slot-none' }, `You carry no ${WHERE[s.slot]}. Gather them along the trails.`),
+    { class: 'fxm-tray', 'data-testid': 'slot-tray', role: 'group', 'aria-label': `Materials for the ${slotName(s.slot, s.of).toLowerCase()}` },
+    h('div', { class: 'row fxm-tray-head' }, h('b', null, slotName(s.slot, s.of)), h('span', { class: 'small muted' }, slotAbout(o.pattern, s.slot, o.armor)), h('span', { class: 'spacer' }), h('button', { class: 'btn small', 'data-testid': 'slot-tray-close', onclick: () => o.onOpen(null) }, 'Done')),
+    options.length ? null : h('div', { class: 'small muted', 'data-testid': 'slot-none' }, slotNone(s.takes)),
     h(
       'div',
       { class: 'fxm-opts' },

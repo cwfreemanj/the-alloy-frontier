@@ -78,7 +78,8 @@ npm ci                      install
 npm run typecheck           tsc, no emit
 npm test                    vitest: all unit/integration tests (packages + server)
 npm run build               typecheck + production build of the web client into apps/web/dist
-npm run test:e2e            Playwright browser tests (starts its own preview on :4178 and world server on :2569)
+npm run test:e2e            Playwright browser tests (starts its own preview on :4178 and world server on :2569; set
+                            PW_WEB_PORT and PW_WORLD_PORT when another checkout is running them too)
 npm run world               build the client, then run the world server on :2568 (open http://localhost:2568)
 npm run dev                 Vite dev server for the client only (offline play)
 npm run devlog -- "Title" --as <agent> [--pr N --asked .. --done .. --not-done .. --verified .. --notes ..]

@@ -3,8 +3,8 @@
  * craftsmanship, gated on Crafting level, and the Jeweler and Tailor perks.
  */
 import { describe, expect, it } from 'vitest';
-import { BLUEPRINTS, validateItem } from '@alloy/item-gen';
-import { addMaterial, createInventory, equipItem, executeForge, type ForgeRequest, type InventoryState } from '../src';
+import { BLUEPRINTS, validateItem, type MaterialId } from '@alloy/item-gen';
+import { addMaterial, createInventory, equipItem, executeForge, materialTotal, validateInventory, type ForgeRequest, type InventoryState } from '../src';
 
 function stocked(): InventoryState {
   let inv = createInventory('p1', 100);
@@ -84,5 +84,39 @@ describe('the Crafting branch: accessories', () => {
     // The replayed score isn't part of the request: the same transaction with another score is the same request.
     const again = executeForge(good.inventory, { txId: 'tx-iron_band', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: BLUEPRINTS.iron_band.buffer.min, cut, cutScore: 0.1, maker: { id: 'p1', name: 'Crafter', mastery: 20 }, createdAt: 1 });
     expect(again.ok && again.duplicate).toBe(true);
+  });
+});
+
+describe('the Crafting branch: chosen materials', () => {
+  const bag = (mats: Array<[MaterialId, number]>): InventoryState => {
+    let inv = stocked();
+    for (const [materialId, quantity] of mats) {
+      const r = addMaterial(inv, { materialId, quantity, quality: 0.6, origin: 'test' });
+      if (!r.ok) throw new Error(r.message);
+      inv = r.inventory;
+    }
+    return inv;
+  };
+  const req = (blueprintId: string, level: number, slots: ForgeRequest['slots'], over: Partial<ForgeRequest> = {}): ForgeRequest => ({ txId: 'tx', blueprintId, mode: 'quick', bufferQuantity: 1, maker: { id: 'p1', name: 'Crafter', mastery: level }, createdAt: 1, slots, ...over });
+
+  it('uses the stone, the cloth and the lining that were chosen, and records them', () => {
+    const inv = bag([['rime_down', 5], ['scav_leather', 3], ['ember_opal', 2]]);
+    const r = executeForge(inv, req('emberleaf_cloak', 20, { core: 'rime_down', lining: 'scav_leather', crystal: 'ember_opal' }));
+    if (!r.ok) throw new Error(r.message);
+    expect((['rime_down', 'scav_leather', 'ember_opal', 'ironwood', 'emberleaf'] as const).map((m) => materialTotal(r.inventory, m))).toEqual([1, 1, 1, 9, 20]);
+    expect(r.item.forge.slots).toEqual({ core: 'rime_down', lining: 'scav_leather', frame: 'ironwood', crystal: 'ember_opal' });
+    expect(validateItem(r.item)).toBe(true);
+    expect(validateInventory(r.inventory)).toEqual({ ok: true });
+  });
+
+  it('works with a careful cut too, and refuses what Crafting can’t use yet', () => {
+    const inv = bag([['ember_opal', 2]]);
+    const cut = { pattern: 'fitted', placed: [{ key: 'L3', rot: 0, x: 0, y: 0 }] };
+    const r = executeForge(inv, req('iron_band', 15, { crystal: 'ember_opal' }, { mode: 'masterwork', cut, cutScore: 0.9 }));
+    if (!r.ok) throw new Error(r.message);
+    expect(r.item.result.affixes.some((a) => a.slot === 'crystal' && a.description === '+2 Strength')).toBe(true);
+    expect(executeForge(inv, req('iron_band', 14, { crystal: 'ember_opal' }))).toMatchObject({ ok: false, error: 'material_level', message: expect.stringContaining('Crafting 15') });
+    expect(executeForge(inv, req('iron_band', 99, { lining: 'scav_leather' }))).toMatchObject({ ok: false, error: 'wrong_slot' });
+    expect(executeForge(inv, req('emberleaf_cloak', 99, { core: 'iron_ore' }))).toMatchObject({ ok: false, error: 'wrong_slot' });
   });
 });
