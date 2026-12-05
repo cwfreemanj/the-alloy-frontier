@@ -428,6 +428,12 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .chat-people-head .spacer, .chat-person .spacer { flex: 1; }
 .chat-person { display: flex; align-items: center; gap: 4px; font-size: 12px; }
 .chat-person .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+/* Looking for a group (docs/parties.md): above the players, set apart by a rule. */
+.lfg { display: grid; gap: 4px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid rgba(255, 138, 61, 0.25); }
+.lfg-head { font-size: 11px; color: var(--ember); font-family: var(--display); letter-spacing: 0.1em; text-transform: uppercase; }
+.lfg-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lfg-mine .spacer { flex: 1; }
+.lfg-entry .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-person .party-btn[disabled] { opacity: 0.4; cursor: default; }
 .chat:has(.chat-people.open) .chat-log { max-height: 90px; }
 

@@ -29,6 +29,8 @@ export interface PersonActions {
 
 export interface PeopleHooks extends PersonActions {
   list(): Person[];
+  /** What goes above the players: who is looking for a group (Lfg.ts). */
+  section?(): HTMLElement | null;
 }
 
 const GUEST = / \(guest\)$/;
@@ -101,6 +103,10 @@ export class PeopleList {
         h('button', { class: 'party-btn', title: 'Close', onclick: () => this.close() }, '✕'),
       ),
     );
+    if (!this.only) {
+      const s = this.hooks.section?.();
+      if (s) this.el.append(s);
+    }
     if (!people.length) this.el.append(h('div', { class: 'small muted' }, this.only ? 'They are not in the world now.' : 'No one else is in the world right now.'));
     for (const p of people) {
       this.el.append(

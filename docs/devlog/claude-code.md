@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-05 10:27 — Looking for a group
+- **Asked for:** Neal: merge PR 118 (the performance fixes), then keep developing. The roadmap's next piece is item 4's last stage: a looking-for-group list, so a player alone can find a party. Merged 118 after its required check passed (CI's informational browser tests failed with the usual timeouts); the live game serves 05343ba.
+- **Done:** A 'Looking for a group' section at the top of the people list (Enter, then the people button): list yourself, or your party as its leader, for the Foundry Depths, a path's boss, contracts, the quest or anything; or /lfg depths and so on, /lfg off. Everyone in the world sees the list with level and party size; Invite someone alone, or Ask to join a listing, which gives the listed player an Invite (Y) / Not now (N) prompt that sends the usual invite. A listing goes when the party fills, its player joins another party, after 30 minutes, or when they leave. The server works the list out fresh and sends it when it changes; what for is a fixed list, so nothing to moderate. The Depths' handoff file is removed: that task is finished.
+- **Not done / deferred:** Nothing typed with a listing, no level or role filters, and no notice outside the people list (a badge on its button would help). Not tried by people yet.
+- **Verified:** Typecheck, build, 757 unit tests (5 new: listings, who sees them, parties, expiry, asking) and all 52 browser tests (1 new: one player lists, another far away asks, the first invites, a party of two) pass on this computer. Looked at the list and the prompt in screenshots.
+
 ## 2026-12-05 09:14 — Performance evaluation: the freezes and the network load, found and fixed
 - **PR:** 118
 - **Asked for:** Neal: merge PR 117, then, before anything major, a performance evaluation: make sure nothing is set up to stutter or lag. Merged 117 after its required check passed; the live game serves f858ccb.

@@ -57,6 +57,8 @@ export interface OnlineGameHooks {
   friends(m: Extract<WorldServerMsg, { t: 'friends' | 'friendRequest' }> | null): void;
   /** Our copy of the Foundry Depths (null: not in one), and where the server put us (docs/foundry-depths.md). */
   depths?(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void;
+  /** Who is looking for a group, and someone asking to join us (docs/parties.md). */
+  lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
 }
 
 /** The server's answer to a character action. */
@@ -177,6 +179,7 @@ export class Online {
       this.g.trade({ t: 'trade', trade: null });
       this.g.guild({ t: 'guild', guild: null });
       this.g.friends(null);
+      this.g.lfg?.({ t: 'lfg', list: [] });
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
@@ -298,6 +301,10 @@ export class Online {
         break;
       case 'spawn':
         this.spawn(m.list);
+        break;
+      case 'lfg':
+      case 'lfgAsk':
+        this.g.lfg?.(m);
         break;
       case 'depths':
         // Somewhere else: the players there come in 'joined' straight after.

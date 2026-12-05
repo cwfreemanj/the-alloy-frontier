@@ -67,8 +67,8 @@ still to do.**
 
 ### 4. Group endgame: the first dungeon (Group endgame 1 → 3, Content +1). Agents; CD for the boss model.
 
-**Status (2026-12-05): the Foundry Depths are built, with their boss, the Sow: see [foundry-depths.md](foundry-depths.md).
-The looking-for-group list is still to do.**
+**Status (2026-12-05): built: the Foundry Depths with their boss, the Sow ([foundry-depths.md](foundry-depths.md)), and a
+looking-for-group list ([parties.md](parties.md)).**
 - **The Foundry Depths:** a server-run instance for 1-5 players (one per party), with three rooms and a boss with
   mechanics that need a group.
   - It uses the existing EnemySim on a separate collider set.

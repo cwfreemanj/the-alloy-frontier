@@ -17,6 +17,27 @@ Built 2026-11-30, the second social feature. It comes after chat ([chat.md](chat
   then click. The commands work without the mouse.
 - **The minimap** shows party members in green and other players in blue.
 
+## Looking for a group
+
+Built 2026-12-05, roadmap item 4's last stage: so someone alone can find a party, for the Foundry Depths above all.
+
+- **List yourself:** open the chat (Enter), then the people list (👥). At the top, under "Looking for a group", pick what
+  for: the Depths, a path's boss, contracts, the quest, or anything. Or type `/lfg depths` (`boss`, `contracts`, `quest`,
+  `any`). `/lfg off` or Stop takes you off the list.
+- **A party lists through its leader,** to find more players. Its listing shows its size.
+- **Everyone in the world sees the list,** however far away: name, level (for signed-in players), what for, and party size.
+- **Invite** someone alone, the usual way. Or **Ask to join** someone listed: they get a prompt, "Invite (Y)" or "Not now
+  (N)". Inviting is the usual invite, which you accept with Y.
+- **A listing goes** when the party fills, when its player joins someone else's party, after 30 minutes, or when they leave
+  the world.
+- **What for is a fixed list,** not typed text, so there's nothing to moderate.
+- **Protocol** (additive):
+  - client to server: `{ t: 'lfg', op: 'list', what }`, `{ op: 'clear' }` and `{ op: 'ask', id }`;
+  - server to client: `{ t: 'lfg', list: [{ id, name, what, rank, size }] }`, whenever it changes, and
+    `{ t: 'lfgAsk', from, name }`.
+  - The rules are in `apps/server/src/worldRoom.ts` ("Looking for a group"), the list of what for in
+    `packages/protocol/src/lfg.ts`, and the browser's part in `apps/web/src/ui/Lfg.ts`.
+
 ## Rules (server-owned)
 
 These are in `apps/server/src/parties.ts`, with the limits in `packages/protocol/src/party.ts`:

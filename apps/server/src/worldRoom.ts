@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
-import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
@@ -77,6 +77,8 @@ interface Member {
   seen: Set<string>;
   /** The world's enemies this one has been sent and is in range of (only their changes are sent). */
   enemiesSeen: Set<string>;
+  /** Looking for a group (docs/parties.md): what for, and until when. */
+  lfg: { what: LfgWhat; until: number } | null;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -154,6 +156,8 @@ export class WorldRoom {
   readonly friends = new FriendBook();
   /** Publishes so far (far players are sent every third). */
   private publishes = 0;
+  /** The looking-for-group list as last sent (it's sent again only when it changes). */
+  private lfgSent = '[]';
   /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
   readonly depths = new DepthsBook(() => this.now());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
@@ -286,6 +290,7 @@ export class WorldRoom {
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
+    else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
@@ -516,9 +521,12 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)) };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
+    // Who is looking for a group (docs/parties.md).
+    const lfg = this.lfgList();
+    if (lfg.length) send({ t: 'lfg', list: lfg });
     // What lies on the ground (playtest 3 Dec).
     const drops = this.ground.list();
     if (drops.length) send({ t: 'drops', list: drops });
@@ -803,6 +811,7 @@ export class WorldRoom {
   publish(): void {
     if (this.members.size === 0) return;
     const t = this.now();
+    this.sendLfg();
     for (const m of this.members.values()) if (m.char?.due && t - m.char.lastSentAt >= CHAR_PUSH_INTERVAL_MS) this.sendChar(m);
     // Each player is sent the others in the same place (the world, or their party's copy of the Depths) who are near
     // them or in their party. Someone coming into range is introduced, and someone leaving it is quietly let go.
@@ -857,6 +866,63 @@ export class WorldRoom {
       const list = changedStates(c.enemies, c.lastSent);
       if (list.length) this.toSpace(c.id, { t: 'enemies', list });
     }
+  }
+
+  // ---------------- Looking for a group (docs/parties.md) ----------------
+
+  /**
+   * Who is listed now. A listing counts while its player is alone, or leads a party with room in it; it goes when the party
+   * fills, when they join someone else's party, or after a while.
+   */
+  private lfgList(): LfgEntry[] {
+    const t = this.now();
+    const out: LfgEntry[] = [];
+    for (const m of this.members.values()) {
+      if (!m.lfg || !m.state) continue;
+      const p = this.parties.partyOf(m.id);
+      if (m.lfg.until <= t || (p && (p.leader !== m.id || p.members.length >= PARTY_LIMITS.maxSize))) {
+        m.lfg = null;
+        continue;
+      }
+      out.push({ id: m.id, name: m.name, what: m.lfg.what, rank: m.char?.session.data.progression.adventurer.rank ?? null, size: p?.members.length ?? 1 });
+    }
+    return out;
+  }
+
+  /** Send the list to everyone in the world, if it changed. */
+  private sendLfg(): void {
+    const list = this.lfgList();
+    const key = JSON.stringify(list);
+    if (key === this.lfgSent) return;
+    this.lfgSent = key;
+    this.broadcast({ t: 'lfg', list });
+  }
+
+  private lookingForGroup(me: Member, msg: Extract<WorldClientMsg, { t: 'lfg' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world first.');
+    if (msg.op !== 'clear' && !takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    if (msg.op === 'clear') {
+      me.lfg = null;
+      this.sendLfg();
+      return;
+    }
+    if (msg.op === 'list') {
+      const p = this.parties.partyOf(me.id);
+      if (p && p.leader !== me.id) return system('Only your party’s leader can look for more players.');
+      if (p && p.members.length >= PARTY_LIMITS.maxSize) return system('Your party is full.');
+      me.lfg = { what: msg.what, until: t + LFG_LIMITS.listMs };
+      this.sendLfg();
+      return system(`You’re listed as looking for ${p ? 'more players' : 'a group'}: ${LFG_NAMES[msg.what]}. Others see it in their people list.`);
+    }
+    // Ask a listed player to take you.
+    const to = this.members.get(msg.id);
+    if (!to?.lfg || !this.lfgList().some((e) => e.id === to.id)) return system('They aren’t looking for a group any more.');
+    if (to === me) return;
+    if (this.parties.partyOf(me.id)) return system('Leave your party first.');
+    to.send({ t: 'lfgAsk', from: me.id, name: me.name });
+    to.send({ t: 'chat', ch: 'system', text: `${me.name} asks to join you (${LFG_NAMES[to.lfg.what]}). Invite them with /invite ${me.name.replace(/ \(guest\)$/, '')}.` });
+    return system(`You asked ${to.name} to take you. They’ll invite you if they can.`);
   }
 
   // ---------------- The Foundry Depths (docs/foundry-depths.md) ----------------

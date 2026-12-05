@@ -1,6 +1,6 @@
 # The first dungeon: the Foundry Depths
 
-**Status:** stages 1 and 2 built, 5 Dec 2026 (branch `foundry-depths`; progress in [handoff/foundry-depths.md](handoff/foundry-depths.md)).
+**Status:** built, 5 Dec 2026. Finding a group for it is in [parties.md](parties.md) ("Looking for a group").
 Item 4 of the roadmap ([roadmap.md](roadmap.md)): a server-run place for one party, with three rooms and a boss that needs a
 group. "Bench Marks" ends by pointing here ([bench-marks.md](bench-marks.md), section 2).
 
@@ -105,7 +105,6 @@ The server changes are in your area. Worth a look:
 
 ## 6. Not done
 
-- **Finding a group** (stage 3).
 - **Unique blueprints:** the Sow drops the Foundry's found blueprints at their highest level, not designs of its own.
 - **No lockout:** a party can go down again and again.
 - **No limit on going down:** anyone can, at any level. The enemies are levels 18 to 22.
@@ -116,6 +115,7 @@ The server changes are in your area. Worth a look:
 1. **The place and the copies** (built): the region, the rooms and their colliders, going down and up, falling, and keeping
    copies apart. Two rooms with enemies.
 2. **The Sow** (built): the third room, its fight and its pigs, and the rewards.
-3. **Finding a group:** a list in the people window of players looking for one (the roadmap's "looking for group").
+3. **Finding a group** (built): a list at the top of the people list of players looking for one, with what for. See
+   [parties.md](parties.md).
 
-Stages 1 and 2 are one pull request: a dungeon without its boss shouldn't go live. Stage 3 is its own.
+Stages 1 and 2 went out in one pull request (117), stage 3 in its own.

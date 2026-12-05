@@ -124,6 +124,40 @@ test('the Foundry Depths: a party goes down together into its own copy, a gate o
   await ctxC.close();
 });
 
+test('looking for a group: list yourself in the people list, another asks to join, invite them (docs/parties.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b] = [await ctxA.newPage(), await ctxB.newPage()];
+  await enter(a, 'Seeker');
+  await enter(b, 'Joiner');
+  await call(b, 'teleport', 2, 240); // far apart: the list is world-wide
+  // Seeker lists for the Depths from the people list (chat open frees the mouse).
+  await a.keyboard.press('Enter');
+  await a.getByTestId('chat-people-btn').click();
+  await a.getByTestId('lfg-list-depths').click();
+  await expect(a.getByTestId('lfg')).toContainText('You’re listed: The Foundry Depths');
+  // Joiner sees it, and asks.
+  await b.keyboard.press('Enter');
+  await b.getByTestId('chat-people-btn').click();
+  await expect(b.getByTestId('lfg-Seeker')).toContainText('The Foundry Depths');
+  await b.getByTestId('lfg-ask-Seeker').click();
+  await b.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  // Seeker is asked, and invites; Joiner accepts the usual way.
+  await expect(a.getByTestId('lfg-ask')).toContainText('Joiner (guest) asks to join you.');
+  await a.keyboard.press('y');
+  await expect(b.getByTestId('party-invite')).toContainText('Seeker (guest) invites you to a party.');
+  await b.keyboard.press('y');
+  for (const p of [a, b]) await expect(p.getByTestId('party')).toContainText('Party 2/5');
+  // The listing is now the party's, for its leader.
+  await b.keyboard.press('Enter');
+  await b.getByTestId('chat-people-btn').click();
+  await expect(b.getByTestId('lfg')).toContainText('Your party is listed: The Foundry Depths');
+  await ctxA.close();
+  await ctxB.close();
+});
+
 // Last in this file: a lost raid leaves the Raider Captain camped on the trail for later tests.
 test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves the Captain camped (AF-011)', async ({ browser }) => {
   test.setTimeout(180_000);

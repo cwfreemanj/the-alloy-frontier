@@ -23,7 +23,7 @@ export interface ChatHooks {
   /** Other commands (parties: /invite, /leave...). True if it was one. */
   command(cmd: string, arg: string): boolean;
   /** The people list: who is in the world, and what this player may do with them. */
-  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend'>;
+  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend' | 'section'>;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -39,6 +39,7 @@ const HELP = [
   '/s message: players nearby (speech bubble)   /world message: everyone',
   '/p party   /g guild   /w Name message: whisper   /r message: reply',
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
+  'Group: /lfg depths | boss | contracts | quest | any (list yourself or your party)   /lfg off',
   'Trade: stand near someone and type /trade Name',
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
