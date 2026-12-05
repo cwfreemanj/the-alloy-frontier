@@ -27,7 +27,7 @@ import { once, price, stationFrame } from './Station';
 import { Well, count, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
-type Tab = 'buy' | 'sell' | 'blueprints' | 'post';
+type Tab = 'buy' | 'sell' | 'blueprints' | 'post' | 'chest';
 type Show = 'all' | 'gear' | 'materials' | 'potions' | 'blueprints';
 type Offer = ReturnType<Session['blueprintOffers']>[number];
 
@@ -59,6 +59,8 @@ export class MerchantPanel {
     private post: { el: HTMLElement; render(): void } | null = null,
     /** Sell some of a material to Bram (playtest 3 Dec). */
     private onSellMaterial: (material: string, qty: number) => Promise<unknown> = async () => {},
+    /** The guild chest he keeps (docs/guilds.md): a tab, for a signed-in guild member on the world server. */
+    private chest: { el: HTMLElement; render(): void } | null = null,
   ) {
     this.render();
   }
@@ -81,8 +83,10 @@ export class MerchantPanel {
       { id: 'sell', icon: 'coin', label: 'Sell' },
       { id: 'blueprints', icon: 'scroll', label: 'Blueprints' },
       ...(this.post ? [{ id: 'post' as const, icon: 'users', label: 'Trading post' }] : []),
+      ...(this.chest ? [{ id: 'chest' as const, icon: 'box', label: 'Guild chest' }] : []),
     ];
     if (this.tab === 'post') this.post?.render();
+    if (this.tab === 'chest') this.chest?.render();
     this.el.append(
       stationFrame(
         {
@@ -96,7 +100,7 @@ export class MerchantPanel {
           coinsId: 'bram-coins',
           onClose: this.onClose,
         },
-        this.tab === 'buy' ? this.renderBuy() : this.tab === 'sell' ? this.renderSell() : this.tab === 'blueprints' ? this.renderBlueprints() : this.post!.el,
+        this.tab === 'buy' ? this.renderBuy() : this.tab === 'sell' ? this.renderSell() : this.tab === 'blueprints' ? this.renderBlueprints() : this.tab === 'post' ? this.post!.el : this.chest!.el,
       ),
     );
   }

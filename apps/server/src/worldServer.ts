@@ -141,6 +141,15 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
       console.error(`Could not load the trading post: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
     }
     room.market.persist = (rows) => accounts.kv.putMany(rows);
+    // Guild chests (docs/guilds.md): a row per guild. Until they're read, they can be looked at but not changed.
+    room.chests.available = false;
+    try {
+      await room.chests.restore((k) => accounts.kv.get<unknown>(k), room.guilds.ids());
+      room.chests.available = true;
+    } catch (e) {
+      console.error(`Could not load the guild chests: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
+    }
+    room.chests.persist = (rows) => accounts.kv.putMany(rows);
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
   const allowed = new Set(opts.allowedOrigins ?? []);
@@ -274,7 +283,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(saves);
             clearInterval(worldSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush()]).then(() => r())));
+            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush(), room.chests.flush()]).then(() => r())));
           }),
       });
     });

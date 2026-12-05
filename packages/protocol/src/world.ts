@@ -23,6 +23,8 @@ import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import type { FriendOp, FriendsView } from './friend';
 import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
 import type { IgnoreOp, IgnoreView } from './ignore';
+import { GUILD_CHEST_LIMITS, type GuildChestQuery, type GuildChestReply } from './guildChest';
+import type { MarketPick } from '@alloy/session';
 import { TRADE_LIMITS } from '@alloy/session';
 
 export type { CharAction, DropView, InspectView } from '@alloy/session';
@@ -159,7 +161,9 @@ export type WorldClientMsg =
   /** Looking for a group (docs/parties.md): list yourself (or your party), stop, or ask a listed player to take you. */
   | ({ t: 'lfg' } & LfgOp)
   /** Ignore a player, or stop ignoring them (docs/chat.md). */
-  | ({ t: 'ignore' } & IgnoreOp);
+  | ({ t: 'ignore' } & IgnoreOp)
+  /** The guild chest at Bram's stall (docs/guilds.md); answered with a guildChestResult of the same id. */
+  | { t: 'guildChest'; id: number; q: GuildChestQuery };
 
 /** Bram's shared blueprints: the shop's day, and copies left of each shared offer. */
 export interface ShopLeft {
@@ -244,6 +248,8 @@ export type WorldServerMsg =
   | { t: 'lfgAsk'; from: string; name: string }
   /** This player's ignore list, on joining and whenever it changes. Older clients ignore it. */
   | ({ t: 'ignores' } & IgnoreView)
+  /** The answer to a guild chest request. Older clients ignore it. */
+  | ({ t: 'guildChestResult' } & GuildChestReply)
   | { t: 'error'; error: string };
 
 /** Hard caps the server enforces. */
@@ -444,6 +450,35 @@ function look(v: unknown): boolean {
 }
 
 /** Shape check of a trading post request. What it names is checked against the character by the server. */
+/** Something picked from the player's own bag, by id (to list it, or put it in a guild chest). */
+function marketPick(p: unknown): MarketPick | null {
+  if (!obj(p)) return null;
+  if ((p.kind === 'item' && str(p.id, 128)) || (p.kind === 'scroll' && str(p.id, 64))) return { kind: p.kind, id: p.id as string };
+  if (p.kind === 'material' && str(p.lotId, 64) && int(p.quantity, 1, 100_000)) return { kind: 'material', lotId: p.lotId as string, quantity: p.quantity };
+  return null;
+}
+
+function guildChestQuery(v: unknown): GuildChestQuery | null {
+  if (!obj(v)) return null;
+  switch (v.op) {
+    case 'view':
+      return { op: 'view' };
+    case 'put': {
+      const pick = marketPick(v.pick);
+      return pick ? { op: 'put', pick } : null;
+    }
+    case 'putCoins':
+    case 'takeCoins':
+      return int(v.amount, 1, GUILD_CHEST_LIMITS.maxCoins) ? { op: v.op, amount: v.amount } : null;
+    case 'take':
+      if (!str(v.entry, 32)) return null;
+      if (v.quantity === undefined) return { op: 'take', entry: v.entry };
+      return int(v.quantity, 1, 100_000) ? { op: 'take', entry: v.entry, quantity: v.quantity } : null;
+    default:
+      return null;
+  }
+}
+
 function marketQuery(v: unknown): MarketQuery | null {
   if (!obj(v)) return null;
   switch (v.op) {
@@ -452,11 +487,8 @@ function marketQuery(v: unknown): MarketQuery | null {
         ? { op: 'browse', text: v.text, category: v.category as Extract<MarketQuery, { op: 'browse' }>['category'], sort: v.sort, page: v.page }
         : null;
     case 'list': {
-      const p = v.pick;
-      if (!obj(p) || !int(v.price, MARKET_LIMITS.minPrice, MARKET_LIMITS.maxPrice)) return null;
-      if ((p.kind === 'item' && str(p.id, 128)) || (p.kind === 'scroll' && str(p.id, 64))) return { op: 'list', pick: { kind: p.kind, id: p.id as string }, price: v.price };
-      if (p.kind === 'material' && str(p.lotId, 64) && int(p.quantity, 1, 100_000)) return { op: 'list', pick: { kind: 'material', lotId: p.lotId as string, quantity: p.quantity }, price: v.price };
-      return null;
+      const pick = marketPick(v.pick);
+      return pick && int(v.price, MARKET_LIMITS.minPrice, MARKET_LIMITS.maxPrice) ? { op: 'list', pick, price: v.price } : null;
     }
     case 'buy':
       return str(v.listing, 32) && int(v.price, MARKET_LIMITS.minPrice, MARKET_LIMITS.maxPrice) ? { op: 'buy', listing: v.listing, price: v.price } : null;
@@ -515,6 +547,10 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;
+    }
+    case 'guildChest': {
+      const q = guildChestQuery(o.q);
+      return int(o.id, 0, 2 ** 31) && q ? { t: 'guildChest', id: o.id, q } : null;
     }
     case 'chat': {
       if (!(CHAT_CHANNELS as readonly unknown[]).includes(o.ch) || typeof o.text !== 'string' || o.text.length > 1000) return null;

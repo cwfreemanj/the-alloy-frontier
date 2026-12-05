@@ -82,6 +82,11 @@ export class GuildBook {
     return g ? (this.guilds.get(g) ?? null) : null;
   }
 
+  /** Every guild's id. */
+  ids(): string[] {
+    return [...this.guilds.keys()];
+  }
+
   /** Character keys of a guild's members. */
   keys(guildId: string): string[] {
     return Object.keys(this.guilds.get(guildId)?.members ?? {});

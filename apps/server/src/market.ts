@@ -21,6 +21,12 @@ const mailKey = (key: string) => `market:mail:${key}`;
 /** Where the trading post is: Bram's stall (the same reach as buying from him, with latency slack). */
 const STALL_RANGE = 3 + 1.5;
 
+/** Whether a player stands at Bram's stall (the trading post, and the guild chests he keeps). */
+export function atStall(s: { x: number; z: number }): boolean {
+  const p = NPCS.bram.pos;
+  return Math.hypot(s.x - p.x, s.z - p.z) <= STALL_RANGE;
+}
+
 export interface Listing {
   id: string;
   seller: string;
@@ -144,8 +150,7 @@ export class Market {
   handle(c: Customer, id: number, q: MarketQuery): void {
     const refuse = (message: string): void => this.reply(c, id, false, message);
     if (!c.state) return refuse('Enter the world first.');
-    const p = NPCS.bram.pos;
-    if (Math.hypot(c.state.x - p.x, c.state.z - p.z) > STALL_RANGE) return refuse('The trading post is at Bram’s stall.');
+    if (!atStall(c.state)) return refuse('The trading post is at Bram’s stall.');
     if (q.op === 'browse') return this.browse(c, id, q);
     const ch = c.char;
     if (!ch) return refuse('Sign in to buy and sell: a guest’s things are kept in their browser.');

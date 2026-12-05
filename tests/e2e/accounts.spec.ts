@@ -549,3 +549,73 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await a.context().close();
   await b.context().close();
 });
+
+test('the guild chest: a member puts binding flux and coins in at Bram’s stall, the leader takes them out, and the log shows it (docs/guilds.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
+  type Inv = { data: { inventory: { coins: number; lots: { materialId: string; quantity: number; origin: string }[] } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const openChest = async (p: Page) => {
+    await p.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(9.5, 4));
+    await p.waitForTimeout(1200); // the server learns the position
+    await p.keyboard.press('KeyE');
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
+    await p.getByTestId('merchant-tab-chest').click();
+    await expect(p.getByTestId('guild-chest')).toBeVisible();
+  };
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'chest-leader', true);
+  await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'chest-member', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => ((await state(a)) as unknown as { world: { others: { name: string }[] } }).world.others.map((o) => o.name), { timeout: 15_000 }).toContain(bName);
+  const guildName = `Chest ${uniq().slice(-6)}`;
+  await chat(a, `/gcreate ${guildName}`);
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`You founded ${guildName}`);
+  await chat(a, `/ginvite ${bName}`);
+  await expect(b.getByTestId('guild-invite')).toContainText(guildName);
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('chat-log')).toContainText(`${bName} joined ${guildName}.`);
+
+  // B, a member, puts 4 of their binding flux and 3 coins in.
+  await openChest(b);
+  await expect(b.getByTestId('chest-left')).toContainText('5 more things and 100 more coins today');
+  await b.getByTestId('chest-tab-put').click();
+  await b.locator('[data-put^="lot-"]').first().click();
+  const qty = b.locator('[data-testid^="chest-put-qty-"]').first();
+  const lot = ((await qty.getAttribute('data-testid')) ?? '').replace('chest-put-qty-', '');
+  await qty.fill('4');
+  await b.getByTestId(`chest-put-${lot}`).click();
+  await expect(b.getByTestId('chest-note')).toHaveText('You put Binding Flux ×4 in the guild chest.');
+  const coinsB = (await inv(b)).coins;
+  await b.getByTestId('chest-coins-put').fill('3');
+  await b.getByTestId('chest-coins-put-go').click();
+  await expect(b.getByTestId('chest-note')).toHaveText('You put 3 coins in the guild chest.');
+  await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 3);
+
+  // A, the leader, sees them, and takes them out (no daily limit).
+  await openChest(a);
+  const row = a.getByTestId('chest-entries').locator('[data-entry]').first();
+  await expect(row).toContainText('Binding Flux ×4');
+  await expect(row).toContainText(`From ${bName}`);
+  await expect(a.getByTestId('chest-coins')).toContainText('3 coins');
+  await expect(a.getByTestId('chest-left')).toHaveCount(0);
+  await row.click();
+  await a.locator('[data-testid^="chest-take-"]').click();
+  await expect(a.getByTestId('chest-note')).toHaveText('You took Binding Flux ×4 out of the guild chest.');
+  await expect.poll(async () => (await inv(a)).lots.some((l) => l.origin === 'guild-chest' && l.quantity === 4)).toBe(true);
+  const coinsA = (await inv(a)).coins;
+  await a.getByTestId('chest-coins-take').fill('3');
+  await a.getByTestId('chest-coins-take-go').click();
+  await expect(a.getByTestId('chest-note')).toHaveText('You took 3 coins out of the guild chest.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA + 3);
+
+  // The log says who did what.
+  await a.getByTestId('chest-tab-log').click();
+  await expect(a.getByTestId('chest-log')).toContainText(`${bName} put in Binding Flux ×4.`);
+  await expect(a.getByTestId('chest-log').locator('.chest-log-line').first()).toContainText('took out 3 coins.');
+  await a.context().close();
+  await b.context().close();
+});

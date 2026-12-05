@@ -255,6 +255,13 @@
 .post-mail.some { background: linear-gradient(90deg, rgba(110, 62, 24, 0.7), rgba(74, 40, 17, 0.4)); }
 .cs .post-mail > .ico { width: 24px; height: 24px; color: #cf9a58; }
 .post-mail.some .cs-note { color: #ffe1b0; }
+.post-mail .amount-box input { width: 84px; }
+
+/* The guild chest (docs/guilds.md): a tab beside the trading post. */
+.chest-left { padding: 7px 14px; border-bottom: 1px solid var(--plate-edge); }
+.chest-log { display: grid; align-content: start; gap: 2px; padding: 8px 12px; }
+.chest-log-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; font-size: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+.chest-log-line .muted { flex: none; font-size: 12px; }
 
 /* ---------- The window two players trade in: over the world, not a screen of its own ---------- */
 .cs-over { display: grid; place-items: center; z-index: auto; background: rgba(6, 6, 8, 0.6); }
