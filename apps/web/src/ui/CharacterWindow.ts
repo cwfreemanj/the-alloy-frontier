@@ -3,7 +3,7 @@
  * - Character: the live 3D model framed by the equipment slots, attributes, stats, records.
  * - Inventory: the bag, and the details of what's chosen (InventoryScreen).
  * - Proficiencies: the disciplines, weapons, tree, perks and titles (ProficiencyScreen).
- * - Skills: combat abilities (attacks and weapon abilities).
+ * - Skills: what each weapon teaches, and the attacks of the one in hand (SkillsScreen).
  * - Codex: what has been found and fought (Codex).
  * Everything shown comes from the session and the shared rules (no numbers of its own).
  */
@@ -11,21 +11,17 @@ import { equipInfo, isBroken, toolTier, type EquipSlot } from '@alloy/crafting';
 import {
   ADVENTURER_RANK_MAX,
   ALLOCATED_MAX,
-  ATTACKS,
   ATTRIBUTES,
   ATTRIBUTE_IDS,
   ATTRIBUTE_MAX,
   DAMAGE_TYPE_NAMES,
-  SKILLS,
   WEAPON_FAMILIES,
   adventurerXpToNext,
   attributeXpToNext,
-  isSkill,
-  rangedOf,
   type AttributeId,
   type CraftBranch,
 } from '@alloy/game-rules';
-import { itemDisplayName, type ItemInstance, type ToolKind } from '@alloy/item-gen';
+import { itemDisplayName, type ItemInstance, type ToolKind, type WeaponFamily } from '@alloy/item-gen';
 import type { BrewEvidence } from '@alloy/frontier';
 import { characterStats, weaponDamageType, wornSets, type Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -41,6 +37,7 @@ import { ProficiencyScreen } from './ProficiencyScreen';
 import { SLOT_DEFS } from './Slots';
 import { hideTip, tip, tipBox } from './Tip';
 import { CodexScreen } from './Codex';
+import { SkillsScreen } from './SkillsScreen';
 
 export type CharacterTab = 'character' | 'inventory' | 'proficiencies' | 'skills' | 'codex';
 const TABS: Array<{ id: CharacterTab; label: string }> = [
@@ -59,19 +56,6 @@ const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet'];
 /** The tool belt (stage 3): one slot per kind of gathering. */
 const TOOL_SLOTS: EquipSlot[] = ['tool', 'tool_wood', 'tool_herb'];
 
-const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
-const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
-  light1: { icon: 'slash', text: 'A quick opening cut. Chains into Light II.' },
-  light2: { icon: 'slash', text: 'A second cut, a little stronger. Chains into Light III.' },
-  light3: { icon: 'slash', text: 'The finishing swing of the combo: more damage and stagger, a longer lunge.' },
-  heavy: { icon: 'heavy', text: 'A slow, committed blow that staggers hard.' },
-  shot: { icon: 'slash', text: 'An arrow at what you aim at, up to 24 m away. Walls stop it.' },
-  power_shot: { icon: 'heavy', text: 'Draw longer for a harder, farther shot (28 m).' },
-  bolt: { icon: 'storm', text: 'A bolt from the staff at what you aim at, up to 18 m away. Walls stop it.' },
-  blast: { icon: 'heavy', text: 'A slow, heavy bolt that staggers hard.' },
-  guardbreaker: { icon: 'guard', text: "Breaks an enemy's guard and staggers them badly." },
-  storm_arc: { icon: 'storm', text: 'Discharge the ironglass edge in a ring of lightning around you. Needs a weapon imbued with Storm Arc.' },
-};
 const pct = (v: number, dp = 0) => `${(v * 100).toFixed(dp)}%`;
 const bar = (cur: number, max: number, label: string, maxed = false) =>
   h(
@@ -93,6 +77,7 @@ export class CharacterWindow {
   private readonly bag: InventoryScreen;
   private readonly proficiencies: ProficiencyScreen;
   private readonly codex: CodexScreen;
+  private readonly skills: SkillsScreen;
   /** True while a points request is with the authority (buttons are disabled meanwhile). */
   private busy = false;
   private preview: CharacterPreview | null = null;
@@ -123,7 +108,7 @@ export class CharacterWindow {
     onDiscard: (id: string) => Promise<boolean>,
     private onAllocate: (attr: AttributeId, n: number) => Promise<unknown>,
     private onRespec: () => Promise<unknown>,
-    private onSkillBar: (slot: number, skill: string | null) => Promise<unknown>,
+    onSkillBar: (slot: number, skill: string | null, family: WeaponFamily) => Promise<unknown>,
     /** evidence: a careful brew's moves (frontier stage 6), replayed by the authority. herbs: added to the recipe. */
     onBrew: (recipe: string, qty: number, evidence?: BrewEvidence, herbs?: string[]) => Promise<unknown>,
     onConsume: (item: string) => Promise<unknown>,
@@ -141,6 +126,7 @@ export class CharacterWindow {
     this.bag = new InventoryScreen({ session, redraw, equip: onEquip, unequip: onUnequip, discard: onDiscard, brew: onBrew, consume: onConsume, scrap: onScrap, giving, drop: () => this.drop });
     this.proficiencies = new ProficiencyScreen({ session, redraw, perk: onPerk, repick: onPerkRespec, title: onTitle });
     this.codex = new CodexScreen(session, redraw);
+    this.skills = new SkillsScreen({ session, redraw, setKey: onSkillBar });
     window.addEventListener('keydown', this.onKey);
     this.render();
   }
@@ -206,7 +192,7 @@ export class CharacterWindow {
             ? this.proficiencies.render()
             : this.tab === 'codex'
               ? this.codex.render()
-              : this.skillsScreen();
+              : this.skills.render();
     if (this.tab !== 'character' && this.preview) {
       this.preview.dispose();
       this.preview = null;
@@ -395,103 +381,6 @@ export class CharacterWindow {
       ...r.affixes.slice(0, 5).map((a) => h('div', { class: 'small' }, h('span', { class: 'ember' }, '◆ '), a.description)),
       isBroken(this.session.inventory, item.itemId) ? h('div', { class: 'bad' }, 'Broken: mend it at Orla’s anvil') : null,
       h('div', { class: 'tip-key' }, 'Click for its details'),
-    );
-  }
-
-  // ---------------- Skills ----------------
-  private skillsScreen(): HTMLElement {
-    const s = this.session;
-    const st = characterStats(s);
-    const imbued = s.equipped()?.result.imbuements ?? [];
-    const type = DAMAGE_TYPE_NAMES[weaponDamageType(s)];
-    const ranged = rangedOf(s.weaponFamily);
-    const hits = (mult: number) => String(Math.round(st.weapon.damage * mult * (1 + st.damageBonus)));
-    const list = h('div', { class: 'skill-attacks' });
-    for (const a of Object.values(ATTACKS)) {
-      if (isSkill(a.id)) continue; // weapon skills have their own panel
-      // Light and heavy are the weapon's in hand: a bow or staff shoots, anything else swings.
-      if (a.projectile ? a.projectile.weapon !== ranged : ranged && ['light1', 'light2', 'light3', 'heavy'].includes(a.id)) continue;
-      const known = a.id !== 'storm_arc' || imbued.includes('storm_arc');
-      const info = ATTACK_INFO[a.id] ?? { icon: 'slash', text: '' };
-      list.append(
-        tip(
-          h(
-            'div',
-            { class: `skill-row ${known ? '' : 'locked'}`, 'data-attack': a.id, tabindex: '0' },
-            h('span', { class: 'skill-pic' }, icon(known ? info.icon : 'lock')),
-            h('b', null, a.name),
-            h('kbd', null, ATTACK_KEYS[a.id] ?? ''),
-            h('span', { class: 'skill-num' }, icon('damage'), known ? hits(a.damageMult) : '—'),
-            h('span', { class: 'skill-num' }, ...(a.cooldown ? [icon('time'), `${a.cooldown}s`] : [])),
-          ),
-          () => tipBox(a.name, info.text, h('div', { class: 'muted' }, `${a.heavy ? 'Heavy' : 'Light'} · ${type.toLowerCase()} damage, before defense and critical hits`)),
-        ),
-      );
-    }
-    // Weapon skills: learned at mastery milestones, used from the skill bar (keys 1-4).
-    const bar = s.skillBar;
-    const learned = s.learnedSkills().map((x) => x.id);
-    const usable = s.usableSkills();
-    const pic = (id: string) => (id === 'final_slash' ? 'heavy' : 'slash');
-    const keys = h(
-      'div',
-      { class: 'skill-keys' },
-      ...[0, 1, 2, 3].map((i) => {
-        const id = bar[i] ?? null;
-        const a = id ? ATTACKS[id as keyof typeof ATTACKS] : null;
-        return tip(h('div', { class: `skill-key ${a ? 'set' : ''} ${id && !usable.includes(id as never) ? 'idle' : ''}`, tabindex: '0' }, h('kbd', null, String(i + 1)), a ? icon(pic(id!)) : null, h('span', null, a?.name ?? 'Empty')), a ? `${a.name} on key ${i + 1}` : `Key ${i + 1} is free. Put a learned skill on it below.`);
-      }),
-    );
-    const skills = h('div', { class: 'skill-cards' });
-    for (const sk of Object.values(SKILLS)) {
-      const a = ATTACKS[sk.id];
-      const has = learned.includes(sk.id);
-      const level = s.masteryOf(sk.family);
-      const fam = WEAPON_FAMILIES[sk.family].name;
-      const onKey = bar.indexOf(sk.id);
-      const ready = usable.includes(sk.id);
-      skills.append(
-        h(
-          'div',
-          { class: `skill-card ${has ? '' : 'locked'}`, 'data-skill': sk.id },
-          tip(
-            h(
-              'div',
-              { class: 'skill-card-top', tabindex: '0' },
-              h('span', { class: 'skill-pic' }, icon(has ? pic(sk.id) : 'lock')),
-              h('span', { class: 'skill-card-name' }, h('b', null, sk.name), h('small', { 'data-testid': `skill-status-${sk.id}`, class: has ? (ready ? 'good' : 'muted') : 'muted' }, has ? (ready ? 'Learned' : `Learned · needs a ${fam.toLowerCase()}`) : `${fam} ${sk.unlockLevel}`)),
-              h('span', { class: 'skill-num' }, icon('damage'), hits(a.damageMult)),
-              h('span', { class: 'skill-num' }, icon('time'), `${a.cooldown}s`),
-            ),
-            () =>
-              tipBox(
-                sk.name,
-                sk.description,
-                sk.finisher ? `×${sk.finisher.multiplier} on staggered enemies or below ${Math.round(sk.finisher.belowHealth * 100)}% health` : null,
-                h('div', { class: 'muted' }, `${DAMAGE_TYPE_NAMES[sk.damageType ?? WEAPON_FAMILIES[sk.family].damageType]} damage`),
-                has ? null : h('div', { class: 'ember' }, `Learned at ${fam} mastery ${sk.unlockLevel} (yours: ${level})`),
-              ),
-          ),
-          has
-            ? h(
-                'div',
-                { class: 'cs-assign', role: 'group', 'aria-label': `Put ${sk.name} on a key` },
-                ...[0, 1, 2, 3].map((i) =>
-                  tip(
-                    h('button', { class: `cs-key ${onKey === i ? 'active' : ''}`, 'data-testid': `assign-${sk.id}-${i + 1}`, 'aria-label': `Key ${i + 1}`, 'aria-pressed': String(onKey === i), onclick: () => void this.onSkillBar(i, onKey === i ? null : sk.id) }, String(i + 1)),
-                    onKey === i ? `Take it off key ${i + 1}` : `Put it on key ${i + 1}${bar[i] ? ` (in place of ${ATTACKS[bar[i] as keyof typeof ATTACKS]?.name})` : ''}`,
-                  ),
-                ),
-              )
-            : null,
-        ),
-      );
-    }
-    return h(
-      'div',
-      { class: 'cs-cols cs-cols-two' },
-      h('section', { class: 'cs-panel' }, h('div', { class: 'cs-panel-body' }, h('h3', { class: 'prof-h' }, 'Skill bar'), keys, h('h3', { class: 'prof-h' }, 'Weapon skills'), skills)),
-      h('section', { class: 'cs-panel' }, h('div', { class: 'cs-panel-body' }, h('h3', { class: 'prof-h' }, 'Attacks'), list)),
     );
   }
 }

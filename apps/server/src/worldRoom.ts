@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -54,8 +54,8 @@ interface Member {
   /** Speed check of reported positions (null until the first position). */
   move: MoveGuard | null;
   lastCorrectAt: number;
-  /** When each cooldown attack was last used (server time, ms). */
-  lastUse: Map<string, number>;
+  /** When each cooldown attack was last used (server time, ms), and the enemies that use has hit. */
+  lastUse: Map<string, { at: number; hit: Set<string> }>;
   /** Shots: the time (ms) their attacks add up to, and where the player stood lately (a shot lands after they move). */
   shotsUntil: number;
   trail: Array<{ t: number; x: number; y: number; z: number }>;
@@ -549,13 +549,19 @@ export class WorldRoom {
       if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return reject();
     }
     if (atk.projectile && !this.shotAllowed(me, p, e, atk)) return reject();
-    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of
-    // the same use land within a short window; a new use before the cooldown is refused.
+    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of the same use land
+    // within a short window, once on each enemy (a shot on one); a new use before the cooldown is refused.
+    let used = (): void => {};
     if (atk.cooldown) {
       const t = this.now();
+      // A guest's mastery isn't known here: the shortest wait it could be.
+      const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : cooldownAt(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null, WEAPON_MASTERY_MAX);
+      // A shot counts from when it lands: the next may be at something closer.
+      const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
       const last = me.lastUse.get(atk.id);
-      if (last !== undefined && t - last > USE_WINDOW_MS && t - last < atk.cooldown * 1000 - COOLDOWN_SLACK_MS) return reject();
-      if (last === undefined || t - last > USE_WINDOW_MS) me.lastUse.set(atk.id, t);
+      const same = !!last && t - last.at <= USE_WINDOW_MS;
+      if (last && (same ? !!atk.projectile || last.hit.has(e.id) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return reject();
+      used = () => void (same ? last.hit.add(e.id) : me.lastUse.set(atk.id, { at: t, hit: new Set([e.id]) }));
     }
     let dealtType: string | null = null;
     if (me.char) {
@@ -564,14 +570,15 @@ export class WorldRoom {
       if (!out) return reject();
       // Defense, then the enemy's resistance to the weapon's damage type.
       const landed = damageAgainst(me.char.session, out.damage, e.def, attackId);
-      // Finishers hit harder on staggered or badly wounded enemies.
-      damage = landed.damage * finisherMultiplier(attackId, { staggered: e.brain.state === 'stagger', healthFraction: e.brain.health / e.def.maxHealth });
+      // Finishers hit harder on staggered or badly wounded enemies, a riposte on one that's attacking.
+      damage = landed.damage * targetMultiplier(attackId, e.brain);
       dealtType = landed.type;
       stagger = out.stagger;
       crit = out.crit;
       guardBreak = out.guardBreak;
     }
-    // Guard-break is only legitimate on the Guardbreaker attack.
+    used(); // only now: a hit that was refused isn't a use
+    // Only an attack that breaks guards may (Guardbreaker, and some weapon skills).
     const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak });
     this.stats.acceptedHits++;
     if (!res.ignored) {

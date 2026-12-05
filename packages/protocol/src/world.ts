@@ -296,7 +296,7 @@ function charAction(v: unknown): CharAction | null {
     case 'consume':
       return str(v.item, 32) && (v.mix === undefined || v.mix === '' || str(v.mix, 80)) ? { k: 'consume', item: v.item, ...(v.mix === undefined ? {} : { mix: v.mix as string }) } : null;
     case 'skillbar':
-      return int(v.slot, 0, 3) && (v.skill === null || str(v.skill, 32)) ? { k: 'skillbar', slot: v.slot, skill: v.skill as string | null } : null;
+      return int(v.slot, 0, 3) && (v.skill === null || str(v.skill, 32)) && (v.family === undefined || str(v.family, 16)) ? { k: 'skillbar', slot: v.slot, skill: v.skill as string | null, ...(v.family === undefined ? {} : { family: v.family as string }) } : null;
     case 'forge': {
       const r = v.req;
       if (!obj(r) || !str(r.txId, 128) || !str(r.blueprintId) || (r.mode !== 'quick' && r.mode !== 'masterwork') || !int(r.bufferQuantity, 0, 1000)) return null;

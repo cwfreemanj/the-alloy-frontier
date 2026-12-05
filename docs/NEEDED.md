@@ -73,6 +73,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
 17. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
    See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
+18. **Weapon skills** (22 new ones, three for each weapon): their names, words and numbers, and which need their own animation
+   first. See sections 2, 3 and 5 of [weapon-skills.md](weapon-skills.md). About 20 minutes.
 
 ## Technical director (git name `Neal`)
 

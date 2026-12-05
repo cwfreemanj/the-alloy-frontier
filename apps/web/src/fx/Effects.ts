@@ -54,10 +54,10 @@ export class Effects {
     }
   }
 
-  /** A short readable slash arc in front of the attacker. */
-  slash(origin: THREE.Vector3, yaw: number, opts: { radius: number; arcDeg: number; tilt: number; color: string; reverse?: boolean; y?: number }): void {
+  /** A short readable slash arc in front of the attacker. `inner`: where its inside edge is, as a share of the radius. */
+  slash(origin: THREE.Vector3, yaw: number, opts: { radius: number; arcDeg: number; tilt: number; color: string; reverse?: boolean; y?: number; inner?: number }): void {
     const theta = (opts.arcDeg * Math.PI) / 180;
-    const geo = new THREE.RingGeometry(opts.radius * 0.45, opts.radius, 28, 1, -theta / 2, theta);
+    const geo = new THREE.RingGeometry(opts.radius * (opts.inner ?? 0.45), opts.radius, opts.arcDeg > 180 ? 64 : 28, 1, -theta / 2, theta);
     const mat = new THREE.MeshBasicMaterial({ color: opts.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(geo, mat);
     const holder = new THREE.Group();

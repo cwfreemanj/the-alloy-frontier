@@ -13,7 +13,6 @@ import {
   DAMAGE_TYPE_NAMES,
   PROFICIENCY_MAX,
   PROFICIENCY_YIELD_BONUS,
-  SKILLS,
   TITLES,
   WEAPON_FAMILIES,
   WEAPON_MASTERY_MAX,
@@ -21,6 +20,7 @@ import {
   chosenAt,
   chosenPerks,
   milestones,
+  nextLesson,
   perkById,
   proficiencyLevel,
   proficiencyXpToNext,
@@ -61,10 +61,10 @@ export const SIDES: Record<CraftBranch, { left: string; right: string; onLeft: r
   alchemy: { left: 'Brewing', right: 'Cooking & refining', onLeft: ['potion', 'elixir'] },
 };
 /** A weapon of each family, for its picture. */
-const WEAPON_PICTURE: Record<WeaponFamily, string> = { longsword: 'iron_longsword', shortsword: 'iron_shortsword', greatsword: 'iron_greatsword', dagger: 'iron_dagger', axe: 'iron_axe', mace: 'iron_mace', staff: 'ironwood_staff', bow: 'ironwood_bow' };
+export const WEAPON_PICTURE: Record<WeaponFamily, string> = { longsword: 'iron_longsword', shortsword: 'iron_shortsword', greatsword: 'iron_greatsword', dagger: 'iron_dagger', axe: 'iron_axe', mace: 'iron_mace', staff: 'ironwood_staff', bow: 'ironwood_bow' };
 
 /** "Chest plate" as a name: "Chest Plate". */
-const titled = (s: string): string => s.replace(/\b(?!and\b)[a-z]/g, (c) => c.toUpperCase());
+export const titled = (s: string): string => s.replace(/\b(?!and\b)[a-z]/g, (c) => c.toUpperCase());
 /** A heading with its icon, and the rule under it. */
 const heading = (ic: string, title: string): HTMLElement => h('h3', { class: 'prof-h cs-h' }, icon(ic), h('span', null, title));
 
@@ -152,17 +152,15 @@ export class ProficiencyScreen {
       ...(Object.keys(WEAPON_FAMILIES) as WeaponFamily[]).map((f) => {
         const m = p.weaponMastery[f] ?? { level: 1, xp: 0 };
         const max = m.level >= WEAPON_MASTERY_MAX;
-        const next = weaponXpToNext(m.level);
+        const need = weaponXpToNext(m.level);
         const fam = WEAPON_FAMILIES[f];
         const held = s.weaponFamily === f;
-        const skill = Object.values(SKILLS)
-          .filter((k) => k.family === f && k.unlockLevel > m.level)
-          .sort((a, b) => a.unlockLevel - b.unlockLevel)[0];
+        const next = nextLesson(f, m.level);
         return tip(
           h(
             'div',
             { class: `prof-weapon ${held ? 'held' : ''} ${m.level > 1 || m.xp > 0 || held ? '' : 'new'}`, 'data-testid': `skill-${f}`, tabindex: '0', role: 'img', 'aria-label': `${fam.name} mastery ${m.level}${held ? ', in hand' : ''}` },
-            ring(max ? 1 : m.xp / next, '#ffb866'),
+            ring(max ? 1 : m.xp / need, '#ffb866'),
             h('span', { class: 'pt-pic' }, thumb({ blueprint: WEAPON_PICTURE[f] }, 'prof-weapon-pic', fam.name)),
             // A level only once there is one to speak of.
             m.level > 1 ? h('span', { class: 'pt-level' }, String(m.level)) : null,
@@ -171,9 +169,9 @@ export class ProficiencyScreen {
           () =>
             tipBox(
               `${fam.name} mastery ${m.level}${held ? ' (in hand)' : ''}`,
-              max ? 'At its highest' : `${Math.floor(m.xp)} / ${next} XP`,
+              max ? 'At its highest' : `${Math.floor(m.xp)} / ${need} XP`,
               `+${m.level - 1}% damage · ${DAMAGE_TYPE_NAMES[fam.damageType].toLowerCase()}`,
-              skill ? h('div', { class: 'ember' }, `${skill.name} at ${skill.unlockLevel}`) : null,
+              next ? h('div', { class: 'ember' }, `At ${next.level}: ${next.name}`) : null,
               h('div', { class: 'muted' }, 'Grows from hits on real enemies'),
             ),
         );

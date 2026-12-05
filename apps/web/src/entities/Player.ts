@@ -195,8 +195,13 @@ export class Player {
     return new THREE.Vector2(Math.sin(this.yaw), Math.cos(this.yaw));
   }
 
+  /** Move this far (m) with the attack: forward, or a leap back if it's negative. */
   beginLunge(distance: number): void {
-    this.lungeRemaining = distance;
+    this.lungeRemaining = Math.abs(distance);
+    if (distance < 0 && this.grounded) {
+      this.velocity.y = 3;
+      this.grounded = false;
+    }
   }
 
   beginDodge(dir: THREE.Vector2): void {
@@ -239,12 +244,13 @@ export class Player {
       this.sprinting = false;
     }
 
-    // Attack lunge (forward movement during windup/active), stopping short of the target.
+    // Attack lunge (movement during windup/active): forward, stopping short of the target, or back.
     if (alive && (c.phase === 'windup' || c.phase === 'active') && this.lungeRemaining > 0) {
       const total = c.durations.windup + c.durations.active;
-      const step = Math.min(this.lungeRemaining, ((c.attack?.lunge ?? 0) / Math.max(0.05, total)) * dt);
-      if (maxLungeStop > 0.05) {
-        move = this.forward();
+      const lunge = c.attack?.lunge ?? 0;
+      const step = Math.min(this.lungeRemaining, (Math.abs(lunge) / Math.max(0.05, total)) * dt);
+      if (lunge < 0 || maxLungeStop > 0.05) {
+        move = this.forward().multiplyScalar(lunge < 0 ? -1 : 1);
         speed = step / dt;
         this.lungeRemaining -= step;
       } else this.lungeRemaining = 0;
