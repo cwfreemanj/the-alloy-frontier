@@ -98,6 +98,7 @@ import { AccountClient, type ApiError, type CharacterSlot, type CharacterSummary
 import { deserialize as parseSave, serialize as encodeSave } from '@alloy/save';
 import type { AccountView } from '../ui/Panels';
 import { Online, type ActReply } from './Online';
+import { TitleSequence } from './TitleSequence';
 import { DEFAULT_PLAYER_CHARACTER, PLAYER_CHARACTERS, charactersReady, isPlayerCharacter, type PlayerCharacterId } from '../entities/models/Characters';
 
 const NAME_KEY = 'alloy-frontier.name.v1';
@@ -167,6 +168,8 @@ export class Game {
   readonly ground: GroundItems;
   /** The Survey's bench marks out on the paths (docs/bench-marks.md). */
   private readonly stones = new BenchMarkStones();
+  /** The title screen and its opening (TitleSequence.ts). */
+  private readonly title = new TitleSequence();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
   readonly hud: Hud;
@@ -617,6 +620,7 @@ export class Game {
     this.mode = mode;
     this.loadSession(data);
     this.started = true;
+    this.title.played();
     this.hud.setRanged(rangedOf(this.session.weaponFamily));
     // Each character's own activity log (kept in this browser), by account and name.
     this.activity.setOwner(`${mode === 'account' ? `${this.accounts?.username ?? ''}:${this.slot}` : 'guest'}:${this.characterName}`);
@@ -1018,7 +1022,7 @@ export class Game {
     }
     this.setModal(
       'title',
-      titleScreen({
+      this.title.screen(titleScreen({
         hasSave: has && !loadError,
         loadError,
         onNew: () => this.newGame(),
@@ -1037,7 +1041,7 @@ export class Game {
         onImportSlot: (slot, name) => void this.accountCharacter('import', slot, name),
         onNameSlot: (slot, name) => void this.nameSlot(slot, name),
         onDeleteSlot: (slot) => void this.deleteSlot(slot),
-      }),
+      })),
     );
   }
 
@@ -1307,6 +1311,8 @@ export class Game {
         for (const e of this.enemies) e.presentIdle(rawDt);
       }
       this.cam.update(rawDt, this.player.position, null);
+      // The title's opening, and its own camera over Emberhold until the first play.
+      if (this.modal === 'title') this.title.update(this.camera);
     }
     if (this.started) {
       // Online, the world never pauses: keep mirroring it behind menus, and the server's clock (potions, deposits) with it.
