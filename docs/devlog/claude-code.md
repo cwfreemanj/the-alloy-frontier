@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 11:26 — Browser tests for the new enemies
+- **PR:** 129
+- **Asked for:** Neal: yes, run the browser tests for #129 and #130 in one batch.
+- **Done:** Ran the full browser test suite on this branch (head 7afa1d6).
+- **Not done / deferred:** Nothing changed in the code.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 57 passed in 20.1 minutes, no retries. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-05 23:29 — Two new enemies for each path
 - **PR:** 129
 - **Asked for:** Neal said to continue developing after the duels. The roadmap's next item (section 7) was two new enemy types per frontier path.
