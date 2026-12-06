@@ -14,11 +14,12 @@ import type { CharAction, DropView, InspectView, SessionEvent } from '@alloy/ses
 import { SLOT_IDS, type ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
-import { MARKET_CATEGORIES, MARKET_LIMITS } from '@alloy/session';
+import { MARKET_CATEGORIES, MARKET_LIMITS, ORDER_LIMITS, isOrderable, validOrderSpec } from '@alloy/session';
 import type { MarketQuery, MarketReply } from './market';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 import type { PartyInfo, PartyOp } from './party';
 import type { TradeOp, TradeView } from './trade';
+import type { DuelHit, DuelOp, DuelResult, DuelView } from './duel';
 import { GUILD_LIMITS, type GuildOp, type GuildView } from './guild';
 import type { FriendOp, FriendsView } from './friend';
 import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
@@ -163,7 +164,11 @@ export type WorldClientMsg =
   /** Ignore a player, or stop ignoring them (docs/chat.md). */
   | ({ t: 'ignore' } & IgnoreOp)
   /** The guild chest at Bram's stall (docs/guilds.md); answered with a guildChestResult of the same id. */
-  | { t: 'guildChest'; id: number; q: GuildChestQuery };
+  | { t: 'guildChest'; id: number; q: GuildChestQuery }
+  /** Duels (docs/duels.md): challenge, accept, decline, yield. Older servers answer 'malformed'. */
+  | ({ t: 'duel' } & DuelOp)
+  /** A hit on this player's duel opponent: which attack. The server decides whether it lands and how hard. */
+  | { t: 'duelHit'; to: string; attackId: string };
 
 /**
  * A chat line. from/name: who said it (absent for 'system' lines, the server's answers such as "no one by that name").
@@ -246,6 +251,12 @@ export type WorldServerMsg =
   | { t: 'trade'; trade: TradeView | null }
   /** Someone asked this player to trade. */
   | { t: 'tradeRequest'; from: string; name: string }
+  /** Someone challenged this player to a duel (docs/duels.md). Older clients ignore it. */
+  | { t: 'duelRequest'; from: string; name: string }
+  /** This player's duel (null: none), and how the last one ended. */
+  | { t: 'duel'; duel: DuelView | null; result?: DuelResult }
+  /** A hit in this player's duel, as the server decided it. */
+  | ({ t: 'duelHit' } & DuelHit)
   /** This player's guild (null: not in one). Older clients ignore it. */
   | { t: 'guild'; guild: GuildView | null }
   /** Someone invited this player to their guild. */
@@ -513,6 +524,17 @@ function marketQuery(v: unknown): MarketQuery | null {
       return str(v.listing, 32) ? { op: 'cancel', listing: v.listing } : null;
     case 'collect':
       return { op: 'collect' };
+    // Crafting orders (docs/crafting-orders.md).
+    case 'orders':
+      return (v.branch === 'all' || isOrderable(v.branch)) && (v.sort === 'pay' || v.sort === 'new') && int(v.page, 0, 10_000) ? { op: 'orders', branch: v.branch, sort: v.sort, page: v.page } : null;
+    case 'order': {
+      const spec = validOrderSpec(v.spec);
+      return spec && int(v.price, ORDER_LIMITS.minPrice, ORDER_LIMITS.maxPrice) ? { op: 'order', spec, price: v.price } : null;
+    }
+    case 'fill':
+      return str(v.order, 32) && str(v.item, 128) && int(v.price, ORDER_LIMITS.minPrice, ORDER_LIMITS.maxPrice) ? { op: 'fill', order: v.order, item: v.item, price: v.price } : null;
+    case 'withdraw':
+      return str(v.order, 32) ? { op: 'withdraw', order: v.order } : null;
     default:
       return null;
   }
@@ -593,6 +615,20 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
         default:
           return null;
       }
+    case 'duel':
+      switch (o.op) {
+        case 'challenge':
+          return str(o.name, 64) ? { t: 'duel', op: 'challenge', name: o.name as string } : null;
+        case 'accept':
+        case 'decline':
+          return str(o.from, 32) ? { t: 'duel', op: o.op, from: o.from as string } : null;
+        case 'yield':
+          return { t: 'duel', op: 'yield' };
+        default:
+          return null;
+      }
+    case 'duelHit':
+      return str(o.to, 32) && str(o.attackId, 32) ? { t: 'duelHit', to: o.to as string, attackId: o.attackId as string } : null;
     case 'trade':
       switch (o.op) {
         case 'request':

@@ -10,6 +10,13 @@
 import { deserialize, serialize, type SessionData } from '@alloy/save';
 import { Session, ensureNodes, newSessionData, type SessionEvent } from '@alloy/session';
 import type { AccountService } from './accounts/service';
+import { createHash } from 'node:crypto';
+
+/**
+ * The maker's mark a character's pieces are signed with (docs/crafting-orders.md): stable, and not the character's
+ * store key, which other players never see.
+ */
+export const makerOf = (key: string): string => `mk_${createHash('sha256').update(`maker|${key}`).digest('hex').slice(0, 16)}`;
 
 /**
  * Where characters are loaded from and saved to, by character key: the account id for slot 1,

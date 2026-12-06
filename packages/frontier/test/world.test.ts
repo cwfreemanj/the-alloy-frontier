@@ -26,6 +26,7 @@ import {
   FRONTIER_NODES,
   FRONTIER_PLAN,
   FRONTIER_POOLS,
+  FRONTIER_ROSTER,
   FRONTIER_SPAWNS,
   FRONTIER_TREE_NODES,
   buildGameColliders,
@@ -112,7 +113,7 @@ describe('the three new paths in the game world (stage 2)', () => {
 
   it('puts every frontier enemy on clear, walkable ground, with rules and drops the game knows', () => {
     const world = buildGameColliders();
-    expect(FRONTIER_SPAWNS).toHaveLength(FRONTIER_PLAN.enemies.length + FRONTIER_ADDED.guards.length);
+    expect(FRONTIER_SPAWNS).toHaveLength(FRONTIER_PLAN.enemies.length + FRONTIER_ADDED.guards.length + FRONTIER_ROSTER.length);
     for (const s of FRONTIER_SPAWNS) {
       expect(ENEMIES[s.type], s.type).toBeDefined();
       expect(world.blocksPoint(s.pos.x, terrainHeight(s.pos.x, s.pos.z) + 0.3, s.pos.z, 0.5), s.id).toBe(false);

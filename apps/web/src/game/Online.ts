@@ -63,6 +63,8 @@ export interface OnlineGameHooks {
   lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
   /** Our ignore list (docs/chat.md). */
   ignores?(v: IgnoreView): void;
+  /** Our duel, a challenge, or a blow in it (docs/duels.md); null: disconnected (no duel). */
+  duel?(m: Extract<WorldServerMsg, { t: 'duel' | 'duelRequest' | 'duelHit' }> | null): void;
 }
 
 /** The server's answer to a character action. */
@@ -177,6 +179,7 @@ export class Online {
     this.g.trade({ t: 'trade', trade: null });
     this.g.guild({ t: 'guild', guild: null });
     this.g.friends(null);
+    this.g.duel?.(null);
     if (this.status === 'online') this.g.authorityChanged(false);
     this.status = 'offline';
     this.message = 'Offline';
@@ -200,6 +203,7 @@ export class Online {
       this.g.trade({ t: 'trade', trade: null });
       this.g.guild({ t: 'guild', guild: null });
       this.g.friends(null);
+      this.g.duel?.(null);
       this.g.lfg?.({ t: 'lfg', list: [] });
       this.clearRemotes();
       this.clearSpawned();
@@ -314,6 +318,11 @@ export class Online {
       case 'trade':
       case 'tradeRequest':
         this.g.trade(m);
+        break;
+      case 'duel':
+      case 'duelRequest':
+      case 'duelHit':
+        this.g.duel?.(m);
         break;
       case 'guild':
       case 'guildInvite':

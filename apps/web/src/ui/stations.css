@@ -256,6 +256,12 @@
 .cs .post-mail > .ico { width: 24px; height: 24px; color: #cf9a58; }
 .post-mail.some .cs-note { color: #ffe1b0; }
 .post-mail .amount-box input { width: 84px; }
+/* Crafting orders (docs/crafting-orders.md): the kind of piece asked for stands in for its picture. */
+.post-ask { flex-wrap: wrap; gap: 8px 10px; }
+.post-ask > .cs-note { flex-basis: 100%; }
+.cs .lot .order-pic .ico { width: 28px; height: 28px; color: var(--rar); }
+.order-art { display: grid; place-items: center; width: 100%; height: 100%; }
+.cs .order-art .ico { width: 52%; height: 52%; color: var(--rar); }
 
 /* The guild chest (docs/guilds.md): a tab beside the trading post. */
 .chest-left { padding: 7px 14px; border-bottom: 1px solid var(--plate-edge); }

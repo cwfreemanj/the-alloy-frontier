@@ -104,6 +104,10 @@ export class EnemySim {
     } else if (intent.move === 'lunge') {
       dir = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
       speed = d > this.def.radius + 0.6 ? intent.speed : 0;
+    } else if (intent.move === 'away' && d > 1e-3) {
+      // Backing off (keepAway): straight away from the target, still facing it.
+      dir = { x: (this.x - target.pos.x) / d, z: (this.z - target.pos.z) / d };
+      speed = intent.speed;
     }
     this.speedNow += (speed - this.speedNow) * Math.min(1, dt * 10);
     if (this.def.kind !== 'dummy' && b.alive) {

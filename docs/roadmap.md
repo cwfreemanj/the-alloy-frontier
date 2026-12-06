@@ -101,9 +101,10 @@ needs the owner's decision.**
 
 ### 7. Combat feel (Combat 5 → 6). Agents; CD for effects and animations.
 
-**Status (2026-12-05): hit-stop and camera shake are tuned by weapon weight and by what the hit did, and heavy attacks'
-ground markers are red and pulsing, light ones amber ([combat-feel.md](combat-feel.md)). New enemy types and duels
-are next.**
+**Status (2026-12-06): built. Hit-stop and camera shake are tuned by weapon weight and by what the hit did, and heavy
+attacks' ground markers are red and pulsing, light ones amber ([combat-feel.md](combat-feel.md)). Each path has two new
+enemy types, each asking something new of the player ([enemies.md](enemies.md)), and duels are built
+([duels.md](duels.md)).**
 - Hit-stop and camera shake tuning.
 - Enemy telegraphs (ground markers before heavy attacks).
 - Two new enemy types per frontier path.
@@ -116,6 +117,10 @@ are next.**
 - **Agents' part:** the procedural world dressing (the workshop kit) and loading the CD's assets.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.
+
+**Status (2026-12-06): built. Set bonuses came with the forge's rules ([forge-rules.md](forge-rules.md), "Sets"). Pieces
+made in the world carry their maker's mark, and players post crafting orders that crafters fill with pieces they made
+([crafting-orders.md](crafting-orders.md)).**
 - Set bonuses for blueprint sets.
 - Masterwork signatures: the maker's mark shows on the item and in the trading post.
 - Crafting orders: players post "make me X" with payment held in escrow.

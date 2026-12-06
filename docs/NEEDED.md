@@ -77,6 +77,9 @@ Most important first. When an item is done, remove it here in the same pull requ
    first. See sections 2, 3 and 5 of [weapon-skills.md](weapon-skills.md). About 20 minutes.
 19. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
    are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.
+20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
+   then models and moves. They borrow bodies until then. See sections 1, 2 and 4 of [enemies.md](enemies.md). About
+   15 minutes to read.
 
 ## Technical director (git name `Neal`)
 

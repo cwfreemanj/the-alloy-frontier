@@ -24,6 +24,15 @@ const STYLES: Record<string, RigStyle> = {
   sow: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4a3a30', legs: '#2a2624', boots: '#201c1a', accent: '#ff6a1a', core: '#ff5a10', scale: 2.6, bulk: 1.9 },
   pig: { kind: 'construct', skin: '#5a4a40', body: '#4a3a32', armor: '#6a4a3a', legs: '#3a2e28', boots: '#2a221e', accent: '#ff8a3a', core: '#ff7a2a', scale: 0.6, bulk: 1.3 },
   dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
+  // The second roster (docs/enemies.md): stand-ins until the creative director's models. The Tuyère is a squat
+  // furnace mouth with a hot core; the Clinker a slag hulk behind a slab; the Frazil small needle-ice; the Penitent a
+  // tall, narrow hooded figure of packed snow; the Puckfist a pale, swollen puffball. The Woodwose wears the
+  // Scavenger's body (animSets.ts).
+  tuyere: { kind: 'construct', skin: '#4a3a32', body: '#3a2c26', armor: '#6a4a3a', legs: '#2e2622', boots: '#241e1a', accent: '#ff8a3a', core: '#ff6a1a', scale: 1.05, bulk: 1.3 },
+  clinker: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4e4440', legs: '#2a2624', boots: '#201c1a', accent: '#ff5a1a', core: '#ff4a12', scale: 1.25, bulk: 1.45 },
+  frazil: { kind: 'construct', skin: '#e0f6ff', body: '#c8ecff', armor: '#f4fcff', legs: '#a8d8ee', boots: '#88c0dc', accent: '#ffffff', core: '#dff8ff', scale: 0.55, bulk: 0.7 },
+  penitent: { kind: 'construct', skin: '#eef6fa', body: '#dfeaf2', armor: '#f6fbfe', legs: '#c6d8e4', boots: '#a8c0d0', accent: '#bfeaff', core: '#9fe8ff', scale: 1.5, bulk: 0.65 },
+  puckfist: { kind: 'construct', skin: '#e2d6bc', body: '#d8ccb0', armor: '#c8b894', legs: '#a8987a', boots: '#8a7a60', accent: '#b4e884', core: '#cfe8a0', scale: 0.8, bulk: 1.7 },
 };
 
 /** Enemies that carry the Scavenger's hatchet. */
@@ -45,6 +54,8 @@ const TINTS: Record<string, [THREE.Color, number]> = {
   thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.09],
   bramble_beast: [new THREE.Color('#5a8a2a'), 0.14],
   grove_matriarch: [new THREE.Color('#ffd65a'), 0.12],
+  // The second roster: the Woodwose borrows the Scavenger's body, so it gets the deepwood's moss.
+  woodwose: [new THREE.Color('#4f7a3a'), 0.22],
   // The Depths: still glowing from the furnace, so the pigs stand out in the dark.
   sow: [new THREE.Color('#ff4a12'), 0.18],
   pig: [new THREE.Color('#ff6a1a'), 0.45],
@@ -52,7 +63,7 @@ const TINTS: Record<string, [THREE.Color, number]> = {
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   if (a.shape === 'circle') return ENEMY_POSES.overhead;
-  if (a.id === 'lunge' || a.id === 'piston') return ENEMY_POSES.thrust;
+  if (a.id === 'lunge' || a.id === 'piston' || a.id === 'lance' || a.id === 'blast') return ENEMY_POSES.thrust;
   if ((a.arcDeg ?? 90) >= 100) return ENEMY_POSES.sweep;
   return ENEMY_POSES.overhead;
 }
@@ -75,7 +86,7 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleA
   rig.snapshotEmissive();
   if (HATCHET.has(type)) rig.rHand.add(buildHatchet());
   let shield: THREE.Group | undefined;
-  if (type === 'sentinel') {
+  if (type === 'sentinel' || type === 'clinker') {
     rig.rHand.add(buildConstructArm('#6c747c', 1));
     shield = buildShield();
     rig.lHand.add(shield);
@@ -140,7 +151,8 @@ export class Enemy {
       post.position.y = 0.6;
       this.object.add(post);
     }
-    for (const a of def.attacks) {
+    // Its death burst (the Puckfist's spores) is marked like an attack, around where it fell.
+    for (const a of def.deathBurst ? [...def.attacks, def.deathBurst] : def.attacks) {
       const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3, 360, a.heavy) : new Telegraph('arc', a.range, a.arcDeg ?? 90, a.heavy);
       this.telegraphs.set(a.id, t);
       scene.add(t.group);
@@ -231,7 +243,7 @@ export class Enemy {
     if (s.s !== b.state || s.a !== (b.attack?.id ?? null)) {
       b.state = s.s as typeof b.state;
       b.stateTime = s.st;
-      b.attack = s.a ? (this.def.attacks.find((a) => a.id === s.a) ?? null) : null;
+      b.attack = s.a ? b.attackById(s.a) : null;
     } else if (Math.abs(b.stateTime - s.st) > 0.25) b.stateTime = s.st;
     b.health = s.hp;
     b.phase2 = s.p2;
@@ -272,7 +284,8 @@ export class Enemy {
     const b = this.brain;
     for (const [id, t] of this.telegraphs) {
       const a = b.attack;
-      if (a && a.id === id && (b.state === 'telegraph' || b.state === 'attack')) {
+      const burst = b.bursting();
+      if (a && a.id === id && (b.state === 'telegraph' || b.state === 'attack' || burst)) {
         if (a.shape === 'circle') {
           const c = this.attackCenter ?? forwardPoint(this.pos2, this.yaw, a.circleOffset ?? 0);
           t.group.position.set(c.x, terrainHeight(c.x, c.z) + 0.06, c.z);
@@ -280,7 +293,8 @@ export class Enemy {
           t.group.position.set(this.position.x, this.position.y + 0.06, this.position.z);
           t.group.rotation.y = this.yaw;
         }
-        t.show(b.state === 'attack' ? 1 : b.telegraphProgress(), b.state === 'attack');
+        const active = b.state === 'attack' || (burst && b.burstActive());
+        t.show(active ? 1 : b.telegraphProgress(), active);
       } else t.hide();
     }
   }
