@@ -115,6 +115,13 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
 - **Emote animations:** the clip list is in `docs/chat.md`.
 - **A second hub:** a frontier camp town past the quarry, with its own vendor.
 - **Agents' part:** the procedural world dressing (the workshop kit) and loading the CD's assets.
+- **The world plan (Neal, 6 Dec 2026),** each stage its own pull request:
+  1. **The first hour and ore.** Built: [first-hour.md](first-hour.md). The surface tops out at rare; ore comes in sites
+     on the zone rims, and the rarity ring shows only under the node you aim at.
+  2. **Trees** from Quaternius's Stylized Nature MegaKit (CC0), on the three paths first.
+  3. **A mine everyone shares:** a cave mouth in the quarry, a shallow surface cave, then levels of rooms going down.
+     Epic, legendary and mythic ore come from there, deeper being rarer.
+  4. **Rivers:** one flowing past the village (a riverfront) into the Sunken Grove, with fords and bridges.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.
 

@@ -39,12 +39,14 @@ describe('the new paths in the rules (stage 2)', () => {
     expect(proficiencyFor('iron_ore')).toBe('mining');
   });
 
-  it('drops a slaghound’s hide and an elite’s guaranteed scales', () => {
+  it('drops a slaghound’s hide and an elite’s guaranteed opal, nothing above rare', () => {
     const s = fresh();
     rewardKill(s, 'slaghound', 'e_ashfall_1', () => 0.1, 6);
     expect((s.totals() as Record<string, number>).slag_hide).toBeGreaterThan(0);
     const e = fresh();
     rewardKill(e, 'magma_warden', 'e_ashfall_elite', () => 0.99, 28);
-    expect((e.totals() as Record<string, number>).magma_scale).toBeGreaterThanOrEqual(2);
+    // Until 6 Dec 2026 this was its epic magma scale; the surface tops out at rare now (docs/first-hour.md).
+    expect((e.totals() as Record<string, number>).ember_opal).toBeGreaterThanOrEqual(2);
+    expect((e.totals() as Record<string, number>).magma_scale ?? 0).toBe(0);
   });
 });

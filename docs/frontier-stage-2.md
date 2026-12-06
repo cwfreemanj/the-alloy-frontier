@@ -24,6 +24,9 @@ What's out there:
   - Ores come in veins of two or three related ores, whose colours cascade along each resource's palette. Rarity
     rises with depth.
   - Each path's rarest vein, a mythic seam, sits on the ledge at the end of its deepest trail.
+  - **Since 6 Dec 2026** ([first-hour.md](first-hour.md)): ore comes in sites along each zone's rim, nothing on the
+    surface is above rare (the deepest ledge holds a rare seam), and the rarity ring shows only under the node you aim
+    at, with no beams.
   - Everything goes into the inventory as the stage 1 materials. The right tool is still needed: a pickaxe for ore,
     a hatchet for timber, and your hands for herbs (from stage 3, a sickle: [frontier-stage-3.md](frontier-stage-3.md)).
 - **Enemies.** There are 74 in all (five of them guard the added epic and legendary deposits): scavengers, hounds
@@ -35,7 +38,8 @@ What's out there:
   - its trees, rocks, ice spires and slag vents;
   - relic ruins of the old crystal-tech Order;
   - lava in the caldera and gorge, a frozen pool and dark water;
-  - a rarity ring on every node, and a light beam on epic and better.
+  - a rarity ring on every node, and a light beam on epic and better (since 6 Dec 2026, a ring only under the node you
+    aim at: [first-hour.md](first-hour.md)).
 - **Zone names** show as you walk in, like the first slice's areas.
 
 ## 2. How it fits the game we have

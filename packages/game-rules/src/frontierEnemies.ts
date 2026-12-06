@@ -6,6 +6,10 @@
  *
  * Drops use the game's material ids (the workshop's Emberhold iron is the game's iron ore);
  * @alloy/frontier's tests check they match its ENEMIES table.
+ *
+ * Nothing here drops above rare: the surface tops out at rare (SURFACE_MAX_RARITY, docs/first-hour.md). Until
+ * 6 Dec 2026 the elites dropped their epic and legendary hides (magma scale, colossus hide, heartbark) and
+ * legendary ores; those come back with the mine's deep enemies.
  */
 import type { EnemyArchetype, EnemyAttackDef } from './enemy';
 
@@ -114,7 +118,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   // Ashfall Rift
   cinder_scavenger: biped('cinder_scavenger', 'Cinder Scavenger', [['scav_leather', 0.6, 1, 2], ['iron_ore', 0.4, 1, 2], ['binding_flux', 0.3, 1, 1]], { pierce: 1.2, blunt: 0.9 }),
   slaghound: hound('slaghound', 'Slaghound', [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2], ['lumen_slag', 0.2, 1, 1]], { slash: 0.9, magic: 1.15 }),
-  magma_warden: elite('magma_warden', 'Magma Warden', [['magma_scale', 1, 2, 3], ['obsidian_alloy', 0.8, 1, 2], ['dusk_ruby', 0.25, 1, 1], ['orichalcum', 0.15, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }),
+  magma_warden: elite('magma_warden', 'Magma Warden', [['ember_opal', 1, 2, 3], ['sunstone', 0.8, 1, 2], ['phoenix_mercury', 0.25, 1, 1], ['umbral_salts', 0.15, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }),
   // Rimeglass Hollow
   rime_stalker: hound('rime_stalker', 'Rime Stalker', [['stalker_pelt', 0.55, 1, 1], ['frost_glass', 0.4, 1, 2]], { slash: 1.1, blunt: 0.95 }),
   glass_wisp: {
@@ -146,11 +150,11 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     resist: { slash: 0.8, pierce: 0.7, blunt: 1.35, magic: 1.1 },
     drops: [['ironglass', 0.5, 1, 2], ['glowcap', 0.3, 1, 1]],
   },
-  frost_colossus: elite('frost_colossus', 'Frost Colossus', [['colossus_hide', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['rift_sapphire', 0.25, 1, 1], ['memory_crystal', 0.15, 1, 1]], { slash: 0.85, blunt: 1.2 }),
+  frost_colossus: elite('frost_colossus', 'Frost Colossus', [['stalker_pelt', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['aurora_beryl', 0.25, 1, 1], ['pallid_mithril', 0.15, 1, 1]], { slash: 0.85, blunt: 1.2 }),
   // Thornveil Deepwood
   thorn_scavenger: biped('thorn_scavenger', 'Thorn Scavenger', [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]], { pierce: 1.2, blunt: 0.9 }),
   bramble_beast: hound('bramble_beast', 'Bramble Beast', [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]], { slash: 1.2, pierce: 0.85 }),
-  grove_matriarch: elite('grove_matriarch', 'Grove Matriarch', [['heartbark', 1, 1, 2], ['aurorium_gold', 0.5, 1, 1], ['jade_seed', 0.8, 1, 2]], { slash: 1.1, magic: 0.9 }),
+  grove_matriarch: elite('grove_matriarch', 'Grove Matriarch', [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]], { slash: 1.1, magic: 0.9 }),
 
   // ---- The second roster (docs/enemies.md): two more for each path, each asking something new of the player.
 
@@ -215,7 +219,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     scale: 1.25,
     attributes: { strength: 4, dexterity: 1, vitality: 4, endurance: 3 },
     resist: { slash: 0.7, pierce: 0.6, blunt: 1.3 },
-    drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['obsidian_alloy', 0.12, 1, 1]],
+    drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['umbral_salts', 0.12, 1, 1]],
   },
 
   // Rimeglass Hollow. Frazil is the loose needle-ice that forms in water too cold to settle (Canadian French frasil,

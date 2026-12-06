@@ -1,6 +1,8 @@
 /**
  * Frontier rules (docs/frontier-systems.md). golden.json was generated from the Model Workshop's frontier.js, so
- * these tests also prove the game and the workshop preview agree for the same seeds.
+ * these tests also prove the game and the workshop preview agree for the same seeds. Since 6 Dec 2026 the game's own
+ * layout and its surface cap (docs/first-hour.md) are the source of truth: the placement test checks the game's plan
+ * on its own terms, and the blueprints agree with the workshop wherever the cap leaves them alone.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +13,7 @@ import {
   RESOURCES,
   RESOURCE_RARITY,
   RIDX,
+  SURFACE_MAX_RARITY,
   TRAILS_X,
   addXp,
   biomeAt,
@@ -37,6 +40,7 @@ import {
   type FrontierBlueprintContext,
   type Placed,
 } from '@alloy/frontier';
+import { distToSegment } from '@alloy/world';
 import golden from './golden.json';
 
 describe('resource rarity', () => {
@@ -69,11 +73,34 @@ describe('gathering tools', () => {
 });
 
 describe('the three paths', () => {
-  it('places the same plan as the workshop for the same seed', () => {
+  it('places the same plan every time for a seed (saves refer to its ids)', () => {
     const plan = planFrontier('FRONTIER-1');
-    expect({ nodes: plan.nodes.length, patches: plan.patches.length, enemies: plan.enemies.length, chests: plan.chests.length, relics: plan.relics.length }).toEqual(golden.counts);
-    expect(plan.nodes.slice(0, 12).map((n) => ({ id: n.id, material: n.material, rarity: n.rarity, x: +n.x.toFixed(3), z: +n.z.toFixed(3), grade: +(n.grade ?? 0).toFixed(3) }))).toEqual(golden.nodes);
+    // The re-planned layout of 6 Dec 2026 (ore sites on the zone rims). Changing these renumbers ids saves refer to.
+    expect({ nodes: plan.nodes.length, patches: plan.patches.length, enemies: plan.enemies.length, chests: plan.chests.length, relics: plan.relics.length }).toEqual({ nodes: 124, patches: 59, enemies: 58, chests: 18, relics: 33 });
     expect(planFrontier('FRONTIER-1')).toEqual(plan);
+  });
+  it('lays ore in sites on the zone rims, leaving the middle open and the way clear', () => {
+    for (const seed of ['FRONTIER-1', 'ANOTHER', 'X9']) {
+      const plan = planFrontier(seed);
+      for (const b of BIOMES)
+        for (const z of b.zones) {
+          const ns = plan.nodes.filter((n) => n.zone === z.id);
+          const sites = new Set(ns.map((n) => n.vein));
+          expect(sites.size, `${seed} ${z.id}`).toBeGreaterThanOrEqual(z.depth === 1 ? 2 : 3);
+          for (const n of ns) {
+            const r = Math.hypot(n.x - z.center.x, n.z - z.center.z) / z.radius;
+            expect(r, n.id).toBeGreaterThan(0.7);
+            expect(r, n.id).toBeLessThan(0.9);
+            for (const l of [b.path, ...b.trails.map((t) => t.full)]) for (let i = 1; i < l.length; i++) expect(distToSegment(n, l[i - 1], l[i]), n.id).toBeGreaterThan(4);
+          }
+          // A site's nodes stand together, a seam's step apart along the rim.
+          for (const v of sites) {
+            const seam = ns.filter((n) => n.vein === v);
+            for (const n of seam) expect(Math.min(...seam.filter((m) => m !== n).map((m) => Math.hypot(m.x - n.x, m.z - n.z))), n.id).toBeLessThan(4.5);
+          }
+        }
+      for (const a of plan.nodes) for (const c of plan.nodes) if (a !== c) expect(Math.hypot(a.x - c.x, a.z - c.z)).toBeGreaterThan(2.5);
+    }
   });
   it('keeps every path, zone and trail walkable, and everything placed inside them', () => {
     for (const b of BIOMES)
@@ -84,17 +111,24 @@ describe('the three paths', () => {
     for (const n of [...plan.nodes, ...plan.patches]) expect(playableSdfX(n)).toBeLessThan(-1);
     expect(TRAILS_X).toHaveLength(9);
   });
-  it('gets rarer with depth, with one mythic seam per path by its elite', () => {
-    const plan = planFrontier('FRONTIER-1');
-    for (const b of BIOMES) {
-      const avg = (d: number) => {
-        const ns = plan.nodes.filter((n) => n.biome === b.id && Math.round(n.depth) === d);
-        return ns.reduce((s, n) => s + RIDX[n.rarity], 0) / ns.length;
-      };
-      expect(avg(3)).toBeGreaterThan(avg(1));
-      expect(plan.nodes.some((n) => n.biome === b.id && n.rarity === 'mythic')).toBe(true);
-      expect(plan.enemies.filter((e) => e.biome === b.id && e.elite)).toHaveLength(1);
+  it('gets rarer with depth, up to rare: a rare seam per path by its elite, and nothing rarer anywhere', () => {
+    for (const seed of ['FRONTIER-1', 'ANOTHER', 'X9', 'SEED-3']) {
+      const plan = planFrontier(seed);
+      for (const b of BIOMES) {
+        const avg = (d: number) => {
+          const ns = plan.nodes.filter((n) => n.biome === b.id && Math.round(n.depth) === d);
+          return ns.reduce((s, n) => s + RIDX[n.rarity], 0) / ns.length;
+        };
+        expect(avg(3), `${seed} ${b.id}`).toBeGreaterThan(avg(1));
+        const elite = plan.enemies.filter((e) => e.biome === b.id && e.elite);
+        expect(elite).toHaveLength(1);
+        expect(plan.nodes.find((n) => n.id === elite[0].guard)?.rarity, `${seed} ${b.id}`).toBe('rare');
+        // Zone 1 is the first hour's: common and uncommon only.
+        expect(plan.nodes.filter((n) => n.biome === b.id && n.zone === b.zones[0].id && RIDX[n.rarity] > 1)).toEqual([]);
+      }
+      expect([...plan.nodes, ...plan.patches].filter((n) => RIDX[n.rarity] > SURFACE_MAX_RARITY)).toEqual([]);
     }
+    expect(SURFACE_MAX_RARITY).toBe(RIDX.rare);
   });
   it('agrees with the workshop on where a point is', () => {
     expect(([[62, 0], [-88, 50], [-6, -140], [83, 39], [0, 0]] as const).map(([x, z]) => {
@@ -105,13 +139,24 @@ describe('the three paths', () => {
 });
 
 describe('blueprints', () => {
-  it('match the workshop field for field (bar the stat estimate)', () => {
+  it('match the workshop field for field (bar the stat estimate) where the surface cap leaves them alone', () => {
+    // The workshop has no surface cap, and its elites still drop their old epic hides (docs/first-hour.md). Every design
+    // within rare is rolled exactly as the workshop rolls it; the others are held to rare.
+    const above = (g: (typeof golden.blueprints)[number]) => RIDX[g.rarity as keyof typeof RIDX] > SURFACE_MAX_RARITY || g.materials.some((m) => RIDX[materialInfo(m.id)!.rarity] > SURFACE_MAX_RARITY);
+    let same = 0;
     for (const g of golden.blueprints) {
       const bp = generateBlueprint(g.seed, g.ctx as FrontierBlueprintContext);
+      if (above(g)) {
+        expect(RIDX[bp.rarity], g.seed).toBeLessThanOrEqual(SURFACE_MAX_RARITY);
+        for (const m of bp.materials) expect(RIDX[materialInfo(m.id)!.rarity], `${g.seed} ${m.id}`).toBeLessThanOrEqual(SURFACE_MAX_RARITY);
+        continue;
+      }
       const afterName = (l: string) => l.slice(l.indexOf(': '));
       const { ctx: _c, seed: _s, ...want } = g;
       expect({ id: bp.id, rarity: bp.rarity, tree: bp.tree, branch: bp.branch, materials: bp.materials, requirement: bp.requirement, learnLevel: bp.learnLevel, worth: bp.worth, set: bp.set?.id ?? null, lore: afterName(bp.lore) }).toEqual({ ...want, lore: afterName(g.lore) });
+      same++;
     }
+    expect(same).toBeGreaterThan(0);
   });
   it('use the biome’s own resources, stay in bounds, and price by rarity', () => {
     for (const b of BIOMES)
