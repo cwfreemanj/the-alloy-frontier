@@ -3,6 +3,16 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 18:34 — Browser tests and frame times for the trees
+- **PR:** 134
+- **Asked for:** Neal: yes, run the browser tests (#134).
+- **Done:** Ran the full browser suite (head 808896b). Merged main (stage 1, #132, merged meanwhile) into the branch: the only conflict was this log. Measured steady frame times on main and the branch with a temporary Playwright spec (not committed; the main checkout was a throwaway worktree, since removed).
+- **Not done / deferred:** No code changes. The performance capture rewrote docs/perf-latest.json; it and docs/multiplayer-view.png were restored, not committed.
+- **Verified:**
+  - npx playwright test (PW_WEB_PORT=4191, PW_WORLD_PORT=2581): 58 passed, 1 failed in 22.3 min. The failure: chat history, after a reload the title still said Connecting to the server at 15 s. Re-run on a fresh server it passed (two more --repeat-each runs failed only because one world server keeps the earlier repeats' /world lines in the history). After the merge: typecheck OK; npm test 864 passed, 1 failed: armour-worn's glove-finger test timed out under the suite's load (19.5 s alone against the 20 s limit; it passes alone on main and on the branch; not this PR's code).
+  - Frame times, Playwright Chrome 1920x1080 medium on this laptop (Arc 140V), 4 s of frames per spot after a warm-up pass, 3 interleaved runs each: median 16.7 ms (60 fps, the refresh cap) at all five spots on both main and the branch; 30 fps runs happened on both (background load); first-arrival worst frames main 117-383 ms, branch 33-384 ms. Draws and triangles main to branch: village 1367 to 1404 / 2.24M to 2.89M, trail 731 to 740 / 1.92M to 2.05M, Ashfall 1013 to 1039 / 1.54M to 2.13M, Rimeglass 1182 to 1223 / 1.60M to 2.13M, Thornveil 797 to 875 / 1.53M to 3.41M.
+- **Notes:** The suite's own capture read the village at 32 fps against 74 in the 5 Dec perf-latest.json, but main measured the same afternoon read the same: the machine (Adobe, other agents) not the trees. Its fps averages the last 600 frames, so the 3-4 s start-up stall stays in the window: the steady rAF timing above is the fairer measure.
+
 ## 2026-12-06 16:55 — Browser tests for the first hour and ore
 - **PR:** 132
 - **Asked for:** Neal: yes, run the browser tests for #132.
