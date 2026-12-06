@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-05 20:17 — Title screen: browser tests passed, pull request opened
+- **PR:** 125
+- **Asked for:** Same task as the checkpoint below: Neal gave the go for the browser tests.
+- **Done:** Ran the full browser tests on ports 4198/2599, restored docs/multiplayer-view.png and docs/perf-latest.json afterwards, and opened PR 125 against main (not merged: Neal approves merges).
+- **Not done / deferred:** No changes to the title since the checkpoint. The camera's framing is a set of numbers (TITLE_PATH in apps/web/src/game/titleCamera.ts) the creative director may want to adjust.
+- **Verified:** npm run test:e2e: 57 passed (22.0 min), all four spec files (accounts, slice, waking, world).
+
 ## 2026-12-05 19:52 — Title screen with a cinematic opening (checkpoint)
 - **Asked for:** Neal asked for a dedicated title screen with a slightly cinematic opening, instead of the sign-in panel laid over the world view.
 - **Done:** A title screen of its own (apps/web/src/ui/TitleStage.ts, title.css): ALLOY in Cinzel carved capitals with a gold gradient and an ember glow, 'The First Forge' between gold rules, the account and guest choices on a dark plate under it down the left, the build line at the bottom. The world shows on the right: the camera (apps/web/src/game/titleCamera.ts, a 46° lens) cranes down over Emberhold at golden hour from high over the fields to behind the character on the square, with the lit forge on the right, then sways slowly. The opening (apps/web/src/ui/titleOpening.ts): from black, letterbox bars, the world fades in under the crane, the title rises in at the centre and closes up, lifts to its place, then the choices appear (about 6 s). After the first time in a browser (alloy-frontier.title-seen.v1) it's a 1.4 s version; reduced motion is a plain fade with a still camera; any key or click skips (everything settles in 0.4 s, and the choices only take clicks once settled). The browser tests' automated browser gets the short version. The title shown again after playing (signed out, sent back) has no opening and the old orbit around the player. Game.ts: five small lines (TitleSequence.ts holds the rest). titleScreen() in Panels.ts now draws only the choices; every data-testid is kept. The boot text is black with gold capitals so it hands over to the opening's black.
