@@ -1,7 +1,7 @@
 /**
  * Proficiencies on one screen (menu pass, 4 Dec 2026). It used to be the tree, then the same levels again as bars, then
  * perks and titles, down three screens of scrolling. Now:
- * - left: the three disciplines, each with the gathering it grows from, and the eight weapons;
+ * - left: the three disciplines (each a button: its tree), the gathering each grows from, and the eight weapons;
  * - middle: the chosen discipline's tree, as large as the window allows;
  * - right: its perks and titles, or, with a branch chosen on the tree, that item's path.
  * Every level is shown once. What it means is in its tooltip.
@@ -80,7 +80,17 @@ export class ProficiencyScreen {
     return h(
       'div',
       { class: 'cs-cols prof-cols' },
-      h('section', { class: 'cs-panel prof-rail' }, heading('smithing', 'Disciplines'), h('div', { class: 'prof-rows' }, ...CRAFT_BRANCHES.flatMap((b) => this.disciplineRows(b))), heading('skills', 'Weapons'), this.weapons()),
+      h(
+        'section',
+        { class: 'cs-panel prof-rail' },
+        heading('smithing', 'Disciplines'),
+        h('div', { class: 'prof-rows' }, ...CRAFT_BRANCHES.map((b) => this.disciplineCard(b))),
+        // What each discipline grows from: levels to read, not trees to open (Neal, 5 Dec: only the disciplines click).
+        heading('mining', 'Gathering'),
+        h('div', { class: 'prof-rows prof-gathering' }, ...CRAFT_BRANCHES.map((b) => this.gatherRow(b))),
+        heading('skills', 'Weapons'),
+        this.weapons(),
+      ),
       h(
         'section',
         { class: 'prof-tree' },
@@ -108,14 +118,11 @@ export class ProficiencyScreen {
     return { level, xp: smith ? p.professions.blacksmithing.xp : (p.professions[d]?.xp ?? 0), next: smith ? smithXpToNext(level) : proficiencyXpToNext(level), max: !smith && level >= PROFICIENCY_MAX };
   }
 
-  /** A discipline (a button: its tree) and under it the gathering it grows from. */
-  private disciplineRows(d: CraftBranch): HTMLElement[] {
+  /** A discipline: a button that shows its tree. */
+  private disciplineCard(d: CraftBranch): HTMLElement {
     const p = this.d.session.data.progression;
     const x = this.xp(d);
     const info = BRANCH_INFO[d];
-    const root = info.root;
-    const rl = proficiencyLevel(p, root);
-    const rx = p.professions[root]?.xp ?? 0;
     const waiting = milestones(d).some((m) => m.ready && x.level >= m.level && !chosenAt(p, d, m.level));
     const does: Record<CraftBranch, string> = {
       smithing: 'Higher mastery makes better weapons and armor',
@@ -130,7 +137,16 @@ export class ProficiencyScreen {
       h('b', null, String(x.level)),
       h('span', { class: 'thin-bar' }, h('span', { style: `width:${x.max ? 100 : Math.round((100 * x.xp) / x.next)}%` })),
     );
-    tip(card, () => tipBox(`${info.name} ${x.level}`, x.max ? 'At its highest' : `${Math.floor(x.xp)} / ${x.next} XP`, h('div', { class: 'muted' }, info.covers), does[d], waiting ? h('div', { class: 'ember' }, 'A perk is waiting to be chosen') : null));
+    return tip(card, () => tipBox(`${info.name} ${x.level}`, x.max ? 'At its highest' : `${Math.floor(x.xp)} / ${x.next} XP`, h('div', { class: 'muted' }, info.covers), does[d], waiting ? h('div', { class: 'ember' }, 'A perk is waiting to be chosen') : null));
+  }
+
+  /** The gathering a discipline grows from: its level, to read (it has no tree of its own). */
+  private gatherRow(d: CraftBranch): HTMLElement {
+    const p = this.d.session.data.progression;
+    const info = BRANCH_INFO[d];
+    const root = info.root;
+    const rl = proficiencyLevel(p, root);
+    const rx = p.professions[root]?.xp ?? 0;
     const gather = h(
       'div',
       { class: 'prof-row prof-root', 'data-testid': `prof-${root}`, tabindex: '0' },
@@ -139,8 +155,7 @@ export class ProficiencyScreen {
       h('b', null, String(rl)),
       h('span', { class: 'thin-bar green' }, h('span', { style: `width:${Math.round((100 * rx) / proficiencyXpToNext(rl))}%` })),
     );
-    tip(gather, () => tipBox(`${GATHERING[root].name} ${rl}`, `${Math.floor(rx)} / ${proficiencyXpToNext(rl)} XP`, `+${Math.round(PROFICIENCY_YIELD_BONUS * 100 * (rl - 1))}% chance of an extra unit`, h('div', { class: 'muted' }, GATHERING[root].grows)));
-    return [card, gather];
+    return tip(gather, () => tipBox(`${GATHERING[root].name} ${rl}`, `${Math.floor(rx)} / ${proficiencyXpToNext(rl)} XP`, `+${Math.round(PROFICIENCY_YIELD_BONUS * 100 * (rl - 1))}% chance of an extra unit`, h('div', { class: 'muted' }, GATHERING[root].grows), h('div', { class: 'muted' }, `${info.name} grows from it`)));
   }
 
   private weapons(): HTMLElement {

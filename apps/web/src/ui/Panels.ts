@@ -1,5 +1,4 @@
-/** Merchant, dialogue, pause/settings, title and summary panels. */
-import { buildLabel } from '../buildInfo';
+/** Merchant, dialogue, pause/settings, the title's choices and summary panels. */
 import type { ItemInstance } from '@alloy/item-gen';
 import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-rules';
 import type { Session } from '../state/Session';
@@ -398,19 +397,16 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
           opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
         );
 
+  // The choices only: the title screen around them (the game's name, the opening) is ui/TitleStage.ts.
   return h(
     'div',
-    { class: 'title-screen' },
+    { class: 'title-panel', 'data-testid': 'title-choices' },
     h(
       'div',
       { class: 'title-card' },
-      h('div', { class: 'logo' }, h('span', null, 'ALLOY')),
-      h('div', { class: 'sub' }, 'The First Forge'),
-      h('div', { class: 'rule' }),
       chars.length ? h('div', { class: 'char-row' }, h('span', { class: 'small muted' }, 'Choose your character'), h('div', { class: 'char-cards', role: 'radiogroup', 'aria-label': 'Character' }, ...cards)) : null,
       accountBlock,
       guestBlock,
-      h('div', { class: 'foot' }, `Prototype ${buildLabel()} · GDD v0.6 · Click the view to capture the mouse, Esc to release`),
     ),
   );
 }
