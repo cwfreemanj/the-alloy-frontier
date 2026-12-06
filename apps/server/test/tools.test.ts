@@ -49,9 +49,9 @@ describe('tools on the server', () => {
 
   it('refuses a tier the tool can\'t touch, and reports a broken tool as a mishap', async () => {
     const { clock, act, at, s } = await setup('acct-tools-mishap', () => 0);
-    const myth = FRONTIER_NODES.find((n) => n.kind === 'rock' && n.rarity === 'mythic')!;
-    at(myth.pos);
-    expect(act({ k: 'gather', node: myth.id })).toMatchObject({ ok: false, error: 'tool_tier' });
+    // No surface node is out of a tool's reach since the surface tops out at rare (6 Dec 2026, docs/first-hour.md): the
+    // server's tool_tier refusal comes back into play with the mine's epic and better ore.
+    expect(FRONTIER_NODES.filter((n) => ['epic', 'legendary', 'mythic'].includes(n.rarity ?? ''))).toEqual([]);
     // Rare with the starter pick: the server's own roll (0 here) breaks it on the first risky stroke.
     const rare = FRONTIER_NODES.filter((n) => n.kind === 'rock' && n.rarity === 'rare');
     let broke = false;

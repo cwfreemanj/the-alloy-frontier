@@ -83,15 +83,16 @@ export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
       items.push({ model: 'rock_cluster', x, z, yaw: rand(0, 360), scale: s, y: -0.25 * s, biome: b.id, tint: b.ground[2], k: 0.5, solid: sd < -1 ? 1.0 * s : 0 });
       count++;
     }
-    // Ice spires (Rimeglass) and slag vents (Ashfall) on the zone walls.
+    // Ice spires (Rimeglass) and slag vents (Ashfall) on the zone walls: a few, and none crowding the ore sites, so
+    // the crystals that catch the eye are the ore (6 Dec 2026: there were 7 + 3 per depth, right up to the seams).
     if (b.id !== 'thornveil')
       for (const zone of b.zones)
-        for (let i = 0; i < 7 + zone.depth * 3; i++) {
+        for (let i = 0; i < 4 + zone.depth * 2; i++) {
           const a = R() * Math.PI * 2;
           const rr = zone.radius * rand(0.86, 1.15);
           const x = zone.center.x + Math.cos(a) * rr;
           const z = zone.center.z + Math.sin(a) * rr;
-          if (nearGame(x, z)) continue;
+          if (nearGame(x, z) || plan.nodes.some((n) => n.biome === b.id && Math.hypot(n.x - x, n.z - z) < 6)) continue;
           items.push({ model: b.id === 'rimeglass' ? 'ironglass_cluster' : 'rock_cluster', x, z, yaw: rand(0, 360), scale: rand(0.9, 1.9), y: -0.1, biome: b.id, tint: b.id === 'rimeglass' ? '#e8f8ff' : '#201816', k: 0.65, solid: 0.7 });
         }
     if (b.id === 'thornveil')

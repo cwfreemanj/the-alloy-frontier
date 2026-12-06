@@ -7,7 +7,7 @@
  * required (discipline + branch), the level to learn it, and worth (fixed by rarity, stepped by item level).
  */
 import { GATHERABLES, RESOURCES, RESOURCE_RARITY } from './data';
-import { BIOME, BIOMES, ENEMIES, paletteAll, rollRarity, materialOfRarity, type BiomeDef } from './layout';
+import { BIOME, BIOMES, ENEMIES, SURFACE_MAX_RARITY, paletteAll, rollRarity, materialOfRarity, type BiomeDef } from './layout';
 import { BRANCHES, maxDurability, toolSpeed, type Profile, type Requirement } from './progression';
 import { RARITY, RIDX, WOODS, materialInfo, rarityOf } from './rarity';
 import { clamp, hashSeed, pick, pickW, rng, type Rand } from './rng';
@@ -36,6 +36,8 @@ export interface FrontierBlueprintContext {
   branch?: string;
   /** Review builds only: 4x set chance. */
   boost?: boolean;
+  /** The rarest it may be (a rarity index). Default: the surface's, rare (SURFACE_MAX_RARITY); the mine will pass its own. */
+  max?: number;
 }
 export interface FrontierSet {
   id: string;
@@ -89,15 +91,18 @@ const TRAIT_NAME: Record<string, string> = { density: 'Ironskin', heat: 'Emberbl
 const WEAPON_BASE: Record<string, number> = { sickle: 9, greatsword: 34, long_sword: 22, short_sword: 16, dagger: 11, axe: 24, mace: 23, staff: 18, bow: 20, pickaxe: 14 };
 const ARMOUR_BASE: Record<string, number> = { helmet: 6, chest: 14, pauldrons: 5, bracers: 3, gloves: 3, legs: 10, greaves: 4, boots: 4, cape: 2, shield: 12 };
 
-function designIngredients(R: Rand, b: BiomeDef, ri: number): Ingredients {
+/** A design's four ingredients near rarity `ri` (each role a step either way at random), never above `max`. */
+function designIngredients(R: Rand, b: BiomeDef, ri: number, max = SURFACE_MAX_RARITY): Ingredients {
   const resourceSeed = `${b.id.toUpperCase()}-${Math.floor(R() * 9999)}`;
   const pickRole = (role: Role) => {
     const list = b.palette[role];
-    const want = clamp(ri + Math.round((R() - 0.6) * 2), 0, 5);
+    const want = clamp(ri + Math.round((R() - 0.6) * 2), 0, max);
     let bestId = list[0];
     let bestD = 9;
     for (const id of list) {
       const d = Math.abs(RIDX[RESOURCE_RARITY[id]] - want) + R() * 0.4;
+      // Drawn for every one either way, so a cap changes no other roll.
+      if (RIDX[RESOURCE_RARITY[id]] > max) continue;
       if (d < bestD) [bestD, bestId] = [d, id];
     }
     return bestId;
@@ -118,18 +123,21 @@ export function setsOf(biomeId: string): FrontierSet[] {
     const cloth = i === 1;
     const pieces = (cloth ? SET_PIECES_CLOTH : SET_PIECES).filter((_, k) => k % (i + 1) === 0 || R() < 0.55).slice(0, 6);
     while (pieces.length < 4) pieces.push((cloth ? SET_PIECES_CLOTH : SET_PIECES)[pieces.length]);
-    return { id: `set_${biomeId}_${i}`, name: `${nm} ${cloth ? 'Regalia' : 'Harness'}`, biome: biomeId, rarity: RARITY[ri].id, seed: `SET-${biomeId.toUpperCase()}-${i}`, ingredients: designIngredients(R, b, ri), pieces: [...new Set(pieces)] };
+    // The rare set is found on the surface, so its ingredients keep to rare too; the epic and legendary sets are the mine's.
+    return { id: `set_${biomeId}_${i}`, name: `${nm} ${cloth ? 'Regalia' : 'Harness'}`, biome: biomeId, rarity: RARITY[ri].id, seed: `SET-${biomeId.toUpperCase()}-${i}`, ingredients: designIngredients(R, b, ri, ri <= SURFACE_MAX_RARITY ? SURFACE_MAX_RARITY : 5), pieces: [...new Set(pieces)] };
   });
 }
-function materialsFor(b: BiomeDef, branch: string, ing: Ingredients, ri: number): MaterialNeed[] {
+function materialsFor(b: BiomeDef, branch: string, ing: Ingredients, ri: number, max = SURFACE_MAX_RARITY): MaterialNeed[] {
   const br = BRANCHES[branch];
   const size = SIZE[br.type] ?? 3;
   const out = new Map<string, number>();
   const add = (id: string, q: number) => out.set(id, (out.get(id) ?? 0) + Math.max(1, Math.round(q)));
-  const fibres = b.gather.filter((g) => GATHERABLES[g].kind === 'fibre');
-  const hides = Object.keys(GATHERABLES).filter((g) => GATHERABLES[g].kind === 'hide' && (ENEMIES[b.enemies[0]].drops.some((d) => d[0] === g) || ENEMIES[b.enemies[1]].drops.some((d) => d[0] === g) || ENEMIES[b.elite].drops.some((d) => d[0] === g)));
-  const herbs = b.gather.filter((g) => GATHERABLES[g].kind === 'herb');
-  const foods = b.gather.filter((g) => GATHERABLES[g].kind === 'food');
+  // Only what may be found where the design is (never above `max`).
+  const ok = (g: string) => RIDX[GATHERABLES[g].rarity] <= max;
+  const fibres = b.gather.filter((g) => GATHERABLES[g].kind === 'fibre' && ok(g));
+  const hides = Object.keys(GATHERABLES).filter((g) => GATHERABLES[g].kind === 'hide' && ok(g) && (ENEMIES[b.enemies[0]].drops.some((d) => d[0] === g) || ENEMIES[b.enemies[1]].drops.some((d) => d[0] === g) || ENEMIES[b.elite].drops.some((d) => d[0] === g)));
+  const herbs = b.gather.filter((g) => GATHERABLES[g].kind === 'herb' && ok(g));
+  const foods = b.gather.filter((g) => GATHERABLES[g].kind === 'food' && ok(g));
   const near = (list: string[]) => list.reduce((best, id) => (Math.abs(RIDX[GATHERABLES[id].rarity] - ri) < Math.abs(RIDX[GATHERABLES[best].rarity] - ri) ? id : best), list[0]);
   const woods = paletteAll(b).filter((id) => WOODS.has(id));
   const wood = woods.length ? woods.reduce((x, y) => (Math.abs(RIDX[RESOURCE_RARITY[y]] - ri) < Math.abs(RIDX[RESOURCE_RARITY[x]] - ri) ? y : x)) : 'ironwood';
@@ -222,13 +230,15 @@ export function generateBlueprint(seed: string, ctx: FrontierBlueprintContext): 
   const R = rng(`${seed}|${b.id}|${ctx.source}|${ctx.level}`);
   const depth = clamp(ctx.depth ?? 1, 0, 3);
   const level = clamp(Math.round(ctx.level ?? 1), 1, 60);
+  const max = clamp(Math.round(ctx.max ?? SURFACE_MAX_RARITY), 0, 5);
   const setChance = DROP.set * (ctx.source === 'elite' ? 3 : ctx.source === 'chest' ? 1.6 : 1) * (ctx.boost ? 4 : 1);
   const asSet = !ctx.branch && R() < setChance;
   let set: FrontierSet | null = null;
   let branch = ctx.branch;
   if (asSet) {
-    // Shallow zones only drop the biome's rare set; deeper ones its epic and legendary sets too.
-    const sets = setsOf(b.id).filter((q) => RIDX[q.rarity] <= Math.round(depth) + 1);
+    // Shallow zones only drop the biome's rare set; deeper ones its epic and legendary sets too, where they may be
+    // (not on the surface, which tops out at rare).
+    const sets = setsOf(b.id).filter((q) => RIDX[q.rarity] <= Math.min(Math.round(depth) + 1, max));
     if (sets.length) {
       set = sets[Math.floor(R() * sets.length)];
       branch = pick(R, set.pieces);
@@ -237,12 +247,12 @@ export function generateBlueprint(seed: string, ctx: FrontierBlueprintContext): 
   const tree: TreeId = branch ? BRANCHES[branch].tree : ctx.tree ?? pickW(R, TREE_ODDS[ctx.source] ?? TREE_ODDS.enemy);
   if (!branch) branch = pick(R, Object.keys(BRANCHES).filter((k) => BRANCHES[k].tree === tree));
   const br = BRANCHES[branch];
-  const matRarity = set ? RIDX[set.rarity] : rollRarity(R, depth, ctx.source === 'elite' ? 0.5 : ctx.source === 'chest' ? 0.25 : 0);
-  const ing = set ? set.ingredients : designIngredients(R, b, matRarity);
-  const materials = materialsFor(b, branch, ing, matRarity);
+  const matRarity = set ? RIDX[set.rarity] : rollRarity(R, depth, ctx.source === 'elite' ? 0.5 : ctx.source === 'chest' ? 0.25 : 0, max);
+  const ing = set ? set.ingredients : designIngredients(R, b, matRarity, max);
+  const materials = materialsFor(b, branch, ing, matRarity, max);
   const potential = R();
   const score = 0.5 * avgRarity(materials) + 0.3 * clamp((level / 26) * 5, 0, 5) + 0.2 * potential * 5 + (ctx.source === 'elite' ? 0.6 : ctx.source === 'chest' ? 0.25 : 0);
-  let ri = clamp(Math.round(score - 0.35), 0, 5);
+  let ri = clamp(Math.round(score - 0.35), 0, max);
   if (set) ri = Math.max(ri, RIDX[set.rarity]);
   const rarity = RARITY[ri].id;
   const shape = br.shapes ? (set ? 'auto' : pick(R, br.shapes)) : 'auto';

@@ -64,13 +64,14 @@ export function planRoster(seed: string, keep: readonly Keep[]): PlannedEnemy[] 
             const rr = Math.sqrt(R()) * 0.85 * zone.radius;
             const p = { x: zone.center.x + Math.cos(a) * rr, z: zone.center.z + Math.sin(a) * rr };
             if (!free(p)) continue;
-            // A swarm's others close around the first, on open ground and not on top of each other.
+            // A swarm's others close around the first, on open ground, not on top of each other, and clear of what was
+            // placed before (6 Dec 2026: with the re-planned ore sites one landed 2.2 m from a plan enemy).
             const members = [p];
             for (let k = 0; k < 40 && members.length < entry.size; k++) {
               const t = R() * Math.PI * 2;
               const d = 1.6 + R();
               const q = { x: p.x + Math.cos(t) * d, z: p.z + Math.sin(t) * d };
-              if (open(q) && members.every((m) => Math.hypot(m.x - q.x, m.z - q.z) > 1.2)) members.push(q);
+              if (open(q) && members.every((m) => Math.hypot(m.x - q.x, m.z - q.z) > 1.2) && taken.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > o.r)) members.push(q);
             }
             if (members.length === entry.size) group = members;
           }
