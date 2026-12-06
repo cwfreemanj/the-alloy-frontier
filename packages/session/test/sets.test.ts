@@ -30,7 +30,9 @@ function piecesOf(id: string): Map<string, GeneratedBlueprint> {
   const legacy = Object.entries(SETS).find(([, s]) => s.id === id)?.[0];
   const need = SET_DEFS.get(id)!.pieces.length;
   for (let i = 0; i < 60_000 && out.size < need; i++) {
-    const bp = legacy ? generateBlueprint(`set-${i}`, { area: legacy as 'trail', source: 'chest', sourceId: 'x', level: 4 }) : foundBlueprint(`set-${i}`, { area: id.split('_')[1] as 'ashfall', source: 'chest', sourceId: 'x', level: 28, depth: 3 });
+    // The epic and legendary frontier sets are found deeper than the surface's rare (docs/first-hour.md): searched with
+    // the cap lifted, as the mine will.
+    const bp = legacy ? generateBlueprint(`set-${i}`, { area: legacy as 'trail', source: 'chest', sourceId: 'x', level: 4 }) : foundBlueprint(`set-${i}`, { area: id.split('_')[1] as 'ashfall', source: 'chest', sourceId: 'x', level: 28, depth: 3 }, { max: 5 });
     if (bp.set?.id === id) out.set(branchOf(bp.piece)!, out.get(branchOf(bp.piece)!) ?? bp);
   }
   return out;

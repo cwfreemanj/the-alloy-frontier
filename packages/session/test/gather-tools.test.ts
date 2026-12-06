@@ -1,9 +1,9 @@
 /** Stage 3: gathering with tools — tier against rarity, risky strokes, repairs, tool recipes. */
 import { describe, expect, it } from 'vitest';
 import { deserialize, serialize, validGathered } from '@alloy/save';
-import { FRONTIER_NODES } from '@alloy/frontier';
+import { FRONTIER_NODES, gatherRules } from '@alloy/frontier';
 import { FORGE_ANVIL, HERB_NODES, WORKBENCH } from '@alloy/world';
-import { NODE_MAX_CHARGES, Session, applyAction, durabilityOf, newSessionData, repairQuote } from '../src';
+import { Session, applyAction, durabilityOf, newSessionData, repairQuote } from '../src';
 
 const fresh = () => {
   const s = new Session(newSessionData(1000));
@@ -38,10 +38,11 @@ describe('starter tools', () => {
 
 describe('gathering against rarity', () => {
   it('refuses a node far above the tool\'s tier', () => {
-    const s = fresh();
-    const myth = node('rock', 'mythic');
-    expect(applyAction(s, { k: 'gather', node: myth.id }, at(myth.pos))).toMatchObject({ ok: false, error: 'tool_tier' });
-    expect(s.data.world.nodes[myth.id]?.charges ?? NODE_MAX_CHARGES).toBe(NODE_MAX_CHARGES);
+    // The surface tops out at rare (6 Dec 2026, docs/first-hour.md), two tiers above the starter tools at most: a stroke
+    // there is risky, never refused. The refusal comes back into play with the mine's epic and better ore.
+    expect(FRONTIER_NODES.filter((n) => ['epic', 'legendary', 'mythic'].includes(n.rarity ?? ''))).toEqual([]);
+    expect(gatherRules({ rarity: 'mythic', toolTier: 1 })).toMatchObject({ can: false });
+    expect(gatherRules({ rarity: 'rare', toolTier: 1 })).toMatchObject({ can: true, gap: 2 });
   });
 
   it('gathers a common node cleanly with a tier 1 tool', () => {

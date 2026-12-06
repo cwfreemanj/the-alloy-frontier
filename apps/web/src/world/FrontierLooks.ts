@@ -69,29 +69,25 @@ export function mergeByMaterial(src: THREE.Object3D): THREE.Group {
 }
 
 const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
-const beamGeo = new THREE.CylinderGeometry(0.05, 0.12, 7, 8, 1, true).translate(0, 3.5, 0);
 const ringMats = RARITY.map((r) => new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.6, depthWrite: false }));
-const beamMats = RARITY.map((r) => new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
 
 /** Rarity index of a node (0 common .. 5 mythic). */
 export const nodeRarity = (def: NodeDef): number => RIDX[(def.rarity ?? 'common') as RarityId] ?? 0;
 
-/** A rarity ring on the ground (and a light beam for epic and above), in the node's own frame. */
-export function rarityMarks(def: NodeDef): THREE.Object3D[] {
+/**
+ * A rarity ring on the ground, in the node's own frame: shown only under the node you're aiming at (ResourceNode.showMark),
+ * so a zone isn't a field of coloured circles. The node's look, its prompt and the minimap still say how rare it is.
+ * (Until 6 Dec 2026 every node had its ring on all the time, and epic and above a 7 m light beam too.)
+ */
+export function rarityMark(def: NodeDef): THREE.Object3D {
   const ri = nodeRarity(def);
   const ring = new THREE.Mesh(ringGeo, ringMats[ri]);
   // Undo the node's own scale so rings read the same size everywhere.
   ring.scale.setScalar((def.kind === 'patch' ? 0.9 : 1.5 + ri * 0.12) / (def.scale ?? 1));
   ring.position.y = 0.06 / (def.scale ?? 1);
   ring.renderOrder = 2;
-  const out: THREE.Object3D[] = [ring];
-  if (ri >= 3) {
-    const beam = new THREE.Mesh(beamGeo, beamMats[ri]);
-    beam.scale.setScalar(1 / (def.scale ?? 1));
-    beam.renderOrder = 3;
-    out.push(beam);
-  }
-  return out;
+  ring.visible = false;
+  return ring;
 }
 
 const plantCache = new Map<string, THREE.Group>();
