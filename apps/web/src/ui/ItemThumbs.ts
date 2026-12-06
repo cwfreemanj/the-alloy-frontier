@@ -211,8 +211,11 @@ function paired(model: THREE.Object3D, one: boolean): THREE.Object3D {
   return out;
 }
 
-/** Turn pieces that would be seen edge-on to face the camera (a ring's band, so its setting shows), and bring pairs together. */
-function posed(model: THREE.Object3D, look: LookSpec): THREE.Object3D {
+/**
+ * Turn pieces that would be seen edge-on to face the camera (a ring's band, so its setting shows), and bring pairs together.
+ * The forge's stage poses its piece the same way (ForgeStage.ts). Pairs get new geometry (paired), which is the caller's.
+ */
+export function posed(model: THREE.Object3D, look: LookSpec): THREE.Object3D {
   if (look.type === 'gloves' || look.type === 'bracers' || look.type === 'pauldrons') return paired(model, look.type !== 'pauldrons');
   if (look.type !== 'ring') return model;
   const holder = new THREE.Group();

@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 16:39 — The Masterwork forge in Neal's picture, every step
+- **Asked for:** Neal sent a picture of the Masterwork forge’s first step (Profile the edge) as the target, and asked for the whole Masterwork (Heat the billet, Draw out the blade, Quench & hone) in the same style, with Quick and Repairs consistent. Presentation only: no forge rule or protocol change.
+- **Done:**
+  - A new forge look in apps/web/src/ui/forge.css, every rule under .forge-screen so the workbench and the shop keep theirs: gold-framed panels with carved corners drawn in code, headings on a gold rule with a lozenge, big framed cards, the open tab boxed with a notch, and a big ember button at the card’s foot.
+  - The middle now shows the actual piece live in 3D (ForgeStage.ts: its own small renderer, like the Character screen’s model; the game’s gearLook model with the chosen materials) floating over a CSS stone pedestal with a rune ring, rays, forge glow and sparks. The light follows the step (forgeStageLook.ts): gold to choose, the heat’s colour with the metal glowing to heat and hammer, the finish’s cool light to quench (oil amber, water blue, air pale), the rarity when made, with a nameplate.
+  - Steps 2 to 4 under headings in the same style: the three heats under a dull-to-bright bar, the stress grid as hot metal (cold steel where it’s worked out) with the stage shrinking to make room, the three finishes in their own light. Quick gets a band where the steps would be; Repairs the same panels. From Begin forging until the piece is made, the stage keeps the piece as it was (the preview’s rarity follows the hammering, and each rarity is a new model).
+  - Game.ts, two small edits: setModal disposes the forge panel when it closes or is opened anew (which lets go of the stage’s WebGL context), and openForge passes the graphics preset (the piece holds still on low). ItemThumbs exports posed(). Docs: menus.md, ASSET_PROVENANCE.md (the ornaments are code), NEEDED.md (item 21 for the creative director).
+- **Not done / deferred:** Browser tests not run yet: waiting for Neal’s go (the test Chrome takes the mouse). The workbench and Bram’s shop keep the old look; they could take it from forge.css. No new picture: the banners and chains in the picture’s backdrop are left out (the hall behind the menus shows through the stage instead). Shoulders, gloves and boots still use the blade’s step names (FAMILY_PROCESS in item-gen), left for the creative director.
+- **Verified:**
+  - npm run typecheck OK. npm test: 117 files, 859 tests passed, including 7 new ones in apps/web/test/forge-stage.test.ts (the light at each step, how a piece lies and is framed, the pixel budget). npm run build OK (its warning that the main bundle is over 900 kB was there before).
+  - In the in-app browser (guest, ?debug, world off): Quick, the four steps, the forged piece and Repairs. The e2e fit checks, rerun in JavaScript, passed at 1100x680, 1366x768, 1920x1080 and 2560x1440: no column scrolls, the Forge, Begin forging and Finish early buttons and the last grid cell are in view, the starsteel pick shows in the tray, and the middle of the Forge button is the button. Opening the forge twice over and closing it, five times, disposed every stage. No console errors from the forge.
+  - Before and after screenshots of every step (headless Chrome at 1920x1080, driven by JavaScript only, with Neal’s go) sent to Neal.
+- **Notes:** A stage frame costs about 0.1 to 0.2 ms (5 draw calls, about 600 triangles); its buffer is held to 1.5 megapixels and the preset’s pixel ratio. The game’s forge-fire light first tinted the pieces orange; it now stays under the white key light, so a piece shows its own colours.
+
 ## 2026-12-06 11:26 — Browser tests for the new enemies
 - **PR:** 129
 - **Asked for:** Neal: yes, run the browser tests for #129 and #130 in one batch.

@@ -1005,7 +1005,11 @@ export class Game {
     if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
     // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
     this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
-    if (m !== 'forge') this.forgePanel = null;
+    // The forge holds a 3D stage: release it when the forge closes or opens anew (this runs before the new one is kept).
+    if (this.forgePanel && this.forgePanel.el !== el) {
+      this.forgePanel.dispose();
+      this.forgePanel = null;
+    }
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
     this.panel = null;
@@ -1218,6 +1222,7 @@ export class Game {
           if (r.ok) this.audio.sfx('anvil');
           return r;
         }),
+      () => this.settings.quality,
     );
     this.setModal('forge', p.el);
     this.forgePanel = p;
