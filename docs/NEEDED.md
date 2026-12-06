@@ -112,3 +112,8 @@ Most important first. When an item is done, remove it here in the same pull requ
 9. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
    one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
    [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.
+10. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
+   Foundry, the Depths and the three new paths) and start a fight in each. Fourteen new tracks, made on your Aitubo
+   account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
+   ([music.md](music.md) has each track's prompt). Also check the licence: the downloads say "made with suno", so what we may
+   do with them may depend on Suno's terms as well as Aitubo's ([music.md](music.md), section 4). About 20 minutes.
