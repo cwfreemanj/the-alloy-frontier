@@ -116,6 +116,10 @@ are next.**
 - **Agents' part:** the procedural world dressing (the workshop kit) and loading the CD's assets.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.
+
+**Status (2026-12-06): built. Set bonuses came with the forge's rules ([forge-rules.md](forge-rules.md), "Sets"). Pieces
+made in the world carry their maker's mark, and players post crafting orders that crafters fill with pieces they made
+([crafting-orders.md](crafting-orders.md)).**
 - Set bonuses for blueprint sets.
 - Masterwork signatures: the maker's mark shows on the item and in the trading post.
 - Crafting orders: players post "make me X" with payment held in escrow.

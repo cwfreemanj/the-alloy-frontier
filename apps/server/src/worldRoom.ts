@@ -13,7 +13,7 @@ import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_P
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
-import type { CharacterHost, LiveCharacter } from './characters';
+import { makerOf, type CharacterHost, type LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
@@ -407,7 +407,7 @@ export class WorldRoom {
     // Things on the ground are everyone's to see: nothing is put down in a party's own copy of the Depths.
     if (me.space && (a.k === 'drop' || a.k === 'dropMat')) return refuse('not_here', 'Nothing put down here would stay put. Carry it up.');
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, maker: { id: makerOf(c.accountId), name: me.name }, yaw: me.state?.yaw });
     if (!r.ok) {
       // A pickup the bag refused went back on the ground: everyone sees it again.
       this.sendDrops();
@@ -565,7 +565,7 @@ export class WorldRoom {
       this.sendFriends([char.accountId, ...this.friends.keys(char.accountId)]);
       for (const f of this.byKeys(this.friends.keys(char.accountId))) f.send({ t: 'chat', ch: 'system', text: `Your friend ${name} is online.` });
       const mail = this.market.waiting(char.accountId);
-      if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} unsold item${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
+      if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} thing${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
     }
     return id;
   }

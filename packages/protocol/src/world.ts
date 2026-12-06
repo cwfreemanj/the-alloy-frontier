@@ -14,7 +14,7 @@ import type { CharAction, DropView, InspectView, SessionEvent } from '@alloy/ses
 import { SLOT_IDS, type ItemInstance } from '@alloy/item-gen';
 import { ATTRIBUTE_IDS } from '@alloy/game-rules';
 import { EQUIP_SLOTS } from '@alloy/crafting';
-import { MARKET_CATEGORIES, MARKET_LIMITS } from '@alloy/session';
+import { MARKET_CATEGORIES, MARKET_LIMITS, ORDER_LIMITS, isOrderable, validOrderSpec } from '@alloy/session';
 import type { MarketQuery, MarketReply } from './market';
 import { CHAT_CHANNELS, cleanChatText, emoteDef, type ChatChannel } from './chat';
 import type { PartyInfo, PartyOp } from './party';
@@ -513,6 +513,17 @@ function marketQuery(v: unknown): MarketQuery | null {
       return str(v.listing, 32) ? { op: 'cancel', listing: v.listing } : null;
     case 'collect':
       return { op: 'collect' };
+    // Crafting orders (docs/crafting-orders.md).
+    case 'orders':
+      return (v.branch === 'all' || isOrderable(v.branch)) && (v.sort === 'pay' || v.sort === 'new') && int(v.page, 0, 10_000) ? { op: 'orders', branch: v.branch, sort: v.sort, page: v.page } : null;
+    case 'order': {
+      const spec = validOrderSpec(v.spec);
+      return spec && int(v.price, ORDER_LIMITS.minPrice, ORDER_LIMITS.maxPrice) ? { op: 'order', spec, price: v.price } : null;
+    }
+    case 'fill':
+      return str(v.order, 32) && str(v.item, 128) && int(v.price, ORDER_LIMITS.minPrice, ORDER_LIMITS.maxPrice) ? { op: 'fill', order: v.order, item: v.item, price: v.price } : null;
+    case 'withdraw':
+      return str(v.order, 32) ? { op: 'withdraw', order: v.order } : null;
     default:
       return null;
   }

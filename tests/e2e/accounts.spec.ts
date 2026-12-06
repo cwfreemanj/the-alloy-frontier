@@ -554,6 +554,84 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await b.context().close();
 });
 
+test('crafting orders: one player asks for a long sword, another makes one and hands it over, and the asker collects it with its maker’s mark (docs/crafting-orders.md)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  type It = { blueprintId: string; forge: { makerName: string } };
+  type Inv = { data: { inventory: { coins: number; items: Record<string, It> } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const swords = async (p: Page) => Object.values((await inv(p)).items).filter((i) => i.blueprintId === 'iron_longsword').map((i) => i.forge.makerName);
+  const teleport = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => (window as unknown as { __alloy: Hooks }).__alloy.teleport(x, z), [x, z]);
+  const openPost = async (p: Page) => {
+    await teleport(p, 9.5, 4);
+    await p.waitForTimeout(1200); // the server learns the position
+    await p.keyboard.press('KeyE');
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
+    await p.getByTestId('merchant-tab-post').click();
+    await expect(p.getByTestId('trading-post')).toBeVisible();
+  };
+
+  // The smith: a guest with the iron for a longsword, brought into a new account; Orla's commission, then the anvil.
+  const a = await freshBrowser(browser);
+  await expect(a.getByTestId('acct-username')).toBeVisible({ timeout: 15_000 });
+  await a.getByTestId('new-game').click();
+  await a.evaluate(() => {
+    const x = (window as unknown as { __alloy: Hooks }).__alloy;
+    x.give('iron_ore', 3);
+    x.give('ironwood', 1);
+    x.save();
+  });
+  await a.reload();
+  await signIn(a, uniq(), 'order-smith', true);
+  const smith = charName();
+  await a.getByTestId('slot-1-name').fill(smith);
+  await a.getByTestId('slot-1-import').click();
+  await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
+  await teleport(a, ORLA.x, ORLA.z);
+  await actWhenThere(a, { k: 'talk', npc: 'orla' });
+  await teleport(a, -14.2, 14.2);
+  await actWhenThere(a, { k: 'forge', req: { txId: `tx-e2e-order-${Date.now()}`, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 } });
+  await expect.poll(() => swords(a), { timeout: 15_000 }).toEqual([smith]);
+
+  // The asker posts an order: a long sword, any rarity, for 20 coins (and a 1 coin fee).
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'order-asker', true);
+  await createIn(b, 1);
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  await openPost(b);
+  const coinsB = (await inv(b)).coins;
+  await b.getByTestId('post-tab-myorders').click();
+  await b.getByTestId('ask-kind').selectOption('long_sword');
+  await b.getByTestId('ask-price').fill('20');
+  await b.getByTestId('ask-post').click();
+  await expect(b.getByTestId('post-note')).toHaveText('Posted an order for Long sword.');
+  await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 21);
+  await expect(b.getByTestId('order-mine').locator('[data-order]')).toHaveCount(1);
+
+  // The smith finds it, sees their sword fits, and hands it over: paid at once.
+  await openPost(a);
+  const coinsA = (await inv(a)).coins;
+  await a.getByTestId('post-tab-orders').click();
+  const row = a.getByTestId('order-results').locator('[data-order]').first();
+  await expect(row).toContainText('Long sword');
+  await row.click();
+  await expect(a.locator('[data-fill]')).toHaveCount(1);
+  await a.locator('[data-testid^="order-fill-"]').click();
+  await expect(a.getByTestId('post-note')).toHaveText('Filled the order: 20 coins are yours.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA + 20);
+  expect(await swords(a)).toEqual([]);
+
+  // The asker is told, and collects the sword from the collection box, signed by the smith.
+  await expect(b.getByTestId('chat-log')).toContainText('made your Iron Longsword');
+  await b.getByTestId('post-tab-orders').click(); // any request brings what the box holds
+  await b.getByTestId('post-tab-mine').click();
+  await expect(b.getByTestId('post-mail')).toContainText('1 waiting');
+  await b.getByTestId('post-collect').click();
+  await expect(b.getByTestId('post-note')).toHaveText('Collected Iron Longsword.');
+  await expect.poll(() => swords(b)).toEqual([smith]);
+  await a.context().close();
+  await b.context().close();
+});
+
 test('the guild chest: a member puts binding flux and coins in at Bram’s stall, the leader takes them out, and the log shows it (docs/guilds.md)', async ({ browser }) => {
   test.setTimeout(150_000);
   const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
