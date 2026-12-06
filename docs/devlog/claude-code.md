@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 16:55 — Browser tests for the first hour and ore
+- **PR:** 132
+- **Asked for:** Neal: yes, run the browser tests for #132.
+- **Done:** Ran the full browser test suite on this branch (head a7db4c4).
+- **Not done / deferred:** Nothing changed in the code. The other open PRs (#131, #133, #134) were not run: Neal's go was for #132.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 59 passed in 18.3 minutes, no retries, including the gathering, found-blueprint, Bench Marks, worn-armour and shared-world tests. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-06 15:54 — The first hour and ore: rare at most on the surface, ore sites, quieter markers
 - **PR:** 132
 - **Asked for:** Neal (6 Dec 2026, with a screenshot of Glasswake Caves): the ore placement looks thrown about, with circles and veins everywhere; no epic, legendary or mythic early in the game, rarer ore further and later; work out what a player does in the first hour (common materials, blacksmithing, a fighting skill). Also caves, rivers and better trees. Neal approved a four-stage plan: (1) first hour and ore, here; (2) trees from Quaternius's Stylized Nature MegaKit, its own session; (3) a mine everyone shares, where epic and better come from; (4) rivers.
