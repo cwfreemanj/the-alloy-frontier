@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 18:29 — Browser tests for the station look
+- **PR:** 133
+- **Asked for:** Neal: yes, run the browser test suite once at the end, covering the forge and the stations together.
+- **Done:** Ran the full browser test suite on this branch (head 404bc86, which includes main up to #132).
+- **Not done / deferred:** Nothing changed in the code.
+- **Verified:** npx playwright test (PW_WEB_PORT=4198, PW_WORLD_PORT=2589): 59 passed in 19.7 minutes, no retries, including the full loop (Quick and Masterwork forge), the forge expansion, choosing materials at the anvil and at the workbench, the stations fit the window (four sizes), the careful cut, found blueprints and selling to Bram. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-06 18:04 — The workbench and Bram's shop in the same look
 - **PR:** 133
 - **Asked for:** Neal, from the follow-up card: give the workbench, Bram’s shop, the trading post and the guild chest the look the forge got in this PR. He chose the live 3D stage for the workbench too, both screenshot runs, and one browser test run at the end.
