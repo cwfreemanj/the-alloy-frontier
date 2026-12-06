@@ -678,7 +678,8 @@ test('a duel: /duel, Y to accept, a countdown, blows the server decides, /yield 
 
   // The challenge, and Bea accepts it.
   await hook(a, 'chat', `/duel ${bName}`);
-  await b.getByTestId('duel-request-accept').click({ timeout: 15_000 });
+  await expect(b.getByTestId('duel-request')).toContainText('challenges you to a duel.', { timeout: 15_000 });
+  await b.keyboard.press('y');
   for (const p of [a, b]) await expect(p.getByTestId('duel')).toBeVisible({ timeout: 10_000 });
   await expect(a.getByTestId('duel-them')).toContainText(bName);
   await expect(a.getByTestId('duel-count')).toBeVisible();
