@@ -128,7 +128,23 @@ export const RESOURCE_NODES: NodeDef[] = [
 ];
 
 /** The enemies of the three new paths (stage 2; models are placeholders until the creative director's arrive). */
-export type FrontierEnemyType = 'cinder_scavenger' | 'slaghound' | 'magma_warden' | 'rime_stalker' | 'glass_wisp' | 'frost_colossus' | 'thorn_scavenger' | 'bramble_beast' | 'grove_matriarch';
+export type FrontierEnemyType =
+  | 'cinder_scavenger'
+  | 'slaghound'
+  | 'magma_warden'
+  | 'rime_stalker'
+  | 'glass_wisp'
+  | 'frost_colossus'
+  | 'thorn_scavenger'
+  | 'bramble_beast'
+  | 'grove_matriarch'
+  // The second roster (docs/enemies.md).
+  | 'tuyere'
+  | 'clinker'
+  | 'frazil'
+  | 'penitent'
+  | 'woodwose'
+  | 'puckfist';
 
 export interface EnemySpawn {
   id: string;

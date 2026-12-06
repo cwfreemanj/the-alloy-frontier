@@ -9,6 +9,7 @@ import { ColliderWorld, basePlayableSdf, buildWorldColliders, depthsWalls, distT
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
 import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
+import { planRoster } from './roster';
 import { RIDX } from './rarity';
 import { rng } from './rng';
 
@@ -145,8 +146,8 @@ const toNode = (n: PlannedNode): NodeDef => {
   };
 };
 
-/** The deposits and patches that make every material findable (added.ts), clear of the plan, its scenery and the pools. */
-export const FRONTIER_ADDED = planAdded(FRONTIER_SEED, [
+/** What the plan put down, its scenery and the pools: later additions keep clear of all of it. */
+const PLAN_KEEP: Keep[] = [
   ...FRONTIER_PLAN.nodes.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
   ...FRONTIER_PLAN.patches.map((n): Keep => ({ x: n.x, z: n.z, r: 2.6 })),
   ...FRONTIER_PLAN.chests.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
@@ -155,6 +156,16 @@ export const FRONTIER_ADDED = planAdded(FRONTIER_SEED, [
   ...FRONTIER_PLAN.enemies.map((n): Keep => ({ x: n.x, z: n.z, r: 2.5 })),
   ...FRONTIER_SCENERY.map((it): Keep => ({ x: it.x, z: it.z, r: it.solid + 2 })),
   ...FRONTIER_POOLS.map((p): Keep => ({ x: p.x, z: p.z, r: p.r + 2 })),
+];
+
+/** The deposits and patches that make every material findable (added.ts), clear of the plan, its scenery and the pools. */
+export const FRONTIER_ADDED = planAdded(FRONTIER_SEED, PLAN_KEEP);
+
+/** The second roster (roster.ts, docs/enemies.md), clear of all of the above and of the added deposits and guards. */
+export const FRONTIER_ROSTER = planRoster(FRONTIER_SEED, [
+  ...PLAN_KEEP,
+  ...FRONTIER_ADDED.nodes.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
+  ...FRONTIER_ADDED.guards.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
 ]);
 
 /** Every frontier deposit, tree and gather patch, as game nodes (the added ones last). */
@@ -220,7 +231,7 @@ export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TRE
 export const FRONTIER_SPAWNS: EnemySpawn[] = (() => {
   const world = buildGameColliders();
   const clear = (x: number, z: number) => !world.blocksPoint(x, terrainHeight(x, z) + 0.3, z, 0.6) && playableSdfX({ x, z }) < -1;
-  return [...FRONTIER_PLAN.enemies, ...FRONTIER_ADDED.guards].map((e) => {
+  return [...FRONTIER_PLAN.enemies, ...FRONTIER_ADDED.guards, ...FRONTIER_ROSTER].map((e) => {
     let x = Math.round(e.x * 100) / 100;
     let z = Math.round(e.z * 100) / 100;
     if (!clear(x, z))

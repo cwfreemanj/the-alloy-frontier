@@ -57,6 +57,12 @@ const HUNTS: ReadonlyArray<{ enemy: string; min: number; max: number; coins: num
   { enemy: 'thorn_scavenger', min: 3, max: 4, coins: 45, who: 'Herb gatherers on the Verdant path ask for an escort they never got.' },
   { enemy: 'bramble_beast', min: 2, max: 3, coins: 50, who: 'A bramble beast has been tearing up the grove trail.' },
   { enemy: 'rime_stalker', min: 2, max: 3, coins: 50, who: 'Rime stalkers are following travellers on the frost path.' },
+  // The second roster (docs/enemies.md).
+  { enemy: 'tuyere', min: 2, max: 3, coins: 55, who: 'Something on the Ashfall slopes is blowing furnace air at the ore carts.' },
+  { enemy: 'clinker', min: 1, max: 2, coins: 55, who: 'The smelters want a slag terrace back from the clinkers that hold it.' },
+  { enemy: 'penitent', min: 1, max: 2, coins: 55, who: 'A surveyor on the high pass swears one of the snow spikes moved.' },
+  { enemy: 'woodwose', min: 1, max: 2, coins: 60, who: 'A woodwose has been driving foragers out of the deepwood.' },
+  { enemy: 'puckfist', min: 3, max: 4, coins: 40, who: 'The herb gatherers want the puckfists cleared from the mossbell beds. Mind the spores.' },
 ];
 const DELIVERIES: ReadonlyArray<{ material: MaterialId; min: number; max: number; coins: number; who: string }> = [
   { material: 'iron_ore', min: 6, max: 10, coins: 30, who: 'The forge is short of ore for the town’s nails and hinges.' },
