@@ -57,5 +57,4 @@ Before an enemy attacks, the ground shows where the attack will land, and the fi
 
 ## Not built yet (roadmap section 7)
 
-- Two new enemy types per frontier path.
 - Duels between players: both agree, no loot, and the server decides the hits.
