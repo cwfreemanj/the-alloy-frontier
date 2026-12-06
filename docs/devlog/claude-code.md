@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 11:26 — Browser tests for crafting orders
+- **PR:** 130
+- **Asked for:** Neal: yes, run the browser tests for #129 and #130 in one batch.
+- **Done:** Ran the full browser test suite on this branch (head 6cae9d0), after the run on #129.
+- **Not done / deferred:** Nothing changed in the code.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 58 passed in 19.9 minutes, no retries, including the new 'crafting orders' test (one player posts an order for a long sword, another forges one and hands it over, the asker collects it with the maker's mark). docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-06 10:30 — Crafting orders and the maker's mark
 
 - **PR:** 130
