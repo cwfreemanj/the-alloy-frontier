@@ -4,6 +4,8 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-06 10:30 — Crafting orders and the maker's mark
+
+- **PR:** 130
 - **Asked for:** Neal: continue developing (after the duel and enemy PRs). The next agent-owned roadmap item is section 9, crafting.
 - **Done:** Pieces made in the shared world are now signed with their maker's character name and an opaque mark id (a hash of the character, never its store key); before, every piece said 'made by You'. The trading post shows the maker on listings and finds pieces by maker name. Crafting orders: two new trading post tabs. My orders asks for a kind of piece (any Smithing or Crafting branch), at least a rarity and a rating, for a payment the server holds with a 2% fee; Orders lists everyone's, best paid or newest, by kind, and lets a crafter hand over a piece they made that fits (as new, unequipped), paid at once; the piece waits in the asker's collection box. Taking down returns the payment; after 7 days it goes back to the box. Every change is one all-or-nothing write with the character, as the trading post's are. Protocol messages are additive; WORLD_PROTOCOL unchanged. Set bonuses already existed (forge-rules.md), so the roadmap's section 9 is now marked built. Docs: crafting-orders.md, trading-post.md, roadmap.md.
 - **Not done / deferred:** Browser tests not run (they need Neal's go: the test Chrome takes the mouse). A new browser test for crafting orders is written in tests/e2e/accounts.spec.ts but has not run. Not built: orders that supply materials, multi-piece orders, Alchemy orders, orders for a particular blueprint.
