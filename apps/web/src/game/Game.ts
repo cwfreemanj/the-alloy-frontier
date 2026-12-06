@@ -93,6 +93,7 @@ import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
 import type { RemotePlayer } from '../entities/RemotePlayer';
 import { findWorld } from '../net/WorldClient';
+import { shakeFor, strikeFeel, struckFeel, type Feel } from '../fx/hitFeel';
 import { AccountClient, type ApiError, type CharacterSlot, type CharacterSummary } from '../net/Accounts';
 import { deserialize as parseSave, serialize as encodeSave } from '@alloy/save';
 import type { AccountView } from '../ui/Panels';
@@ -777,6 +778,8 @@ export class Game {
   private showHitResult(e: Enemy, r: HitVerdict): void {
     if (r.ignored) return;
     this.audio.sfx(r.guarded ? 'guarded' : r.crit ? 'crit' : 'hit');
+    // The freeze played on impact; the server's word on a crit or a kill adds a jolt.
+    if (r.killed || r.crit) this.cam.addShake(shakeFor(r.killed ? 0.08 : 0.04, this.settings.reducedShake));
     const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
     if (sp.visible) {
       this.hud.damageNumber(sp.x + (Math.random() - 0.5) * 30, sp.y, `${Math.round(r.damage)}${r.crit ? '!' : ''}`, r.crit ? 'crit' : '');
@@ -1575,12 +1578,12 @@ export class Game {
       const col = w?.result.imbuements.length ? '#7ff0ff' : '#ffe6c8';
       if (isSkill(a.id)) {
         const shake = skillEffect(this.effects, a, this.player.position, this.player.yaw);
-        if (shake) this.cam.addShake(this.settings.reducedShake ? 0.05 : shake);
+        if (shake) this.cam.addShake(shakeFor(shake, this.settings.reducedShake));
       } else if (a.projectile) {
         // A shot: the arrow or bolt is the effect (loose()).
       } else if (a.id === 'storm_arc') {
         this.effects.lightning(this.player.position, a.range);
-        this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.25);
+        this.cam.addShake(shakeFor(0.25, this.settings.reducedShake));
       } else {
         const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
         this.effects.slash(this.player.position, this.player.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : col });
@@ -1727,8 +1730,7 @@ export class Game {
         const hp = e.position.clone();
         hp.y += 1.2 * e.def.scale;
         this.effects.sparks(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12);
-        this.hitstop = a.heavy ? 0.085 : 0.05;
-        this.cam.addShake(this.settings.reducedShake ? 0.02 : a.heavy ? 0.18 : 0.08);
+        this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
         return;
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak });
@@ -1738,8 +1740,7 @@ export class Game {
       hitPos.y += 1.2 * e.def.scale;
       this.effects.sparks(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14);
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
-      this.hitstop = a.heavy || res.staggered ? 0.085 : 0.05;
-      this.cam.addShake(this.settings.reducedShake ? 0.02 : a.heavy ? 0.18 : 0.08);
+      this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
       const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
       if (sp.visible) {
         this.hud.damageNumber(sp.x + (Math.random() - 0.5) * 30, sp.y, `${Math.round(res.damage)}${out.crit ? '!' : ''}`, out.crit ? 'crit' : '');
@@ -1751,6 +1752,12 @@ export class Game {
       if (this.mode !== 'account') rewardHit(this.session, e.spawn.type, res.damage, a.id, out.crit);
       if (res.killed) this.onEnemyKilled(e);
     }
+  }
+
+  /** A hit's freeze and camera shake (fx/hitFeel.ts). */
+  private feel(f: Feel): void {
+    if (Number.isFinite(f.stop)) this.hitstop = Math.max(this.hitstop, f.stop);
+    this.cam.addShake(shakeFor(f.shake, this.settings.reducedShake));
   }
 
   /** A short hint when the damage type matters against this enemy. */
@@ -1816,7 +1823,7 @@ export class Game {
     this.player.gathering = 0;
     this.gatherTarget = null;
     this.player.hitFlash = 0.15;
-    this.cam.addShake(this.settings.reducedShake ? 0.03 : out.blocked ? 0.08 : 0.25);
+    this.feel(struckFeel({ heavy, blocked: out.blocked, dodged: false, guardBroken: out.guardBroken, killed: out.killed }));
     const p = this.player.position.clone();
     p.y += 1.2;
     this.effects.sparks(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8);
@@ -2091,7 +2098,7 @@ export class Game {
     this.audio.sfx('mine');
     if (what === 'tool_broke') {
       this.effects.sparks(p, '#ffd0a0', 18, 3.5);
-      this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.1);
+      this.cam.addShake(shakeFor(0.1, this.settings.reducedShake));
     } else {
       this.effects.sparks(p, '#8a8076', 26, 2.5);
       this.effects.ring(p, '#8a8076', 1.8, 0.5);
@@ -2126,7 +2133,7 @@ export class Game {
           this.effects.sparks(land, '#6f8f3a', 26, 5);
           this.effects.sparks(land, '#b49a78', 16, 3);
           this.effects.ring(land, '#b49a78', 3.2, 0.7);
-          this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.12);
+          this.cam.addShake(shakeFor(0.12, this.settings.reducedShake));
         }, 1000);
       }
     } else if (n.def.material === 'emberleaf' || n.def.kind === 'patch') {
