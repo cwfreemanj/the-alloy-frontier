@@ -1,0 +1,79 @@
+/*
+ * The title screen (title screen, 5 Dec 2026): the game's name in the menus' carved capitals over the world at golden
+ * hour, the account and guest choices on a plate under it, down the left; the camera keeps the character and the forge
+ * on the right. The opening (titleOpening.ts) sets the opacities and moves
+ * from script; this file is where everything ends up.
+ */
+.title-stage {
+  --caps: 'Cinzel', Georgia, serif;
+  --serif: 'Crimson Pro', Georgia, 'Palatino Linotype', serif;
+  --gold: #c9974f;
+  --gold-line: rgba(214, 160, 92, 0.32);
+  --ember: #ff8a3d;
+  --black: #050403;
+  position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: auto;
+}
+/* Darker toward the edges, and down the left behind the name and the choices. */
+.ts-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 110% 100% at 62% 46%, transparent 48%, rgba(6, 4, 3, 0.55) 100%),
+    linear-gradient(90deg, rgba(8, 6, 5, 0.66), rgba(8, 6, 5, 0.42) 30%, transparent 55%);
+}
+.ts-veil { position: absolute; inset: 0; background: var(--black); pointer-events: none; }
+.ts-bar { position: absolute; left: 0; right: 0; height: 9vh; background: var(--black); pointer-events: none; }
+.ts-bar.top { top: 0; transform-origin: top; }
+.ts-bar.bottom { bottom: 0; transform-origin: bottom; }
+
+.ts-layout { position: absolute; inset: 0; display: flex; justify-content: flex-start; padding: 5vh 5vw 5.5vh 5vw; }
+/* The name, and the choices centred under it. */
+.ts-col { display: flex; flex-direction: column; align-items: center; min-width: 0; max-height: 100%; }
+.ts-mark { flex: none; text-align: center; transform-origin: center; pointer-events: none; }
+.ts-word {
+  --spread: 0em;
+  margin: 0 calc(-0.2em - var(--spread)) 0 0;
+  font: 600 clamp(56px, min(8.4vw, 14vh), 168px) / 1 var(--caps); letter-spacing: calc(0.2em + var(--spread)); text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3dc 12%, #ecc68e 46%, #b27b45 86%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 26px rgba(255, 138, 61, 0.38)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
+}
+.ts-tagline {
+  display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: clamp(8px, 1.2vh, 16px);
+  font: 500 clamp(12px, 1.05vw, 19px) / 1 var(--caps); letter-spacing: 0.42em; text-transform: uppercase; color: #dcb27a;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.ts-tagline > span:nth-child(2) { margin-right: -0.42em; white-space: nowrap; }
+.ts-rule { position: relative; flex: 1; max-width: 130px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 138, 61, 0.85)); }
+.ts-rule:last-child { background: linear-gradient(90deg, rgba(255, 138, 61, 0.85), transparent); }
+.ts-rule::after { content: ''; position: absolute; top: -3px; right: -3px; width: 6px; height: 6px; background: var(--ember); transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 138, 61, 0.8); }
+.ts-rule:last-child::after { right: auto; left: -3px; }
+
+/* The choices: account, character slots, guest play (titleScreen in Panels.ts) */
+.ts-choices { flex: 0 1 auto; min-height: 0; width: min(470px, 90vw); margin-top: clamp(12px, 2.8vh, 36px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #57452f transparent; }
+.ts-choices.asleep { pointer-events: none; }
+.title-panel {
+  padding: 18px 20px 16px; border: 1px solid var(--gold-line); border-radius: 4px;
+  background: linear-gradient(180deg, rgba(22, 18, 15, 0.88), rgba(11, 9, 8, 0.92));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 228, 186, 0.06);
+}
+.title-card .btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0; }
+/* This file loads after styles.css: keep a character slot's buttons in a row. */
+.title-card .slot-card .btns { display: flex; }
+.title-panel .char-row > .small, .title-panel .guest .or {
+  font: 500 11px / 1.2 var(--caps); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold);
+}
+.title-panel .guest .or::before, .title-panel .guest .or::after { background: var(--gold-line); }
+.title-panel .char-card b, .title-panel .slot-card .slot-name, .title-panel .acct-who b { font-family: var(--serif); font-size: 16px; font-weight: 600; }
+
+.ts-foot { position: absolute; left: 5vw; bottom: 2.2vh; font-size: 11px; color: rgba(230, 220, 200, 0.42); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.ts-hint {
+  position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; pointer-events: none;
+  font: 500 12px / 1 var(--caps); letter-spacing: 0.5em; text-transform: uppercase; color: rgba(214, 170, 110, 0.7);
+}
+
+/* Narrow windows: the name above, the choices under it. */
+@media (max-width: 900px) {
+  .ts-layout { justify-content: center; padding: max(5vh, 46px) 5vw 6vh; }
+  .ts-word { font-size: clamp(46px, 12vw, 110px); }
+  .ts-shade { background: radial-gradient(ellipse 120% 90% at 50% 35%, transparent 40%, rgba(6, 4, 3, 0.6) 100%), linear-gradient(180deg, transparent 30%, rgba(8, 6, 5, 0.5)); }
+  .ts-foot { left: 5vw; right: 5vw; text-align: center; }
+}
