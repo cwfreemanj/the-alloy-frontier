@@ -137,3 +137,4 @@ export * from './friend';
 export * from './lfg';
 export * from './ignore';
 export * from './guildChest';
+export * from './duel';

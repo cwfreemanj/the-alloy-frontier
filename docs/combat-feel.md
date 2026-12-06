@@ -55,6 +55,6 @@ Before an enemy attacks, the ground shows where the attack will land, and the fi
   at the start, 7 at the end). These are the ones to dodge.
 - Heavy attacks also keep the yellow marker over the enemy's head.
 
-## Not built yet (roadmap section 7)
+## The rest of roadmap section 7
 
-- Duels between players: both agree, no loot, and the server decides the hits.
+Duels between players are in [duels.md](duels.md), and the two new enemy types for each path in [enemies.md](enemies.md).

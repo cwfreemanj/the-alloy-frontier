@@ -18,6 +18,7 @@ import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
+import { Duels } from './duels';
 import { Market, atStall } from './market';
 import { GuildChests } from './guildChest';
 import { ChatHistory } from './chatHistory';
@@ -82,6 +83,17 @@ interface Member {
   enemiesSeen: Set<string>;
   /** Looking for a group (docs/parties.md): what for, and until when. */
   lfg: { what: LfgWhat; until: number } | null;
+}
+
+/** What an attack is aimed at, for the server's checks: an enemy, or a duel opponent (docs/duels.md). */
+interface Mark {
+  /** Tells marks apart for cooldown attacks (one use hits each mark once). */
+  key: string;
+  x: number;
+  z: number;
+  radius: number;
+  /** The height a shot aims at. */
+  aimY: number;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -150,6 +162,7 @@ export class WorldRoom {
   readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
   /** Trades between signed-in players (docs/trading.md). */
   readonly trades: TradeDesk;
+  readonly duels: Duels;
   /** The trading post at Bram's stall (docs/trading-post.md); saved by the world server when there is storage. */
   readonly market: Market;
   /** Guild chests at Bram's stall (docs/guilds.md). */
@@ -193,6 +206,13 @@ export class WorldRoom {
       host: this.host,
       pushChar: (t, events) => this.pushChar(t as Member, events, true),
       done: () => this.stats.trades++,
+    });
+    // Duels (docs/duels.md): fought in the open world, between players there.
+    this.duels = new Duels({
+      member: (id) => this.members.get(id),
+      inWorld: () => [...this.members.values()].filter((m) => m.state && !m.space),
+      ignoring: (a, b) => this.ignoring(a as Member, b as Member),
+      near: (x, z, range) => [...this.members.values()].filter((m) => m.state && !m.space && Math.hypot(m.state.x - x, m.state.z - z) <= range),
     });
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
@@ -311,6 +331,12 @@ export class WorldRoom {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
     }
+    else if (msg.t === 'duel') {
+      // Challenges count toward the chat flood limit, like trade requests.
+      if (msg.op === 'challenge' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
+      else this.duels.handle(me, msg, t);
+    }
+    else if (msg.t === 'duelHit') this.duelHit(me, msg.to, msg.attackId);
     else if (msg.t === 'trade') {
       // Requests count toward the chat flood limit.
       if (msg.op === 'request' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
@@ -575,6 +601,8 @@ export class WorldRoom {
     if (!m) return;
     this.applyParty(this.parties.leave(m.id));
     this.trades.leave(m.id);
+    // Before they're gone: the result names them.
+    this.duels.leave(m.id);
     this.members.delete(m.id);
     const copy = this.depths.leave(m.id);
     if (copy) this.sendDepths(copy);
@@ -589,17 +617,66 @@ export class WorldRoom {
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
   }
 
-  /** A shot: no faster than its attack can be made, and with nothing solid between the shooter and the enemy. */
-  private shotAllowed(me: Member, p: AvatarState, e: WorldRoom['enemies'][number], atk: (typeof ATTACKS)[AttackId]): boolean {
+  /** A shot: no faster than its attack can be made, and with nothing solid between the shooter and what it's aimed at. */
+  private shotAllowed(me: Member, p: AvatarState, mark: Mark, atk: (typeof ATTACKS)[AttackId]): boolean {
     const t = this.now();
     if (me.shotsUntil - t > SHOT_AHEAD_MS) return false;
-    const aim = { x: e.x, y: e.y + AIM_HEIGHT * e.def.scale, z: e.z };
+    const aim = { x: mark.x, y: mark.aimY, z: mark.z };
     const sees = (s: { x: number; y: number; z: number }) => worldColliders().clearLine({ x: s.x, y: s.y + SHOT_HEIGHT, z: s.z }, aim);
     // From where they stand, or stood while it flew (they may have stepped behind something since).
     if (!sees(p) && !me.trail.some((s) => t - s.t <= SHOT_TRAIL_MS && sees(s))) return false;
     const speed = me.char ? characterStats(me.char.session).weapon.attackSpeed : GUEST_SHOT_SPEED;
     me.shotsUntil = Math.max(me.shotsUntil, t) + leastAttackSeconds(atk, speed) * 1000;
     return true;
+  }
+
+  /**
+   * May this player make this attack on this mark now (an enemy, or a duel opponent)? How often they hit, their reach,
+   * the weapon in hand, a shot's line and pace, and cooldowns. Returns what to record once the hit counts, or null.
+   */
+  private attackAllowed(me: Member, p: AvatarState, atk: (typeof ATTACKS)[AttackId], attackId: string, mark: Mark): (() => void) | null {
+    if (++me.hits > WORLD_LIMITS.maxHitsPerSecond) {
+      this.stats.rateLimited++;
+      return null;
+    }
+    if (dist2({ x: p.x, z: p.z }, { x: mark.x, z: mark.z }) > atk.range + mark.radius + HIT_SLACK) return null;
+    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
+    // with one (checked on the server's own copy of a signed-in character's weapon).
+    if (me.char) {
+      const ranged = rangedOf(me.char.session.weaponFamily);
+      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return null;
+    }
+    if (atk.projectile && !this.shotAllowed(me, p, mark, atk)) return null;
+    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of the same use land
+    // within a short window, once on each mark (a shot on one); a new use before the cooldown is refused.
+    if (!atk.cooldown) return () => {};
+    const t = this.now();
+    // A guest's mastery isn't known here: the shortest wait it could be.
+    const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : cooldownAt(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null, WEAPON_MASTERY_MAX);
+    // A shot counts from when it lands: the next may be at something closer.
+    const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
+    const last = me.lastUse.get(atk.id);
+    const same = !!last && t - last.at <= USE_WINDOW_MS;
+    if (last && (same ? !!atk.projectile || last.hit.has(mark.key) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return null;
+    return () => void (same ? last.hit.add(mark.key) : me.lastUse.set(atk.id, { at: t, hit: new Set([mark.key]) }));
+  }
+
+  /**
+   * A blow at this player's duel opponent (docs/duels.md): checked as an attack like one on an enemy, then the duel
+   * decides whether it lands and how hard. A refused blow isn't answered (the browser shows nothing for it).
+   */
+  private duelHit(me: Member, toId: string, attackId: string): void {
+    const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
+    const p = me.state;
+    const them = this.members.get(toId);
+    const t = this.now();
+    const refuse = (): void => void this.stats.rejectedHits++;
+    if (!atk || !p || p.hp <= 0 || !them?.state || this.duels.opponent(me.id, t) !== toId) return refuse();
+    const s = them.state;
+    const used = this.attackAllowed(me, p, atk, attackId, { key: `p:${toId}`, x: s.x, z: s.z, radius: PLAYER_RADIUS, aimY: s.y + AIM_HEIGHT });
+    if (!used || !this.duels.hit(me, toId, atk, this.rng, t)) return refuse();
+    used();
+    this.stats.acceptedHits++;
   }
 
   private hit(me: Member, enemyId: string, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {
@@ -613,32 +690,8 @@ export class WorldRoom {
     if (!e || !atk || !p || !e.brain.alive || p.hp <= 0) return reject();
     // In the Depths, only enemies the party has opened the way to (the server doesn't run the walls for shots).
     if (me.space && !this.depths.byId(me.space)?.reachable(e)) return reject();
-    if (++me.hits > WORLD_LIMITS.maxHitsPerSecond) {
-      this.stats.rateLimited++;
-      return reject();
-    }
-    if (dist2({ x: p.x, z: p.z }, e.pos2) > atk.range + e.def.radius + HIT_SLACK) return reject();
-    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
-    // with one (checked on the server's own copy of a signed-in character's weapon).
-    if (me.char) {
-      const ranged = rangedOf(me.char.session.weaponFamily);
-      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return reject();
-    }
-    if (atk.projectile && !this.shotAllowed(me, p, e, atk)) return reject();
-    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of the same use land
-    // within a short window, once on each enemy (a shot on one); a new use before the cooldown is refused.
-    let used = (): void => {};
-    if (atk.cooldown) {
-      const t = this.now();
-      // A guest's mastery isn't known here: the shortest wait it could be.
-      const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : cooldownAt(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null, WEAPON_MASTERY_MAX);
-      // A shot counts from when it lands: the next may be at something closer.
-      const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
-      const last = me.lastUse.get(atk.id);
-      const same = !!last && t - last.at <= USE_WINDOW_MS;
-      if (last && (same ? !!atk.projectile || last.hit.has(e.id) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return reject();
-      used = () => void (same ? last.hit.add(e.id) : me.lastUse.set(atk.id, { at: t, hit: new Set([e.id]) }));
-    }
+    const used = this.attackAllowed(me, p, atk, attackId, { key: e.id, x: e.x, z: e.z, radius: e.def.radius, aimY: e.y + AIM_HEIGHT * e.def.scale });
+    if (!used) return reject();
     let dealtType: string | null = null;
     if (me.char) {
       // Signed in: the damage comes from the server's copy of the weapon, not the report.
@@ -733,6 +786,7 @@ export class WorldRoom {
       this.observeWorld();
     }
     this.raids.step(dt);
+    this.duels.tick(this.now());
     this.marketTimer += dt;
     if (this.marketTimer >= 60) {
       this.marketTimer = 0;
