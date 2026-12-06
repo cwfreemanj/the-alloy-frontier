@@ -63,7 +63,7 @@ export const FRONTIER_BIOMES: FrontierBiomeGeom[] = [
     zones: [
       Z('ashfall', 'cinder_steps', 'Cinder Steps', 62, 0, 17, 1, [3, 8], 'Cooled slag terraces. Iron, flux and thistle. Scavengers pick the vents.'),
       Z('ashfall', 'slagfall_gorge', 'Slagfall Gorge', 98, -18, 18, 2, [9, 16], 'A cracked gorge. Hounds den between garnet seams and opal vents.'),
-      Z('ashfall', 'ember_caldera', 'Ember Caldera', 134, 8, 21, 3, [17, 26], 'A black-glass caldera. Void flakes, dusk ruby, and the Magma Warden.'),
+      Z('ashfall', 'ember_caldera', 'Ember Caldera', 134, 8, 21, 3, [17, 26], 'A black-glass caldera. Ember opal, sunstone and the Magma Warden.'),
     ],
     lift: -0.02,
     trails: [
@@ -80,8 +80,8 @@ export const FRONTIER_BIOMES: FrontierBiomeGeom[] = [
     path: [{ x: -28, z: 12 }, { x: -44, z: 16 }, { x: -60, z: 22 }, { x: -74, z: 34 }, { x: -88, z: 50 }, { x: -98, z: 66 }, { x: -106, z: 86 }],
     zones: [
       Z('rimeglass', 'frostbit_pass', 'Frostbit Pass', -60, 22, 16, 1, [3, 8], 'A windy pass. Slate, frost glass and lichen; stalkers watch the ridge.'),
-      Z('rimeglass', 'rimeglass_hollow', 'Glasswake Caves', -88, 50, 18, 2, [9, 16], 'Ice caves where glacial heart grows through the walls.'),
-      Z('rimeglass', 'glacier_heart', 'Glacier Heart', -108, 90, 21, 3, [17, 26], 'The frozen core: rift sapphire, the ether lotus and the Frost Colossus.'),
+      Z('rimeglass', 'rimeglass_hollow', 'Glasswake Caves', -88, 50, 18, 2, [9, 16], 'Ice caves where ironglass grows through the walls.'),
+      Z('rimeglass', 'glacier_heart', 'Glacier Heart', -108, 90, 21, 3, [17, 26], 'The frozen core: glacial heart, frostbloom and the Frost Colossus.'),
     ],
     lift: 0.045,
     trails: [
@@ -100,7 +100,7 @@ export const FRONTIER_BIOMES: FrontierBiomeGeom[] = [
     zones: [
       Z('thornveil', 'briar_gate', 'Briar Gate', -10, -60, 16, 1, [3, 8], 'Briar thickets over old copper ruins. Flax, berries and briarwood.'),
       Z('thornveil', 'thornveil_deep', 'Thornveil Deep', 8, -96, 18, 2, [9, 16], 'Canopy shade. Jadeite blades, glowcaps and thorn scavengers.'),
-      Z('thornveil', 'sunken_grove', 'Sunken Grove', -6, -140, 22, 3, [17, 26], 'A drowned grove lit gold. Heartwood emerald and the Grove Matriarch.'),
+      Z('thornveil', 'sunken_grove', 'Sunken Grove', -6, -140, 22, 3, [17, 26], 'A drowned grove lit gold. Jade seed, starsteel and the Grove Matriarch.'),
     ],
     lift: -0.035,
     trails: [

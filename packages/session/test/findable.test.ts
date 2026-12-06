@@ -1,12 +1,15 @@
 /**
  * Every material can be found, and every path blueprint made (docs/forge-ingredients.md, phase 0). Sources that count
  * are the ones open to everyone: deposits, trees, patches, enemy drops, and what Bram sells a Stranger.
+ *
+ * Since 6 Dec 2026 the surface tops out at rare (docs/first-hour.md): everything up to rare is found there, and nothing
+ * rarer is. Epic, legendary and mythic materials come with the mine.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '@alloy/game-rules';
 import { MATERIALS } from '@alloy/item-gen';
-import { ADDED_MATERIALS, FRONTIER_ADDED, FRONTIER_NODES, FRONTIER_PLAN, FRONTIER_SPAWNS, FRONTIER_TREE_NODES, buildGameColliders, foundBlueprint, gameMaterial } from '@alloy/frontier';
+import { ADDED_MATERIALS, FRONTIER_ADDED, FRONTIER_NODES, FRONTIER_PLAN, FRONTIER_SPAWNS, FRONTIER_TREE_NODES, RESOURCES, RIDX, SURFACE_MAX_RARITY, buildGameColliders, foundBlueprint, gameMaterial, materialInfo } from '@alloy/frontier';
 import { playableSdf, terrainHeight, zoneAt } from '@alloy/world';
 import { bramShelves } from '../src/shop';
 import { GAME_NODES } from '../src';
@@ -21,9 +24,18 @@ const sources = new Set<string>([
   ...BREWED,
 ]);
 
+/** A game material's rarity index (the game's iron ore is the workshop's Emberhold iron, and so on). */
+const frontierId = new Map(Object.entries(RESOURCES).flatMap(([id, r]) => (r.game ? [[r.game, id] as const] : [])));
+const rarityOf = (id: string) => RIDX[materialInfo(frontierId.get(id) ?? id)?.rarity ?? 'common'];
+
 describe('every material can be found', () => {
-  it('has a source for all of them, without needing a standing with Bram', () => {
-    expect(Object.keys(MATERIALS).filter((id) => !sources.has(id))).toEqual([]);
+  it('has a source for all of them up to rare, without needing a standing with Bram', () => {
+    expect(Object.keys(MATERIALS).filter((id) => rarityOf(id) <= SURFACE_MAX_RARITY && !sources.has(id))).toEqual([]);
+  });
+
+  it('gives nothing rarer than rare on the surface (the mine will)', () => {
+    expect([...sources].filter((id) => rarityOf(id) > SURFACE_MAX_RARITY)).toEqual([]);
+    expect(Object.keys(MATERIALS).filter((id) => rarityOf(id) > SURFACE_MAX_RARITY).length).toBeGreaterThan(20);
   });
 
   it('can make every blueprint the paths give', () => {
@@ -33,6 +45,7 @@ describe('every material can be found', () => {
       const depth = 1 + (Math.floor(i / 3) % 3);
       const source = (['enemy', 'chest', 'environment'] as const)[Math.floor(i / 9) % 3];
       const b = foundBlueprint(`findable-${i}`, { area, depth, source, sourceId: 'x', level: 3 + depth * 7 });
+      if (RIDX[b.rarity] > SURFACE_MAX_RARITY) missing.add(`a ${b.rarity} blueprint`);
       for (const m of b.brew ? b.brew.inputs : b.piece!.materials) if (!sources.has(m.materialId)) missing.add(m.materialId);
     }
     expect([...missing]).toEqual([]);
@@ -56,8 +69,9 @@ describe('every material can be found', () => {
       FRONTIER_TREE_NODES.map((n) => [n.id, n.pos]),
       FRONTIER_SPAWNS.slice(0, FRONTIER_PLAN.enemies.length).map((s) => [s.id, s.type, s.pos, s.level]),
     ];
-    // Taken before the added deposits went in. It changes only if the plan itself is changed on purpose.
-    expect(createHash('sha256').update(JSON.stringify(now)).digest('hex')).toBe('bdbd1fb8c18ba93dfa73fc31ad5c670893f66b558baa2fc7e0d5aef29755fcd8');
+    // Taken after the re-plan of 6 Dec 2026 (ore sites on the zone rims, docs/first-hour.md), which moved and renumbered
+    // the plan's nodes, the trees and the spawns on purpose. It changes only if the plan itself is changed on purpose.
+    expect(createHash('sha256').update(JSON.stringify(now)).digest('hex')).toBe('32a3bb47ffcf5d3370be00ef2b8baa4793c7261d08cf5518e16569b79a389cb9');
   });
 
   it('can be walked to from the village', () => {

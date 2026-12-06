@@ -20,9 +20,10 @@ technical director's area (server, protocol, persistence, authority) is marked *
   losing the node; two tiers short more; three won't bite. Better tools and a higher gathering root are faster.
 - **The three paths:** Ashfall Rift (east gate), Rimeglass Hollow (west gate), Thornveil Deepwood (south gate), each with
   three zones, three side trails up to ledges or down to hollows, and the walkable area (`playableSdfX`, built on
-  `@alloy/world`'s own `playableSdf`). `planFrontier(seed)` places veins of related ores (sparse, grades cascading along
-  each resource's palette), patches, chests, camps, enemies (guards by rare veins, the elite by each mythic seam on the
-  deepest ledge) and relic crystal-tech ruins. Rarity rises with depth.
+  `@alloy/world`'s own `playableSdf`). `planFrontier(seed)` places ore sites (seams of related ores along each zone's
+  rim, grades cascading along each resource's palette), patches, chests, camps, enemies (guards by rare seams, the elite
+  by each path's rare seam on the deepest ledge) and relic crystal-tech ruins. Rarity rises with depth, up to rare:
+  since 6 Dec 2026 the surface tops out there, and epic and better come from the mine ([first-hour.md](first-hour.md)).
 - **Proficiency:** Smithing, Crafting and Alchemy with their gathering roots and 34 item branches (Long sword, Capes,
   Pickaxes, Lashed tools, Potions…). Branches level fast; disciplines slowly; designs need both. Perk choices every 10.
 - **Blueprints for the new paths:** generated from the biome's resources; fields for design, estimated stats, possible

@@ -37,6 +37,8 @@ so that comes first (§1).
   - guarded from epic up, as rare veins already are;
   - in the zone that suits its rarity: common in zone 1; uncommon and rare in zone 2; epic, legendary and mythic in
     zone 3.
+  - **Since 6 Dec 2026** the surface tops out at rare ([first-hour.md](first-hour.md)): the table covers materials up
+    to rare, its rare rows are in zone 3, and the epic, legendary and mythic ones come with the mine.
 - **Safe for existing worlds:** the new nodes are appended, so existing node ids, and the saved states keyed by
   them, don't change. The plan stays deterministic, so the server and every browser still agree on it.
 - **The two legendaries** also drop from their area's elite boss, about 15% of the time.

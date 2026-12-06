@@ -7,7 +7,7 @@ import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
-import { depositMesh, plantMesh, rarityMarks, treeMesh } from '../world/FrontierLooks';
+import { depositMesh, plantMesh, rarityMark, treeMesh } from '../world/FrontierLooks';
 
 export class Npc {
   readonly body: Rig | CharacterBody;
@@ -127,7 +127,9 @@ export class ResourceNode {
       // up front would add seconds to every start.
       this.lazyLook = () => {
         this.object.add(def.kind === 'rock' ? depositMesh(def) : def.kind === 'tree' ? treeMesh(def) : plantMesh(def.look ?? def.material));
-        for (const m of rarityMarks(def)) this.object.add(m);
+        this.mark = rarityMark(def);
+        this.mark.visible = this.marked;
+        this.object.add(this.mark);
       };
     } else if (!instance) {
       const model = gameModel(spec.model);
@@ -175,6 +177,13 @@ export class ResourceNode {
   }
 
   private lazyLook: (() => void) | null = null;
+  /** A frontier node's rarity ring, shown only while it's the node you're aiming at. */
+  private mark: THREE.Object3D | null = null;
+  private marked = false;
+  showMark(on: boolean): void {
+    this.marked = on;
+    if (this.mark) this.mark.visible = on;
+  }
   get needsLook(): boolean {
     return this.lazyLook !== null;
   }

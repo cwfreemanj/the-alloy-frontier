@@ -115,10 +115,16 @@ export const FRONTIER_SETS: ReadonlyArray<{ id: string; name: string; rarity: Ra
   .flatMap((b) => setsOf(b))
   .map((s) => ({ id: s.id, name: s.name, rarity: s.rarity, pieces: s.pieces.filter((p) => MAKEABLE.has(p)) }));
 
+/** How rare a find may be: by default the surface's cap, rare (SURFACE_MAX_RARITY, docs/first-hour.md). */
+export interface FindCap {
+  /** A rarity index; the mine passes its own, deeper down. */
+  max?: number;
+}
+
 /** A found blueprint for any area: the new paths from the frontier generator, the rest from item-gen's. */
-export function foundBlueprint(seed: string, ctx: BlueprintContext): GeneratedBlueprint {
+export function foundBlueprint(seed: string, ctx: BlueprintContext, cap: FindCap = {}): GeneratedBlueprint {
   if (!isFrontierArea(ctx.area)) return legacyBlueprint(seed, ctx);
-  return convertDesign(seed, ctx, designFor(seed, ctx));
+  return convertDesign(seed, ctx, designFor(seed, ctx, cap));
 }
 
 /** The source as the frontier generator knows it: a biome's elite is an 'elite'; an environment find is a cache. */
@@ -132,8 +138,9 @@ const clampLevel = (n: number) => Math.max(1, Math.min(60, Math.round(n) || 1));
 const clampDepth = (n: number | undefined) => Math.max(1, Math.min(3, Math.round(n ?? 1)));
 
 /** The frontier design for a find, re-rolled (deterministically) until it is one the game can make. */
-export function designFor(seed: string, ctx: BlueprintContext): FrontierBlueprint {
-  const dctx = { biome: ctx.area, depth: clampDepth(ctx.depth), level: clampLevel(ctx.level), source: designSource(ctx), sourceId: ctx.sourceId };
+export function designFor(seed: string, ctx: BlueprintContext, cap: FindCap = {}): FrontierBlueprint {
+  // `max` joins the design's context only when given, so every find without one keeps the id it always had.
+  const dctx = { biome: ctx.area, depth: clampDepth(ctx.depth), level: clampLevel(ctx.level), source: designSource(ctx), sourceId: ctx.sourceId, ...(cap.max !== undefined ? { max: cap.max } : {}) };
   const first = frontierDesign(seed, dctx);
   if (MAKEABLE.has(first.branch)) return first;
   for (let k = 1; k < 8; k++) {
