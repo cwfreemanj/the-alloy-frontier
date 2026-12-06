@@ -7,20 +7,26 @@
  * (computed from the server-side weapon). Client-owned: the player's own movement
  * (sanity-checked), and a guest's character (kept in their browser).
  */
-import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, finisherMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
-import { CHAT_LIMITS, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { randomBytes } from 'node:crypto';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
-import { GATHER_SECONDS, RANGE_SLACK, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
-import type { CharacterHost, LiveCharacter } from './characters';
+import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
+import { makerOf, type CharacterHost, type LiveCharacter } from './characters';
 import { WorldObserver, noticeFor, type AreaId } from './worldObserver';
 import { RaidDirector, spawnInfo } from './raids';
 import { PartyBook, type PartyChange } from './parties';
 import { TradeDesk } from './trades';
-import { Market } from './market';
+import { Duels } from './duels';
+import { Market, atStall } from './market';
+import { GuildChests } from './guildChest';
+import { ChatHistory } from './chatHistory';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
-import { ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, terrainHeight, type ColliderWorld } from '@alloy/world';
+import { DepthsBook, type DepthsCopy } from './depths';
+import { IgnoreBook } from './ignores';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDepths, terrainHeight, type ColliderWorld } from '@alloy/world';
 import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -28,6 +34,15 @@ const CREDIT_WINDOW_MS = 30_000;
 /** Extra reach allowed on reported hits (latency and enemy movement between frames). */
 const HIT_SLACK = 2.5;
 const RESPAWN_CLEAR_RADIUS = 35;
+/**
+ * How far away another player is sent to you (m). Past it they're beyond the fog; your party is sent wherever they are.
+ * Sending everyone to everyone cost each player about 150 KB/s with 40 online (docs/perf/2026-12-05-evaluation.md).
+ */
+const INTEREST_RANGE = 160;
+/** Players further than this (and not in your party) are sent a third as often: they're small on screen, and smoothed. */
+const NEAR_RANGE = 60;
+/** How far away the world's enemies are sent to you (m): beyond it they're out of sight, and sent in full on coming back. */
+const ENEMY_RANGE = 120;
 /** How often (seconds) the observer updates its tallies and area levels. */
 const OBSERVE_INTERVAL = 2;
 /** Minimum time between two gathers (the browser channels for GATHER_SECONDS). */
@@ -53,13 +68,32 @@ interface Member {
   /** Speed check of reported positions (null until the first position). */
   move: MoveGuard | null;
   lastCorrectAt: number;
-  /** When each cooldown attack was last used (server time, ms). */
-  lastUse: Map<string, number>;
+  /** When each cooldown attack was last used (server time, ms), and the enemies that use has hit. */
+  lastUse: Map<string, { at: number; hit: Set<string> }>;
   /** Shots: the time (ms) their attacks add up to, and where the player stood lately (a shot lands after they move). */
   shotsUntil: number;
   trail: Array<{ t: number; x: number; y: number; z: number }>;
   /** Chat flood control. */
   chat: ChatBucket;
+  /** The Foundry Depths copy they're in (docs/foundry-depths.md); null: the world. */
+  space: string | null;
+  /** The other players this one is sent (in range, or in their party): changes are announced quietly. */
+  seen: Set<string>;
+  /** The world's enemies this one has been sent and is in range of (only their changes are sent). */
+  enemiesSeen: Set<string>;
+  /** Looking for a group (docs/parties.md): what for, and until when. */
+  lfg: { what: LfgWhat; until: number } | null;
+}
+
+/** What an attack is aimed at, for the server's checks: an enemy, or a duel opponent (docs/duels.md). */
+interface Mark {
+  /** Tells marks apart for cooldown attacks (one use hits each mark once). */
+  key: string;
+  x: number;
+  z: number;
+  radius: number;
+  /** The height a shot aims at. */
+  aimY: number;
 }
 
 /** Hits of one use of a cooldown attack (e.g. a spin hitting several enemies) arrive within this window. */
@@ -128,13 +162,26 @@ export class WorldRoom {
   readonly parties = new PartyBook((id) => this.members.get(id)?.name ?? 'Someone');
   /** Trades between signed-in players (docs/trading.md). */
   readonly trades: TradeDesk;
+  readonly duels: Duels;
   /** The trading post at Bram's stall (docs/trading-post.md); saved by the world server when there is storage. */
   readonly market: Market;
+  /** Guild chests at Bram's stall (docs/guilds.md). */
+  readonly chests: GuildChests;
+  /** Recent world, guild and whisper lines, sent on coming into the world (docs/chat.md, "History"). */
+  readonly chatHistory = new ChatHistory();
   private marketTimer = 0;
   /** Guilds (docs/guilds.md); saved by the world server when there is storage. */
   readonly guilds = new GuildBook();
   /** Friends lists (docs/friends.md); saved by the world server when there is storage. */
   readonly friends = new FriendBook();
+  /** Ignore lists (docs/chat.md); saved by the world server when there is storage. */
+  readonly ignores = new IgnoreBook();
+  /** Publishes so far (far players are sent every third). */
+  private publishes = 0;
+  /** The looking-for-group list as last sent (it's sent again only when it changes). */
+  private lfgSent = '[]';
+  /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
+  readonly depths = new DepthsBook(() => this.now());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -151,12 +198,21 @@ export class WorldRoom {
       pushChar: (c, events) => this.pushChar(c as Member, events, true),
       byKey: (key) => [...this.members.values()].find((m) => m.char?.accountId === key),
     });
+    this.chests = new GuildChests({ now: () => this.now(), host: this.host, pushChar: (c, events) => this.pushChar(c as Member, events, true) });
     this.trades = new TradeDesk({
       member: (id) => this.members.get(id),
       inWorld: () => [...this.members.values()].filter((m) => m.state),
+      ignoring: (a, b) => this.ignoring(a as Member, b as Member),
       host: this.host,
       pushChar: (t, events) => this.pushChar(t as Member, events, true),
       done: () => this.stats.trades++,
+    });
+    // Duels (docs/duels.md): fought in the open world, between players there.
+    this.duels = new Duels({
+      member: (id) => this.members.get(id),
+      inWorld: () => [...this.members.values()].filter((m) => m.state && !m.space),
+      ignoring: (a, b) => this.ignoring(a as Member, b as Member),
+      near: (x, z, range) => [...this.members.values()].filter((m) => m.state && !m.space && Math.hypot(m.state.x - x, m.state.z - z) <= range),
     });
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
@@ -180,6 +236,7 @@ export class WorldRoom {
           if (i >= 0) this.enemies.splice(i, 1);
           this.lastSent.delete(id);
           this.contributors.delete(id);
+          for (const m of this.members.values()) m.enemiesSeen.delete(id);
           this.broadcast({ t: 'despawn', ids: [id] });
         },
         broadcast: (msg) => this.broadcast(msg),
@@ -243,29 +300,43 @@ export class WorldRoom {
       if (!this.allowTeleport) msg.s = this.guardMove(me, msg.s, wasDead, t);
       // Titles are earned: others see the server's choice for a signed-in player, and none for a guest.
       const ttl = me.char ? shownTitle(me.char.session.data.progression)?.id : undefined;
-      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}) };
+      // So is the guild under the name (docs/guilds.md).
+      const gt = me.char ? this.guilds.guildOf(me.char.accountId)?.name : undefined;
+      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}), ...(gt ? { gt } : {}) };
       if (!ttl) delete msg.s.ttl;
+      if (!gt) delete msg.s.gt;
       me.state = msg.s;
       while (me.trail.length && t - me.trail[0].t > SHOT_TRAIL_MS) me.trail.shift();
       me.trail.push({ t, x: msg.s.x, y: msg.s.y, z: msg.s.z });
       if (me.char) this.trackAvatar(me.char, msg.s, wasDead);
       // Players appear to others once they are actually in the world (not on the title screen).
-      if (first) this.broadcast({ t: 'joined', player: { id: me.id, name: me.name, state: me.state } }, me.id);
+      if (first) this.toSpace(me.space, { t: 'joined', player: { id: me.id, name: me.name, state: me.state } }, me.id);
     }
     else if (msg.t === 'hit') this.hit(me, msg.enemyId, msg.attackId, msg.damage, msg.stagger, msg.guardBreak, msg.crit);
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
+    else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
     else if (msg.t === 'guild') this.guild(me, msg, t);
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
+    else if (msg.t === 'depths') this.depthsMove(me, msg.op);
+    else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
+    else if (msg.t === 'ignore') this.ignore(me, msg, t);
+    else if (msg.t === 'guildChest') this.guildChest(me, msg);
     else if (msg.t === 'market') {
       this.stats.marketRequests++;
       this.market.handle(me, msg.id, msg.q);
     }
+    else if (msg.t === 'duel') {
+      // Challenges count toward the chat flood limit, like trade requests.
+      if (msg.op === 'challenge' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
+      else this.duels.handle(me, msg, t);
+    }
+    else if (msg.t === 'duelHit') this.duelHit(me, msg.to, msg.attackId);
     else if (msg.t === 'trade') {
       // Requests count toward the chat flood limit.
       if (msg.op === 'request' && !takeChatToken(me.chat, t)) me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
@@ -285,6 +356,11 @@ export class WorldRoom {
     const g = me.move;
     if (!g) {
       const saved = me.char?.session.data.player;
+      // Nobody starts in the Depths: a copy is only reached by going down (a browser saved there comes up at the way down).
+      if (inDepths(s)) {
+        me.move = newMoveGuard(DEPTHS_EXIT.x, DEPTHS_EXIT.z, t);
+        return this.refuseMove(me, s, t);
+      }
       if (saved && !isNear(s, saved) && !isNear(s, RESPAWN_POINT)) {
         me.move = newMoveGuard(saved.x, saved.z, t);
         return this.refuseMove(me, s, t);
@@ -292,10 +368,14 @@ export class WorldRoom {
       me.move = newMoveGuard(s.x, s.z, t);
       return s;
     }
-    if (wasDead && s.ph !== 'dead' && isNear(s, RESPAWN_POINT)) {
+    // After falling: back at the respawn point, or in the Depths at the foot of the stairs.
+    if (wasDead && s.ph !== 'dead' && isNear(s, me.space ? DEPTHS_ARRIVAL : RESPAWN_POINT)) {
       resetMoveGuard(g, s.x, s.z, t);
       return s;
     }
+    // A copy's players stay in the Depths and everyone else out of them, and a shut door can't be walked through.
+    const copy = this.depths.byId(me.space);
+    if (inDepths(s) !== !!copy || (copy && crossesClosedDoor({ x: g.x, z: g.z }, s, copy.open))) return this.refuseMove(me, s, t);
     // Flying or sinking: the height must be one a player can reach from the terrain, or from a
     // floor close by (the forge loft and its stairs; 4 m covers dropping off the edge).
     const ground = terrainHeight(s.x, s.z);
@@ -320,13 +400,15 @@ export class WorldRoom {
   /** The character follows the avatar: position for the save, and deaths for the stats. */
   private trackAvatar(c: LiveCharacter, s: AvatarState, wasDead: boolean): void {
     const p = c.session.data.player;
-    p.x = Math.round(s.x * 100) / 100;
-    p.z = Math.round(s.z * 100) / 100;
+    // In the Depths, the character is kept at the way down: a copy doesn't outlast a restart.
+    const at = inDepths(s) ? DEPTHS_EXIT : s;
+    p.x = Math.round(at.x * 100) / 100;
+    p.z = Math.round(at.z * 100) / 100;
     p.yaw = Math.round(s.yaw * 1000) / 1000;
     p.health = Math.max(1, Math.round(s.hp));
     if (s.ph === 'dead' && !wasDead) {
       c.session.data.stats.deaths++;
-      this.observer.death({ x: s.x, z: s.z });
+      if (!inDepths(s)) this.observer.death({ x: s.x, z: s.z });
     }
     this.host?.changed(c);
   }
@@ -348,8 +430,10 @@ export class WorldRoom {
       if (t - c.lastGatherAt < need) return refuse('too_fast', 'Still gathering.');
     }
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
+    // Things on the ground are everyone's to see: nothing is put down in a party's own copy of the Depths.
+    if (me.space && (a.k === 'drop' || a.k === 'dropMat')) return refuse('not_here', 'Nothing put down here would stay put. Carry it up.');
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
-    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, stock: this.shop, drops: this.ground, who: me.name, yaw: me.state?.yaw });
+    const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, maker: { id: makerOf(c.accountId), name: me.name }, yaw: me.state?.yaw });
     if (!r.ok) {
       // A pickup the bag refused went back on the ground: everyone sees it again.
       this.sendDrops();
@@ -377,7 +461,7 @@ export class WorldRoom {
     const other = this.members.get(a.to);
     if (!other || other === me) return refuse('unknown_player', 'That player isn’t here.');
     if (!other.char) return refuse('guest', `${other.name} is playing as a guest and can't receive ${noun}s.`);
-    if (!me.state || !other.state || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
+    if (!me.state || !other.state || me.space !== other.space || Math.hypot(me.state.x - other.state.x, me.state.z - other.state.z) > RANGE.give + RANGE_SLACK) return refuse('out_of_range', `Move closer to ${other.name}.`);
     if (other.char.saving) return refuse('busy', `${other.name} is busy: try again in a moment.`);
     if (isScroll && !other.char.session.canReceiveScroll()) return refuse('scrolls_full', `${other.name} can't carry more blueprints.`);
     const oc = other.char;
@@ -479,9 +563,20 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()) };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
+    // Their ignore list (signed-in players keep theirs).
+    if (char) send({ t: 'ignores', ...this.ignores.view(char.accountId) });
+    // What was said recently that they'd have heard (docs/chat.md, "History").
+    const key = this.keyOf(m);
+    const g = char ? this.guilds.guildOf(char.accountId) : null;
+    const since = g && char ? g.members[char.accountId]?.joinedAt : undefined;
+    const lines = this.chatHistory.replay({ key, guild: g && since !== undefined ? { id: g.id, since } : null }, (from) => this.ignores.has(key, from));
+    if (lines.length) send({ t: 'chatHistory', lines });
+    // Who is looking for a group (docs/parties.md).
+    const lfg = this.lfgList();
+    if (lfg.length) send({ t: 'lfg', list: lfg });
     // What lies on the ground (playtest 3 Dec).
     const drops = this.ground.list();
     if (drops.length) send({ t: 'drops', list: drops });
@@ -496,7 +591,7 @@ export class WorldRoom {
       this.sendFriends([char.accountId, ...this.friends.keys(char.accountId)]);
       for (const f of this.byKeys(this.friends.keys(char.accountId))) f.send({ t: 'chat', ch: 'system', text: `Your friend ${name} is online.` });
       const mail = this.market.waiting(char.accountId);
-      if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} unsold item${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
+      if (mail && (mail.coins || mail.goods.length)) send({ t: 'chat', ch: 'system', text: `The trading post has ${[mail.coins ? `${mail.coins} coins` : '', mail.goods.length ? `${mail.goods.length} thing${mail.goods.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')} for you to collect at Bram’s stall.` });
     }
     return id;
   }
@@ -506,7 +601,15 @@ export class WorldRoom {
     if (!m) return;
     this.applyParty(this.parties.leave(m.id));
     this.trades.leave(m.id);
+    // Before they're gone: the result names them.
+    this.duels.leave(m.id);
     this.members.delete(m.id);
+    const copy = this.depths.leave(m.id);
+    if (copy) this.sendDepths(copy);
+    // A guest leaving comes off ignore lists (they'd be a new guest next time); tell those owners still here.
+    for (const owner of this.ignores.forget(this.keyOf(m))) {
+      for (const o of this.members.values()) if (this.keyOf(o) === owner) o.send({ t: 'ignores', ...this.ignores.view(owner) });
+    }
     if (m.char) this.host?.release(m.char);
     const g = m.char ? this.guilds.guildOf(m.char.accountId) : null;
     if (g) this.sendGuild(g.id);
@@ -514,11 +617,11 @@ export class WorldRoom {
     if (m.state) this.broadcast({ t: 'left', id: m.id, name: m.name });
   }
 
-  /** A shot: no faster than its attack can be made, and with nothing solid between the shooter and the enemy. */
-  private shotAllowed(me: Member, p: AvatarState, e: WorldRoom['enemies'][number], atk: (typeof ATTACKS)[AttackId]): boolean {
+  /** A shot: no faster than its attack can be made, and with nothing solid between the shooter and what it's aimed at. */
+  private shotAllowed(me: Member, p: AvatarState, mark: Mark, atk: (typeof ATTACKS)[AttackId]): boolean {
     const t = this.now();
     if (me.shotsUntil - t > SHOT_AHEAD_MS) return false;
-    const aim = { x: e.x, y: e.y + AIM_HEIGHT * e.def.scale, z: e.z };
+    const aim = { x: mark.x, y: mark.aimY, z: mark.z };
     const sees = (s: { x: number; y: number; z: number }) => worldColliders().clearLine({ x: s.x, y: s.y + SHOT_HEIGHT, z: s.z }, aim);
     // From where they stand, or stood while it flew (they may have stepped behind something since).
     if (!sees(p) && !me.trail.some((s) => t - s.t <= SHOT_TRAIL_MS && sees(s))) return false;
@@ -527,8 +630,57 @@ export class WorldRoom {
     return true;
   }
 
+  /**
+   * May this player make this attack on this mark now (an enemy, or a duel opponent)? How often they hit, their reach,
+   * the weapon in hand, a shot's line and pace, and cooldowns. Returns what to record once the hit counts, or null.
+   */
+  private attackAllowed(me: Member, p: AvatarState, atk: (typeof ATTACKS)[AttackId], attackId: string, mark: Mark): (() => void) | null {
+    if (++me.hits > WORLD_LIMITS.maxHitsPerSecond) {
+      this.stats.rateLimited++;
+      return null;
+    }
+    if (dist2({ x: p.x, z: p.z }, { x: mark.x, z: mark.z }) > atk.range + mark.radius + HIT_SLACK) return null;
+    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
+    // with one (checked on the server's own copy of a signed-in character's weapon).
+    if (me.char) {
+      const ranged = rangedOf(me.char.session.weaponFamily);
+      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return null;
+    }
+    if (atk.projectile && !this.shotAllowed(me, p, mark, atk)) return null;
+    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of the same use land
+    // within a short window, once on each mark (a shot on one); a new use before the cooldown is refused.
+    if (!atk.cooldown) return () => {};
+    const t = this.now();
+    // A guest's mastery isn't known here: the shortest wait it could be.
+    const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : cooldownAt(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null, WEAPON_MASTERY_MAX);
+    // A shot counts from when it lands: the next may be at something closer.
+    const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
+    const last = me.lastUse.get(atk.id);
+    const same = !!last && t - last.at <= USE_WINDOW_MS;
+    if (last && (same ? !!atk.projectile || last.hit.has(mark.key) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return null;
+    return () => void (same ? last.hit.add(mark.key) : me.lastUse.set(atk.id, { at: t, hit: new Set([mark.key]) }));
+  }
+
+  /**
+   * A blow at this player's duel opponent (docs/duels.md): checked as an attack like one on an enemy, then the duel
+   * decides whether it lands and how hard. A refused blow isn't answered (the browser shows nothing for it).
+   */
+  private duelHit(me: Member, toId: string, attackId: string): void {
+    const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
+    const p = me.state;
+    const them = this.members.get(toId);
+    const t = this.now();
+    const refuse = (): void => void this.stats.rejectedHits++;
+    if (!atk || !p || p.hp <= 0 || !them?.state || this.duels.opponent(me.id, t) !== toId) return refuse();
+    const s = them.state;
+    const used = this.attackAllowed(me, p, atk, attackId, { key: `p:${toId}`, x: s.x, z: s.z, radius: PLAYER_RADIUS, aimY: s.y + AIM_HEIGHT });
+    if (!used || !this.duels.hit(me, toId, atk, this.rng, t)) return refuse();
+    used();
+    this.stats.acceptedHits++;
+  }
+
   private hit(me: Member, enemyId: string, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {
-    const e = this.enemies.find((x) => x.id === enemyId);
+    const e = this.enemyOf(me, enemyId);
     const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
     const p = me.state;
     const reject = (): void => {
@@ -536,26 +688,10 @@ export class WorldRoom {
       me.send({ t: 'hitResult', enemyId, damage: 0, guarded: false, staggered: false, guardBroken: false, killed: false, ignored: true, crit: false });
     };
     if (!e || !atk || !p || !e.brain.alive || p.hp <= 0) return reject();
-    if (++me.hits > WORLD_LIMITS.maxHitsPerSecond) {
-      this.stats.rateLimited++;
-      return reject();
-    }
-    if (dist2({ x: p.x, z: p.z }, e.pos2) > atk.range + e.def.radius + HIT_SLACK) return reject();
-    // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
-    // with one (checked on the server's own copy of a signed-in character's weapon).
-    if (me.char) {
-      const ranged = rangedOf(me.char.session.weaponFamily);
-      if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return reject();
-    }
-    if (atk.projectile && !this.shotAllowed(me, p, e, atk)) return reject();
-    // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of
-    // the same use land within a short window; a new use before the cooldown is refused.
-    if (atk.cooldown) {
-      const t = this.now();
-      const last = me.lastUse.get(atk.id);
-      if (last !== undefined && t - last > USE_WINDOW_MS && t - last < atk.cooldown * 1000 - COOLDOWN_SLACK_MS) return reject();
-      if (last === undefined || t - last > USE_WINDOW_MS) me.lastUse.set(atk.id, t);
-    }
+    // In the Depths, only enemies the party has opened the way to (the server doesn't run the walls for shots).
+    if (me.space && !this.depths.byId(me.space)?.reachable(e)) return reject();
+    const used = this.attackAllowed(me, p, atk, attackId, { key: e.id, x: e.x, z: e.z, radius: e.def.radius, aimY: e.y + AIM_HEIGHT * e.def.scale });
+    if (!used) return reject();
     let dealtType: string | null = null;
     if (me.char) {
       // Signed in: the damage comes from the server's copy of the weapon, not the report.
@@ -563,14 +699,15 @@ export class WorldRoom {
       if (!out) return reject();
       // Defense, then the enemy's resistance to the weapon's damage type.
       const landed = damageAgainst(me.char.session, out.damage, e.def, attackId);
-      // Finishers hit harder on staggered or badly wounded enemies.
-      damage = landed.damage * finisherMultiplier(attackId, { staggered: e.brain.state === 'stagger', healthFraction: e.brain.health / e.def.maxHealth });
+      // Finishers hit harder on staggered or badly wounded enemies, a riposte on one that's attacking.
+      damage = landed.damage * targetMultiplier(attackId, e.brain);
       dealtType = landed.type;
       stagger = out.stagger;
       crit = out.crit;
       guardBreak = out.guardBreak;
     }
-    // Guard-break is only legitimate on the Guardbreaker attack.
+    used(); // only now: a hit that was refused isn't a use
+    // Only an attack that breaks guards may (Guardbreaker, and some weapon skills).
     const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak });
     this.stats.acceptedHits++;
     if (!res.ignored) {
@@ -601,12 +738,15 @@ export class WorldRoom {
     const list = [...new Set([...hitters, ...hitters.flatMap((id) => this.parties.mates(id)).filter((id) => this.nearKill(id, e))])];
     this.contributors.delete(e.id);
     this.stats.kills++;
-    this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
-    this.broadcast({ t: 'enemies', list: [netState(e)] });
-    this.broadcast({ t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
+    const copy = this.copyWith(e);
+    if (!copy) this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
+    this.toSpace(copy?.id ?? null, { t: 'enemies', list: [netState(e)] });
+    this.toSpace(copy?.id ?? null, { t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
     const captain = this.raids.killed(e.id);
+    // The Sow's pigs are broken, not beaten: nothing for them (or a long fight would be a farm).
+    const rewarded = copy?.isPig(e) ? [] : list;
     // Rewards for signed-in contributors are rolled here; guests roll their own.
-    for (const id of list) {
+    for (const id of rewarded) {
       const m = this.members.get(id);
       if (!m?.char) continue;
       const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, blueprintWhereOf(this.areaOf(e)));
@@ -615,14 +755,19 @@ export class WorldRoom {
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];
       const flux = r.flux + (captain ? CAPTAIN_FLUX : 0);
       const loot = `${e.def.name} defeated · +${r.coins} coins${flux ? ` · +${flux} Binding Flux` : ''}`;
-      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra], true);
+      // The Sow leaves each of them a blueprint of the Foundry's own.
+      const boss = e.spawn.type === 'sow' ? rewardSow(m.char.session, `${e.id}:${m.char.accountId}:${t}`) : [];
+      this.pushChar(m, [{ type: 'toast', text: loot, tone: 'good' }, ...r.events, ...extra, ...boss], true);
     }
+    // In the Depths, a beaten room opens its door.
+    if (copy && copy.openDoors().length) this.sendDepths(copy);
   }
 
   /** A player in the world within the party share range of an enemy. */
   private nearKill(id: string, e: EnemySim): boolean {
-    const s = this.members.get(id)?.state;
-    return !!s && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
+    const m = this.members.get(id);
+    const s = m?.state;
+    return !!s && m.space === (this.copyWith(e)?.id ?? null) && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
   }
 
   private livingPlayers(): Array<{ m: Member; pos: Vec2; y: number }> {
@@ -641,6 +786,7 @@ export class WorldRoom {
       this.observeWorld();
     }
     this.raids.step(dt);
+    this.duels.tick(this.now());
     this.marketTimer += dt;
     if (this.marketTimer >= 60) {
       this.marketTimer = 0;
@@ -649,7 +795,10 @@ export class WorldRoom {
       this.ground.expire();
       this.sendDrops();
     }
-    const players = this.livingPlayers();
+    const everyone = this.livingPlayers();
+    this.stepDepths(dt, everyone);
+    // The world's enemies go only for players in the world.
+    const players = everyone.filter((p) => !p.m.space);
     for (const e of this.enemies) {
       // Target: the nearest living player.
       let target = players[0];
@@ -720,7 +869,7 @@ export class WorldRoom {
    * out of a fight (or dead) to their area's level. One in a fight keeps its level until then.
    */
   private observeWorld(): void {
-    const players = [...this.members.values()].filter((m) => m.char && m.state).map((m) => ({ pos: { x: m.state!.x, z: m.state!.z }, rank: m.char!.session.data.progression.adventurer.rank }));
+    const players = [...this.members.values()].filter((m) => m.char && m.state && !m.space).map((m) => ({ pos: { x: m.state!.x, z: m.state!.z }, rank: m.char!.session.data.progression.adventurer.rank }));
     for (const c of this.observer.observe(players)) this.broadcast({ t: 'notice', text: noticeFor(c) });
     for (const e of this.enemies) {
       if (e.def.kind === 'dummy' || this.raids.owns(e.id)) continue;
@@ -744,22 +893,277 @@ export class WorldRoom {
   publish(): void {
     if (this.members.size === 0) return;
     const t = this.now();
+    this.sendLfg();
     for (const m of this.members.values()) if (m.char?.due && t - m.char.lastSentAt >= CHAR_PUSH_INTERVAL_MS) this.sendChar(m);
+    // Each player is sent the others in the same place (the world, or their party's copy of the Depths) who are near
+    // them or in their party. Someone coming into range is introduced, and someone leaving it is quietly let go.
     if (this.members.size > 1) {
-      const list = [...this.members.values()].filter((m) => m.state).map((m) => ({ id: m.id, s: m.state! }));
-      if (list.length) this.broadcast({ t: 'players', list });
-    }
-    const changed: EnemyNetState[] = [];
-    for (const e of this.enemies) {
-      const s = netState(e);
-      // stateTime advances every tick; clients run it locally, so it doesn't count as a change.
-      const key = JSON.stringify({ ...s, st: 0 });
-      if (this.lastSent.get(e.id) !== key) {
-        this.lastSent.set(e.id, key);
-        changed.push(s);
+      const inWorld = [...this.members.values()].filter((m) => m.state);
+      const fullRate = this.publishes++ % 3 === 0;
+      for (const m of inWorld) {
+        const me = m.state!;
+        const mates = new Set(this.parties.mates(m.id));
+        const list: Array<{ id: string; s: AvatarState }> = [];
+        const now = new Set<string>();
+        for (const o of inWorld) {
+          if (o === m || o.space !== m.space) continue;
+          const d = Math.hypot(o.state!.x - me.x, o.state!.z - me.z);
+          const mate = mates.has(o.id);
+          if (!mate && d > INTEREST_RANGE) continue;
+          now.add(o.id);
+          if (mate || d <= NEAR_RANGE || fullRate || !m.seen.has(o.id)) list.push({ id: o.id, s: o.state! });
+          if (!m.seen.has(o.id)) m.send({ t: 'joined', player: { id: o.id, name: o.name, state: o.state }, quiet: true });
+        }
+        for (const id of m.seen) {
+          const o = this.members.get(id);
+          if (!now.has(id) && o) m.send({ t: 'left', id, name: o.name, quiet: true });
+        }
+        m.seen = now;
+        if (list.length) m.send({ t: 'players', list });
       }
     }
-    if (changed.length) this.broadcast({ t: 'enemies', list: changed });
+    // The world's enemies: each player is sent those in range, their changes, and in full any that just came into range.
+    const changed = new Map(changedStates(this.enemies, this.lastSent).map((s) => [s.id, s]));
+    for (const m of this.members.values()) {
+      if (m.space) continue;
+      const list: EnemyNetState[] = [];
+      for (const e of this.enemies) {
+        const near = !m.state || Math.hypot(e.x - m.state.x, e.z - m.state.z) <= ENEMY_RANGE;
+        if (!near) {
+          m.enemiesSeen.delete(e.id);
+          continue;
+        }
+        if (!m.enemiesSeen.has(e.id)) {
+          m.enemiesSeen.add(e.id);
+          list.push(changed.get(e.id) ?? netState(e));
+        } else {
+          const s = changed.get(e.id);
+          if (s) list.push(s);
+        }
+      }
+      if (list.length) m.send({ t: 'enemies', list });
+    }
+    for (const c of this.depths.all) {
+      if (!c.members.size) continue;
+      const list = changedStates(c.enemies, c.lastSent);
+      if (list.length) this.toSpace(c.id, { t: 'enemies', list });
+    }
+  }
+
+  // ---------------- Ignoring a player (docs/chat.md) ----------------
+
+  /** Whose list a player's is, and how others name them on theirs: a character key, or the guest for this session. */
+  private keyOf(m: Member): string {
+    return m.char?.accountId ?? `guest:${m.id}`;
+  }
+
+  /** Is `a` ignoring `b`? */
+  private ignoring(a: Member, b: Member): boolean {
+    return this.ignores.has(this.keyOf(a), this.keyOf(b));
+  }
+
+  private ignore(me: Member, msg: Extract<WorldClientMsg, { t: 'ignore' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    const key = this.keyOf(me);
+    if (msg.op === 'add') {
+      const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
+      if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
+      if (!to) return system(`No one called ${msg.name} is in the world.`);
+      const err = this.ignores.add(key, this.keyOf(to), to.name, t);
+      if (err) return system(err);
+      me.send({ t: 'ignores', ...this.ignores.view(key) });
+      return system(`You won’t hear from ${to.name} or get their invites. /unignore ${to.name.replace(/ \(guest\)$/, '')} to undo it.`);
+    }
+    const name = this.ignores.view(key).list.find((x) => x.key === msg.key)?.name;
+    if (!this.ignores.remove(key, msg.key)) return system('You weren’t ignoring them.');
+    me.send({ t: 'ignores', ...this.ignores.view(key) });
+    return system(`You’re no longer ignoring ${name ?? 'them'}.`);
+  }
+
+  // ---------------- The guild chest (docs/guilds.md) ----------------
+
+  private guildChest(me: Member, msg: Extract<WorldClientMsg, { t: 'guildChest' }>): void {
+    const no = (message: string): void => me.send({ t: 'guildChestResult', id: msg.id, ok: false, message, chest: null });
+    if (!me.state) return no('Enter the world first.');
+    if (!atStall(me.state)) return no('The guild chests are at Bram’s stall.');
+    if (!me.char) return no('Sign in to use a guild chest: guilds are kept with your character.');
+    const g = this.guilds.guildOf(me.char.accountId);
+    const rank = g?.members[me.char.accountId]?.rank;
+    if (!g || !rank) return no('You are not in a guild.');
+    this.chests.handle({ c: me, ch: me.char, guild: { id: g.id, name: g.name }, rank }, msg.id, msg.q);
+  }
+
+  // ---------------- Looking for a group (docs/parties.md) ----------------
+
+  /**
+   * Who is listed now. A listing counts while its player is alone, or leads a party with room in it; it goes when the party
+   * fills, when they join someone else's party, or after a while.
+   */
+  private lfgList(): LfgEntry[] {
+    const t = this.now();
+    const out: LfgEntry[] = [];
+    for (const m of this.members.values()) {
+      if (!m.lfg || !m.state) continue;
+      const p = this.parties.partyOf(m.id);
+      if (m.lfg.until <= t || (p && (p.leader !== m.id || p.members.length >= PARTY_LIMITS.maxSize))) {
+        m.lfg = null;
+        continue;
+      }
+      out.push({ id: m.id, name: m.name, what: m.lfg.what, rank: m.char?.session.data.progression.adventurer.rank ?? null, size: p?.members.length ?? 1 });
+    }
+    return out;
+  }
+
+  /** Send the list to everyone in the world, if it changed. */
+  private sendLfg(): void {
+    const list = this.lfgList();
+    const key = JSON.stringify(list);
+    if (key === this.lfgSent) return;
+    this.lfgSent = key;
+    this.broadcast({ t: 'lfg', list });
+  }
+
+  private lookingForGroup(me: Member, msg: Extract<WorldClientMsg, { t: 'lfg' }>, t: number): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    if (!me.state) return system('Enter the world first.');
+    if (msg.op !== 'clear' && !takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
+    if (msg.op === 'clear') {
+      me.lfg = null;
+      this.sendLfg();
+      return;
+    }
+    if (msg.op === 'list') {
+      const p = this.parties.partyOf(me.id);
+      if (p && p.leader !== me.id) return system('Only your party’s leader can look for more players.');
+      if (p && p.members.length >= PARTY_LIMITS.maxSize) return system('Your party is full.');
+      me.lfg = { what: msg.what, until: t + LFG_LIMITS.listMs };
+      this.sendLfg();
+      return system(`You’re listed as looking for ${p ? 'more players' : 'a group'}: ${LFG_NAMES[msg.what]}. Others see it in their people list.`);
+    }
+    // Ask a listed player to take you.
+    const to = this.members.get(msg.id);
+    if (!to?.lfg || !this.lfgList().some((e) => e.id === to.id)) return system('They aren’t looking for a group any more.');
+    if (to === me) return;
+    if (this.parties.partyOf(me.id)) return system('Leave your party first.');
+    if (this.ignoring(to, me)) return system(`${to.name} isn’t taking requests from you.`);
+    to.send({ t: 'lfgAsk', from: me.id, name: me.name });
+    to.send({ t: 'chat', ch: 'system', text: `${me.name} asks to join you (${LFG_NAMES[to.lfg.what]}). Invite them with /invite ${me.name.replace(/ \(guest\)$/, '')}.` });
+    return system(`You asked ${to.name} to take you. They’ll invite you if they can.`);
+  }
+
+  // ---------------- The Foundry Depths (docs/foundry-depths.md) ----------------
+
+  /** An enemy a player can hit: one of the world's, or of their own copy's. */
+  private enemyOf(me: Member, id: string): EnemySim | undefined {
+    const copy = this.depths.byId(me.space);
+    return copy ? copy.enemy(id) : this.enemies.find((x) => x.id === id);
+  }
+
+  /** The copy an enemy belongs to (null: the world). */
+  private copyWith(e: EnemySim): DepthsCopy | null {
+    return this.depths.all.find((c) => c.enemy(e.id) === e) ?? null;
+  }
+
+  /** Each copy's enemies go for the players in their own room of it. */
+  private stepDepths(dt: number, everyone: Array<{ m: Member; pos: Vec2; y: number }>): void {
+    this.depths.dropEmpty();
+    for (const c of this.depths.all) {
+      if (!c.members.size) continue;
+      const players = everyone.filter((p) => p.m.space === c.id);
+      const seen = players.map((p) => ({ id: p.m.id, pos: p.pos }));
+      // The Sow's fight: pigs cast, crawling and taken in (they don't fight, so they don't step like the rest).
+      const f = c.stepFight(dt, seen);
+      if (f.spawned.length) {
+        this.toSpace(c.id, { t: 'spawn', list: f.spawned.map(spawnInfo) });
+        this.toSpace(c.id, { t: 'enemies', list: f.spawned.map(netState) });
+      }
+      if (f.removed.length) this.toSpace(c.id, { t: 'despawn', ids: f.removed });
+      if (f.changed) this.sendDepths(c);
+      for (const e of c.enemies) {
+        if (c.isPig(e)) continue;
+        const target = c.targetFor(e, seen);
+        e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+        this.resolveEnemyAttack(e, players);
+      }
+    }
+  }
+
+  /** Go down at the way down, or back up at the foot of the stairs. */
+  private depthsMove(me: Member, op: 'enter' | 'leave'): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    const s = me.state;
+    if (!s || s.hp <= 0 || s.ph === 'dead') return system('You are down.');
+    const near = (p: Vec2) => Math.hypot(s.x - p.x, s.z - p.z) <= DEPTHS_REACH + RANGE_SLACK;
+    if (op === 'enter') {
+      if (me.space) return;
+      if (!near(DEPTHS_WAY_DOWN)) return system('The way down is beside the Foundry’s core.');
+      const copy = this.depths.enter(me.id, this.parties.partyOf(me.id)?.id ?? me.id, this.parties.mates(me.id));
+      if (!copy) return system('Every way down is taken. Try again in a few minutes.');
+      // The world sees them go; their party below sees them arrive.
+      this.toSpace(null, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
+      me.space = copy.id;
+      this.place(me, DEPTHS_ARRIVAL);
+      me.send({ t: 'depths', view: copy.view(), at: { ...DEPTHS_ARRIVAL } });
+      me.send({ t: 'spawn', list: copy.enemies.map(spawnInfo) });
+      me.send({ t: 'enemies', list: copy.enemies.map(netState) });
+      this.meet(me);
+      this.sendDepths(copy, me.id);
+      return;
+    }
+    const copy = this.depths.byId(me.space);
+    if (!copy) return;
+    if (!near(DEPTHS_WAY_UP)) return system('The way up is the stairs you came down.');
+    this.depths.leave(me.id);
+    this.toSpace(copy.id, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
+    me.space = null;
+    this.place(me, DEPTHS_EXIT);
+    me.send({ t: 'depths', view: null, at: { ...DEPTHS_EXIT } });
+    me.send({ t: 'despawn', ids: copy.enemies.map((e) => e.id) });
+    // The world as it is now: its enemies moved on while they were below.
+    me.send({ t: 'enemies', list: this.enemies.map(netState) });
+    me.enemiesSeen = new Set(this.enemies.map((e) => e.id));
+    this.meet(me);
+    this.sendDepths(copy);
+  }
+
+  /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */
+  private debugDepths(me: Member): void {
+    const copy = this.depths.byId(me.space);
+    if (!copy) return;
+    for (const e of copy.enemies) if (copy.roomOf(e) !== 'pig_bed' && e.brain.alive) e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
+    copy.openDoors();
+    this.sendDepths(copy);
+  }
+
+  /** Put a player somewhere the server chose (their browser is told to move there). */
+  private place(me: Member, at: { x: number; z: number; yaw: number }): void {
+    const t = this.now();
+    me.state = { ...me.state!, x: at.x, y: terrainHeight(at.x, at.z), z: at.z, yaw: at.yaw, spd: 0 };
+    me.move = newMoveGuard(at.x, at.z, t);
+    me.trail = [];
+  }
+
+  /** A player arrives somewhere: they and the players already there see each other (without "entered the world"). */
+  private meet(me: Member): void {
+    me.seen = new Set();
+    for (const o of this.members.values()) o.seen.delete(me.id);
+    for (const o of this.members.values()) {
+      if (o === me || !o.state || o.space !== me.space) continue;
+      o.send({ t: 'joined', player: { id: me.id, name: me.name, state: me.state }, quiet: true });
+      me.send({ t: 'joined', player: { id: o.id, name: o.name, state: o.state }, quiet: true });
+    }
+  }
+
+  /** Tell a copy's players how it stands (doors, who's in it). */
+  private sendDepths(copy: DepthsCopy, except?: string): void {
+    const view = copy.view();
+    for (const id of copy.members) if (id !== except) this.members.get(id)?.send({ t: 'depths', view });
+  }
+
+  /** Send to everyone in one place: the world (null), or a copy of the Depths. */
+  private toSpace(space: string | null, msg: WorldServerMsg, except?: string): void {
+    for (const m of this.members.values()) if (m.space === space && m.id !== except) m.send(msg);
   }
 
   // ---------------- Chat (docs/chat.md) ----------------
@@ -772,21 +1176,29 @@ export class WorldRoom {
     const guild = me.char ? this.guilds.guildOf(me.char.accountId) : null;
     if (msg.ch === 'guild' && !guild) return system('You are not in a guild.');
     if (!takeChatToken(me.chat, t)) return system('You are sending messages too quickly.');
-    const line: WorldServerMsg = { t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name };
+    const line = this.chatHistory.stamp({ t: 'chat', ch: msg.ch, text: msg.text, from: me.id, name: me.name }, t);
+    // Those ignoring this player don't hear them (docs/chat.md).
+    const hear = (m: Member | undefined): void => {
+      if (m && !this.ignoring(m, me)) m.send(line);
+    };
     if (msg.ch === 'world') {
-      for (const m of this.members.values()) if (m.state) m.send(line);
+      this.chatHistory.keepWorld(line, this.keyOf(me));
+      for (const m of this.members.values()) if (m.state) hear(m);
     } else if (msg.ch === 'guild') {
-      for (const m of this.guildMembers(guild!.id)) m.send(line);
+      this.chatHistory.keepGuild(guild!.id, line, this.keyOf(me));
+      for (const m of this.guildMembers(guild!.id)) hear(m);
     } else if (msg.ch === 'party') {
-      for (const id of this.parties.partyOf(me.id)!.members) this.members.get(id)?.send(line);
+      for (const id of this.parties.partyOf(me.id)!.members) hear(this.members.get(id));
     } else if (msg.ch === 'say') {
-      for (const m of this.near(me, CHAT_LIMITS.sayRange)) m.send(line);
+      for (const m of this.near(me, CHAT_LIMITS.sayRange)) hear(m);
     } else {
       const to = findByName([...this.members.values()].filter((m) => m.state), msg.to!);
       if (to === 'ambiguous') return system(`More than one player is called ${msg.to}.`);
       if (!to) return system(`No one called ${msg.to} is in the world.`);
       if (to === me) return system('You can’t whisper to yourself.');
-      const w: WorldServerMsg = { ...line, to: to.name };
+      if (this.ignoring(to, me)) return system(`${to.name} isn’t taking whispers from you.`);
+      const w = { ...line, to: to.name };
+      this.chatHistory.keepWhisper(w, this.keyOf(me), this.keyOf(to));
       to.send(w);
       me.send(w);
     }
@@ -795,7 +1207,7 @@ export class WorldRoom {
   private emote(me: Member, e: string, t: number): void {
     if (!me.state || !emoteDef(e)) return;
     if (!takeChatToken(me.chat, t)) return me.send({ t: 'chat', ch: 'system', text: 'You are sending messages too quickly.' });
-    for (const m of this.near(me, CHAT_LIMITS.emoteRange)) m.send({ t: 'emote', from: me.id, name: me.name, e });
+    for (const m of this.near(me, CHAT_LIMITS.emoteRange)) if (!this.ignoring(m, me)) m.send({ t: 'emote', from: me.id, name: me.name, e });
   }
 
   // ---------------- Parties (docs/parties.md) ----------------
@@ -808,6 +1220,7 @@ export class WorldRoom {
         const to = findByName([...this.members.values()].filter((m) => m.state), msg.name);
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking invites from you.`);
         const err = this.parties.invite(me.id, to.id, t);
         if (err) return system(err);
         to.send({ t: 'partyInvite', from: me.id, name: me.name });
@@ -871,11 +1284,22 @@ export class WorldRoom {
   /** A character was deleted: it leaves its guild (a leader hands the guild on, as when leaving) and every friends list. */
   characterDeleted(key: string): void {
     this.sendFriends(this.friends.forget(key));
+    // Its ignore list goes, and it leaves others' (a new character could be given its key); so do its whispers.
+    this.ignores.dropCharacter(key);
+    this.chatHistory.dropCharacter(key);
     const name = this.guilds.guildOf(key)?.members[key]?.name ?? 'A member';
     const r = this.guilds.leave(key);
-    if ('error' in r || r.ended) return;
+    if ('error' in r) return;
+    // The last member's character going ends the guild, and with it the chest (its holder confirmed deleting it).
+    if (r.ended) return this.guildEnded(r.guild.id);
     this.sendGuild(r.guild.id);
     this.tellGuild(r.guild.id, `${name}'s character was deleted, so it left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
+  }
+
+  /** A guild ended: its chest and its chat history go. */
+  private guildEnded(id: string): void {
+    this.chests.ended(id);
+    this.chatHistory.dropGuild(id);
   }
 
   /** Connected members with these character keys. */
@@ -902,6 +1326,7 @@ export class WorldRoom {
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (!to.char) return system(`${to.name} is playing as a guest and can’t join a guild.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking invites from you.`);
         const err = this.guilds.invite(key, to.char.accountId, t);
         if (err) return system(err === 'They are already in a guild.' ? `${to.name} is already in a guild.` : err);
         to.send({ t: 'guildInvite', from: me.id, name: me.name, guild: this.guilds.guildOf(key)!.name });
@@ -921,11 +1346,14 @@ export class WorldRoom {
         return;
       }
       case 'leave': {
+        // The last member leaving ends the guild: not while its chest holds anything.
+        const mine = this.guilds.guildOf(key);
+        if (mine && Object.keys(mine.members).length === 1 && this.chests.holds(mine.id)) return system('You’re the last member, so leaving ends the guild: take everything out of the guild chest at Bram’s stall first.');
         const r = this.guilds.leave(key);
         if ('error' in r) return system(r.error);
         me.send({ t: 'guild', guild: null });
         system(`You left ${r.guild.name}.`);
-        if (r.ended) return;
+        if (r.ended) return this.guildEnded(r.guild.id);
         this.sendGuild(r.guild.id);
         return this.tellGuild(r.guild.id, `${me.name} left the guild.${r.newLeader ? ` ${r.newLeader} leads it now.` : ''}`);
       }
@@ -954,8 +1382,11 @@ export class WorldRoom {
         return this.tellGuild(r.id, msg.text ? `Message of the day: ${msg.text}` : 'The message of the day was cleared.');
       }
       case 'disband': {
+        const mine = this.guilds.guildOf(key);
+        if (mine?.members[key]?.rank === 'leader' && this.chests.holds(mine.id)) return system('Take everything out of the guild chest at Bram’s stall before disbanding the guild.');
         const r = this.guilds.disband(key);
         if ('error' in r) return system(r.error);
+        this.guildEnded(r.guild.id);
         for (const m of this.byKeys(r.keys)) {
           m.send({ t: 'guild', guild: null });
           m.send({ t: 'chat', ch: 'system', text: `${r.guild.name} was disbanded.` });
@@ -985,6 +1416,7 @@ export class WorldRoom {
         if (to === 'ambiguous') return system(`More than one player is called ${msg.name}.`);
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (!to.char) return system(`${to.name} is playing as a guest and can’t have friends saved.`);
+        if (this.ignoring(to, me)) return system(`${to.name} isn’t taking friend requests from you.`);
         const err = this.friends.request(key, me.name, to.char.accountId, t);
         if (err === 'already') return system(`${to.name} is already your friend.`);
         if (err === 'mutual') return this.friend(me, { t: 'friend', op: 'accept', from: to.id }, t);
@@ -1018,11 +1450,11 @@ export class WorldRoom {
   /** Players in the world within range of this one (themselves included). */
   private near(me: Member, range: number): Member[] {
     const p = me.state!;
-    return [...this.members.values()].filter((m) => m.state && Math.hypot(m.state.x - p.x, m.state.z - p.z) <= range);
+    return [...this.members.values()].filter((m) => m.state && m.space === me.space && Math.hypot(m.state.x - p.x, m.state.z - p.z) <= range);
   }
 
   private infos(): WorldPlayerInfo[] {
-    return [...this.members.values()].filter((m) => m.state).map((m) => ({ id: m.id, name: m.name, state: m.state }));
+    return [...this.members.values()].filter((m) => m.state && !m.space).map((m) => ({ id: m.id, name: m.name, state: m.state }));
   }
 
   /** What's left of Bram's shared blueprints today. */
@@ -1077,6 +1509,21 @@ export class WorldRoom {
   }
 }
 
+/** The enemies whose state changed since it was last sent (and remember what's sent now). */
+function changedStates(enemies: readonly EnemySim[], lastSent: Map<string, string>): EnemyNetState[] {
+  const changed: EnemyNetState[] = [];
+  for (const e of enemies) {
+    const s = netState(e);
+    // stateTime advances every tick; clients run it locally, so it doesn't count as a change.
+    const key = JSON.stringify({ ...s, st: 0 });
+    if (lastSent.get(e.id) !== key) {
+      lastSent.set(e.id, key);
+      changed.push(s);
+    }
+  }
+  return changed;
+}
+
 export function netState(e: EnemySim): EnemyNetState {
   const b = e.brain;
   const s: EnemyNetState = {
@@ -1095,5 +1542,6 @@ export function netState(e: EnemySim): EnemyNetState {
     s.cx = Math.round(e.attackCenter.x * 100) / 100;
     s.cz = Math.round(e.attackCenter.z * 100) / 100;
   }
+  if (e.def.maxHealth !== scaledArchetype(ENEMIES[e.spawn.type], e.level).maxHealth) s.mh = e.def.maxHealth;
   return s;
 }

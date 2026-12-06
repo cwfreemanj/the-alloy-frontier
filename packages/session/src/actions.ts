@@ -7,15 +7,16 @@
  */
 import { EQUIP_SLOTS, isBroken, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, lookCode, lookOfPiece, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
 import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
+import { setBonus, wornSets } from './sets';
 import type { ShopStock } from './reputation';
 import type { DropTable, DropView, GroundGoods } from './drops';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
-import { foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
+import { MARK_RANGE, benchMark, foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
 import type { NodeDef } from '@alloy/world';
 import type { Session, SessionEvent } from './session';
 
@@ -58,9 +59,13 @@ export type CharAction =
   /** Proficiency tree: choose a perk at a reached milestone; re-pick a branch's perks at Orla's. */
   | { k: 'perk'; perk: string }
   | { k: 'perkRespec'; branch: 'smithing' | 'crafting' | 'alchemy' }
-  | { k: 'skillbar'; slot: number; skill: string | null }
-  | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence }
-  | { k: 'consume'; item: string }
+  /** family: whose bar to empty a key of, when skill is null (a skill's own family is known). */
+  | { k: 'skillbar'; slot: number; skill: string | null; family?: string }
+  | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence; herbs?: string[] }
+  /** mix: which of them (the herbs in it, mixKey in @alloy/crafting; "" for plain). Without it, the best. */
+  | { k: 'consume'; item: string; mix?: string }
+  /** Read a bench mark (docs/bench-marks.md), standing at it. */
+  | { k: 'mark'; id: string }
   | { k: 'search'; id: string }
   /** Repair a broken tool at the anvil, for coins (stage 3). */
   | { k: 'repair'; item: string }
@@ -80,6 +85,11 @@ export interface ActionContext {
    */
   rng?: () => number;
   /**
+   * A fresh, unpredictable seed for a forged piece's rolls (rarity, affixes). The world server passes it; a guest's
+   * browser is its own authority and has none, so its seed comes from the inventory.
+   */
+  itemSeed?: () => string;
+  /**
    * Bram's shared blueprints: how many copies are left in the world today (docs/reputation.md). The world server passes
    * its own; a guest, playing alone, has the shop to themselves.
    */
@@ -98,17 +108,19 @@ export interface ActionContext {
   };
   /** Who is acting (the name others see on a drop). */
   who?: string;
+  /**
+   * Who signs what this character makes (the maker's mark, docs/crafting-orders.md): the world server's for a
+   * signed-in character. Without one, pieces are signed as this browser's player.
+   */
+  maker?: { id: string; name: string };
   /** Which way they face (radians; forward is (sin, cos)): a drop lands a step ahead of them. */
   yaw?: number;
 }
 
 export const RANGE_SLACK = 1.5;
 
-/** A found or forge look as the network carries it ("type:shape:blend"). */
-const lookOfItem = (item: ItemInstance): string | undefined => {
-  const l = blueprintOf(item)?.look;
-  return l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined;
-};
+/** A piece's look as the network carries it (lookCode in @alloy/item-gen). */
+const lookOfItem = (item: ItemInstance): string | undefined => lookCode(lookOfPiece(item));
 
 export type ActionResult =
   | { ok: true; events: SessionEvent[]; item?: ItemInstance; gathered?: { node: string; qty: number }; mishap?: 'tool_broke' | 'node_lost'; dropped?: DropView }
@@ -284,7 +296,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const atBench = resolveBlueprint(s.data.inventory, a.req.blueprintId)?.branch === 'crafting';
       if (atBench ? !near(ctx, WORKBENCH, RANGE.workbench) : !near(ctx, FORGE_ANVIL, RANGE.anvil)) return no('out_of_range', atBench ? 'Move closer to the workbench.' : 'Move closer to the forge.');
       if (!s.passed('commission')) return no('quest_gate', 'Speak with Master Smith Orla first.');
-      const { value: r, events } = captureEvents(s, () => s.forge(a.req));
+      const { value: r, events } = captureEvents(s, () => s.forge(a.req, ctx.itemSeed?.(), ctx.maker));
       return r.ok ? { ok: true, events, item: r.item } : no(r.error, r.message, events);
     }
     case 'equip': {
@@ -356,7 +368,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'brew': {
-      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty, a.evidence));
+      const { value: r, events } = captureEvents(s, () => s.brew(a.recipe, a.qty, a.evidence, a.herbs));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'search': {
@@ -367,12 +379,19 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const { value: r, events } = captureEvents(s, () => searchContainer(s, a.id));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
+    case 'mark': {
+      const m = benchMark(a.id);
+      if (!m) return no('unknown_mark', 'There’s no stone here.');
+      if (!near(ctx, m.pos, MARK_RANGE)) return no('out_of_range', 'Move closer to read it.');
+      const { value: r, events } = captureEvents(s, () => s.readMark(a.id));
+      return r.ok ? { ok: true, events } : no(r.error, r.message, events);
+    }
     case 'consume': {
-      const { value: r, events } = captureEvents(s, () => s.consume(a.item));
+      const { value: r, events } = captureEvents(s, () => s.consume(a.item, a.mix));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'skillbar': {
-      const { value: r, events } = captureEvents(s, () => s.setSkillBar(a.slot, a.skill));
+      const { value: r, events } = captureEvents(s, () => s.setSkillBar(a.slot, a.skill, a.family));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'perk': {
@@ -467,6 +486,17 @@ export function playerHit(s: Session, attackId: string, rng: () => number, targe
   return { ...hitAgainst(s, atk, rng(), target), guardBreak: !!atk.guardBreak };
 }
 
+/**
+ * The Sow's reward (docs/foundry-depths.md): a found blueprint of the Foundry's own, made at the highest level its finds
+ * have, for each player who helped beat it. `seed` makes it theirs.
+ */
+export function rewardSow(s: Session, seed: string): SessionEvent[] {
+  return captureEvents(s, () => {
+    // addBlueprint says what was found (or that there's no room for it).
+    s.addBlueprint(foundBlueprint(`sow:${seed}`, { area: 'foundry', source: 'quest', sourceId: 'sow', level: 10 }));
+  }).events;
+}
+
 /** Bare-handed stats when nothing is equipped. */
 export const UNARMED: WeaponStats = { damage: 8, attackSpeed: 1, stagger: 8, staminaCostMultiplier: 1, critChance: 0 };
 
@@ -507,7 +537,7 @@ export interface CharacterStats {
   maxStamina: number;
   /** Total armor from equipped gear (incoming hits: mitigate(damage, defense)). */
   defense: number;
-  /** Total damage bonus: weapon mastery + Strength (0.1 = +10%). */
+  /** Total damage bonus: weapon mastery + Strength + worn sets (0.1 = +10%). */
   damageBonus: number;
   /** The equipped weapon's stats with attribute bonuses applied (crit from Dexterity). */
   weapon: WeaponStats;
@@ -529,12 +559,24 @@ export function characterStats(s: Session): CharacterStats {
     health += pos(item.result.bonuses?.maxHealth);
     stamina += pos(item.result.bonuses?.maxStamina);
   }
+  // Pieces of one set worn together (sets.ts).
+  const set = setBonus(wornSets(s.data.inventory, s.gear()));
+  // The herbs of the last potion, while they last (herbs.ts).
+  const brew = s.brewEffects();
+  // What using this kind of weapon has taught (skills.ts).
+  const habit = s.habits();
   return {
-    maxHealth: Math.round(b.maxHealth + health),
-    maxStamina: Math.round(b.maxStamina + stamina),
-    defense: Math.round(defense * 10) / 10,
-    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus,
-    weapon: { ...base, critChance: Math.min(1, base.critChance + b.critChance) },
+    maxHealth: Math.round(b.maxHealth + health + set.maxHealth + brew.maxHealth),
+    maxStamina: Math.round(b.maxStamina + stamina + set.maxStamina + brew.maxStamina),
+    defense: Math.round(defense * (1 + set.defense + brew.defense) * 10) / 10,
+    damageBonus: weaponMasteryDamageBonus(s.weaponLevel) + b.damageBonus + set.damage + brew.damage + habit.damage,
+    weapon: {
+      ...base,
+      attackSpeed: base.attackSpeed * (1 + habit.attackSpeed),
+      stagger: base.stagger * (1 + habit.stagger),
+      staminaCostMultiplier: base.staminaCostMultiplier * (1 - habit.staminaCost),
+      critChance: Math.min(1, base.critChance + b.critChance + set.critChance + brew.critChance + habit.critChance),
+    },
   };
 }
 
@@ -562,10 +604,12 @@ export function weaponDamageType(s: Session): DamageType {
  * weapon's damage type. The same function runs on the server and for guests.
  */
 export function damageAgainst(s: Session, rawDamage: number, enemy: { defense: number; resist?: Partial<Record<DamageType, number>> }, attackId?: string): { damage: number; type: DamageType; multiplier: number } {
-  // A skill may deal its own damage type (Lunging Thrust pierces).
-  const type = (attackId ? SKILLS[attackId]?.damageType : undefined) ?? weaponDamageType(s);
+  // A skill may deal its own damage type (Lunging Thrust pierces) and go past some of the armor (Bodkin).
+  const skill = attackId ? SKILLS[attackId] : undefined;
+  const type = skill?.damageType ?? weaponDamageType(s);
   const multiplier = resistanceMultiplier(enemy.resist, type);
-  return { damage: mitigate(rawDamage, enemy.defense) * multiplier, type, multiplier };
+  const defense = enemy.defense * (1 - (skill?.ignoreDefense ?? 0)) * (1 - s.habits().ignoreDefense);
+  return { damage: mitigate(rawDamage, defense) * multiplier, type, multiplier };
 }
 
 /** Weapon mastery and attribute XP for a landed hit (none from dummies). */

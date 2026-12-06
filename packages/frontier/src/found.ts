@@ -9,7 +9,7 @@
  * A design keeps its name, rarity, lore, set, the path's materials and its item branch (stage 4). Its numbers,
  * forge steps and look type come from the game's own pattern for that item, so it plays like the rest of the game
  * (stronger by rarity, as found blueprints already were). The generator also designs items the game can't make yet
- * (daggers, bows, gauntlets, oils …); for those it rolls again, deterministically, until it lands on one it can.
+ * (hats, robes, leather, oils, food …); for those it rolls again, deterministically, until it lands on one it can.
  *
  * `item-gen` can't import this package (this one depends on it), so callers that make found blueprints use
  * `foundBlueprint` from here.
@@ -33,15 +33,16 @@ import {
   type GeneratedBlueprint,
   type MaterialId,
 } from '@alloy/item-gen';
-import { generateBlueprint as frontierDesign, type BlueprintSource as DesignSource, type FrontierBlueprint } from './blueprints';
+import { generateBlueprint as frontierDesign, setsOf, type BlueprintSource as DesignSource, type FrontierBlueprint } from './blueprints';
+import { RESOURCES } from './data';
 import { BIOME } from './layout';
 import { BRANCHES } from './progression';
 import { hashSeed } from './rng';
-import type { TreeId } from './types';
+import type { RarityId, TreeId } from './types';
 
 /** The design branches the game can make today, per discipline. */
 export const GAME_BRANCHES: Record<TreeId, readonly string[]> = {
-  smithing: ['long_sword', 'mace', 'shield', 'helm', 'plate', 'platelegs', 'pickaxes', 'woodaxes', 'pauldrons', 'gauntlets', 'sabatons'],
+  smithing: ['long_sword', 'short_sword', 'greatsword', 'dagger', 'mace', 'axe', 'staff', 'bow', 'shield', 'helm', 'plate', 'platelegs', 'pickaxes', 'woodaxes', 'pauldrons', 'gauntlets', 'sabatons'],
   crafting: ['cape', 'ring', 'necklace', 'sickles', 'toolmaking'],
   alchemy: ['potion', 'elixir'],
 };
@@ -50,6 +51,12 @@ const MAKEABLE = new Set(Object.values(GAME_BRANCHES).flat());
 /** The game pattern a design is built on: [shallow zones, deeper zones (depth 2+)]. */
 const BASE_FOR: Record<string, [string, string]> = {
   long_sword: ['iron_longsword', 'ironglass_longsword'],
+  short_sword: ['iron_shortsword', 'ironglass_shortsword'],
+  greatsword: ['iron_greatsword', 'ironglass_greatsword'],
+  dagger: ['iron_dagger', 'ironglass_dagger'],
+  axe: ['iron_axe', 'ironglass_axe'],
+  staff: ['ironwood_staff', 'ironglass_staff'],
+  bow: ['ironwood_bow', 'ironglass_bow'],
   mace: ['iron_mace', 'ironglass_mace'],
   shield: ['iron_shield', 'ironglass_shield'],
   helm: ['iron_helmet', 'ironglass_helmet'],
@@ -76,6 +83,12 @@ const BREW_OUTPUT: Record<string, BrewSpec['output']> = { potion: 'healing_salve
 /** What one item of a branch is called (the design names items by the branch's label, which is plural for some). */
 const ITEM_NAME: Record<string, string> = {
   long_sword: 'Long Sword',
+  short_sword: 'Short Sword',
+  greatsword: 'Greatsword',
+  dagger: 'Dagger',
+  axe: 'Axe',
+  staff: 'Staff',
+  bow: 'Bow',
   mace: 'Mace',
   shield: 'Shield',
   helm: 'Helm',
@@ -91,7 +104,16 @@ const ITEM_NAME: Record<string, string> = {
   potion: 'Healing Salve',
   elixir: 'Stamina Tonic',
 };
-const GENERATOR = { name: 'frontier-paths', version: 1 };
+/**
+ * 2 (4 Dec 2026): the newer weapons (short swords, greatswords, daggers, axes, staves and bows) can be found, and a set
+ * counts only the pieces the game can make.
+ */
+const GENERATOR = { name: 'frontier-paths', version: 2 };
+
+/** The paths' sets with the pieces the game can make: hats, cloth and leather wait for the workbench. */
+export const FRONTIER_SETS: ReadonlyArray<{ id: string; name: string; rarity: RarityId; pieces: readonly string[] }> = Object.keys(BIOME)
+  .flatMap((b) => setsOf(b))
+  .map((s) => ({ id: s.id, name: s.name, rarity: s.rarity, pieces: s.pieces.filter((p) => MAKEABLE.has(p)) }));
 
 /** A found blueprint for any area: the new paths from the frontier generator, the rest from item-gen's. */
 export function foundBlueprint(seed: string, ctx: BlueprintContext): GeneratedBlueprint {
@@ -125,7 +147,11 @@ export function designFor(seed: string, ctx: BlueprintContext): FrontierBlueprin
 
 function materialsOf(d: FrontierBlueprint): { materialId: MaterialId; quantity: number }[] {
   const out = new Map<MaterialId, number>();
-  for (const m of d.materials) if (isMaterialId(m.id)) out.set(m.id, Math.min(BLUEPRINT_LIMITS.quantity, (out.get(m.id) ?? 0) + Math.max(1, Math.round(m.qty))));
+  for (const m of d.materials) {
+    // The workshop's Emberhold iron is the game's iron ore. (Until 4 Dec 2026 it was dropped, leaving 1 in 60 recipes with no metal.)
+    const id = RESOURCES[m.id]?.game ?? m.id;
+    if (isMaterialId(id)) out.set(id, Math.min(BLUEPRINT_LIMITS.quantity, (out.get(id) ?? 0) + Math.max(1, Math.round(m.qty))));
+  }
   return [...out].slice(0, BLUEPRINT_LIMITS.materials).map(([materialId, quantity]) => ({ materialId, quantity }));
 }
 
@@ -151,7 +177,9 @@ export function convertDesign(seed: string, ctx: BlueprintContext, d: FrontierBl
   // Below Epic the design names an item by its branch alone; the game adds the path ("Ashfall Cape").
   const plain = d.name === branchName;
   const name = (plain ? `${BIOME[area]?.words.place ?? ''} ${item}`.trim() : d.name.endsWith(branchName) ? `${d.name.slice(0, d.name.length - branchName.length)}${item}` : d.name).slice(0, BLUEPRINT_LIMITS.name);
-  const lore = d.lore.replace(`${branchName.toLowerCase()} pattern`, `${item.toLowerCase()} ${d.tree === 'alchemy' ? 'recipe' : 'pattern'}`).replace(d.name, name).slice(0, BLUEPRINT_LIMITS.lore);
+  const setPieces = d.set ? (FRONTIER_SETS.find((s) => s.id === d.set!.id)?.pieces.length ?? d.set.pieces.length) : 0;
+  const told = d.set ? d.lore.replace(`One of the ${d.set.pieces.length} pieces`, `One of the ${setPieces} pieces`) : d.lore;
+  const lore = told.replace(`${branchName.toLowerCase()} pattern`, `${item.toLowerCase()} ${d.tree === 'alchemy' ? 'recipe' : 'pattern'}`).replace(d.name, name).slice(0, BLUEPRINT_LIMITS.lore);
   const blends = PATH_BLENDS[area];
   const blend = blends[hashSeed(`${d.design.spec.seed}|blend`) % blends.length];
 
@@ -213,7 +241,7 @@ export function convertDesign(seed: string, ctx: BlueprintContext, d: FrontierBl
     name,
     lore,
     piece,
-    ...(d.set ? { set: { id: d.set.id, name: d.set.name.slice(0, BLUEPRINT_LIMITS.name), pieces: Math.min(BLUEPRINT_LIMITS.setPieces, d.set.pieces.length) } } : {}),
+    ...(d.set ? { set: { id: d.set.id, name: d.set.name.slice(0, BLUEPRINT_LIMITS.name), pieces: Math.min(BLUEPRINT_LIMITS.setPieces, setPieces) } } : {}),
     ...(brew ? { brew } : {}),
     requirement: { branch: d.tree, level: piece.masteryRequirement },
     worth: blueprintWorth(rarity, Math.min(20, level)),

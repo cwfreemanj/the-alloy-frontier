@@ -1,5 +1,5 @@
 /** Shared item presentation: stat tables with comparison, provenance, sword preview drawing. */
-import { IMBUEMENTS, RARITY_LABEL, blueprintOf, processFor, getBlueprint, itemDisplayName, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
+import { IMBUEMENTS, RARITY_LABEL, SLOT_IDS, blueprintOf, processFor, getBlueprint, itemDisplayName, materialName, patternOf, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { icon } from './icons';
@@ -81,12 +81,20 @@ export function sourceLabel(item: ItemInstance): string {
   }
 }
 
+/** A piece's tier line: its blueprint's ("Basic steel"), or "Starsteel core" when it's made of another core than the recipe's. */
+export function tierText(item: ItemInstance): string {
+  const bp = blueprintOf(item);
+  const core = item.forge.slots?.core;
+  const s = core && bp ? patternOf(bp)?.slots.find((x) => x.slot === 'core') : undefined;
+  return core && s && core !== s.recipe ? (s.of === 'forged' ? `${materialName(core)} core` : materialName(core)) : (bp?.tier ?? '');
+}
+
 export function itemHeader(item: ItemInstance): HTMLElement {
   return h(
     'div',
     null,
     h('div', { class: 'row' }, h('b', { style: `color:${RARITY_COLORS[item.result.rarity]}` }, itemDisplayName(item)), h('span', { class: 'spacer' }), rarityTag(item)),
-    h('div', { class: 'small muted' }, `${blueprintOf(item)?.tier ?? ''} · ${sourceLabel(item)} · made by ${item.forge.makerName}${item.forge.mode === 'quick' || item.forge.mode === 'masterwork' ? ` (mastery ${item.forge.mastery})` : ''}`),
+    h('div', { class: 'small muted' }, `${tierText(item)} · ${sourceLabel(item)} · made by ${item.forge.makerName}${item.forge.mode === 'quick' || item.forge.mode === 'masterwork' ? ` (mastery ${item.forge.mastery})` : ''}`),
   );
 }
 
@@ -104,6 +112,9 @@ export function traitsBlock(item: ItemInstance): HTMLElement {
       if (finish) parts.push(h('div', { class: 'small' }, `${proc.steps[3]}: `, h('b', null, finish.name), h('span', { class: 'muted' }, ` — ${finish.description}`)));
     }
   }
+  // What a smith chose for each part (the slot rules); older pieces don't say.
+  const used = item.forge.slots;
+  if (used) parts.push(h('div', { class: 'small muted', 'data-testid': 'made-of' }, `Made of ${SLOT_IDS.flatMap((s) => (used[s] ? [materialName(used[s]!)] : [])).join(', ')}`));
   for (const a of item.result.affixes) parts.push(h('div', { class: 'small' }, h('span', { class: 'ember' }, '◆ '), h('b', null, a.name), h('span', { class: 'muted' }, ` ${a.description}`)));
   for (const id of item.result.imbuements) {
     const d = IMBUEMENTS[id];

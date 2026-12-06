@@ -4,7 +4,7 @@
  * No secrets, no paid services; runs the same on a PC or a free cloud host.
  */
 import { charKey } from './accounts/service';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -16,6 +16,16 @@ import { CharacterHost, accountCharacterStore, type CharacterStore } from './cha
 import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
 import { FRIENDS_KEY } from './friends';
+import { IGNORES_KEY } from './ignores';
+
+/** Messages already made into text, while they're being sent to several players. */
+const texts = new WeakMap<object, string>();
+function textOf(m: unknown): string {
+  if (!m || typeof m !== 'object') return JSON.stringify(m);
+  let t = texts.get(m);
+  if (t === undefined) texts.set(m, (t = JSON.stringify(m)));
+  return t;
+}
 import { MARKET_INDEX } from './market';
 
 export interface WorldServerOptions {
@@ -65,6 +75,19 @@ const TYPES: Record<string, string> = {
   '.ktx2': 'image/ktx2',
   '.wasm': 'application/wasm',
 };
+
+/**
+ * The game file the page loads ("index-AbC123.js"), named in /world-info so a copy of an older game kept in a browser
+ * (docs/waking.md) can tell and reload. Null without a built client.
+ */
+export function clientFile(root: string | null): string | null {
+  if (!root) return null;
+  try {
+    return /\/assets\/(index-[\w-]+\.js)"/.exec(readFileSync(join(root, 'index.html'), 'utf8'))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function serveStatic(root: string, req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(req.url ?? '/', 'http://x');
@@ -116,10 +139,13 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
     try {
       const saved = await accounts.kv.get<unknown>(FRIENDS_KEY);
       if (saved !== null && !room.friends.restore(saved)) console.warn('Saved friends lists were unreadable; starting without them.');
+      const ignored = await accounts.kv.get<unknown>(IGNORES_KEY);
+      if (ignored !== null && !room.ignores.restore(ignored)) console.warn('Saved ignore lists were unreadable; starting without them.');
     } catch (e) {
       console.error(`Could not load the friends lists: ${String((e as Error).message).split(/\r?\n/)[0]}`);
     }
     room.friends.persist = (data) => accounts.kv.put(FRIENDS_KEY, data);
+    room.ignores.persist = (data) => accounts.kv.put(IGNORES_KEY, data);
     accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
     // The trading post (docs/trading-post.md): listings and collection boxes.
     try {
@@ -128,14 +154,24 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
       console.error(`Could not load the trading post: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
     }
     room.market.persist = (rows) => accounts.kv.putMany(rows);
+    // Guild chests (docs/guilds.md): a row per guild. Until they're read, they can be looked at but not changed.
+    room.chests.available = false;
+    try {
+      await room.chests.restore((k) => accounts.kv.get<unknown>(k), room.guilds.ids());
+      room.chests.available = true;
+    } catch (e) {
+      console.error(`Could not load the guild chests: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
+    }
+    room.chests.persist = (rows) => accounts.kv.putMany(rows);
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
+  const client = clientFile(root);
   const allowed = new Set(opts.allowedOrigins ?? []);
   const http = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     if (path === '/world-info' || path === '/healthz') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
-      res.end(JSON.stringify({ ok: true, game: 'alloy-frontier', players: room.activeCount, accounts: accounts ? accounts.kv.kind : 'off', ...(path === '/world-info' ? { areas: room.observer.snapshot() } : {}) }));
+      res.end(JSON.stringify({ ok: true, game: 'alloy-frontier', players: room.activeCount, accounts: accounts ? accounts.kv.kind : 'off', ...(client ? { client } : {}), ...(path === '/world-info' ? { areas: room.observer.snapshot() } : {}) }));
       return;
     }
     if (path.startsWith('/api/')) {
@@ -170,8 +206,9 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
   wss.on('connection', (ws: WebSocket) => {
     let id: string | null = null;
     alive.set(ws, true);
+    // The same message often goes to many players (enemies, chat, kills): it's made into text once.
     const send = (m: unknown) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+      if (ws.readyState === ws.OPEN) ws.send(textOf(m));
     };
     ws.on('pong', () => alive.set(ws, true));
     // A signed-in hello needs an async account lookup; hold later messages until it's done.
@@ -260,7 +297,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(saves);
             clearInterval(worldSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush()]).then(() => r())));
+            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush(), room.chests.flush()]).then(() => r())));
           }),
       });
     });

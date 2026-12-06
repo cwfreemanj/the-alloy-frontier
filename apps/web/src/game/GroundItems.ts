@@ -14,7 +14,7 @@ import { RARITY_COLORS } from '../entities/Weapons';
 import { gearLook, lookFromNet } from '../entities/Gear';
 import { materialModel } from '../entities/MaterialModels';
 import type { Rarity } from '@alloy/item-gen';
-import { materialRarity } from '../ui/MaterialsGrid';
+import { materialRarity } from '../ui/GearDetails';
 
 interface Shown {
   view: DropView;

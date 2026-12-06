@@ -234,14 +234,21 @@ export interface EnemyDef {
 const E = (name: string, biome: string, body: EnemyDef['body'], o: Omit<EnemyDef, 'name' | 'biome' | 'body'>): EnemyDef => ({ name, biome, body, ...o });
 export const ENEMIES: Record<string, EnemyDef> = {
   cinder_scavenger: E('Cinder scavenger', 'ashfall', 'biped', { hp: 60, dmg: 7, speed: 2.6, reach: 1.7, color: '#4a3a32', accent: '#ff7a3d', drops: [['scav_leather', 0.6, 1, 2], ['emberhold_iron', 0.4, 1, 2], ['binding_flux', 0.3, 1, 1]] }),
-  slaghound: E('Slaghound', 'ashfall', 'hound', { hp: 75, dmg: 9, speed: 3.6, reach: 1.6, color: '#3a2826', accent: '#ff5a1a', drops: [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2]] }),
-  magma_warden: E('Magma Warden', 'ashfall', 'colossus', { hp: 520, dmg: 24, speed: 2.1, reach: 2.8, color: '#2a1e1c', accent: '#ff4a12', elite: true, drops: [['magma_scale', 1, 2, 3], ['obsidian_alloy', 0.8, 1, 2], ['dusk_ruby', 0.25, 1, 1]] }),
+  slaghound: E('Slaghound', 'ashfall', 'hound', { hp: 75, dmg: 9, speed: 3.6, reach: 1.6, color: '#3a2826', accent: '#ff5a1a', drops: [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2], ['lumen_slag', 0.2, 1, 1]] }),
+  magma_warden: E('Magma Warden', 'ashfall', 'colossus', { hp: 520, dmg: 24, speed: 2.1, reach: 2.8, color: '#2a1e1c', accent: '#ff4a12', elite: true, drops: [['magma_scale', 1, 2, 3], ['obsidian_alloy', 0.8, 1, 2], ['dusk_ruby', 0.25, 1, 1], ['orichalcum', 0.15, 1, 1]] }),
   rime_stalker: E('Rime stalker', 'rimeglass', 'hound', { hp: 70, dmg: 8, speed: 3.8, reach: 1.6, color: '#b9c8d2', accent: '#8fe0ff', drops: [['stalker_pelt', 0.55, 1, 1], ['frost_glass', 0.4, 1, 2]] }),
   glass_wisp: E('Glass wisp', 'rimeglass', 'wisp', { hp: 55, dmg: 10, speed: 2.4, reach: 2.2, color: '#9fe8ff', accent: '#e8fbff', drops: [['ironglass', 0.5, 1, 2], ['glowcap', 0.3, 1, 1]] }),
-  frost_colossus: E('Frost Colossus', 'rimeglass', 'colossus', { hp: 560, dmg: 22, speed: 1.9, reach: 3, color: '#8fb6c9', accent: '#d8f6ff', elite: true, drops: [['colossus_hide', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['rift_sapphire', 0.25, 1, 1]] }),
+  frost_colossus: E('Frost Colossus', 'rimeglass', 'colossus', { hp: 560, dmg: 22, speed: 1.9, reach: 3, color: '#8fb6c9', accent: '#d8f6ff', elite: true, drops: [['colossus_hide', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['rift_sapphire', 0.25, 1, 1], ['memory_crystal', 0.15, 1, 1]] }),
   thorn_scavenger: E('Thorn scavenger', 'thornveil', 'biped', { hp: 58, dmg: 7, speed: 2.7, reach: 1.7, color: '#3c4a2c', accent: '#b4e884', drops: [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]] }),
   bramble_beast: E('Bramble beast', 'thornveil', 'hound', { hp: 85, dmg: 9, speed: 3.1, reach: 1.8, color: '#4a3a24', accent: '#7fdd8e', drops: [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]] }),
   grove_matriarch: E('Grove Matriarch', 'thornveil', 'colossus', { hp: 540, dmg: 21, speed: 2, reach: 2.9, color: '#5a4a2a', accent: '#ffd65a', elite: true, drops: [['heartbark', 1, 1, 2], ['aurorium_gold', 0.5, 1, 1], ['jade_seed', 0.8, 1, 2]] }),
+  // The second roster (roster.ts, docs/enemies.md).
+  tuyere: E('Tuyère', 'ashfall', 'wisp', { hp: 40, dmg: 11, speed: 2.2, reach: 7, color: '#3a2a24', accent: '#ff7a2e', drops: [['foundry_cinder', 0.45, 1, 2], ['arc_oil', 0.25, 1, 1], ['saffron_sulfur', 0.25, 1, 1]] }),
+  clinker: E('Clinker', 'ashfall', 'biped', { hp: 100, dmg: 10, speed: 1.9, reach: 1.9, color: '#2e2a28', accent: '#ff5a1a', drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['obsidian_alloy', 0.12, 1, 1]] }),
+  frazil: E('Frazil', 'rimeglass', 'wisp', { hp: 22, dmg: 4, speed: 4, reach: 1.3, color: '#d8f2ff', accent: '#ffffff', drops: [['frost_glass', 0.3, 1, 1], ['rime_flint', 0.2, 1, 1]] }),
+  penitent: E('Penitent', 'rimeglass', 'biped', { hp: 80, dmg: 12, speed: 1.9, reach: 2.6, color: '#e8f2f8', accent: '#9fe8ff', drops: [['quench_slate', 0.4, 1, 2], ['cryo_silver', 0.2, 1, 1], ['glacial_heart', 0.08, 1, 1]] }),
+  woodwose: E('Woodwose', 'thornveil', 'biped', { hp: 115, dmg: 11, speed: 2.7, reach: 2.1, color: '#4a3c26', accent: '#8fd16a', drops: [['briarwood', 0.45, 1, 2], ['moss_ichor', 0.3, 1, 1], ['amber_thorns', 0.25, 1, 1]] }),
+  puckfist: E('Puckfist', 'thornveil', 'hound', { hp: 35, dmg: 7, speed: 1.6, reach: 1.7, color: '#d8ccb0', accent: '#b4e884', drops: [['spore_mist', 0.5, 1, 2], ['glowcap', 0.3, 1, 1], ['mossbell', 0.2, 1, 1]] }),
 };
 export function enemyStats(type: string, level: number): { hp: number; dmg: number; speed: number; reach: number } {
   const d = ENEMIES[type];

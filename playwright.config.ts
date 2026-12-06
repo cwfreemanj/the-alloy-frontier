@@ -17,6 +17,11 @@ const gpuArgs =
     ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-unsafe-swiftshader']
     : ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'];
 
+// Another checkout's tests can run at the same time on other ports: PW_WEB_PORT=4188 PW_WORLD_PORT=2579. On the usual
+// ones, a build already being served is reused, so make sure it's this checkout's.
+const WEB = Number(process.env.PW_WEB_PORT ?? 4178);
+const WORLD = Number(process.env.PW_WORLD_PORT ?? 2569);
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 120_000,
@@ -24,7 +29,7 @@ export default defineConfig({
   forbidOnly: isCI,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
-    baseURL: 'http://localhost:4178',
+    baseURL: `http://localhost:${WEB}`,
     channel,
     viewport: { width: 1920, height: 1080 },
     // CI has no GPU: SwiftShader at full resolution drops below the game's 20 fps
@@ -37,8 +42,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npm run build -w @alloy/web && npm run preview',
-      url: 'http://localhost:4178',
+      command: `npm run build -w @alloy/web && npm run preview -w @alloy/web -- --port ${WEB}`,
+      url: `http://localhost:${WEB}`,
       reuseExistingServer: true,
       timeout: 120_000,
     },
@@ -46,11 +51,14 @@ export default defineConfig({
       // Shared-world server (serves the same production build) for the multiplayer test.
       // Starts from an empty data file each run: no accounts or saved world state (AF-013) carried over.
       command: `node -e "require('fs').rmSync('.tmp/e2e-accounts.json', { force: true })" && npx tsx apps/server/src/worldMain.ts`,
-      url: 'http://localhost:2569/world-info',
+      url: `http://localhost:${WORLD}/world-info`,
       // Accounts for tests live in a throwaway file, never the dev data.
       // Empty DATABASE_URL wins over .env.local, so tests never touch the real database.
       // ALLOW_TELEPORT: the tests use the ?debug teleport hook, which the speed check would refuse.
-      env: { PORT: '2569', DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1' },
+      // TRUST_PROXY: each test browser says its own address (x-forwarded-for, see freshBrowser in accounts.spec.ts), as
+      // players on different computers would. Every test runs from this one machine, and the sign-in limit (20 attempts
+      // in 10 minutes from one address) would otherwise stop the later account tests.
+      env: { PORT: String(WORLD), DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1', TRUST_PROXY: '1' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

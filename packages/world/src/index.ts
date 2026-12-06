@@ -7,3 +7,4 @@ export * from './Terrain';
 export * from './Emberhold';
 export { fbm, smoothstep, valueNoise } from './noise';
 export * from './enemySim';
+export * from './depths';

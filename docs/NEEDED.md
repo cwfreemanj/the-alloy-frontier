@@ -61,6 +61,25 @@ Most important first. When an item is done, remove it here in the same pull requ
    stage 4 the deep zones' patterns need high item branches. Say whether that's right, and check the names
    ("Thornveil Mace", "Sunken Wood Axe") and the recipe bonuses. See [frontier-stage-5.md](frontier-stage-5.md).
    About 10 minutes.
+14. **Choosing materials at the forge, found patterns and sets** (your design's phases 2 to 4): try it at the anvil, then
+   set the family shares, the effects, the set bonuses and the names. Say too whether the looks are right, and whether a
+   better core should do more for epic and rarer materials while gear is capped at level 30, and for pickaxes. See
+   section 12 of [forge-rules.md](forge-rules.md). The workbench has the same for rings, necklaces and capes (section 10).
+   About 35 minutes.
+15. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
+   shop and the trading post. Say what still takes too long to find or read, and whether the icons chosen for the perks
+   suit them. See [menus.md](menus.md). About 20 minutes.
+16. **Herbs in potions** (the last of your ingredient design): brew a few from the bag, then set what each herb does, how
+   strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
+17. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
+   See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
+18. **Weapon skills** (22 new ones, three for each weapon): their names, words and numbers, and which need their own animation
+   first. See sections 2, 3 and 5 of [weapon-skills.md](weapon-skills.md). About 20 minutes.
+19. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
+   are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.
+20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
+   then models and moves. They borrow bodies until then. See sections 1, 2 and 4 of [enemies.md](enemies.md). About
+   15 minutes to read.
 
 ## Technical director (git name `Neal`)
 
@@ -88,3 +107,11 @@ Most important first. When an item is done, remove it here in the same pull requ
    optional `context.depth` and `brew` (a sealed recipe) on found blueprints; a piece's `branch` may be `'alchemy'`,
    now checked by `validPiece` and refused by `planForge`; `Session.brew` accepts a learned recipe's id. Old blueprints
    still validate. See [frontier-stage-5.md](frontier-stage-5.md), section 2. About 20 minutes.
+8. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
+   each party, at the same coordinates. Players and enemies are sent only within one place. The position check keeps
+   players in their copy and out of shut doors. There's a new `depths` message each way and an optional `mh` on enemy
+   states. No protocol bump. See section 3 of [foundry-depths.md](foundry-depths.md), and section 5 for what's worth a
+   look. About 30 minutes.
+9. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
+   one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
+   [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.

@@ -47,8 +47,9 @@ These are ordered by how much each item moves the scores for the work. One PR pe
 
 ### 2. Content: contracts and a second quest chain (Content 1 → 3). Agents; CD for any new NPC.
 
-**Status (2026-12-01): the contract board is built (hunt, delivery and forge orders, plus a weekly elite), see
-[contracts.md](contracts.md). Escort contracts and the second quest chain are still to do.**
+**Status (2026-12-04): the contract board is built (hunt, delivery and forge orders, plus a weekly elite), see
+[contracts.md](contracts.md), and so is the second quest chain, see [bench-marks.md](bench-marks.md). Escort contracts are
+still to do.**
 - **A contract board in Emberhold** with daily and weekly contracts made from the areas' enemies, nodes and
   recipes: hunt, gather, forge-to-order and escort. They pay coins, XP, materials and sometimes a blueprint.
   - Contracts are generated from the content we have, so they multiply hours without new art.
@@ -56,12 +57,18 @@ These are ordered by how much each item moves the scores for the work. One PR pe
   at a boss.
 
 ### 3. Builds: weapon disciplines (Builds 3 → 5, Combat +1). Agents; CD for new animations.
+
+**Status (2026-12-04): built for the eight weapons the game has, three skills and two passives each, see
+[weapon-skills.md](weapon-skills.md). They come in a line, not a tree: there's no choice between them yet.**
 - Each weapon family (sword, mace, spear, axe, shield) gets a discipline tree, levelled by using it. Each tree has
   2-3 active skills on the skill bar and passives.
 - Weapon XP and the skill bar already exist, so this builds on them.
 - New skills reuse existing clips at first. The CD replaces them with real animations over time.
 
 ### 4. Group endgame: the first dungeon (Group endgame 1 → 3, Content +1). Agents; CD for the boss model.
+
+**Status (2026-12-05): built: the Foundry Depths with their boss, the Sow ([foundry-depths.md](foundry-depths.md)), and a
+looking-for-group list ([parties.md](parties.md)).**
 - **The Foundry Depths:** a server-run instance for 1-5 players (one per party), with three rooms and a boss with
   mechanics that need a group.
   - It uses the existing EnemySim on a separate collider set.
@@ -69,6 +76,10 @@ These are ordered by how much each item moves the scores for the work. One PR pe
 - Then a looking-for-group list in the people list, so solo players can find a party.
 
 ### 5. Social (Social 4 → 6). Agents.
+
+**Status (2026-12-05): built. Guild names over heads, ignoring a player, the guild bank (a guild chest at Bram's stall)
+and chat history across reconnects and reloads ([guilds.md](guilds.md), [chat.md](chat.md)); the friends list with
+online status was built 2026-12-01 ([friends.md](friends.md)).**
 - Guild tags over heads.
 - Mute and ignore.
 - A friends list with online status.
@@ -76,14 +87,24 @@ These are ordered by how much each item moves the scores for the work. One PR pe
 - A guild bank: shared storage, using the trading post's escrow code.
 
 ### 6. Servers and scale (Servers 3 → 5, Getting in +1). TD; one step needs approval.
+
+**Status (2026-12-05): interest management is built (see [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md)),
+and so is the "waking the world" screen for returning players ([waking.md](waking.md)). The cold start itself still
+needs the owner's decision.**
 - **Interest management:** send each player only the players and enemies near them. This cuts bandwidth and raises
   the 64-player cap.
 - **No cold start:** the free server sleeps after 15 minutes, so a new player waits about a minute.
   - **Needs the owner's approval:** an always-on Render instance (about $7 a month), or another way to keep it awake
     that the owner chooses.
-- A clear "waking the world" screen while it starts, so the wait doesn't look broken.
+- A clear "waking the world" screen while it starts, so the wait doesn't look broken. Built for returning players (the
+  browser keeps a copy of the game); a first visit still sees Render's own page.
 
 ### 7. Combat feel (Combat 5 → 6). Agents; CD for effects and animations.
+
+**Status (2026-12-06): built. Hit-stop and camera shake are tuned by weapon weight and by what the hit did, and heavy
+attacks' ground markers are red and pulsing, light ones amber ([combat-feel.md](combat-feel.md)). Each path has two new
+enemy types, each asking something new of the player ([enemies.md](enemies.md)), and duels are built
+([duels.md](duels.md)).**
 - Hit-stop and camera shake tuning.
 - Enemy telegraphs (ground markers before heavy attacks).
 - Two new enemy types per frontier path.
@@ -96,6 +117,10 @@ These are ordered by how much each item moves the scores for the work. One PR pe
 - **Agents' part:** the procedural world dressing (the workshop kit) and loading the CD's assets.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.
+
+**Status (2026-12-06): built. Set bonuses came with the forge's rules ([forge-rules.md](forge-rules.md), "Sets"). Pieces
+made in the world carry their maker's mark, and players post crafting orders that crafters fill with pieces they made
+([crafting-orders.md](crafting-orders.md)).**
 - Set bonuses for blueprint sets.
 - Masterwork signatures: the maker's mark shows on the item and in the trading post.
 - Crafting orders: players post "make me X" with payment held in escrow.

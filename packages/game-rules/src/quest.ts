@@ -1,10 +1,13 @@
-/** Data-driven quest progression (GDD 5.3 "The Edge You Make"). */
+/** Data-driven quest progression (GDD 5.3 "The Edge You Make", and the chain after it: benchMarks.ts). */
+import { QUEST_BENCH_MARKS } from './benchMarks';
 
 export type QuestObjective =
   | { type: 'talk'; npc: string }
   | { type: 'kill'; enemy: string; count: number }
   | { type: 'have'; items: Record<string, number> }
-  | { type: 'event'; event: string };
+  | { type: 'event'; event: string }
+  /** Read these bench marks, in any order. */
+  | { type: 'marks'; ids: string[] };
 
 export interface QuestStepDef {
   id: string;
@@ -13,6 +16,8 @@ export interface QuestStepDef {
   objective: QuestObjective;
   /** World marker key for the objective tracker/minimap. */
   marker?: string;
+  /** Adventurer XP for finishing it (40 unless it says). */
+  xp?: number;
 }
 
 export interface QuestDef {
@@ -33,7 +38,9 @@ export type QuestEvent =
   | { type: 'talk'; npc: string }
   | { type: 'kill'; enemy: string }
   | { type: 'event'; event: string }
-  | { type: 'inventory'; totals: Record<string, number> };
+  | { type: 'inventory'; totals: Record<string, number> }
+  /** Every bench mark read so far. */
+  | { type: 'marks'; read: readonly string[] };
 
 export const QUEST_EDGE_YOU_MAKE: QuestDef = {
   id: 'the_edge_you_make',
@@ -52,7 +59,9 @@ export const QUEST_EDGE_YOU_MAKE: QuestDef = {
   ],
 };
 
-export const QUESTS: Record<string, QuestDef> = { [QUEST_EDGE_YOU_MAKE.id]: QUEST_EDGE_YOU_MAKE };
+/** The quests in the order they open: each when the one before is done. */
+export const QUEST_LINE: readonly QuestDef[] = [QUEST_EDGE_YOU_MAKE, QUEST_BENCH_MARKS];
+export const QUESTS: Record<string, QuestDef> = Object.fromEntries(QUEST_LINE.map((q) => [q.id, q]));
 
 export function createQuestState(def: QuestDef): QuestState {
   return { questId: def.id, stepIndex: 0, progress: {}, completed: false, log: [] };
@@ -76,6 +85,10 @@ function matches(obj: QuestObjective, ev: QuestEvent, progress: Record<string, n
       if (ev.type !== 'inventory') return false;
       for (const [k, n] of Object.entries(obj.items)) progress[k] = Math.min(n, ev.totals[k] ?? 0);
       return Object.entries(obj.items).every(([k, n]) => (ev.totals[k] ?? 0) >= n);
+    case 'marks':
+      if (ev.type !== 'marks') return false;
+      for (const id of obj.ids) progress[id] = ev.read.includes(id) ? 1 : 0;
+      return obj.ids.every((id) => ev.read.includes(id));
   }
 }
 
@@ -107,5 +120,6 @@ export function describeProgress(def: QuestDef, s: QuestState): string[] {
   const o = step.objective;
   if (o.type === 'kill') return [`${s.progress[o.enemy] ?? 0}/${o.count}`];
   if (o.type === 'have') return Object.entries(o.items).map(([k, n]) => `${k}:${s.progress[k] ?? 0}/${n}`);
+  if (o.type === 'marks') return o.ids.map((id) => `${id}:${s.progress[id] ?? 0}/1`);
   return [];
 }

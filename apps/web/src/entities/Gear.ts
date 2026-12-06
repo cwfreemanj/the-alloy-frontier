@@ -15,8 +15,9 @@
  *   the generator). Maria and Exo wear their own outfit (it is their model), so armour over it isn't drawn.
  */
 import * as THREE from 'three';
-import { getBlueprint, type BlueprintDefinition } from '@alloy/item-gen';
-import type { EquipmentMeta } from '../world/workshop/equipment.js';
+import { RESOURCES, recipeFromBlend } from '../world/workshop/frontierResources.js';
+import { getBlueprint, lookCode, lookFromCode, type PieceLook } from '@alloy/item-gen';
+import type { EquipmentIngredients, EquipmentMeta } from '../world/workshop/equipment.js';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { CharacterBody } from './models/Characters';
@@ -38,15 +39,39 @@ const MANNEQUIN_HEAD_TOP = new THREE.Vector3(0, 1.7649, 0.0287);
 const MANNEQUIN_SKULL = { halfWidth: 0.085, zMin: -0.1098, zMax: 0.102, top: 1.772 };
 
 const looks = new Map<string, Promise<GearLook | null>>();
+/**
+ * How many looks are kept. Trying materials at the anvil builds one each time, so the ones unused longest are let go
+ * (whoever wears one keeps it; it's built again if it's asked for again).
+ */
+const MAX_LOOKS = 160;
 
-type LookSpec = NonNullable<BlueprintDefinition['look']>;
+/** Keep a cached entry as the newest, and drop the oldest over the limit. */
+export function remember<T>(cache: Map<string, T>, key: string, value: T, max: number): T {
+  cache.delete(key);
+  cache.set(key, value);
+  for (const old of cache.keys()) {
+    if (cache.size <= max) break;
+    cache.delete(old);
+  }
+  return value;
+}
 
-/** A look in the short network form "type:shape:blend" (other players' found gear). */
-export const lookToNet = (l: LookSpec | undefined): string | undefined => (l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined);
-export function lookFromNet(s: string | undefined): LookSpec | undefined {
-  if (!s) return undefined;
-  const [type, shape, blend] = s.split(':');
-  return type ? { type, ...(shape ? { shape } : {}), ...(blend ? { blend } : {}) } : undefined;
+type LookSpec = PieceLook;
+
+/** A look in the short network form (other players' gear), and back. */
+export const lookToNet = lookCode;
+export const lookFromNet = lookFromCode;
+
+/** The workshop's names for the game's own materials (iron ore is Emberhold iron). */
+const WORKSHOP_ID = new Map(Object.entries(RESOURCES).flatMap(([id, r]) => (r.game ? [[r.game, id]] : [])));
+
+/**
+ * What the generator makes a look from: its shape and blend, and for a piece made of other materials than its recipe's,
+ * the blend's four ingredients (and their proportions) with those put in.
+ */
+export function lookMaterials(look: LookSpec): { shape?: string; blend?: string; ingredients?: EquipmentIngredients } {
+  const made = look.made && Object.fromEntries(Object.entries(look.made).map(([role, id]) => [role, WORKSHOP_ID.get(id) ?? id]));
+  return { shape: look.shape, blend: look.blend, ...(made ? { ingredients: { ...recipeFromBlend(look.blend ?? ''), ...made } } : {}) };
 }
 
 /**
@@ -67,7 +92,7 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
           })
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
-            const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, blend: look.blend, shape: look.shape });
+            const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) });
             const group = optimizeForGame(buildModel(recipe, gearBank()));
             group.traverse((o) => {
               if ((o as THREE.Mesh).isMesh) o.castShadow = true;
@@ -78,9 +103,8 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
             console.warn(`No look for ${blueprintId}: ${(e as Error).message}`);
             return null;
           });
-    looks.set(key, p);
   }
-  return p;
+  return remember(looks, key, p, MAX_LOOKS);
 }
 
 /**
@@ -513,7 +537,7 @@ export class GearRack {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          const worn = wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }, { under: look.type === 'cape' ? shoulders : undefined });
+          const worn = wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: look.type === 'cape' ? shoulders : undefined });
           if (look.type === 'pauldrons') shoulders.push(...worn);
           this.pieces.push(...worn);
         } catch (e) {

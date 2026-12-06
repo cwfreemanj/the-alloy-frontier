@@ -1,11 +1,11 @@
-/** Merchant, dialogue, pause/settings, title and summary panels. */
-import { buildLabel } from '../buildInfo';
+/** Merchant, dialogue, pause/settings, the title's choices and summary panels. */
 import type { ItemInstance } from '@alloy/item-gen';
 import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-rules';
 import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
 import { h } from './dom';
+import { wakingCard } from './Waking';
 import { drawShowcase } from './ItemThumbs';
 import { itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
 
@@ -154,6 +154,8 @@ export function pausePanel(opts: {
 // ---------------- Title ----------------
 export type AccountView =
   | { state: 'checking' }
+  /** The world server is asleep and waking (docs/waking.md), since this time. */
+  | { state: 'waking'; since: number }
   | { state: 'unavailable' }
   | { state: 'signed_out'; busy?: boolean; error?: string }
   /** slots: both character slots (null while loading); canImport: this browser has a guest character. */
@@ -359,6 +361,8 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
     accountBlock = h('div', { class: 'acct' }, form);
   } else if (a.state === 'checking') {
     accountBlock = h('div', { class: 'acct small muted' }, 'Connecting to the server…');
+  } else if (a.state === 'waking') {
+    accountBlock = wakingCard(a.since);
   } else {
     accountBlock = h('div', { class: 'acct small muted' }, 'Accounts are unavailable right now (offline). You can still play as a guest.');
   }
@@ -393,19 +397,16 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
           opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
         );
 
+  // The choices only: the title screen around them (the game's name, the opening) is ui/TitleStage.ts.
   return h(
     'div',
-    { class: 'title-screen' },
+    { class: 'title-panel', 'data-testid': 'title-choices' },
     h(
       'div',
       { class: 'title-card' },
-      h('div', { class: 'logo' }, h('span', null, 'ALLOY')),
-      h('div', { class: 'sub' }, 'The First Forge'),
-      h('div', { class: 'rule' }),
       chars.length ? h('div', { class: 'char-row' }, h('span', { class: 'small muted' }, 'Choose your character'), h('div', { class: 'char-cards', role: 'radiogroup', 'aria-label': 'Character' }, ...cards)) : null,
       accountBlock,
       guestBlock,
-      h('div', { class: 'foot' }, `Prototype ${buildLabel()} · GDD v0.6 · Click the view to capture the mouse, Esc to release`),
     ),
   );
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fbm, smoothstep } from './noise';
 import { ZONES, basePlayableSdf, distToPath, playableSdf } from './Layout';
 import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToPoly } from './frontierGeometry';
+import { DEPTHS_FLOOR, inDepths } from './depths';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
@@ -60,6 +61,8 @@ function liftAt(p: { x: number; z: number }): number {
  */
 export function terrainHeight(x: number, z: number): number {
   const p = { x, z };
+  // The Foundry Depths (depths.ts): a flat floor, in a region of their own.
+  if (inDepths(p)) return DEPTHS_FLOOR;
   const main = basePlayableSdf(p);
   if (main < -4) return baseTerrainHeight(x, z);
   const br = branchSdfNear(p, 60);

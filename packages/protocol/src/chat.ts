@@ -19,6 +19,21 @@ export const CHAT_LIMITS = {
   refillMs: 2000,
 } as const;
 
+/**
+ * Chat history (docs/chat.md, "History"): the lines the server remembers, to send a player when they come into the world,
+ * so a reconnect or a reload doesn't lose what was said. Kept in memory only: a server restart starts it again.
+ */
+export const CHAT_HISTORY = {
+  /** World chat, for everyone. */
+  world: 50,
+  /** Each guild's chat, from when the player joined the guild. */
+  guild: 50,
+  /** Each signed-in character's whispers, sent and received. */
+  whispers: 30,
+  /** Lines the browser keeps (it keeps them across a reload of the page, for the same character). */
+  shown: 80,
+} as const;
+
 export interface EmoteDef {
   id: string;
   /** The chat line, after the player's name: "Neal waves." */

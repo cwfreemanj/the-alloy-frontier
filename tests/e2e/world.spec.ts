@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-const WORLD = 'http://localhost:2569';
+const WORLD = `http://localhost:${process.env.PW_WORLD_PORT ?? 2569}`;
 
 type W = { status: string; id: string | null; name: string; others: Array<{ id: string; name: string; x: number; z: number; hp: number | null }> };
 type S = { world: W; quest: { step: string }; enemies: Array<{ id: string; type: string; state: string; hp: number; x: number; z: number }>; pos: { x: number; z: number } };
@@ -83,6 +83,112 @@ test('two players share one world: presence, movement, a shared fight and shared
   await ctxB.close();
   await expect.poll(async () => (await state(a)).world.others.some((o) => o.name.startsWith('Bravo')), { timeout: 15_000 }).toBe(false);
   await ctxA.close();
+});
+
+test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs, and back up (docs/foundry-depths.md)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxC = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b, c] = [await ctxA.newPage(), await ctxB.newPage(), await ctxC.newPage()];
+  await enter(a, 'Delver');
+  await enter(b, 'Digger');
+  await enter(c, 'Loner');
+  await call(a, 'chat', '/invite digger');
+  await expect(b.getByTestId('party-invite')).toContainText('invites you');
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('party')).toContainText('Party 2/5');
+  // E at the way down, beside the Foundry's core: the party in one copy, the one alone in another.
+  for (const p of [a, b, c]) {
+    await call(p, 'teleport', -7, 265.5);
+    await expect(p.getByTestId('prompt')).toContainText('Foundry Depths');
+    await p.keyboard.press('e');
+    await expect.poll(async () => (await state(p)).pos.x, { timeout: 8_000 }).toBeGreaterThan(900);
+  }
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 8_000 }).toEqual(['Digger (guest)']);
+  await expect.poll(async () => (await state(c)).world.others.length, { timeout: 4_000 }).toBe(0);
+  // The first two rooms beaten (a test server's shortcut): their gates open for the party, not for the one alone.
+  await call(a, 'depthsSkip');
+  await expect.poll(async () => (await state(b)).enemies.filter((e) => e.id.startsWith('d') && e.id.includes('.') && e.state === 'dead').length, { timeout: 8_000 }).toBeGreaterThan(5);
+  expect((await state(c)).enemies.filter((e) => e.id.includes('.') && e.state === 'dead').length).toBe(0);
+  // In the Pig Bed, the Sow wakes and casts pigs from the moulds.
+  for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 92);
+  await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 15_000 }).toBeGreaterThan(2);
+  // Back up the stairs: in the world again, at the way down.
+  await call(c, 'teleport', 1000, 1.5);
+  await expect(c.getByTestId('prompt')).toContainText('Climb back up');
+  await c.keyboard.press('e');
+  await expect.poll(async () => (await state(c)).pos.x, { timeout: 8_000 }).toBeLessThan(100);
+  await ctxA.close();
+  await ctxB.close();
+  await ctxC.close();
+});
+
+test('looking for a group: list yourself in the people list, another asks to join, invite them (docs/parties.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b] = [await ctxA.newPage(), await ctxB.newPage()];
+  await enter(a, 'Seeker');
+  await enter(b, 'Joiner');
+  await call(b, 'teleport', 2, 240); // far apart: the list is world-wide
+  // Seeker lists for the Depths from the people list (chat open frees the mouse).
+  await a.keyboard.press('Enter');
+  await a.getByTestId('chat-people-btn').click();
+  await a.getByTestId('lfg-list-depths').click();
+  await expect(a.getByTestId('lfg')).toContainText('You’re listed: The Foundry Depths');
+  // Joiner sees it, and asks.
+  await b.keyboard.press('Enter');
+  await b.getByTestId('chat-people-btn').click();
+  await expect(b.getByTestId('lfg-Seeker')).toContainText('The Foundry Depths');
+  await b.getByTestId('lfg-ask-Seeker').click();
+  await b.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  // Seeker is asked, and invites; Joiner accepts the usual way.
+  await expect(a.getByTestId('lfg-ask')).toContainText('Joiner (guest) asks to join you.');
+  await a.keyboard.press('y');
+  await expect(b.getByTestId('party-invite')).toContainText('Seeker (guest) invites you to a party.');
+  await b.keyboard.press('y');
+  for (const p of [a, b]) await expect(p.getByTestId('party')).toContainText('Party 2/5');
+  // The listing is now the party's, for its leader.
+  await b.keyboard.press('Enter');
+  await b.getByTestId('chat-people-btn').click();
+  await expect(b.getByTestId('lfg')).toContainText('Your party is listed: The Foundry Depths');
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('ignoring a player: from the people list, their chat stops reaching you, and /unignore undoes it (docs/chat.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const [a, b] = [await ctxA.newPage(), await ctxB.newPage()];
+  await enter(a, 'Quiet');
+  await enter(b, 'Loud');
+  await expect.poll(async () => (await state(a)).world.others.map((o) => o.name), { timeout: 10_000 }).toContain('Loud (guest)');
+  const lines = (p: Page) => p.getByTestId('chat-log').locator('.chat-line').allTextContents();
+  await call(b, 'chat', 'first');
+  await expect.poll(async () => (await lines(a)).some((l) => l.includes('Loud (guest): first'))).toBe(true);
+  // Ignore from the people list.
+  await a.keyboard.press('Enter');
+  await a.getByTestId('chat-people-btn').click();
+  await a.getByTestId('ignore-Loud').click();
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('You won’t hear from Loud (guest)');
+  await call(b, 'chat', 'second');
+  await b.waitForTimeout(1500);
+  expect((await lines(a)).some((l) => l.includes('second'))).toBe(false);
+  // Their invites are refused before they reach you.
+  await call(b, 'chat', '/invite quiet');
+  await expect(b.getByTestId('chat-log').locator('.chat-line').last()).toContainText('isn’t taking invites from you');
+  await expect(a.getByTestId('party-invite')).toHaveCount(0);
+  // Undo.
+  await call(a, 'chat', '/unignore Loud');
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText('no longer ignoring');
+  await b.waitForTimeout(2100);
+  await call(b, 'chat', 'third');
+  await expect.poll(async () => (await lines(a)).some((l) => l.includes('Loud (guest): third'))).toBe(true);
+  await ctxA.close();
+  await ctxB.close();
 });
 
 // Last in this file: a lost raid leaves the Raider Captain camped on the trail for later tests.
@@ -307,6 +413,15 @@ test('worn armour shows on a base body, and the other player receives it', async
   const a = await open('Wearer', 'ybot');
   const b = await open('Watcher', 'xbot');
   await expect.poll(async () => (await state(b.p)).world.others.map((o) => o.name), { timeout: 15_000 }).toContain('Wearer (guest)');
+  // A sword made of other materials than its recipe's: the watcher is sent what it looks like.
+  await a.p.evaluate(() => {
+    const g = (window as unknown as { __alloy: { give: (m: string, n: number, q: number) => void; session: () => { forge: (r: unknown) => { item: { itemId: string } }; equip: (id: string) => boolean; data: { progression: { professions: { blacksmithing: { mastery: number } } } } } } }).__alloy;
+    for (const m of ['starsteel', 'ironwood', 'binding_flux', 'ember_opal']) g.give(m, 12, 0.6);
+    const s = g.session();
+    s.data.progression.professions.blacksmithing.mastery = 20;
+    s.equip(s.forge({ txId: 'e2e-made', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, slots: { core: 'starsteel', crystal: 'ember_opal' } }).item.itemId);
+  });
+  await expect.poll(async () => ((await state(b.p)).world.others as Array<{ name: string; lk?: string | null }>).find((o) => o.name.startsWith('Wearer'))?.lk ?? '', { timeout: 15_000 }).toMatch(/^long_sword:.*:starsteel,,ember_opal,$/);
   for (const bp of ['iron_chestplate', 'iron_platelegs', 'emberleaf_cloak']) expect(await a.p.evaluate((x) => (window as unknown as { __alloy: { wear: (b: string) => Promise<boolean> } }).__alloy.wear(x), bp)).toBe(true);
   // The wearer's own body: skinned armour pieces added under its skeleton.
   type Skinned = { skinnedArmour: () => number };

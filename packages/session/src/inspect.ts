@@ -7,7 +7,7 @@
  * guest's things live in their browser, so for them the inspector shows only what their avatar shows.
  */
 import { ATTRIBUTE_IDS, BRANCH_INFO, branchLevel, shownTitle, type CraftBranch } from '@alloy/game-rules';
-import { blueprintOf, itemDisplayName, type ItemInstance } from '@alloy/item-gen';
+import { itemDisplayName, lookCode, lookOfPiece, type ItemInstance } from '@alloy/item-gen';
 import { isBroken } from '@alloy/crafting';
 import { characterStats } from './actions';
 import type { Session } from './session';
@@ -15,7 +15,7 @@ import type { Session } from './session';
 /** One worn piece, as much as the inspector shows. */
 export interface InspectPiece {
   slot: string;
-  /** Blueprint id, rarity and found look ("type:shape:blend"), for its picture. */
+  /** Blueprint id, rarity and look (lookCode in @alloy/item-gen), for its picture. */
   bp: string;
   rar: string;
   lk?: string;
@@ -44,10 +44,7 @@ export interface InspectView {
   gear: InspectPiece[];
 }
 
-const lookOf = (item: ItemInstance): string | undefined => {
-  const l = blueprintOf(item)?.look;
-  return l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined;
-};
+const lookOf = (item: ItemInstance): string | undefined => lookCode(lookOfPiece(item));
 
 /** What another player sees of this character. */
 export function inspectView(s: Session, id: string, name: string): InspectView {
@@ -61,7 +58,7 @@ export function inspectView(s: Session, id: string, name: string): InspectView {
     name: itemDisplayName(item).slice(0, 64),
     rating: Math.round(item.result.rating),
     ...(item.result.defense !== undefined ? { def: Math.round(item.result.defense * 10) / 10 } : { dmg: Math.round(item.result.damage) }),
-    fx: item.result.affixes.map((a) => a.name).slice(0, 6),
+    fx: item.result.affixes.map((a) => a.name).slice(0, 10),
     ...(isBroken(s.data.inventory, item.itemId) ? { broken: true } : {}),
   }));
   const title = shownTitle(s.data.progression);

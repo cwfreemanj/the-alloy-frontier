@@ -37,19 +37,40 @@ import {
   materialTotals,
   materialTotal,
   type ForgeRequest,
-  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS } from '@alloy/crafting';
+  type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS,
+  MAX_HERBS,
+  MIX_MAX_SECONDS,
+  herbLevel,
+  herbTraits,
+  herbsOf,
+  isHerb,
+  mixEffects,
+  mixKey,
+  mixText,
+  type HerbEffects,
+} from '@alloy/crafting';
 import { brewBoardFor, brewQualityBonus } from './brewing';
 import { cutBoardFor } from './cutting';
-import { replayBrew, replayCut } from '@alloy/frontier';
+import { BIOMES, benchMark, foundBlueprint, replayBrew, replayCut } from '@alloy/frontier';
 import { BRANCH_MAX, BRANCH_XP_PER_BREW, BRANCH_XP_SCALE, BREW_BRANCH, addBranchXp, branchGate, branchLabel, branchLevelFor, branchMilestones, branchOf, type BranchId } from './branches';
 import {
+  ENEMIES,
   QUEST_EDGE_YOU_MAKE,
+  QUEST_LINE,
+  type QuestDef,
+  type QuestState,
   ATTRIBUTE_XP,
   ALLOCATED_MAX,
   addAttributeXp,
+  ATTACKS,
   SKILL_BAR_SIZE,
+  cooldownAt,
+  fillSkillBar,
+  habitsAt,
   learnedSkills,
   normalizeSkillBar,
+  type HabitEffects,
+  type SkillBar,
   type SkillDef,
   addProficiencyXp,
   type ProficiencyId,
@@ -107,8 +128,8 @@ export type SessionEvent =
   | { type: 'skill_learned'; skill: string }
   /** The skill bar changed. */
   | { type: 'skillbar' }
-  /** A potion was used: the browser applies the heal / stamina (health is client-owned). */
-  | { type: 'consumed'; item: string; heal: number; stamina: number }
+  /** A potion was used: the browser applies the heal / stamina (health is client-owned). Its herbs go on working for `seconds`. */
+  | { type: 'consumed'; item: string; heal: number; stamina: number; herbs?: string[]; seconds?: number }
   | { type: 'progress'; kind: 'weapon' | 'smith' | 'adventurer' | 'attribute' | 'proficiency'; levels: number; attr?: AttributeId; family?: WeaponFamily; proficiency?: ProficiencyId }
   | { type: 'quest_step'; title: string; next: string | null }
   | { type: 'quest_complete' }
@@ -137,6 +158,9 @@ export function newSessionData(now: number): SessionData {
     summary: null,
   };
 }
+
+/** Adventurer XP for the first reading of a bench mark, times how far out it is (1 to 3). */
+const MARK_XP = 40;
 
 export class Session {
   data: SessionData;
@@ -323,8 +347,21 @@ export class Session {
   totals(): Record<string, number> {
     return materialTotals(this.data.inventory);
   }
+  /** The quest being done now, and how far: the first that isn't finished (each opens when the one before is). Null: all are. */
+  activeQuest(): { def: QuestDef; state: QuestState } | null {
+    for (const def of QUEST_LINE) {
+      const state = def === QUEST_LINE[0] ? this.data.quest : (this.data.quests?.[def.id] ?? createQuestState(def));
+      if (!state.completed) return { def, state };
+    }
+    return null;
+  }
   step() {
-    return currentStep(QUEST_EDGE_YOU_MAKE, this.data.quest);
+    const q = this.activeQuest();
+    return q ? currentStep(q.def, q.state) : null;
+  }
+  private setQuest(def: QuestDef, state: QuestState): void {
+    if (def === QUEST_LINE[0]) this.data.quest = state;
+    else (this.data.quests ??= {})[def.id] = state;
   }
 
   /** The inventory after a trade, or put back when a trade couldn't be saved (only the world server calls this). */
@@ -340,15 +377,18 @@ export class Session {
   }
 
   quest(ev: QuestEvent): void {
-    const u = applyQuestEvent(QUEST_EDGE_YOU_MAKE, this.data.quest, ev, Date.now());
+    const active = this.activeQuest();
+    if (!active) return;
+    const { def } = active;
+    const u = applyQuestEvent(def, active.state, ev, Date.now());
     if (u.completedSteps.length === 0) {
       // Partial progress (e.g. 3/5 iron ore) must be kept so the tracker can show it.
-      const prev = this.data.quest.progress;
+      const prev = active.state.progress;
       const next = u.state.progress;
       const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
       const changed = [...keys].some((k) => prev[k] !== next[k]);
       if (changed) {
-        this.data.quest = u.state;
+        this.setQuest(def, u.state);
         if (ev.type === 'inventory') {
           const step = this.step();
           if (step?.objective.type === 'have') {
@@ -361,19 +401,20 @@ export class Session {
       }
       return;
     }
-    this.data.quest = u.state;
+    this.setQuest(def, u.state);
     for (const s of u.completedSteps) {
       const next = this.step();
       this.emit({ type: 'quest_step', title: s.title, next: next?.title ?? null });
-      this.gainAdventurer(40);
+      this.gainAdventurer(s.xp ?? 40);
     }
     if (u.questCompleted) {
-      this.data.stats.completedAt = Date.now();
+      if (def === QUEST_LINE[0]) this.data.stats.completedAt = Date.now();
       this.emit({ type: 'quest_complete' });
     }
     // A newly current step may already be satisfied by existing state.
     const s = this.step();
     if (s?.objective.type === 'have') this.quest({ type: 'inventory', totals: this.totals() });
+    if (s?.objective.type === 'marks') this.quest({ type: 'marks', read: this.data.marks ?? [] });
     if (s?.id === 'equip') {
       const eq = this.equipped();
       if (eq && (eq.source === 'quick_forge' || eq.source === 'masterwork_forge')) this.quest({ type: 'event', event: 'equip_crafted' });
@@ -388,6 +429,24 @@ export class Session {
   /** True once the quest has progressed past the given step. */
   passed(id: string): boolean {
     return this.data.quest.completed || this.data.quest.stepIndex > this.stepIndexOf(id);
+  }
+
+  /**
+   * Read a bench mark (docs/bench-marks.md). The stones at the far ends have a boss on them, which has to have been beaten.
+   * The first reading of each gives XP, whether or not a quest asks for it yet.
+   */
+  readMark(id: string): { ok: true } | { ok: false; error: string; message: string } {
+    const m = benchMark(id);
+    if (!m) return { ok: false, error: 'unknown_mark', message: 'There’s no stone here.' };
+    if (m.guard && !(this.data.stats.kills[m.guard] > 0)) return { ok: false, error: 'guarded', message: `The ${ENEMIES[m.guard].name} has settled on this one. Beat it first.` };
+    const read = this.data.marks ?? [];
+    if (!read.includes(id)) {
+      this.data.marks = [...read, id];
+      this.emit({ type: 'toast', text: `Bench mark read: ${m.place}.`, tone: 'good' });
+      this.gainAdventurer(MARK_XP * m.depth);
+    }
+    this.quest({ type: 'marks', read: this.data.marks ?? [] });
+    return { ok: true };
   }
 
   gather(nodeId: string, material: MaterialId, quantity: number, quality: number, traits: Record<string, number>): boolean {
@@ -414,7 +473,11 @@ export class Session {
     if (eq) this.emit({ type: 'equip', item: eq });
   }
 
-  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>): ReturnType<typeof executeForge> {
+  /**
+   * Forge or craft a piece. `rollSeed` is the authority's own (the world server's), never the request's: with it, a
+   * player can't work out a piece's rarity and affixes before making it.
+   */
+  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>, rollSeed?: string, signer?: { id: string; name: string }): ReturnType<typeof executeForge> {
     // The maker, perks included, comes from this character, never from the request. A Crafting recipe
     // (workbench) is made at the character's Crafting level, a Smithing one at blacksmithing mastery.
     const def = resolveBlueprint(this.data.inventory, req.blueprintId);
@@ -430,7 +493,7 @@ export class Session {
     }
     // A score is never taken from the request: a Crafting Masterwork's cut is replayed here, on this character's hide
     // (frontier stage 6b). A repeated transaction is answered from the journal, so it isn't replayed on a newer hide.
-    const { cutScore: _sent, ...asked } = req;
+    const { cutScore: _sent, rollSeed: _seed, ...asked } = req;
     let cutScore: number | undefined;
     if (crafting && req.mode === 'masterwork' && req.cut && !this.data.inventory.journal.some((j) => j.txId === req.txId)) {
       const board = cutBoardFor(this.data.inventory, req.blueprintId, req.cut.pattern);
@@ -442,7 +505,7 @@ export class Session {
       }
       cutScore = replay.score;
     }
-    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
+    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), ...(rollSeed ? { rollSeed } : {}), maker: { id: signer?.id ?? PLAYER_ID, name: signer?.name ?? PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
     const r = executeForge(this.data.inventory, full);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });
@@ -472,6 +535,10 @@ export class Session {
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
+    // The second quest's: something made of materials the player chose.
+    const chose = r.item.forge.slots && req.slots ? Object.keys(req.slots) : [];
+    if (chose.length && bp.branch === 'crafting') this.quest({ type: 'event', event: 'craft_bench' });
+    if (chose.includes('core') && bp.branch !== 'crafting') this.quest({ type: 'event', event: 'craft_core' });
     return r;
   }
 
@@ -576,7 +643,14 @@ export class Session {
     const draft = JSON.parse(JSON.stringify(inv)) as InventoryState;
     let left = qty;
     let q = 0;
-    for (const l of draft.lots.filter((x) => x.materialId === id).sort((a, b) => a.quality - b.quality)) {
+    // A potion's herbs go with it, so only one mix is dropped at a time: the plainest, then the worst.
+    const worst = draft.lots.filter((x) => x.materialId === id).sort((a, b) => herbsOf(a.traits).length - herbsOf(b.traits).length || a.quality - b.quality);
+    const herbs = herbsOf(worst[0]?.traits);
+    for (const l of worst) {
+      if (mixKey(herbsOf(l.traits)) !== mixKey(herbs)) {
+        this.emit({ type: 'toast', text: 'Drop one kind of potion at a time.', tone: 'warn' });
+        return null;
+      }
       const n = Math.min(left, l.quantity);
       l.quantity -= n;
       q += n * l.quality;
@@ -586,7 +660,7 @@ export class Session {
     draft.lots = draft.lots.filter((l) => l.quantity > 0);
     this.setInventory(draft);
     this.emit({ type: 'toast', text: `Dropped ${qty} ${materialName(id)}.`, tone: 'info' });
-    return { kind: 'mat', materialId: id, quantity: qty, quality: Math.round((q / qty) * 1000) / 1000 };
+    return { kind: 'mat', materialId: id, quantity: qty, quality: Math.round((q / qty) * 1000) / 1000, ...(herbs.length ? { traits: herbTraits(herbs) } : {}) };
   }
 
   /** Put something picked up off the ground in the bag. False (and nothing changes) if it can't go in. */
@@ -604,7 +678,7 @@ export class Session {
       this.emit({ type: 'toast', text: `Picked up ${itemDisplayName(item)}.`, tone: 'good' });
       return true;
     }
-    const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground' });
+    const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground', traits: goods.traits });
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });
       return false;
@@ -864,20 +938,24 @@ export class Session {
     const family = this.weaponFamily;
     if (!(xp > 0) || !family) return;
     const before = this.learnedSkills().map((x) => x.id);
+    const bar = this.skillBarOf(family);
     const g = addWeaponXp(this.data.progression, family, xp);
     this.data.progression = g.state;
     if (g.levelsGained > 0) this.emit({ type: 'progress', kind: 'weapon', levels: g.levelsGained, family });
-    // New skills from a mastery milestone go on the bar's first free slot.
-    for (const sk of this.learnedSkills()) {
-      if (before.includes(sk.id)) continue;
-      const bar = this.skillBar;
-      const free = bar.indexOf(null);
-      if (free >= 0) {
-        bar[free] = sk.id;
-        this.data.progression.skillBar = bar;
-      }
-      this.emit({ type: 'skill_learned', skill: sk.id });
-    }
+    // New skills from a mastery milestone go on the first free key of that weapon's bar.
+    const learned = this.learnedSkills().filter((x) => !before.includes(x.id));
+    if (learned.length) this.saveSkillBar(family, fillSkillBar(bar, learned.map((x) => x.id)));
+    for (const sk of learned) this.emit({ type: 'skill_learned', skill: sk.id });
+  }
+
+  /** What the weapon in hand's habits give at its mastery (skills.ts). */
+  habits(): HabitEffects {
+    return habitsAt(this.weaponFamily, this.weaponLevel);
+  }
+  /** Seconds before an attack can be made again: a skill's, less the weapon's habits (0 for attacks without one). */
+  cooldownOf(attackId: string): number {
+    const cd = (ATTACKS as Record<string, { cooldown?: number } | undefined>)[attackId]?.cooldown ?? 0;
+    return cooldownAt(attackId, cd, this.weaponFamily, this.weaponLevel);
   }
 
   /** Skills learned at weapon mastery milestones. */
@@ -891,17 +969,40 @@ export class Session {
       .filter((x) => x.family === f)
       .map((x) => x.id);
   }
-  /** The skill bar (keys 1-4), cleaned against what is learned. */
-  get skillBar(): Array<string | null> {
-    return normalizeSkillBar(this.data.progression.skillBar, this.learnedSkills().map((x) => x.id));
+  /**
+   * A weapon's skill bar (keys 1-4), cleaned against what is learned. Until it has been changed it holds the learned skills
+   * in order; for longswords, starting from the one bar there was before each weapon had its own.
+   */
+  skillBarOf(family: WeaponFamily): SkillBar {
+    const p = this.data.progression;
+    const learned = this.learnedSkills()
+      .filter((x) => x.family === family)
+      .map((x) => x.id);
+    const saved = p.skillBars?.[family];
+    return saved ? normalizeSkillBar(saved, learned) : fillSkillBar(normalizeSkillBar(p.skillBar, learned), learned);
   }
-  /** Put a learned skill in a skill bar slot (or empty it); a skill moves if it was elsewhere. */
-  setSkillBar(slot: number, skill: string | null): { ok: true } | { ok: false; error: string; message: string } {
+  /** The skill bar of the weapon in hand (empty with none). */
+  get skillBar(): SkillBar {
+    const f = this.weaponFamily;
+    return f ? this.skillBarOf(f) : normalizeSkillBar(undefined, []);
+  }
+  private saveSkillBar(family: WeaponFamily, bar: SkillBar): void {
+    const p = this.data.progression;
+    this.data.progression = { ...p, skillBars: { ...p.skillBars, [family]: bar } };
+  }
+  /**
+   * Put a learned skill on a key of its weapon's bar; it moves if it was on another. With no skill, empty that key of
+   * `family`'s bar (the weapon in hand's if it isn't said).
+   */
+  setSkillBar(slot: number, skill: string | null, family?: string): { ok: true } | { ok: false; error: string; message: string } {
     if (!Number.isInteger(slot) || slot < 0 || slot >= SKILL_BAR_SIZE) return { ok: false, error: 'invalid_slot', message: 'Invalid skill slot.' };
-    if (skill !== null && !this.learnedSkills().some((x) => x.id === skill)) return { ok: false, error: 'not_learned', message: 'You have not learned that skill.' };
-    const bar = this.skillBar.map((x) => (x === skill ? null : x));
+    const def = skill === null ? null : this.learnedSkills().find((x) => x.id === skill);
+    if (def === undefined) return { ok: false, error: 'not_learned', message: 'You have not learned that skill.' };
+    const of = def ? def.family : family && isWeaponFamily(family) ? family : this.weaponFamily;
+    if (!of) return { ok: false, error: 'no_weapon', message: 'Take a weapon in hand first.' };
+    const bar = this.skillBarOf(of).map((x) => (x === skill ? null : x));
     bar[slot] = skill;
-    this.data.progression.skillBar = bar;
+    this.saveSkillBar(of, bar);
     this.emit({ type: 'skillbar' });
     return { ok: true };
   }
@@ -909,18 +1010,22 @@ export class Session {
   /**
    * Brew herbs into potions (trains Alchemy). `recipe` is one of BREWS, or the id of a learned Alchemy blueprint
    * (frontier stage 5): a better Healing Salve or Stamina Tonic from the path's herbs, which needs the Alchemy level
-   * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint.
+   * on the blueprint and the item branch for its rarity (stage 4), like a found forge blueprint. `added`: herbs on top of
+   * the recipe, for what they do (herbs.ts); rarer ones need more Alchemy.
    */
-  brew(recipe: string, qty: number, evidence?: unknown): { ok: true } | { ok: false; error: string; message: string } {
+  brew(recipe: string, qty: number, evidence?: unknown, added: readonly string[] = []): { ok: true } | { ok: false; error: string; message: string } {
     // Alchemy (docs/proficiency-tree.md): each level above 1 makes stronger potions; brewing trains it.
     const level = branchLevel(this.data.progression, 'alchemy');
+    if (!Array.isArray(added) || added.length > MAX_HERBS || !added.every(isHerb)) return { ok: false, error: 'wrong_herb', message: 'Those herbs can’t be added to this.' };
+    const herbs = [...added] as MaterialId[];
+    for (const id of herbs) if (level < herbLevel(id)) return { ok: false, error: 'herb_level', message: `${materialName(id)} needs Alchemy ${herbLevel(id)} (yours: ${level}).` };
     let extra = hasPerk(this.data.progression, 'distiller') ? PERK_EFFECTS.distillerExtra : 0;
     let bonus = ALCHEMY_QUALITY_PER_LEVEL * (level - 1);
     // A careful brew (frontier stage 6): the moves are replayed on this character's own board, and the score they earn
     // adds quality. Without moves it's a plain brew, as before (and as older clients send it).
     let careful: number | null = null;
     if (evidence !== undefined) {
-      const board = brewBoardFor(this.data.inventory, recipe);
+      const board = brewBoardFor(this.data.inventory, recipe, herbs);
       const replay = board ? replayBrew(board, evidence, { philosopher: hasPerk(this.data.progression, 'philosopher') }) : { ok: false as const };
       if (!replay.ok) return { ok: false, error: 'invalid_evidence', message: 'That brew could not be replayed. Try again.' };
       careful = replay.score;
@@ -938,19 +1043,20 @@ export class Session {
       bonus += found.brew.quality;
       extra += found.brew.extra;
       const inputs = Object.fromEntries(found.brew.inputs.map((m) => [m.materialId, m.quantity]));
-      r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra);
+      r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra, herbs);
       name = BREWS[found.brew.output].name;
       branch = (branchOf(found.piece) ?? undefined) as BranchId | undefined;
     } else {
-      r = brewInventory(this.data.inventory, recipe, qty, bonus, extra);
+      r = brewInventory(this.data.inventory, recipe, qty, bonus, extra, herbs);
       name = BREWS[recipe as keyof typeof BREWS]?.name ?? recipe;
       branch = BREW_BRANCH[recipe];
     }
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
-    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${r.herbs.length ? ` ${mixText(r.herbs)}` : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
+    if (r.herbs.length) this.quest({ type: 'event', event: 'brew_herbs' });
     // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
     if (found) this.learnByMaking(recipe);
     return { ok: true };
@@ -961,17 +1067,36 @@ export class Session {
     return Math.max(0, (this.data.player.potionReadyAt ?? 0) - this.data.playTime);
   }
 
-  /** Use a potion: one at a time, POTION_COOLDOWN seconds apart. */
-  consume(id: string): { ok: true } | { ok: false; error: string; message: string } {
+  /**
+   * The herbs working now, from the last potion that had any that last. One potion's at a time: the next takes their
+   * place, and a plain one leaves them be.
+   */
+  get activeBrew(): { herbs: MaterialId[]; left: number; of: number } | null {
+    const b = this.data.player.brew;
+    if (!b || !Array.isArray(b.herbs)) return null;
+    // (More than any potion lasts is nonsense from an edited save.)
+    const left = b.until - this.data.playTime;
+    const herbs = b.herbs.filter(isHerb).slice(0, MAX_HERBS);
+    return left > 0 && left <= MIX_MAX_SECONDS && herbs.length ? { herbs, left, of: Number.isFinite(b.of) && b.of > 0 ? b.of : left } : null;
+  }
+  /** What they do (nothing, when none are). */
+  brewEffects(): HerbEffects {
+    return mixEffects(this.activeBrew?.herbs ?? []);
+  }
+
+  /** Use a potion: one at a time, POTION_COOLDOWN seconds apart. `mix`: one with these herbs (mixKey), else the best. */
+  consume(id: string, mix?: string): { ok: true } | { ok: false; error: string; message: string } {
     if (this.potionCooldown > 0) return { ok: false, error: 'cooldown', message: `Wait ${Math.ceil(this.potionCooldown)}s before the next potion.` };
-    const r = consumeInventory(this.data.inventory, id);
+    const r = consumeInventory(this.data.inventory, id, mix);
     if (!r.ok) return r;
     this.setInventory(r.inventory);
     // Quick Hands: a shorter cooldown. Brewer: stronger potions.
     const p = this.data.progression;
     this.data.player.potionReadyAt = this.data.playTime + POTION_COOLDOWN - (hasPerk(p, 'quick_hands') ? PERK_EFFECTS.quickHandsSeconds : 0);
     const k = hasPerk(p, 'brewer') ? PERK_EFFECTS.brewerStrength : 1;
-    this.emit({ type: 'consumed', item: id, heal: Math.round(r.effect.heal * k), stamina: Math.round(r.effect.stamina * k) });
+    const { herbs, seconds } = r.effect;
+    if (seconds > 0) this.data.player.brew = { herbs: [...herbs], until: this.data.playTime + seconds, of: seconds };
+    this.emit({ type: 'consumed', item: id, heal: Math.round(r.effect.heal * k), stamina: Math.round(r.effect.stamina * k), ...(herbs.length ? { herbs: [...herbs], seconds } : {}) });
     return { ok: true };
   }
 
@@ -1056,6 +1181,25 @@ export class Session {
       // Orla's thanks include a blueprint (AF-025): a quest-reward blueprint, found in the foundry.
       this.addBlueprint(questBlueprint(String(this.data.createdAt), 'report'));
     }
+    if (npc === 'orla' && step) this.markThanks(step.id);
     this.quest({ type: 'talk', npc });
+  }
+
+  /** What Orla gives for each part of "Bench Marks". The last two patterns are the kind found where the stones stand. */
+  private markThanks(step: string): void {
+    const pattern = (depth: number, level: number) => foundBlueprint(`bench-marks:${this.data.createdAt}:${step}`, { area: BIOMES[this.data.createdAt % BIOMES.length].id as 'ashfall', source: 'quest', sourceId: 'orla', level, depth });
+    if (step === 'near_report') {
+      this.addCoins(60);
+      // Enough to make something at the workbench and brew with a herb, for anyone who didn't stop to gather.
+      for (const [id, n] of [['flax_fibre', 6], ['ironwood', 1], ['binding_flux', 2], ['emberleaf', 4], ['mossbell', 2]] as Array<[MaterialId, number]>) this.gather('orla', id, n, 0.6, {});
+    }
+    if (step === 'middle_report') {
+      this.addCoins(150);
+      this.addBlueprint(pattern(2, 14));
+    }
+    if (step === 'level') {
+      this.addCoins(400);
+      this.addBlueprint(pattern(3, 26));
+    }
   }
 }

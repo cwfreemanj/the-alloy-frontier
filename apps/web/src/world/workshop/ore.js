@@ -1,6 +1,5 @@
 // Vendored from the Model Workshop (ore.js, ORE_VERSION 2) for the frontier deposits (stage 2). It reads
-// frontierResources.js, the workshop's current resource catalogue (82 resources), so the older resources.js
-// the equipment generator uses stays as it is (its update is stage 8).
+// frontierResources.js, the workshop's current resource catalogue (82 resources), as the forge's generator does.
 // Resource deposits and raw specimens, generated from the resource catalogue (resources.js).
 //
 // generateResourceNode(spec) -> THREE.Group: a low-poly deposit in the game's rock style. A host

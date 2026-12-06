@@ -15,6 +15,8 @@ export interface Trader {
   name: string;
   state: AvatarState | null;
   char: LiveCharacter | null;
+  /** The Foundry Depths copy they're in (null: the world). Players in different places can't trade. */
+  space?: string | null;
   send(m: WorldServerMsg): void;
 }
 
@@ -32,6 +34,8 @@ interface Trade {
 export interface TradeDeskContext {
   member(id: string): Trader | undefined;
   inWorld(): Trader[];
+  /** Is `a` ignoring `b` (docs/chat.md)? Then `b` can't ask `a` to trade. */
+  ignoring?(a: Trader, b: Trader): boolean;
   host: CharacterHost | null;
   pushChar(t: Trader, events: SessionEvent[]): void;
   /** A completed trade (for the stats). */
@@ -64,6 +68,7 @@ export class TradeDesk {
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (to.id === me.id) return system('You can’t trade with yourself.');
         if (!to.char) return system(`${to.name} is playing as a guest and can’t trade.`);
+        if (this.ctx.ignoring?.(to, me)) return system(`${to.name} isn’t taking trade requests from you.`);
         if (tr) return system('Finish your current trade first.');
         if (this.tradeOf(to.id)) return system(`${to.name} is already trading.`);
         if (!this.near(me, to)) return system(`Move closer to ${to.name} to trade.`);
@@ -127,7 +132,7 @@ export class TradeDesk {
   }
 
   private near(a: Trader, b: Trader): boolean {
-    return !!a.state && !!b.state && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
+    return !!a.state && !!b.state && (a.space ?? null) === (b.space ?? null) && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
   }
 
   private view(t: Trade, me: Trader, them: Trader): TradeView {

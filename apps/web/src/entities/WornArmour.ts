@@ -13,18 +13,19 @@ import { layerOver, liftCapeShoulders, restPoints, skinCape } from './CapeCloth'
 import { clothCape } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
-import { generateEquipment, MANNEQUIN } from '../world/workshop/equipment.js';
+import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
 
 /** Worn armour types (the workshop's body pieces). */
 export type ArmourType = 'helmet' | 'chest' | 'pauldrons' | 'bracers' | 'gloves' | 'legs' | 'greaves' | 'boots' | 'cape';
 export const ARMOUR_TYPES: readonly ArmourType[] = ['helmet', 'chest', 'pauldrons', 'bracers', 'gloves', 'legs', 'greaves', 'boots', 'cape'];
 
-/** What the generator needs: the seed (the blueprint), rarity, and the look's shape and blend if it has them. */
+/** What the generator needs: the seed (the blueprint), rarity, and what the look is made from (lookMaterials in Gear). */
 export interface LookSpec {
   seed: string;
   rarity: string;
   shape?: string;
   blend?: string;
+  ingredients?: EquipmentIngredients;
 }
 
 export type ArmourFitMode = 'rigid' | 'skinned' | 'limited';

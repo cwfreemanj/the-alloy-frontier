@@ -22,9 +22,11 @@ import {
 import {
   BIOMES,
   ENEMIES as FRONTIER_ENEMY_TABLE,
+  FRONTIER_ADDED,
   FRONTIER_NODES,
   FRONTIER_PLAN,
   FRONTIER_POOLS,
+  FRONTIER_ROSTER,
   FRONTIER_SPAWNS,
   FRONTIER_TREE_NODES,
   buildGameColliders,
@@ -98,7 +100,7 @@ describe('the three new paths in the game world (stage 2)', () => {
   });
 
   it('makes every frontier deposit, patch and tree a real game node', () => {
-    expect(FRONTIER_NODES).toHaveLength(FRONTIER_PLAN.nodes.length + FRONTIER_PLAN.patches.length);
+    expect(FRONTIER_NODES).toHaveLength(FRONTIER_PLAN.nodes.length + FRONTIER_PLAN.patches.length + FRONTIER_ADDED.nodes.length);
     for (const n of [...FRONTIER_NODES, ...FRONTIER_TREE_NODES]) {
       expect(isMaterialId(n.material), `${n.id}: ${n.material}`).toBe(true);
       expect(playableSdf(n.pos), n.id).toBeLessThan(0);
@@ -111,7 +113,7 @@ describe('the three new paths in the game world (stage 2)', () => {
 
   it('puts every frontier enemy on clear, walkable ground, with rules and drops the game knows', () => {
     const world = buildGameColliders();
-    expect(FRONTIER_SPAWNS).toHaveLength(FRONTIER_PLAN.enemies.length);
+    expect(FRONTIER_SPAWNS).toHaveLength(FRONTIER_PLAN.enemies.length + FRONTIER_ADDED.guards.length + FRONTIER_ROSTER.length);
     for (const s of FRONTIER_SPAWNS) {
       expect(ENEMIES[s.type], s.type).toBeDefined();
       expect(world.blocksPoint(s.pos.x, terrainHeight(s.pos.x, s.pos.z) + 0.3, s.pos.z, 0.5), s.id).toBe(false);

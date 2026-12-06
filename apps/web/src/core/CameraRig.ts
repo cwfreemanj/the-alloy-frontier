@@ -20,6 +20,8 @@ export class CameraRig {
   private currentDistance = 5.2;
   private pivot = new THREE.Vector3();
   private shake = 0;
+  /** Where the shake's wobble is up to (smooth, not a new random offset every frame). */
+  private shakeT = Math.random() * 100;
   settings: CameraSettings = { sensitivity: 1, invertY: false };
 
   constructor(
@@ -27,8 +29,17 @@ export class CameraRig {
     private colliders: ColliderWorld,
   ) {}
 
+  /** Shake the camera (amounts from fx/hitFeel.ts and the effects; it eases off over a fraction of a second). */
   addShake(amount: number): void {
     this.shake = Math.min(0.6, this.shake + amount);
+  }
+
+  /**
+   * A smooth wobble in -1..1: a few waves at unrelated speeds. A fresh random offset every frame (as before) reads as a
+   * buzz at high frame rates and a stutter at low ones; this reads as a jolt at any.
+   */
+  private static wobble(t: number, phase: number): number {
+    return (Math.sin(t * 47 + phase) + 0.6 * Math.sin(t * 61 + phase * 2.3 + 1.7) + 0.3 * Math.sin(t * 83 + phase * 3.1 + 4.1)) / 1.9;
   }
 
   /** Horizontal forward direction of the camera. */
@@ -90,14 +101,18 @@ export class CameraRig {
     this.currentDistance = allowed < this.currentDistance ? allowed : this.currentDistance + (allowed - this.currentDistance) * Math.min(1, dt * 4);
     const pos = this.pivot.clone().addScaledVector(dir, this.currentDistance);
     pos.y = Math.max(pos.y, terrainHeight(pos.x, pos.z) + 0.3);
-    if (this.shake > 0) {
-      pos.x += (Math.random() - 0.5) * this.shake * 0.25;
-      pos.y += (Math.random() - 0.5) * this.shake * 0.25;
-      this.shake = Math.max(0, this.shake - dt * 2.5);
-    }
     this.camera.position.copy(pos);
     const look = this.pivot.clone();
     if (lockTarget) look.lerp(new THREE.Vector3(lockTarget.x, lockTarget.y + 1.2, lockTarget.z), 0.3);
     this.camera.lookAt(look);
+    if (this.shake > 0) {
+      // Across and up the view (not the world's axes), with a slight roll; stronger shakes ease off over longer.
+      this.shakeT += dt;
+      const s = this.shake;
+      this.camera.translateX(CameraRig.wobble(this.shakeT, 0) * s * 0.12);
+      this.camera.translateY(CameraRig.wobble(this.shakeT, 2.4) * s * 0.12);
+      this.camera.rotateZ(CameraRig.wobble(this.shakeT, 5.1) * s * 0.035);
+      this.shake = Math.max(0, this.shake - dt * 2.5);
+    }
   }
 }

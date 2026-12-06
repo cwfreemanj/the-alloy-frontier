@@ -2,7 +2,7 @@
  * The chat box (docs/chat.md): a log at the bottom left and a line to type in. Enter (or /) opens it;
  * Enter sends, Esc closes. The server decides who hears what; every line is shown as plain text.
  */
-import { CHAT_LIMITS, EMOTES, emoteDef, type ChatChannel, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
+import { CHAT_HISTORY, CHAT_LIMITS, EMOTES, emoteDef, type ChatChannel, type ChatLineMsg, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
 import { h } from './dom';
 import { PeopleList, type PeopleHooks } from './People';
 
@@ -23,14 +23,29 @@ export interface ChatHooks {
   /** Other commands (parties: /invite, /leave...). True if it was one. */
   command(cmd: string, arg: string): boolean;
   /** The people list: who is in the world, and what this player may do with them. */
-  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend'>;
+  people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend' | 'isIgnored' | 'section'>;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
 const CYCLE: ChatChannel[] = ['say', 'world', 'party', 'guild'];
 const CHANNEL_LABEL: Record<ChatChannel | 'system' | 'emote', string> = { say: 'Say', world: 'World', party: 'Party', guild: 'Guild', whisper: 'Whisper', system: 'System', emote: 'Emote' };
-const MAX_LINES = 80;
+const MAX_LINES = CHAT_HISTORY.shown;
 const BUBBLE_MS = 6000;
+/** Where the log is kept for a reload of the page (this tab only; docs/chat.md, "History"). */
+const STORE = 'alloy-frontier.chat.v1';
+
+/** A line in the log, as it's kept. */
+interface Shown {
+  ch: ChatChannel | 'system' | 'emote' | 'divider';
+  text: string;
+  /** The name shown before it ("Bea", "To Bea", "From Bea"). */
+  who?: string;
+  /** Whose actions a click on the name opens. */
+  target?: string;
+  /** For lines the server keeps: their id and when they were said (server time). */
+  lid?: string;
+  at?: number;
+}
 /** How long an emote's animation plays (or until the player moves). */
 const EMOTE_MS = 8000;
 
@@ -39,9 +54,12 @@ const HELP = [
   '/s message: players nearby (speech bubble)   /world message: everyone',
   '/p party   /g guild   /w Name message: whisper   /r message: reply',
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
+  'Group: /lfg depths | boss | contracts | quest | any (list yourself or your party)   /lfg off',
   'Trade: stand near someone and type /trade Name',
+  'Duel: /duel Name (they press Y; no loot, nothing lost)   /yield',
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
+  'Ignore: /ignore Name (no chat, invites or requests from them)   /unignore Name   /ignored',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 
@@ -61,6 +79,9 @@ export class ChatBox {
   /** Emotes players started (for their animation): id -> emote and when it started. */
   readonly emotes = new Map<string, { e: string; at: number }>();
   typing = false;
+  /** The log's lines, and whose they are (an account's character, or a guest). */
+  private shown: Shown[] = [];
+  private logOf: string | null = null;
 
   constructor(private hooks: ChatHooks) {
     this.log = h('div', { class: 'chat-log', 'data-testid': 'chat-log', role: 'log', 'aria-live': 'polite' });
@@ -82,8 +103,11 @@ export class ChatBox {
       },
       party: (name) => this.hooks.command('invite', name),
       trade: (name) => this.hooks.command('trade', name),
+      duel: (name) => this.hooks.command('duel', name),
       guild: (name) => this.hooks.command('ginvite', name),
       friend: (name) => this.hooks.command('friend', name),
+      ignore: (name) => this.hooks.command('ignore', name),
+      unignore: (name) => this.hooks.command('unignore', name),
     };
     this.people = new PeopleList(this.actions);
     const peopleBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Players in the world', 'data-testid': 'chat-people-btn', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.people.toggle() }, '👥');
@@ -239,8 +263,51 @@ export class ChatBox {
     this.add('system', null, text);
   }
 
-  /** A chat or emote message from the server. */
-  receive(m: Line): void {
+  /**
+   * Whose log this is: the log is kept across a reload of the page for the same character. A different character
+   * starts with their own (what was said to another isn't theirs to see).
+   */
+  useLog(who: string): void {
+    if (who === this.logOf) return;
+    let kept: Shown[] = [];
+    try {
+      const s = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as { who?: string; lines?: Shown[] } | null;
+      if (s?.who === who && Array.isArray(s.lines)) kept = s.lines.filter((l) => l && typeof l.text === 'string' && typeof l.ch === 'string');
+    } catch {
+      // No storage (private mode) or something unreadable: start empty.
+    }
+    // The lines already shown stay when this is the first character; they're someone else's when switching.
+    this.shown = [...kept, ...(this.logOf === null ? this.shown : [])].slice(-MAX_LINES);
+    this.logOf = who;
+    this.log.replaceChildren(...this.shown.map((l) => this.render(l)));
+    this.log.scrollTop = this.log.scrollHeight;
+    this.store();
+  }
+
+  private store(): void {
+    if (!this.logOf) return;
+    try {
+      sessionStorage.setItem(STORE, JSON.stringify({ who: this.logOf, lines: this.shown }));
+    } catch {
+      // Full or unavailable: the log still works, it just won't survive a reload.
+    }
+  }
+
+  /**
+   * Recent lines the server kept, on coming into the world. Only those newer than any already shown are added (after a
+   * reload or a reconnect, the rest are here already), under a line saying what they are.
+   */
+  history(lines: ChatLineMsg[]): void {
+    const seen = new Set(this.shown.map((l) => l.lid).filter(Boolean));
+    const newest = Math.max(0, ...this.shown.map((l) => l.at ?? 0));
+    const fresh = lines.filter((l) => l.lid && !seen.has(l.lid) && (l.at ?? 0) > newest);
+    if (!fresh.length) return;
+    this.push({ ch: 'divider', text: this.shown.some((l) => l.lid) ? 'While you were away' : 'Recently' });
+    for (const l of fresh) this.receive(l, true);
+  }
+
+  /** A chat or emote message from the server (`old`: from the history, so no speech bubble). */
+  receive(m: Line, old = false): void {
     const me = this.hooks.myId();
     const now = performance.now();
     if (m.t === 'emote') {
@@ -251,13 +318,13 @@ export class ChatBox {
       this.emotes.set(m.from, { e: m.e, at: now });
       return;
     }
-    if (m.ch === 'system' || !m.from) return this.add('system', null, m.text);
+    if (m.ch === 'system' || !m.name) return this.add('system', null, m.text);
     if (m.ch === 'whisper') {
-      const mine = m.from === me;
+      const mine = m.self === true || (!!m.from && m.from === me);
       if (!mine) this.lastWhisper = m.name ?? null;
       return this.add('whisper', m, m.text, mine ? `To ${m.to}` : `From ${m.name}`);
     }
-    if (m.ch === 'say') this.bubbles.set(m.from, { text: m.text, until: now + BUBBLE_MS });
+    if (m.ch === 'say' && m.from && !old) this.bubbles.set(m.from, { text: m.text, until: now + BUBBLE_MS });
     this.add(m.ch, m, m.text);
   }
 
@@ -293,8 +360,29 @@ export class ChatBox {
 
   private add(ch: ChatChannel | 'system' | 'emote', m: Line | null, text: string, who?: string): void {
     if (ch === 'system') this.onSystem?.(text);
-    const name = who ?? (m && m.t === 'chat' && ch !== 'emote' ? m.name : null);
-    const nameEl = name
+    const name = who ?? (m && m.t === 'chat' && ch !== 'emote' ? m.name : undefined);
+    // A click on the name opens that player's actions: the sender's, or, for a whisper of mine, whoever it went to.
+    const mine = m?.t === 'chat' && (m.self === true || (!!m.from && m.from === this.hooks.myId()));
+    const target = mine ? (m.ch === 'whisper' ? m.to : undefined) : m?.name;
+    const lid = m?.t === 'chat' ? m.lid : undefined;
+    const at = m?.t === 'chat' ? m.at : undefined;
+    this.push({ ch, text, ...(name ? { who: name } : {}), ...(target ? { target } : {}), ...(lid ? { lid } : {}), ...(at ? { at } : {}) });
+  }
+
+  /** Add a line to the log (and to what's kept for a reload). */
+  private push(l: Shown): void {
+    this.shown.push(l);
+    if (this.shown.length > MAX_LINES) this.shown.splice(0, this.shown.length - MAX_LINES);
+    this.log.append(this.render(l));
+    while (this.log.childElementCount > MAX_LINES) this.log.firstElementChild!.remove();
+    this.log.scrollTop = this.log.scrollHeight;
+    this.store();
+  }
+
+  private render(l: Shown): HTMLElement {
+    if (l.ch === 'divider') return h('div', { class: 'chat-line chat-divider', 'data-ch': 'divider' }, h('span', null, l.text));
+    const target = l.target;
+    const nameEl = l.who
       ? h(
           'button',
           {
@@ -302,22 +390,17 @@ export class ChatBox {
             class: 'chat-name',
             title: 'Whisper, invite or trade',
             onclick: () => {
-              // That player's actions (whisper, party, trade, guild): the sender, or whoever a whisper of mine went to.
-              const mine = m?.t === 'chat' && m.from === this.hooks.myId();
-              const target = mine ? (m.ch === 'whisper' ? m.to : null) : m?.name;
               if (!target) return;
               if (!this.typing) this.open();
               this.people.open(target);
               this.input.focus();
             },
           },
-          `${name}:`,
+          `${l.who}:`,
         )
       : null;
+    const ch = l.ch;
     const tag = ch === 'say' || ch === 'system' || ch === 'emote' ? null : h('span', { class: 'chat-tag' }, `[${CHANNEL_LABEL[ch]}]`);
-    const line = h('div', { class: `chat-line ch-${ch}`, 'data-ch': ch }, tag, nameEl, nameEl ? ' ' : null, h('span', { class: 'chat-text' }, text));
-    this.log.append(line);
-    while (this.log.childElementCount > MAX_LINES) this.log.firstElementChild!.remove();
-    this.log.scrollTop = this.log.scrollHeight;
+    return h('div', { class: `chat-line ch-${ch}`, 'data-ch': ch }, tag, nameEl, nameEl ? ' ' : null, h('span', { class: 'chat-text' }, l.text));
   }
 }

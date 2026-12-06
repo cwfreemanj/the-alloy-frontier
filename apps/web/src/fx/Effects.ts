@@ -54,10 +54,10 @@ export class Effects {
     }
   }
 
-  /** A short readable slash arc in front of the attacker. */
-  slash(origin: THREE.Vector3, yaw: number, opts: { radius: number; arcDeg: number; tilt: number; color: string; reverse?: boolean; y?: number }): void {
+  /** A short readable slash arc in front of the attacker. `inner`: where its inside edge is, as a share of the radius. */
+  slash(origin: THREE.Vector3, yaw: number, opts: { radius: number; arcDeg: number; tilt: number; color: string; reverse?: boolean; y?: number; inner?: number }): void {
     const theta = (opts.arcDeg * Math.PI) / 180;
-    const geo = new THREE.RingGeometry(opts.radius * 0.45, opts.radius, 28, 1, -theta / 2, theta);
+    const geo = new THREE.RingGeometry(opts.radius * (opts.inner ?? 0.45), opts.radius, opts.arcDeg > 180 ? 64 : 28, 1, -theta / 2, theta);
     const mat = new THREE.MeshBasicMaterial({ color: opts.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(geo, mat);
     const holder = new THREE.Group();
@@ -163,32 +163,66 @@ export class Effects {
   }
 }
 
-/** Ground telegraph decal: sector or circle, with an inner fill that grows with windup progress. */
+/**
+ * Ground telegraph decal: sector or circle, with an inner fill that grows with windup progress. Heavy attacks (the
+ * ones to dodge rather than block) are red with a bright edge that pulses faster as the blow nears; light ones are
+ * amber, so the two read apart at a glance (roadmap section 7).
+ */
 export class Telegraph {
   readonly group = new THREE.Group();
   private outline: THREE.Mesh;
   private fill: THREE.Mesh;
+  private edge: THREE.Mesh;
+  /** A narrow cone's two sides (a long blast reads as a lane, not a faint wedge). */
+  private sides: THREE.Mesh[] = [];
   private outlineMat: THREE.MeshBasicMaterial;
   private fillMat: THREE.MeshBasicMaterial;
+  private edgeMat: THREE.MeshBasicMaterial;
+  private pulse = 0;
+  private lastShown = 0;
 
-  constructor(shape: 'arc' | 'circle', radius: number, arcDeg = 360) {
+  constructor(
+    shape: 'arc' | 'circle',
+    radius: number,
+    arcDeg = 360,
+    readonly heavy = false,
+  ) {
     const theta = Math.min(Math.PI * 2, (arcDeg * Math.PI) / 180);
-    const mk = (r: number) =>
-      shape === 'circle' ? new THREE.CircleGeometry(r, 40) : new THREE.CircleGeometry(r, 32, Math.PI / 2 - theta / 2, theta);
-    this.outlineMat = new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
-    this.fillMat = new THREE.MeshBasicMaterial({ color: '#ff3a1a', transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const start = shape === 'circle' ? 0 : Math.PI / 2 - theta / 2;
+    const sweep = shape === 'circle' ? Math.PI * 2 : theta;
+    const mk = (r: number) => new THREE.CircleGeometry(r, shape === 'circle' ? 40 : 32, start, sweep);
+    const colour = heavy ? '#ff3a1a' : '#ffa23a';
+    this.outlineMat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+    this.fillMat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    this.edgeMat = new THREE.MeshBasicMaterial({ color: heavy ? '#ff6a3a' : '#ffc070', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
     this.outline = new THREE.Mesh(mk(radius), this.outlineMat);
     this.fill = new THREE.Mesh(mk(radius), this.fillMat);
-    for (const m of [this.outline, this.fill]) {
+    // Where the blow reaches: a rim at full radius (thicker for heavy attacks).
+    const rim = heavy ? 0.16 : 0.08;
+    this.edge = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.05, radius - rim), radius, shape === 'circle' ? 48 : 32, 1, start, sweep), this.edgeMat);
+    for (const m of [this.outline, this.fill, this.edge]) {
       m.rotation.x = -Math.PI / 2;
       m.renderOrder = 2;
     }
     // Sector geometry is built around +Y in XY; after rotation that becomes -Z, so flip to +Z.
-    if (shape === 'arc') {
-      this.outline.rotation.z = Math.PI;
-      this.fill.rotation.z = Math.PI;
+    if (shape === 'arc') for (const m of [this.outline, this.fill, this.edge]) m.rotation.z = Math.PI;
+    this.group.add(this.outline, this.fill, this.edge);
+    // A long, narrow cone (the Tuyère's blast) also gets its sides drawn, from the enemy out to the rim.
+    if (shape === 'arc' && arcDeg <= 40) {
+      for (const sign of [-1, 1]) {
+        const strip = new THREE.PlaneGeometry(rim, radius);
+        strip.translate(0, radius / 2, 0);
+        const side = new THREE.Mesh(strip, this.edgeMat);
+        // Lay it flat pointing +Z, then turn it to the cone's edge.
+        side.rotation.x = Math.PI / 2;
+        side.renderOrder = 2;
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (sign * theta) / 2;
+        pivot.add(side);
+        this.group.add(pivot);
+        this.sides.push(side);
+      }
     }
-    this.group.add(this.outline, this.fill);
     this.group.visible = false;
   }
 
@@ -198,16 +232,31 @@ export class Telegraph {
     this.fill.scale.setScalar(p);
     this.fillMat.opacity = active ? 0.6 : 0.22 + p * 0.25;
     this.outlineMat.opacity = active ? 0.35 : 0.16;
+    if (active) this.edgeMat.opacity = 0.9;
+    else if (this.heavy) {
+      // Faster as the blow nears: about 2 beats a second at the start, 7 at the end (in real time, at any frame rate).
+      const now = performance.now() / 1000;
+      const dt = this.lastShown ? Math.min(0.1, now - this.lastShown) : 0;
+      this.lastShown = now;
+      this.pulse += dt * (2 + p * 5) * Math.PI * 2;
+      this.edgeMat.opacity = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(this.pulse)) * (0.4 + 0.6 * p);
+    } else this.edgeMat.opacity = 0.25 + p * 0.3;
   }
 
   hide(): void {
     this.group.visible = false;
+    this.pulse = 0;
+    this.lastShown = 0;
   }
 
   dispose(): void {
     this.outline.geometry.dispose();
     this.fill.geometry.dispose();
+    this.edge.geometry.dispose();
+    for (const s of this.sides) s.geometry.dispose();
     this.outlineMat.dispose();
     this.fillMat.dispose();
+    this.edgeMat.dispose();
   }
 }
+

@@ -5,9 +5,11 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, basePlayableSdf, buildWorldColliders, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, basePlayableSdf, buildWorldColliders, depthsWalls, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
-import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan } from './layout';
+import { planAdded, type Keep } from './added';
+import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
+import { planRoster } from './roster';
 import { RIDX } from './rarity';
 import { rng } from './rng';
 
@@ -17,23 +19,6 @@ export const FRONTIER_PLAN: FrontierPlan = planFrontier(FRONTIER_SEED);
 
 /** The game's material for a frontier resource (Emberhold iron is the game's iron ore, and so on). */
 export const gameMaterial = (id: string): MaterialId => (RESOURCES[id]?.game ?? id) as MaterialId;
-
-/** Every frontier deposit, tree and gather patch, as game nodes. */
-export const FRONTIER_NODES: NodeDef[] = [...FRONTIER_PLAN.nodes, ...FRONTIER_PLAN.patches].map((n) => {
-  const R = rng(`look|${n.id}`);
-  return {
-    id: n.id,
-    material: gameMaterial(n.material),
-    pos: { x: Math.round(n.x * 100) / 100, z: Math.round(n.z * 100) / 100 },
-    scale: n.kind === 'rock' ? 0.75 + RIDX[n.rarity] * 0.14 : n.kind === 'tree' ? 1.2 : 1,
-    yaw: Math.round(R() * 360),
-    kind: n.kind,
-    look: n.material,
-    rarity: n.rarity,
-    ...(n.grade !== undefined ? { grade: n.grade } : {}),
-    biome: n.biome,
-  };
-});
 
 /** Scenery on the new paths: an item of the baked scene's kinds, plus how wide its trunk or rock blocks. */
 export interface FrontierScenery extends WorldItem {
@@ -145,6 +130,47 @@ export const FRONTIER_POOLS: Array<{ zone: string; x: number; z: number; r: numb
   return { zone, x: z.center.x + (hot ? 0 : -3), z: z.center.z + (hot ? 0 : 2), r, color, hot };
 });
 
+const toNode = (n: PlannedNode): NodeDef => {
+  const R = rng(`look|${n.id}`);
+  return {
+    id: n.id,
+    material: gameMaterial(n.material),
+    pos: { x: Math.round(n.x * 100) / 100, z: Math.round(n.z * 100) / 100 },
+    scale: n.kind === 'rock' ? 0.75 + RIDX[n.rarity] * 0.14 : n.kind === 'tree' ? 1.2 : 1,
+    yaw: Math.round(R() * 360),
+    kind: n.kind,
+    look: n.material,
+    rarity: n.rarity,
+    ...(n.grade !== undefined ? { grade: n.grade } : {}),
+    biome: n.biome,
+  };
+};
+
+/** What the plan put down, its scenery and the pools: later additions keep clear of all of it. */
+const PLAN_KEEP: Keep[] = [
+  ...FRONTIER_PLAN.nodes.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
+  ...FRONTIER_PLAN.patches.map((n): Keep => ({ x: n.x, z: n.z, r: 2.6 })),
+  ...FRONTIER_PLAN.chests.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
+  ...FRONTIER_PLAN.camps.map((n): Keep => ({ x: n.x, z: n.z, r: 7 })),
+  ...FRONTIER_PLAN.relics.map((n): Keep => ({ x: n.x, z: n.z, r: 4.5 })),
+  ...FRONTIER_PLAN.enemies.map((n): Keep => ({ x: n.x, z: n.z, r: 2.5 })),
+  ...FRONTIER_SCENERY.map((it): Keep => ({ x: it.x, z: it.z, r: it.solid + 2 })),
+  ...FRONTIER_POOLS.map((p): Keep => ({ x: p.x, z: p.z, r: p.r + 2 })),
+];
+
+/** The deposits and patches that make every material findable (added.ts), clear of the plan, its scenery and the pools. */
+export const FRONTIER_ADDED = planAdded(FRONTIER_SEED, PLAN_KEEP);
+
+/** The second roster (roster.ts, docs/enemies.md), clear of all of the above and of the added deposits and guards. */
+export const FRONTIER_ROSTER = planRoster(FRONTIER_SEED, [
+  ...PLAN_KEEP,
+  ...FRONTIER_ADDED.nodes.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
+  ...FRONTIER_ADDED.guards.map((n): Keep => ({ x: n.x, z: n.z, r: 3 })),
+]);
+
+/** Every frontier deposit, tree and gather patch, as game nodes (the added ones last). */
+export const FRONTIER_NODES: NodeDef[] = [...FRONTIER_PLAN.nodes, ...FRONTIER_PLAN.patches, ...FRONTIER_ADDED.nodes].map(toNode);
+
 /** How a relic ruin blocks: circles [x, z, r, height] in its own frame (before its scale). */
 const RELIC_SHAPES: Record<string, Array<[number, number, number, number]>> = {
   pylon: [[0, 0, 1.0, 5]],
@@ -188,7 +214,10 @@ export function addFrontierColliders(world: ColliderWorld): ColliderWorld {
 
 /** The whole world's colliders: the first slice's and the new paths'. Server and browser build the same. */
 export function buildGameColliders(): ColliderWorld {
-  return addFrontierColliders(buildWorldColliders());
+  const world = addFrontierColliders(buildWorldColliders());
+  // The Foundry Depths' walls (their doors are each copy's own).
+  for (const w of depthsWalls()) world.add(w);
+  return world;
 }
 
 /** Every gatherable node in the game: the first slice's and the new paths'. */
@@ -196,13 +225,13 @@ export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TRE
 
 /**
  * Every frontier enemy, as a game spawn with its own level. They hold their ground until they see
- * someone (no patrols: an idle enemy sends nothing over the network, and there are 69 of them).
+ * someone (no patrols: an idle enemy sends nothing over the network, and there are over 70 of them).
  * One the plan put inside a rock, tree or ruin steps out to the nearest clear ground.
  */
 export const FRONTIER_SPAWNS: EnemySpawn[] = (() => {
   const world = buildGameColliders();
   const clear = (x: number, z: number) => !world.blocksPoint(x, terrainHeight(x, z) + 0.3, z, 0.6) && playableSdfX({ x, z }) < -1;
-  return FRONTIER_PLAN.enemies.map((e) => {
+  return [...FRONTIER_PLAN.enemies, ...FRONTIER_ADDED.guards, ...FRONTIER_ROSTER].map((e) => {
     let x = Math.round(e.x * 100) / 100;
     let z = Math.round(e.z * 100) / 100;
     if (!clear(x, z))

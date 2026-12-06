@@ -5,7 +5,8 @@ Everyone who opens the link shares the same world.
 
 **Play:** https://alloy-frontier.onrender.com in Chrome or Edge, on a desktop or laptop (keyboard
 and mouse needed).
-- The free server sleeps when nobody is on, so the first load can take about a minute.
+- The free server sleeps when nobody is on, so the first load can take about a minute. After your first visit the game
+  opens straight away and shows "Waking the world" with a timer while the server starts.
 - **Sign in** (create an account on the title screen) to keep your character on the server.
   Each account has **two character slots**, and you name each character when you create it (other
   players see the name). Guests are saved in this browser only.

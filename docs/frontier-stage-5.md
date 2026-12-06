@@ -3,6 +3,9 @@
 Stage 5 of [frontier-systems.md](frontier-systems.md). It builds on stage 4 (item branches,
 [PR #59](https://github.com/cwfreemanj/the-alloy-frontier/pull/59)). Merge #59, then this.
 
+**Since then** (4 Dec 2026, [forge-rules.md](forge-rules.md) section 9): the paths also drop short swords, greatswords,
+daggers, axes, staves and bows, and a set counts only the pieces the game can make (generator version 2).
+
 ## 1. What you can do now
 
 - **The three paths drop their own blueprints.** Enemies (and any searchable container) in Ashfall, Rimeglass and

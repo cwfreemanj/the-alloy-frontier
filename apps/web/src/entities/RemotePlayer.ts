@@ -129,6 +129,13 @@ export class RemotePlayer {
     if (want !== this.character) this.setCharacter(want);
   }
 
+  /** Out of sight (too far away, or somewhere else): kept by name, not drawn, until they come back. */
+  hide(): void {
+    this.state = null;
+    this.buffer = [];
+    this.object.visible = false;
+  }
+
   update(dt: number, now: number): void {
     if (!this.state) return;
     const rt = now - INTERP_DELAY;
@@ -177,9 +184,9 @@ export class RemotePlayer {
     const look = s.wpn
       ? ({ blueprintId: s.wpn.bp, forge: { specialization: s.wpn.spec }, result: { imbuements: s.wpn.imb ? ['storm_arc'] : [], rarity: s.wpn.rar } } as unknown as ItemInstance)
       : null;
-    // A found weapon: its look comes with it (this browser doesn't have its blueprint).
+    // A found weapon, or one made of other materials: its look comes with it (this browser can’t work it out).
     const found = s.wpn?.lk ? lookFromNet(s.wpn.lk) : undefined;
-    this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found) : buildSword(look);
+    this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb) : buildSword(look);
     this.sword.group.visible = !this.heldTool;
     this.body.rHand.add(this.sword.group);
   }

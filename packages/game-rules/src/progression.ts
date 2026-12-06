@@ -4,6 +4,7 @@
  */
 import { MATERIALS, isMaterialId, type WeaponFamily } from '@alloy/item-gen';
 import { createAllocated, createAttributes, type AttributeLevels, type AttributeState } from './attributes';
+import type { SkillBars } from './skills';
 
 export interface ProgressionState {
   version: 1;
@@ -16,8 +17,10 @@ export interface ProgressionState {
   attributes?: AttributeState;
   /** Stat points spent per attribute. Unspent points are derived from the adventurer rank. */
   allocated?: AttributeLevels;
-  /** Skill bar (keys 1-4): learned skill ids or null. Optional in older saves. */
+  /** The one skill bar of saves from before each weapon had its own (only longswords had skills). Read, never written. */
   skillBar?: Array<string | null>;
+  /** Skill bars (keys 1-4) by weapon family: learned skill ids or null. A family without one has its skills in order. */
+  skillBars?: SkillBars;
   /** Perk chosen at each branch milestone, keyed "branch:level" (perks.ts). Optional in older saves. */
   perks?: Record<string, string>;
   /** Times each branch's perks were re-picked (the fee doubles). */

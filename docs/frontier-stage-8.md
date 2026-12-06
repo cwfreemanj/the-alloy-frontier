@@ -43,6 +43,8 @@ rarities and three blends, with no differences. So nothing already in the game c
 
 ### The drawn proficiency tree
 
+*Redrawn on 4 Dec 2026: see [menus.md](menus.md).*
+
 The Proficiencies screen opens with the Model Workshop's drawn tree (its `treeSvg`), fed by the game's own
 progression. The lists stay underneath it. There's a card for each discipline (Smithing, Crafting, Alchemy) with its
 level and progress ring.
@@ -60,6 +62,8 @@ level and progress ring.
 Code: `apps/web/src/ui/ProficiencyTree.ts`, used by `CharacterWindow.ts`.
 
 ### The Codex
+
+*Its layout changed on 4 Dec 2026: see [menus.md](menus.md).*
 
 The character screen has a new **Codex** tab (after Skills; Q and E reach it too), with three pages:
 

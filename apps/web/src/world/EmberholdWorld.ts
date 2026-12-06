@@ -33,6 +33,7 @@ import { rng } from './workshop/core.js';
 import { gameModel, setModelGlow, themeMaterial } from './WorkshopModels';
 import { buildEmberholdTerrain, groundColor } from './EmberholdTerrain';
 import { BIOMES, FRONTIER_SCENERY, biomeAt, buildGameColliders } from '@alloy/frontier';
+import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -134,6 +135,9 @@ function itemMatrix(it: WorldItem, out: THREE.Matrix4): THREE.Matrix4 {
   return out.compose(new THREE.Vector3(it.x, terrainHeight(it.x, it.z) + it.y, it.z), q, new THREE.Vector3().setScalar(it.scale));
 }
 
+/** Real point lights by preset: each costs every lit pixel, and low keeps two (the forge and the foundry used to be its only lamps). */
+const poolSize = (q: Quality): number => (q === 'low' ? 2 : q === 'medium' ? 5 : 8);
+
 interface HotLight {
   light: THREE.PointLight;
   base: number;
@@ -147,6 +151,8 @@ export class EmberholdWorld {
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
   readonly fog: THREE.FogExp2;
+  /** The scene's real point lights, given to the lamps nearest the player (LightPool.ts). */
+  readonly lightPool: LightPool;
   readonly time: TimeKey;
   private sky: ReturnType<typeof createSky>;
   private fields: ParticleField[] = [];
@@ -222,6 +228,8 @@ export class EmberholdWorld {
     scene.fog = this.fog;
     renderer.toneMappingExposure = t.exposure;
     this.group.add(this.sky, this.hemi, this.sun, this.sun.target);
+    this.lightPool = new LightPool(poolSize(quality));
+    this.group.add(this.lightPool.group);
 
     // Ground + models.
     const detail = themeMaterial('grass').map ?? null;
@@ -244,6 +252,9 @@ export class EmberholdWorld {
     this.frontierProps = props.group;
     for (const l of props.pulses) this.lights.push({ light: l.light, base: l.base, pulse: true });
     this.applyQuality();
+    // Its own lamps light through the pool; then what never moves is frozen.
+    this.lightPool.adoptAll(this.group);
+    this.freezeStatic();
     scene.add(this.group);
     // Authored models replace the workshop scenery as they arrive (the game doesn't wait).
     void this.upgradeScenery();
@@ -326,6 +337,7 @@ export class EmberholdWorld {
       }
     }
     this.warmUp(models.values());
+    this.freezeStatic();
   }
 
   /**
@@ -612,13 +624,14 @@ export class EmberholdWorld {
     if (q === this.quality && (this.grass || q === 'low')) return;
     this.quality = q;
     this.applyQuality();
+    this.freezeStatic();
   }
 
   private applyQuality(): void {
     const q = this.quality;
     this.buildGrass(q === 'high' ? 11000 : q === 'medium' ? 5000 : 0);
-    // Low keeps the forge + foundry glow only (fewer per-pixel lights).
-    this.lights.forEach((l, i) => (l.light.visible = q !== 'low' || i < 2));
+    // Fewer per-pixel lights on lower presets: the pool lights only the nearest lamps.
+    this.lightPool?.setSize(poolSize(q));
     this.post?.dispose();
     this.post = null;
     if (q !== 'low') {
@@ -636,7 +649,55 @@ export class EmberholdWorld {
       this.post.setSize(this.width, this.height);
     }
     // Low quality: a shorter view with denser fog hides the reduced draw distance.
-    this.fog.density = TIMES[this.time].fog[1] * (q === 'low' ? 1.8 : 1);
+    if (!this.underground) this.fog.density = TIMES[this.time].fog[1] * (q === 'low' ? 1.8 : 1);
+  }
+
+  /**
+   * Underground (the Foundry Depths): no sky, a dark warm fog, and the daylight turned down to a glimmer; the Depths bring
+   * their own lamps. Off: back to the time of day.
+   */
+  setUnderground(on: boolean): void {
+    if (on === this.underground) return;
+    this.underground = on;
+    const t = this.light();
+    this.sky.visible = !on;
+    this.scene.background = new THREE.Color(on ? '#0c0806' : t.horizon);
+    this.hemi.intensity = on ? t.hemi[2] * 0.55 : t.hemi[2];
+    this.hemi.color.set(on ? '#b08a6a' : t.hemi[0]);
+    this.hemi.groundColor.set(on ? '#2a1a12' : t.hemi[1]);
+    this.sun.intensity = on ? t.sun.intensity * 0.12 : t.sun.intensity;
+    this.fog.color.set(on ? '#140c08' : t.fog[0]);
+    this.fog.density = on ? 0.028 : TIMES[this.time].fog[1] * (this.quality === 'low' ? 1.8 : 1);
+  }
+  private underground = false;
+
+  /**
+   * Compile every shader the scene can need now, hidden things included (distant scenery, enemies far away, the Depths),
+   * so none is compiled in the middle of play: a first sight of something used to stall a frame for 100-400 ms.
+   */
+  compileEverything(): void {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (o.visible || (o as THREE.Light).isLight) return;
+      hidden.push(o);
+      o.visible = true;
+    });
+    // The programs are made now (in compile); only waiting for the driver to finish is asynchronous.
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    for (const o of hidden) o.visible = false;
+  }
+
+  /**
+   * What never moves stops being recomputed every frame (three.js otherwise updates every object's matrix each frame,
+   * about a tenth of the frame): the terrain, scenery, the forge, the paths' props. Their visibility can still change.
+   */
+  private freezeStatic(): void {
+    const moving = new Set<THREE.Object3D>([this.sky, this.sun, this.sun.target, this.hemi, this.containers.group, this.lightPool.group]);
+    for (const c of this.group.children) {
+      if (moving.has(c) || !c.matrixWorldAutoUpdate) continue;
+      c.updateMatrixWorld(true);
+      c.matrixWorldAutoUpdate = false;
+    }
   }
 
   setSize(w: number, h: number): void {
@@ -651,8 +712,10 @@ export class EmberholdWorld {
     this.sky.material.uniforms.uTime.value = time;
     this.sky.position.copy(this.camera.position);
     for (const f of this.fields) f.update(time);
-    this.fog.color.copy(fogAt(focus.x, focus.z, this.baseFog, this.fogNow));
-    if (this.frontierProps) for (const c of this.frontierProps.children) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < 90;
+    if (!this.underground) this.fog.color.copy(fogAt(focus.x, focus.z, this.baseFog, this.fogNow));
+    // (Their lamps aren't switched: the light pool lights the ones near enough, and a lamp switched on here would light
+    // on its own, changing how many lights there are and so rebuilding every lit shader.)
+    if (this.frontierProps) for (const c of this.frontierProps.children) if (!(c as THREE.Light).isLight) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < 90;
     // A chunk is 96 m across: keep those whose centre is within 125 m (anything nearer than ~55 m shows).
     for (const c of this.frontierChunks) c.mesh.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < 125;
     if (this.deepGrass) this.deepGrass.visible = (biomeAt(focus.x, focus.z)?.biome.id ?? '') === 'thornveil';
@@ -662,6 +725,7 @@ export class EmberholdWorld {
       if (l.flicker) l.light.intensity = l.base * (0.85 + Math.sin(time * 13) * 0.06 + Math.sin(time * 7.3) * 0.08);
       if (l.pulse) l.light.intensity = l.base * (0.8 + Math.sin(time * 1.6) * 0.2);
     }
+    this.lightPool.update(focus);
     // Snap to shadow texels so the shadows do not shimmer as the player moves.
     const texel = 96 / this.sun.shadow.mapSize.x;
     const sx = Math.round(focus.x / texel) * texel;

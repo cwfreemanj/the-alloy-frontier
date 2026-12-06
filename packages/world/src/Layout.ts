@@ -7,6 +7,7 @@ import type { BlueprintArea, MaterialId } from '@alloy/item-gen';
 import type { Vec2 } from '@alloy/game-rules';
 import { FRONTIER_ZONES, branchSdf } from './frontierGeometry';
 import { distToSegment } from './geometry2d';
+import { depthsSdf, inDepths } from './depths';
 
 export { distToSegment } from './geometry2d';
 export * from './frontierGeometry';
@@ -127,11 +128,27 @@ export const RESOURCE_NODES: NodeDef[] = [
 ];
 
 /** The enemies of the three new paths (stage 2; models are placeholders until the creative director's arrive). */
-export type FrontierEnemyType = 'cinder_scavenger' | 'slaghound' | 'magma_warden' | 'rime_stalker' | 'glass_wisp' | 'frost_colossus' | 'thorn_scavenger' | 'bramble_beast' | 'grove_matriarch';
+export type FrontierEnemyType =
+  | 'cinder_scavenger'
+  | 'slaghound'
+  | 'magma_warden'
+  | 'rime_stalker'
+  | 'glass_wisp'
+  | 'frost_colossus'
+  | 'thorn_scavenger'
+  | 'bramble_beast'
+  | 'grove_matriarch'
+  // The second roster (docs/enemies.md).
+  | 'tuyere'
+  | 'clinker'
+  | 'frazil'
+  | 'penitent'
+  | 'woodwose'
+  | 'puckfist';
 
 export interface EnemySpawn {
   id: string;
-  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain' | FrontierEnemyType;
+  type: 'scavenger' | 'sentinel' | 'warden' | 'dummy' | 'raider' | 'raider_captain' | 'sow' | 'pig' | FrontierEnemyType;
   pos: Vec2;
   yaw: number;
   patrol?: Vec2[];
@@ -186,10 +203,13 @@ export function basePlayableSdf(p: Vec2): number {
 
 /** Signed distance from the playable area, the three new paths included (negative inside). */
 export function playableSdf(p: Vec2): number {
+  if (inDepths(p)) return depthsSdf(p);
   return Math.min(basePlayableSdf(p), branchSdf(p));
 }
 
 export function zoneAt(p: Vec2): Zone {
+  // The Foundry Depths lie under the Dormant Foundry: its area, for levels, finds and the adapting world.
+  if (inDepths(p)) return BASE_ZONES[3];
   let best = ZONES[0];
   let bestD = Infinity;
   // On the new paths (outside the first slice's ground, and closer to them), only their zones count:

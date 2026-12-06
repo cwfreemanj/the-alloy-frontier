@@ -1,0 +1,261 @@
+/**
+ * Skills: what each kind of weapon teaches, and the attacks of the one in hand (docs/weapon-skills.md).
+ * - the eight weapons, to look at any of them whatever is in hand;
+ * - the chosen one's skill bar (keys 1-4), and its lessons in the order they're learned: three skills and two habits;
+ * - on the right, the attacks every weapon has.
+ * The numbers come from the rules and, for the weapon in hand, the character's own stats.
+ */
+import {
+  ATTACKS,
+  DAMAGE_TYPE_NAMES,
+  HABITS,
+  HABIT_LEVELS,
+  SKILLS,
+  SKILL_BAR_SIZE,
+  WEAPON_FAMILIES,
+  WEAPON_MASTERY_MAX,
+  habitText,
+  isSkill,
+  rangedOf,
+  skillsOf,
+  weaponXpToNext,
+  type SkillDef,
+} from '@alloy/game-rules';
+import type { WeaponFamily } from '@alloy/item-gen';
+import { skillIcon } from '../entities/models/skillMoves';
+import { characterStats, weaponDamageType, type Session } from '../state/Session';
+import { h } from './dom';
+import { icon } from './icons';
+import { WEAPON_PICTURE, titled } from './ProficiencyScreen';
+import { ring } from './ProficiencyTree';
+import { thumb } from './ItemThumbs';
+import { tip, tipBox } from './Tip';
+
+export interface SkillsDeps {
+  session: Session;
+  redraw: () => void;
+  /** Put a skill on a key of its weapon's bar, or empty the key. */
+  setKey: (slot: number, skill: string | null, family: WeaponFamily) => Promise<unknown>;
+}
+
+const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
+const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
+  light1: { icon: 'slash', text: 'A quick opening cut. Chains into Light II.' },
+  light2: { icon: 'slash', text: 'A second cut, a little stronger. Chains into Light III.' },
+  light3: { icon: 'slash', text: 'The finishing swing of the combo: more damage and stagger, a longer lunge.' },
+  heavy: { icon: 'heavy', text: 'A slow, committed blow that staggers hard.' },
+  shot: { icon: 'shoot', text: 'An arrow at what you aim at, up to 24 m away. Walls stop it.' },
+  power_shot: { icon: 'heavy', text: 'Draw longer for a harder, farther shot (28 m).' },
+  bolt: { icon: 'cast', text: 'A bolt from the staff at what you aim at, up to 18 m away. Walls stop it.' },
+  blast: { icon: 'heavy', text: 'A slow, heavy bolt that staggers hard.' },
+  guardbreaker: { icon: 'guard', text: "Breaks an enemy's guard and staggers them badly." },
+  storm_arc: { icon: 'storm', text: 'Discharge the ironglass edge in a ring of lightning around you. Needs a weapon imbued with Storm Arc.' },
+};
+
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+
+/** What sets a skill apart, a few words each. */
+export function skillFacts(sk: SkillDef): string[] {
+  const a = sk.attack;
+  const out: string[] = [];
+  if (a.guardBreak) out.push('Breaks a guard');
+  if (sk.opening) out.push(`×${sk.opening} on an enemy that’s attacking`);
+  if (sk.finisher) out.push(`×${sk.finisher.multiplier} on one staggered or below ${pct(sk.finisher.belowHealth)} health`);
+  if (sk.ignoreDefense) out.push(`Ignores ${pct(sk.ignoreDefense)} of defense`);
+  if (a.arcDeg >= 360) out.push('Hits all around you');
+  else if (a.arcDeg >= 180) out.push('Hits everyone in front of you');
+  if (a.lunge < 0) out.push('Leaps back');
+  else if (a.lunge >= 2.5) out.push(`Dashes ${a.lunge} m`);
+  if (a.projectile) out.push(`Reaches ${a.range} m`);
+  if (sk.damageType && sk.damageType !== WEAPON_FAMILIES[sk.family].damageType) out.push(`${DAMAGE_TYPE_NAMES[sk.damageType]} damage`);
+  if (a.staggerMult >= 3.5) out.push('Staggers hard');
+  return out;
+}
+
+/** Why a skill key does nothing. */
+export function noSkillText(s: Session, key: number): string {
+  const f = s.weaponFamily;
+  if (!f) return 'Skills belong to weapons: take one in hand.';
+  const next = skillsOf(f).find((k) => k.unlockLevel > s.masteryOf(f));
+  const name = titled(WEAPON_FAMILIES[f].name);
+  return next ? `Nothing on key ${key + 1} yet. ${name} mastery ${next.unlockLevel} teaches ${next.name}.` : `Nothing on key ${key + 1}. Put a skill on it on the Skills screen (I → Skills).`;
+}
+
+export class SkillsScreen {
+  /** The weapon looked at; until one is chosen, the one in hand. */
+  private chosen: WeaponFamily | null = null;
+
+  constructor(private d: SkillsDeps) {}
+
+  render(): HTMLElement {
+    const inHand = this.d.session.weaponFamily;
+    const family = this.chosen ?? inHand ?? 'longsword';
+    return h(
+      'div',
+      { class: 'cs-cols cs-cols-two' },
+      h('section', { class: 'cs-panel' }, h('div', { class: 'cs-panel-body' }, this.weapons(family), this.bar(family), this.lessons(family))),
+      h('section', { class: 'cs-panel' }, h('div', { class: 'cs-panel-body' }, h('h3', { class: 'prof-h' }, 'Attacks ', h('span', { class: 'cx-of' }, inHand ? `with your ${WEAPON_FAMILIES[inHand].name.toLowerCase()}` : 'bare-handed')), this.attacks())),
+    );
+  }
+
+  private weapons(family: WeaponFamily): HTMLElement {
+    const s = this.d.session;
+    const p = s.data.progression;
+    return h(
+      'div',
+      { class: 'skill-weapons', role: 'group', 'aria-label': 'Weapons' },
+      ...(Object.keys(WEAPON_FAMILIES) as WeaponFamily[]).map((f) => {
+        const m = p.weaponMastery[f] ?? { level: 1, xp: 0 };
+        const max = m.level >= WEAPON_MASTERY_MAX;
+        const held = s.weaponFamily === f;
+        const name = titled(WEAPON_FAMILIES[f].name);
+        return tip(
+          h(
+            'button',
+            {
+              class: `prof-weapon skill-weapon ${f === family ? 'held' : ''} ${m.level > 1 || m.xp > 0 || held ? '' : 'new'}`,
+              'data-testid': `skills-of-${f}`,
+              'aria-pressed': String(f === family),
+              'aria-label': `${name}, mastery ${m.level}${held ? ', in hand' : ''}`,
+              onclick: () => {
+                this.chosen = f;
+                this.d.redraw();
+              },
+            },
+            ring(max ? 1 : m.xp / weaponXpToNext(m.level), '#ffb866'),
+            h('span', { class: 'pt-pic' }, thumb({ blueprint: WEAPON_PICTURE[f] }, 'prof-weapon-pic', name)),
+            m.level > 1 ? h('span', { class: 'pt-level' }, String(m.level)) : null,
+            h('span', { class: 'pt-name' }, name),
+          ),
+          () => tipBox(`${name} mastery ${m.level}${held ? ' (in hand)' : ''}`, max ? 'At its highest' : `${Math.floor(m.xp)} / ${weaponXpToNext(m.level)} XP`, `+${m.level - 1}% damage`, h('div', { class: 'muted' }, 'Grows from hits on real enemies')),
+        );
+      }),
+    );
+  }
+
+  private bar(family: WeaponFamily): HTMLElement {
+    const bar = this.d.session.skillBarOf(family);
+    const name = titled(WEAPON_FAMILIES[family].name);
+    return h(
+      'div',
+      { class: 'skill-keys', role: 'group', 'aria-label': `${name} skill bar` },
+      ...bar.map((id, i) => {
+        const sk = id ? SKILLS[id] : null;
+        return tip(
+          h('div', { class: `skill-key ${sk ? 'set' : ''}`, 'data-testid': `skill-key-${i + 1}`, tabindex: '0' }, h('kbd', null, String(i + 1)), sk ? icon(skillIcon(sk.id)) : null, h('span', null, sk?.name ?? 'Empty')),
+          sk ? `${sk.name}: key ${i + 1} with a ${name.toLowerCase()} in hand` : `Key ${i + 1} is free. Put a learned skill on it below.`,
+        );
+      }),
+    );
+  }
+
+  /** The weapon's skills and habits, in the order its mastery teaches them. */
+  private lessons(family: WeaponFamily): HTMLElement {
+    const rows = [
+      ...skillsOf(family).map((sk) => ({ level: sk.unlockLevel, el: () => this.skill(sk) })),
+      ...HABITS[family].map((e, i) => ({ level: HABIT_LEVELS[i] as number, el: () => this.habit(family, HABIT_LEVELS[i], habitText(e)) })),
+    ].sort((a, b) => a.level - b.level);
+    return h('div', { class: 'skill-cards', 'data-testid': 'lessons', 'data-family': family }, ...rows.map((r) => r.el()));
+  }
+
+  private habit(family: WeaponFamily, level: number, text: string): HTMLElement {
+    const has = this.d.session.masteryOf(family) >= level;
+    const name = titled(WEAPON_FAMILIES[family].name);
+    return tip(
+      h(
+        'div',
+        { class: `skill-card skill-habit ${has ? '' : 'locked'}`, 'data-habit': String(level), tabindex: '0' },
+        h('span', { class: 'skill-pic' }, icon(has ? 'check' : 'lock')),
+        h('span', { class: 'skill-card-name' }, h('b', null, text), h('small', { class: has ? 'good' : 'muted' }, has ? 'Always, with one in hand' : `${name} ${level}`)),
+      ),
+      () => tipBox('Habit', `${text}. It works by itself, with a ${name.toLowerCase()} in hand.`, has ? null : h('div', { class: 'ember' }, `Learned at ${name} mastery ${level}`)),
+    );
+  }
+
+  private skill(sk: SkillDef): HTMLElement {
+    const s = this.d.session;
+    const st = characterStats(s);
+    const held = s.weaponFamily === sk.family;
+    const level = s.masteryOf(sk.family);
+    const has = level >= sk.unlockLevel;
+    const name = titled(WEAPON_FAMILIES[sk.family].name);
+    const bar = s.skillBarOf(sk.family);
+    const onKey = bar.indexOf(sk.id);
+    // With the weapon in hand, what it would hit for; otherwise against a plain blow.
+    const damage = held ? String(Math.round(st.weapon.damage * sk.attack.damageMult * (1 + st.damageBonus))) : `×${sk.attack.damageMult}`;
+    const stamina = held ? sk.cost * st.weapon.staminaCostMultiplier : sk.cost;
+    const cooldown = held ? s.cooldownOf(sk.id) : sk.attack.cooldown;
+    return h(
+      'div',
+      { class: `skill-card ${has ? '' : 'locked'}`, 'data-skill': sk.id },
+      tip(
+        h(
+          'div',
+          { class: 'skill-card-top', tabindex: '0' },
+          h('span', { class: 'skill-pic' }, icon(has ? skillIcon(sk.id) : 'lock')),
+          h(
+            'span',
+            { class: 'skill-card-name' },
+            h('b', null, sk.name),
+            h('small', { class: 'skill-facts' }, skillFacts(sk).join(' · ') || sk.description),
+            h('small', { 'data-testid': `skill-status-${sk.id}`, class: has ? 'good' : 'muted' }, has ? 'Learned' : `${name} ${sk.unlockLevel}`),
+          ),
+          h('span', { class: 'skill-nums' }, h('span', { class: 'skill-num' }, icon('damage'), damage), h('span', { class: 'skill-num' }, icon('stamina'), stamina.toFixed(1)), h('span', { class: 'skill-num' }, icon('time'), `${cooldown}s`)),
+        ),
+        () =>
+          tipBox(
+            sk.name,
+            sk.description,
+            ...skillFacts(sk).map((f) => h('div', null, f)),
+            h('div', { class: 'muted' }, `${DAMAGE_TYPE_NAMES[sk.damageType ?? WEAPON_FAMILIES[sk.family].damageType]} damage${held ? ', before defense and critical hits' : ''}`),
+            has ? null : h('div', { class: 'ember' }, `Learned at ${name} mastery ${sk.unlockLevel} (yours: ${level})`),
+          ),
+      ),
+      has
+        ? h(
+            'div',
+            { class: 'cs-assign', role: 'group', 'aria-label': `Put ${sk.name} on a key` },
+            ...Array.from({ length: SKILL_BAR_SIZE }, (_, i) => {
+              const there = bar[i] ? SKILLS[bar[i]!] : null;
+              return tip(
+                h('button', { class: `cs-key ${onKey === i ? 'active' : ''}`, 'data-testid': `assign-${sk.id}-${i + 1}`, 'aria-label': `Key ${i + 1}`, 'aria-pressed': String(onKey === i), onclick: () => void this.d.setKey(i, onKey === i ? null : sk.id, sk.family) }, String(i + 1)),
+                onKey === i ? `Take it off key ${i + 1}` : `Put it on key ${i + 1}${there ? ` (in place of ${there.name})` : ''}`,
+              );
+            }),
+          )
+        : null,
+    );
+  }
+
+  /** The attacks every weapon has, as the one in hand makes them. */
+  private attacks(): HTMLElement {
+    const s = this.d.session;
+    const st = characterStats(s);
+    const imbued = s.equipped()?.result.imbuements ?? [];
+    const type = DAMAGE_TYPE_NAMES[weaponDamageType(s)];
+    const ranged = rangedOf(s.weaponFamily);
+    const list = h('div', { class: 'skill-attacks' });
+    for (const a of Object.values(ATTACKS)) {
+      if (isSkill(a.id)) continue;
+      // Light and heavy are the weapon's in hand: a bow or staff shoots, anything else swings.
+      if (a.projectile ? a.projectile.weapon !== ranged : ranged && ['light1', 'light2', 'light3', 'heavy'].includes(a.id)) continue;
+      const known = a.id !== 'storm_arc' || imbued.includes('storm_arc');
+      const info = ATTACK_INFO[a.id] ?? { icon: 'slash', text: '' };
+      list.append(
+        tip(
+          h(
+            'div',
+            { class: `skill-row ${known ? '' : 'locked'}`, 'data-attack': a.id, tabindex: '0' },
+            h('span', { class: 'skill-pic' }, icon(known ? info.icon : 'lock')),
+            h('b', null, a.name),
+            h('kbd', null, ATTACK_KEYS[a.id] ?? ''),
+            h('span', { class: 'skill-num' }, icon('damage'), known ? String(Math.round(st.weapon.damage * a.damageMult * (1 + st.damageBonus))) : '—'),
+            h('span', { class: 'skill-num' }, ...(a.cooldown ? [icon('time'), `${a.cooldown}s`] : [])),
+          ),
+          () => tipBox(a.name, info.text, h('div', { class: 'muted' }, `${a.heavy ? 'Heavy' : 'Light'} · ${type.toLowerCase()} damage, before defense and critical hits`)),
+        ),
+      );
+    }
+    return list;
+  }
+}

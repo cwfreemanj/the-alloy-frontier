@@ -17,9 +17,10 @@ export const brewQualityBonus = (score: number): number => BREW_PUZZLE_BONUS * M
 
 /**
  * The board for the next brew of a recipe (one of BREWS, or a learned Alchemy blueprint's id), or null if there is no
- * such recipe. Seeded by the inventory's lot counter, which every brew advances, so each brew gets a new board.
+ * such recipe. Seeded by the inventory's lot counter, which every brew advances, so each brew gets a new board. Herbs added
+ * to the recipe pull their own way on it too.
  */
-export function brewBoardFor(inv: InventoryState, recipe: string): BrewBoard | null {
+export function brewBoardFor(inv: InventoryState, recipe: string, herbs: readonly string[] = []): BrewBoard | null {
   const found = knownBlueprint(inv, recipe);
   let ingredients: string[];
   let rarity: RarityId = 'common';
@@ -32,5 +33,5 @@ export function brewBoardFor(inv: InventoryState, recipe: string): BrewBoard | n
     if (!r || !Object.prototype.hasOwnProperty.call(BREWS, recipe)) return null;
     ingredients = Object.keys(r.inputs);
   }
-  return brewBoard(seedFrom(inv.ownerId, 'brew', inv.seq.lot + 1, recipe), [...new Set(ingredients)], rarity);
+  return brewBoard(seedFrom(inv.ownerId, 'brew', inv.seq.lot + 1, recipe), [...new Set([...ingredients, ...herbs])], rarity);
 }

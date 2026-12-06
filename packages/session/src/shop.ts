@@ -13,7 +13,7 @@
  * are first values to tune (decision F3). The rules (browser for guests, server for accounts) check every sale.
  */
 import { materialInfo, materialPrice } from '@alloy/frontier';
-import { MERCHANT_STOCK, cloneInventory, fail, materialTotal, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
+import { MERCHANT_STOCK, cloneInventory, fail, herbsOf, materialTotal, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
 import { MATERIALS, materialName, type MaterialId } from '@alloy/item-gen';
 
 /** A shelf entry, and the standing (0 Stranger … 4 Friend) that puts it on a player's shelves. */
@@ -120,11 +120,11 @@ export function materialBuyPrice(id: string, quality: number): number | null {
   return Math.max(1, Math.round(worth * (0.5 + q) * 0.6));
 }
 
-/** What selling `qty` of a material would pay, taking the worst lots first; null if he won't buy it or there's too little. */
+/** What selling `qty` of a material would pay, taking the worst lots first (potions with herbs last); null if he won't buy it or there's too little. */
 export function quoteMaterialSale(inv: InventoryState, id: string, qty: number): { coins: number; take: Array<{ lotId: string; n: number }> } | null {
   if (!Number.isInteger(qty) || qty < 1 || materialBuyPrice(id, 0.5) === null) return null;
   if (materialTotal(inv, id as MaterialId) < qty) return null;
-  const lots = inv.lots.filter((l) => l.materialId === id && l.quantity > 0).sort((a, b) => a.quality - b.quality || a.lotId.localeCompare(b.lotId));
+  const lots = inv.lots.filter((l) => l.materialId === id && l.quantity > 0).sort((a, b) => herbsOf(a.traits).length - herbsOf(b.traits).length || a.quality - b.quality || a.lotId.localeCompare(b.lotId));
   let left = qty;
   let coins = 0;
   const take: Array<{ lotId: string; n: number }> = [];

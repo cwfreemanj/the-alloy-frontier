@@ -151,5 +151,15 @@ describe('found blueprints: chests and other players', () => {
     a.send({ t: 'state', s: { ...avatar(0, 0), wpn: { bp: 'x', spec: 'balanced', imb: false, rar: 'rare', lk: '<img src=x>' } } });
     a.send({ t: 'state', s: { ...avatar(0, 0), gr: { o: 'x', ol: 'a:b:c:d' } } });
     expect(ctx.room.stats.malformed).toBe(bad + 2);
+    // A fourth part names swapped materials (looks.ts): all four roles, plain ids.
+    const made = 'long_sword:leaf:emberhold_smithy:starsteel,,ember_opal,';
+    a.send({ t: 'state', s: { ...avatar(0, 0), wpn: { bp: 'iron_longsword', spec: 'balanced', imb: false, rar: 'rare', lk: made }, ar: [{ b: 'iron_chestplate', r: 'rare', l: 'chest:::cobalt_steel,,,' }] } });
+    ctx.room.publish();
+    const last = b.inbox.filter((m) => m.t === 'players').flatMap((m) => (m as Extract<WorldServerMsg, { t: 'players' }>).list).filter((x) => x.s.wpn?.lk).at(-1);
+    expect(last?.s.wpn?.lk).toBe(made);
+    expect(last?.s.ar?.[0].l).toBe('chest:::cobalt_steel,,,');
+    expect(ctx.room.stats.malformed).toBe(bad + 2);
+    for (const lk of ['a:b:c:d,e', 'a:b:c:d,e,f,g,h', 'a:b:c:D,,,', 'a:b:x,,,', `a:b:c:${'x'.repeat(200)},,,`]) a.send({ t: 'state', s: { ...avatar(0, 0), wpn: { bp: 'x', spec: 'balanced', imb: false, rar: 'rare', lk } } });
+    expect(ctx.room.stats.malformed).toBe(bad + 7);
   });
 });
