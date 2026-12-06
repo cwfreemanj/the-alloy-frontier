@@ -52,7 +52,8 @@ import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
 import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
-import { GameAudio, type MusicTrack } from '../audio/GameAudio';
+import { GameAudio } from '../audio/GameAudio';
+import { MusicDirector, fightAround, type MusicChoice } from '../audio/music';
 import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
@@ -226,8 +227,8 @@ export class Game {
   settings: Settings = loadSettings();
   /** Music and sound effects (silent until the first click or key press). */
   readonly audio = new GameAudio();
-  /** Seconds left before combat music gives way to the area's music. */
-  private combatHold = 0;
+  /** Chooses the music: the area's, battle music in a fight, a boss's own (audio/music.ts). */
+  private readonly musicDirector = new MusicDirector();
   /** When the game last asked for the mouse (pointer lock). */
   private lockRequestedAt = 0;
   private readonly ui: HTMLElement;
@@ -1579,7 +1580,8 @@ export class Game {
     // In the Depths, each room is named as you walk in.
     const room = this.depths.enteredRoom(this.player.pos2);
     if (room) this.hud.zoneBanner({ ...DEPTHS_ZONE, name: room.name, subtitle: DEPTHS_ZONE.name });
-    this.audio.music(this.pickMusic(rawDt));
+    const music = this.pickMusic(rawDt);
+    this.audio.music(music.track, music.fade);
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
     this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : this.zone, c.alive && c.health < c.maxHealth * 0.25);
@@ -2104,24 +2106,12 @@ export class Game {
   }
 
   /**
-   * Music follows the situation: the boss track while the Foundry Warden is engaged, combat
-   * music while enemies are fighting you (and a few seconds after), otherwise the area's music.
+   * Music follows the situation: the area's own, battle music while enemies are fighting you or you
+   * were just hit (until a calm spell), and a boss's music while one is engaged.
    */
-  private pickMusic(dt: number): MusicTrack {
-    let boss = false;
-    let fighting = false;
-    for (const e of this.enemies) {
-      if (!e.brain.alive || e.def.kind === 'dummy') continue;
-      const st = e.brain.state;
-      const engaged = st !== 'idle' && st !== 'patrol' && st !== 'return' && st !== 'dead';
-      if (!engaged || dist2(e.pos2, this.player.pos2) > (e.def.kind === 'elite' ? 40 : 22)) continue;
-      if (e.def.kind === 'elite') boss = true;
-      else fighting = true;
-    }
-    if (boss) return 'boss';
-    this.combatHold = fighting ? 6 : Math.max(0, this.combatHold - dt);
-    if (this.combatHold > 0) return 'combat';
-    return this.zone.id === 'village' ? 'town' : 'wilds';
+  private pickMusic(dt: number): MusicChoice {
+    const near = fightAround(this.enemies, this.player.pos2);
+    return this.musicDirector.update(dt, { area: this.depths.inside ? 'depths' : this.zone.id, ...near, sinceHurt: this.sinceDamage });
   }
 
   /** Use a potion (keys 5 / 6, or from the Inventory screen). */
@@ -2409,6 +2399,7 @@ export class Game {
           mastery: { smith: this.session.smithMastery, longsword: this.session.weaponLevel },
           zone: this.zone.id,
           audio: this.audio.debug(),
+          music: this.musicDirector.state(),
           lock: this.lockTarget?.id ?? null,
           world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null, lk: r.state?.wpn?.lk ?? null })) },
           character: this.character,

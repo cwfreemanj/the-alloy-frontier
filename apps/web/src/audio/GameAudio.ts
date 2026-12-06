@@ -2,13 +2,16 @@
  * Music and sound effects.
  *
  * Music: the owner's tracks (apps/web/public/audio/music, see ASSET_PROVENANCE.md), streamed
- * with <audio> elements and crossfaded through Web Audio gains. Sound effects are synthesized
- * in code (no files): short shaped noise and tones.
+ * with <audio> elements and crossfaded through Web Audio gains. Which track plays is chosen in
+ * music.ts (MusicDirector). Sound effects are synthesized in code (no files): short shaped noise
+ * and tones.
  *
  * Browsers only allow sound after a user gesture, so nothing plays until `unlock()` is called
  * from a click or key press.
  */
-export type MusicTrack = 'town' | 'wilds' | 'combat' | 'boss';
+import { MUSIC_TRACKS, type MusicTrack } from './music';
+
+export type { MusicTrack } from './music';
 export type Sfx =
   | 'swing'
   | 'swingHeavy'
@@ -34,12 +37,7 @@ export type Sfx =
   | 'chest'
   | 'rummage';
 
-const TRACKS: Record<MusicTrack, string> = {
-  town: `${import.meta.env.BASE_URL}audio/music/town-mossheart-village.mp3`,
-  wilds: `${import.meta.env.BASE_URL}audio/music/wilds-whispering-grove.mp3`,
-  combat: `${import.meta.env.BASE_URL}audio/music/combat-goblin-banner-run.mp3`,
-  boss: `${import.meta.env.BASE_URL}audio/music/boss-forge-warden.mp3`,
-};
+const trackUrl = (t: MusicTrack) => `${import.meta.env.BASE_URL}audio/music/${MUSIC_TRACKS[t].file}`;
 const FADE_SECONDS = 2.2;
 
 export class GameAudio {
@@ -98,27 +96,31 @@ export class GameAudio {
     }
   }
 
-  /** Crossfade to a track (null: fade out). Calling with the current track does nothing. */
-  music(track: MusicTrack | null): void {
+  /**
+   * Crossfade to a track over `fade` seconds (null: fade out). Calling with the current track does
+   * nothing.
+   */
+  music(track: MusicTrack | null, fade = FADE_SECONDS): void {
     this.wanted = track;
     if (!this.ctx || !this.musicBus || track === this.current) return;
     const now = this.ctx.currentTime;
+    const secs = Number.isFinite(fade) && fade > 0 ? fade : FADE_SECONDS;
     if (this.current) {
       const old = this.players.get(this.current)!;
       old.gain.gain.cancelScheduledValues(now);
       old.gain.gain.setValueAtTime(old.gain.gain.value, now);
-      old.gain.gain.linearRampToValueAtTime(0, now + FADE_SECONDS);
+      old.gain.gain.linearRampToValueAtTime(0, now + secs);
       const el = old.el;
       const was = this.current;
       window.setTimeout(() => {
         if (this.current !== was) el.pause();
-      }, FADE_SECONDS * 1000 + 100);
+      }, secs * 1000 + 100);
     }
     this.current = track;
     if (!track) return;
     let p = this.players.get(track);
     if (!p) {
-      const el = new Audio(TRACKS[track]);
+      const el = new Audio(trackUrl(track));
       el.loop = true;
       el.preload = 'auto';
       el.crossOrigin = 'anonymous';
@@ -129,12 +131,12 @@ export class GameAudio {
       p = { el, gain };
       this.players.set(track, p);
     }
-    // Combat and boss music start from the top; town and wilds resume where they left off.
-    if (track === 'combat' || track === 'boss') p.el.currentTime = 0;
+    // Battle and boss music start from the top; calm music resumes where it left off.
+    if (MUSIC_TRACKS[track].restart) p.el.currentTime = 0;
     void p.el.play().catch(() => undefined);
     p.gain.gain.cancelScheduledValues(now);
     p.gain.gain.setValueAtTime(p.gain.gain.value, now);
-    p.gain.gain.linearRampToValueAtTime(1, now + FADE_SECONDS);
+    p.gain.gain.linearRampToValueAtTime(1, now + secs);
   }
 
   /** State for automated tests: which track should play, and whether it is actually playing. */
