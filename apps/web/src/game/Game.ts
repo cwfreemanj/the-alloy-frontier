@@ -205,6 +205,8 @@ export class Game {
   enemies: Enemy[] = [];
   npcs: Npc[] = [];
   nodes: ResourceNode[] = [];
+  /** The node whose rarity ring is showing: the one you're aiming at. */
+  private aimedNode: ResourceNode | null = null;
   private sun!: THREE.DirectionalLight;
   private clock = new THREE.Clock();
   private modal: Modal = 'title';
@@ -2044,6 +2046,13 @@ export class Game {
     }
     const it = this.nearestInteractable();
     this.hud.setPrompt(it?.label ?? null);
+    // The rarity ring shows only under the node you're aiming at (docs/first-hour.md).
+    const aimed = it?.kind === 'node' ? (it.node ?? null) : null;
+    if (aimed !== this.aimedNode) {
+      this.aimedNode?.showMark(false);
+      aimed?.showMark(true);
+      this.aimedNode = aimed;
+    }
     if (!it || !this.input.pressed('interact') || c.phase !== 'idle') return;
     if (it.kind === 'npc') {
       if (it.id === 'orla') this.openOrla();
