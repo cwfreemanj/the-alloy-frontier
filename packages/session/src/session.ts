@@ -477,7 +477,7 @@ export class Session {
    * Forge or craft a piece. `rollSeed` is the authority's own (the world server's), never the request's: with it, a
    * player can't work out a piece's rarity and affixes before making it.
    */
-  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>, rollSeed?: string): ReturnType<typeof executeForge> {
+  forge(req: Omit<ForgeRequest, 'maker' | 'createdAt'>, rollSeed?: string, signer?: { id: string; name: string }): ReturnType<typeof executeForge> {
     // The maker, perks included, comes from this character, never from the request. A Crafting recipe
     // (workbench) is made at the character's Crafting level, a Smithing one at blacksmithing mastery.
     const def = resolveBlueprint(this.data.inventory, req.blueprintId);
@@ -505,7 +505,7 @@ export class Session {
       }
       cutScore = replay.score;
     }
-    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), ...(rollSeed ? { rollSeed } : {}), maker: { id: PLAYER_ID, name: PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
+    const full: ForgeRequest = { ...asked, ...(cutScore !== undefined ? { cutScore } : {}), ...(rollSeed ? { rollSeed } : {}), maker: { id: signer?.id ?? PLAYER_ID, name: signer?.name ?? PLAYER_NAME, mastery: skill, perks: chosenPerks(this.data.progression) }, createdAt: Date.now() };
     const r = executeForge(this.data.inventory, full);
     if (!r.ok) {
       this.emit({ type: 'toast', text: r.message, tone: 'warn' });

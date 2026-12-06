@@ -108,6 +108,11 @@ export interface ActionContext {
   };
   /** Who is acting (the name others see on a drop). */
   who?: string;
+  /**
+   * Who signs what this character makes (the maker's mark, docs/crafting-orders.md): the world server's for a
+   * signed-in character. Without one, pieces are signed as this browser's player.
+   */
+  maker?: { id: string; name: string };
   /** Which way they face (radians; forward is (sin, cos)): a drop lands a step ahead of them. */
   yaw?: number;
 }
@@ -291,7 +296,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       const atBench = resolveBlueprint(s.data.inventory, a.req.blueprintId)?.branch === 'crafting';
       if (atBench ? !near(ctx, WORKBENCH, RANGE.workbench) : !near(ctx, FORGE_ANVIL, RANGE.anvil)) return no('out_of_range', atBench ? 'Move closer to the workbench.' : 'Move closer to the forge.');
       if (!s.passed('commission')) return no('quest_gate', 'Speak with Master Smith Orla first.');
-      const { value: r, events } = captureEvents(s, () => s.forge(a.req, ctx.itemSeed?.()));
+      const { value: r, events } = captureEvents(s, () => s.forge(a.req, ctx.itemSeed?.(), ctx.maker));
       return r.ok ? { ok: true, events, item: r.item } : no(r.error, r.message, events);
     }
     case 'equip': {
