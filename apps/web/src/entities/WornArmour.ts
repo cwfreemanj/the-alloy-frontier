@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import type { CharacterBody } from './models/Characters';
 import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
+import { toneArmour } from './ArmourTone';
 import { GirthFit } from './ArmourFit';
 import { layerOver, liftCapeShoulders, restPoints, skinCape } from './CapeCloth';
-import { clothCape } from './ClothCape';
+import { BACK_OF_SPINE, clothCape, frontPieces } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
@@ -123,7 +124,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   if (RIGID.has(type)) return wearRigid(body, type, spec);
   const skin = BodySkin.of(body);
   if (!skin) return [];
-  const recipe = generateEquipment(type, spec);
+  const recipe = toneArmour(generateEquipment(type, spec));
   const built = buildModel(recipe, gearBank());
   const groups = new Map<string, THREE.Group>();
   for (const m of [...built.children] as THREE.Mesh[]) {
@@ -144,7 +145,10 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     const spine = restMetres(body, 'Spine2');
     if (spine && parts.length) {
       const top = Math.max(...parts.map((m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox!.max.y)));
-      for (const m of parts) liftCapeShoulders(m.geometry, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT);
+      // The collar and clasps stay as built: they're grown clear of a cuirass already, and lifting them too stood the
+      // collar out round the neck like a ring (they ride the spine rigidly in the cloth, ClothCape).
+      const fixed = parts.map((m) => frontPieces(m.geometry, () => false, spine.z - BACK_OF_SPINE));
+      parts.forEach((m, i) => liftCapeShoulders(m.geometry, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT, fixed[i]));
       // Over what's worn under it (pauldrons): behind the shoulder joints' depth, the cape lies behind them.
       const arm = restMetres(body, 'LeftArm');
       if (under?.length && arm) layerOver(parts.map((m) => m.geometry), restPoints(body, under), arm.z);
@@ -195,7 +199,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
 
 /** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
 function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE.Object3D[] {
-  const recipe = generateEquipment(type, spec);
+  const recipe = toneArmour(generateEquipment(type, spec));
   const built = buildModel(recipe, gearBank());
   const byBone = new Map<string, THREE.Mesh[]>();
   for (const m of [...built.children] as THREE.Mesh[]) {

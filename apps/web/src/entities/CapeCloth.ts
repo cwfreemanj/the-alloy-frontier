@@ -194,12 +194,13 @@ export interface CapeSpec {
 /**
  * Lift the top of a cape a little away from the neck (in place, rest-pose metres), so it sits on the shoulders rather
  * than in them. `axis` is the spine (x, z); `top` the cape's highest point; `k` the body's height against the
- * mannequin's.
+ * mannequin's. `keep`: vertices left where they are (the collar and clasps, which are built clear of the body already).
  */
-export function liftCapeShoulders(geo: THREE.BufferGeometry, axis: { x: number; z: number }, top: number, k = 1): void {
+export function liftCapeShoulders(geo: THREE.BufferGeometry, axis: { x: number; z: number }, top: number, k = 1, keep?: Uint8Array): void {
   const P = geo.getAttribute('position');
   const v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) {
+    if (keep?.[i]) continue;
     v.fromBufferAttribute(P, i);
     const f = Math.max(0, Math.min(1, 1 - (top - v.y) / (LIFT_FADE * k)));
     if (f <= 0) continue;

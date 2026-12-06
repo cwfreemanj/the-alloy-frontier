@@ -16,7 +16,7 @@ import { createBody, loadCharacters, type CharacterBody } from '../src/entities/
 import { playerAnims } from '../src/entities/models/animSets';
 import { ARMOUR_TYPES, girthOf, mannequinBone, restMetres, wearPiece, type ArmourType, type LookSpec } from '../src/entities/WornArmour';
 import { BodySkin } from '../src/entities/ArmourSkin';
-import { ClothCape } from '../src/entities/ClothCape';
+import { BACK_OF_SPINE, ClothCape, frontPieces } from '../src/entities/ClothCape';
 import { ARM_RADIUS, forearmTop, gearLook, guardArm, helmetFit, skullOf, wearShield } from '../src/entities/Gear';
 import { buildModel } from '../src/world/workshop/core.js';
 import { workshopBank } from '../src/world/WorkshopModels';
@@ -513,6 +513,38 @@ describe('worn on a base body', () => {
         expect(low.length, `${b.id} ${f.id}`).toBeGreaterThan(0);
         expect(Math.max(...low.map((p) => p.z)), `${b.id} ${f.id}: hangs behind the body`).toBeLessThan(spine.z);
         for (const p of after) expect(Number.isFinite(p.x + p.y + p.z), `${b.id} ${f.id}`).toBe(true);
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 60_000);
+
+  it("keeps a cape's collar and clasps in shape on the upper spine (6 Dec: they folded into flaps at the shoulders)", () => {
+    for (const b of [body, slim]) {
+      for (const f of CAPES) {
+        const pieces = wearPiece(b, f.type, f.spec) as THREE.Mesh[];
+        const cloth = pieces[0].userData.cloth as ClothCape;
+        const skin = BodySkin.of(b)!;
+        const i2 = skin.boneIndex('Spine2');
+        const restSpine2 = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i2].clone().invert()).divideScalar(skin.f);
+        // The collar and clasps: the pieces reaching in front of the back.
+        const front = pieces.map((m) => frontPieces(m.geometry, () => false, restSpine2.z - BACK_OF_SPINE));
+        const before = pieces.map((m) => capeMetres(b, m));
+        b.update(1 / 30, { kind: 'loco', speed: 0 });
+        cloth.settle(1);
+        const after = pieces.map((m) => capeMetres(b, m));
+        // They ride the spine rigidly: the distances between their points are as built.
+        let pairs = 0;
+        let worst = 0;
+        pieces.forEach((_, k) => {
+          const idx = [...front[k].keys()].filter((i) => front[k][i]);
+          for (let a = 0; a < idx.length; a += 5)
+            for (let c = a + 1; c < idx.length; c += 13) {
+              pairs++;
+              worst = Math.max(worst, Math.abs(before[k][idx[a]].distanceTo(before[k][idx[c]]) - after[k][idx[a]].distanceTo(after[k][idx[c]])));
+            }
+        });
+        expect(pairs, `${b.id} ${f.id}: a collar`).toBeGreaterThan(100);
+        expect(worst, `${b.id} ${f.id}: the collar keeps its shape (m)`).toBeLessThan(0.002);
         for (const p of pieces) p.removeFromParent();
       }
     }
