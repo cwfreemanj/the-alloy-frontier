@@ -23,6 +23,6 @@ export type TradeOp =
   | { op: 'request'; name: string }
   | { op: 'accept'; from: string }
   | { op: 'decline'; from: string }
-  | { op: 'offer'; items: string[]; scrolls: string[]; coins: number }
+  | { op: 'offer'; items: string[]; scrolls: string[]; coins: number; mats?: Array<{ lot: string; n: number }> }
   | { op: 'confirm'; v: number }
   | { op: 'cancel' };

@@ -4,7 +4,7 @@
  * validation on every upload that the game runs on load.
  */
 import { validateInventory, type InventoryState } from '@alloy/crafting';
-import { QUESTS, validItemBranches, type ProgressionState, type QuestState } from '@alloy/game-rules';
+import { QUESTS, QUEST_LINE, validItemBranches, validSkillBars, type ProgressionState, type QuestState } from '@alloy/game-rules';
 import { hashHex, stableStringify } from '@alloy/item-gen';
 
 export interface NodeState {
@@ -17,6 +17,37 @@ export interface NodeState {
 export interface ContractsState {
   taken: Array<{ id: string; n: number }>;
   done: string[];
+}
+
+/** A quest's state is one the game could have: a quest there is, at a step it has. */
+const validQuest = (q: QuestState | undefined, id: string): boolean => !!q && q.questId === id && Number.isInteger(q.stepIndex) && q.stepIndex >= 0 && q.stepIndex <= QUESTS[id].steps.length;
+/** The quests after the first (optional: older saves have none). */
+export function validLaterQuests(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const later = QUEST_LINE.slice(1).map((q) => q.id);
+  return Object.entries(v as Record<string, QuestState>).every(([id, q]) => later.includes(id) && validQuest(q, id) && typeof q.completed === 'boolean' && !!q.progress && typeof q.progress === 'object' && Array.isArray(q.log) && q.log.length <= 100);
+}
+/** The bench marks read (optional): at most 64 ids. */
+export const validMarks = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.length <= 64 && v.every((m) => typeof m === 'string' && m.length > 0 && m.length <= 32));
+
+/** The Codex's gathered counts: missing, or at most 500 material ids, each a whole number from 0. */
+export function validGathered(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const e = Object.entries(v as Record<string, unknown>);
+  return e.length <= 500 && e.every(([k, n]) => k.length <= 64 && Number.isInteger(n) && (n as number) >= 0);
+}
+
+/** The most reputation points a character can hold with one person (docs/reputation.md). */
+export const REPUTATION_MAX = 100_000;
+
+/** A save's reputation is well-formed (optional: older saves have none): at most 32 people, whole points. */
+export function validReputation(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const e = Object.entries(v as Record<string, unknown>);
+  return e.length <= 32 && e.every(([k, n]) => k.length <= 32 && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= REPUTATION_MAX);
 }
 
 /** A save's contracts are well-formed (optional: older saves have none). */
@@ -41,11 +72,18 @@ export interface SessionData {
   name?: string;
   createdAt: number;
   playTime: number;
-  /** potionReadyAt: play time (s) when the next potion may be used (optional in older saves). */
-  player: { x: number; z: number; yaw: number; health: number; potionReadyAt?: number };
+  /**
+   * potionReadyAt: play time (s) when the next potion may be used (optional in older saves).
+   * brew: the herbs still working from the last potion that had any, until when, and how long that was in all.
+   */
+  player: { x: number; z: number; yaw: number; health: number; potionReadyAt?: number; brew?: { herbs: string[]; until: number; of: number } };
   inventory: InventoryState;
   progression: ProgressionState;
   quest: QuestState;
+  /** The quests after the first, by id (docs/bench-marks.md). Older saves have none. */
+  quests?: Record<string, QuestState>;
+  /** Bench marks this character has read. */
+  marks?: string[];
   world: {
     wardenDefeated: boolean;
     nodes: Record<string, NodeState>;
@@ -55,11 +93,14 @@ export interface SessionData {
     /** Blueprints bought from Bram on his current day (optional in older saves). */
     bramBought?: { day: number; ids: string[] };
   };
-  stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null };
+  /** gathered: units of each material gathered, for the Codex (stage 8). Optional: older saves have none. */
+  stats: { kills: Record<string, number>; crafted: number; deaths: number; startedAt: number; completedAt: number | null; gathered?: Record<string, number> };
   /** Snapshot taken when the quest ends (for the summary screen). */
   summary: { itemId: string | null; masteryAtStart: number; weaponLevelAtStart: number } | null;
   /** The contract board (optional in older saves). */
   contracts?: ContractsState;
+  /** Reputation points with each person in the world (optional in older saves; docs/reputation.md). */
+  reputation?: Record<string, number>;
 }
 
 export const SAVE_FORMAT = 1;
@@ -98,17 +139,17 @@ export function deserialize(raw: string): LoadResult {
   if (hashHex(stableStringify(d)) !== env.checksum) return { ok: false, reason: 'Save checksum mismatch (corrupted or edited)' };
   const inv = validateInventory(d.inventory);
   if (!inv.ok) return { ok: false, reason: `Inventory invalid: ${inv.message}` };
-  const q = QUESTS[d.quest?.questId];
-  if (!q || !Number.isInteger(d.quest.stepIndex) || d.quest.stepIndex < 0 || d.quest.stepIndex > q.steps.length) {
-    return { ok: false, reason: 'Quest state invalid' };
-  }
+  if (!validQuest(d.quest, QUEST_LINE[0].id) || !validLaterQuests(d.quests) || !validMarks(d.marks)) return { ok: false, reason: 'Quest state invalid' };
   const p = d.progression;
   if (!p || !Number.isFinite(p.professions?.blacksmithing?.mastery) || !Number.isFinite(p.weaponMastery?.longsword?.level)) {
     return { ok: false, reason: 'Progression invalid' };
   }
   if (!validItemBranches(p.itemBranches)) return { ok: false, reason: 'Item branches invalid' };
+  if (!validSkillBars(p.skillBars)) return { ok: false, reason: 'Skill bars invalid' };
   if (!Number.isFinite(d.player?.x) || !Number.isFinite(d.player?.z)) return { ok: false, reason: 'Player position invalid' };
   if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
+  if (!validReputation(d.reputation)) return { ok: false, reason: 'Reputation invalid' };
+  if (!validGathered(d.stats?.gathered)) return { ok: false, reason: 'Gathered counts invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
   return { ok: true, data: d, source: 'primary' };
 }

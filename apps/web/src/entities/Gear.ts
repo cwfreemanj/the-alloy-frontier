@@ -15,10 +15,11 @@
  *   the generator). Maria and Exo wear their own outfit (it is their model), so armour over it isn't drawn.
  */
 import * as THREE from 'three';
-import { getBlueprint, type BlueprintDefinition } from '@alloy/item-gen';
-import type { EquipmentMeta } from '../world/workshop/equipment.js';
+import { RESOURCES, recipeFromBlend } from '../world/workshop/frontierResources.js';
+import { getBlueprint, lookCode, lookFromCode, type PieceLook } from '@alloy/item-gen';
+import type { EquipmentIngredients, EquipmentMeta } from '../world/workshop/equipment.js';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
-import { workshopBank } from '../world/WorkshopModels';
+import { gearBank } from '../world/WorkshopModels';
 import { CharacterBody } from './models/Characters';
 import type { Rig } from './Rig';
 
@@ -38,15 +39,39 @@ const MANNEQUIN_HEAD_TOP = new THREE.Vector3(0, 1.7649, 0.0287);
 const MANNEQUIN_SKULL = { halfWidth: 0.085, zMin: -0.1098, zMax: 0.102, top: 1.772 };
 
 const looks = new Map<string, Promise<GearLook | null>>();
+/**
+ * How many looks are kept. Trying materials at the anvil builds one each time, so the ones unused longest are let go
+ * (whoever wears one keeps it; it's built again if it's asked for again).
+ */
+const MAX_LOOKS = 160;
 
-type LookSpec = NonNullable<BlueprintDefinition['look']>;
+/** Keep a cached entry as the newest, and drop the oldest over the limit. */
+export function remember<T>(cache: Map<string, T>, key: string, value: T, max: number): T {
+  cache.delete(key);
+  cache.set(key, value);
+  for (const old of cache.keys()) {
+    if (cache.size <= max) break;
+    cache.delete(old);
+  }
+  return value;
+}
 
-/** A look in the short network form "type:shape:blend" (other players' found gear). */
-export const lookToNet = (l: LookSpec | undefined): string | undefined => (l ? [l.type, l.shape ?? '', l.blend ?? ''].join(':') : undefined);
-export function lookFromNet(s: string | undefined): LookSpec | undefined {
-  if (!s) return undefined;
-  const [type, shape, blend] = s.split(':');
-  return type ? { type, ...(shape ? { shape } : {}), ...(blend ? { blend } : {}) } : undefined;
+type LookSpec = PieceLook;
+
+/** A look in the short network form (other players' gear), and back. */
+export const lookToNet = lookCode;
+export const lookFromNet = lookFromCode;
+
+/** The workshop's names for the game's own materials (iron ore is Emberhold iron). */
+const WORKSHOP_ID = new Map(Object.entries(RESOURCES).flatMap(([id, r]) => (r.game ? [[r.game, id]] : [])));
+
+/**
+ * What the generator makes a look from: its shape and blend, and for a piece made of other materials than its recipe's,
+ * the blend's four ingredients (and their proportions) with those put in.
+ */
+export function lookMaterials(look: LookSpec): { shape?: string; blend?: string; ingredients?: EquipmentIngredients } {
+  const made = look.made && Object.fromEntries(Object.entries(look.made).map(([role, id]) => [role, WORKSHOP_ID.get(id) ?? id]));
+  return { shape: look.shape, blend: look.blend, ...(made ? { ingredients: { ...recipeFromBlend(look.blend ?? ''), ...made } } : {}) };
 }
 
 /**
@@ -61,10 +86,14 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
     p = !look
       ? Promise.resolve(null)
       : import('../world/workshop/equipment.js')
+          .catch((e: unknown) => {
+            looks.delete(key); // couldn't be fetched: try again the next time it's needed
+            throw e;
+          })
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
-            const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, blend: look.blend, shape: look.shape });
-            const group = optimizeForGame(buildModel(recipe, workshopBank()));
+            const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) });
+            const group = optimizeForGame(buildModel(recipe, gearBank()));
             group.traverse((o) => {
               if ((o as THREE.Mesh).isMesh) o.castShadow = true;
             });
@@ -74,9 +103,8 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
             console.warn(`No look for ${blueprintId}: ${(e as Error).message}`);
             return null;
           });
-    looks.set(key, p);
   }
-  return p;
+  return remember(looks, key, p, MAX_LOOKS);
 }
 
 /**
@@ -190,20 +218,143 @@ export function forearmTop(body: CharacterBody, t: number): number | null {
         heights.push(v.y - axis.y * v.dot(axis));
       }
     });
+    // The hand under the shield, too (playtest 2026-11-29): a shield's face spans the fist, and in the guard and block
+    // poses the knuckles stand further out than the forearm, so they came through the face. The hand counts by how far
+    // it reaches from the forearm's line in any direction (it turns at the wrist), not just its height.
+    let handReach = 0;
+    if (t >= 0.5) {
+      const handIdx = new Set<number>();
+      const reach: number[] = [];
+      body.root.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh || mesh.userData.worn) return;
+        handIdx.clear();
+        mesh.skeleton.bones.forEach((bn, i) => {
+          const n = bn.name.replace(/^mixamorig:?/, '');
+          if (n === 'LeftHand' || (n.startsWith('LeftHand') && /Index1|Middle1|Ring1|Pinky1|Thumb1/.test(n))) handIdx.add(i);
+        });
+        if (!handIdx.size) return;
+        const at = mesh.skeleton.bones.findIndex((bn) => bn.name.replace(/^mixamorig:?/, '') === 'LeftForeArm');
+        if (at < 0) return;
+        const g = mesh.geometry;
+        const P = g.getAttribute('position');
+        const I = g.getAttribute('skinIndex');
+        const W = g.getAttribute('skinWeight');
+        if (!P || !I || !W) return;
+        const m = toMetres.clone().multiply(mesh.skeleton.boneInverses[at]).multiply(mesh.bindMatrix);
+        for (let i = 0; i < P.count; i++) {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (handIdx.has(I.getComponent(i, k))) w += W.getComponent(i, k);
+          if (w < 0.5) continue;
+          v.fromBufferAttribute(P, i).applyMatrix4(m).sub(a);
+          reach.push(v.clone().sub(axis.clone().multiplyScalar(v.dot(axis))).length());
+        }
+      });
+      if (reach.length >= 10) {
+        reach.sort((x, y) => x - y);
+        const r = reach[Math.floor(reach.length * 0.95)];
+        if (r > 0.015 && r < 0.15) handReach = r;
+      }
+    }
     if (heights.length >= 10) {
       heights.sort((x, y) => x - y);
       const h = heights[Math.floor(heights.length * 0.95)];
-      if (h > 0.015 && h < 0.15) out = h;
+      if (h > 0.015 && h < 0.15) out = Math.max(h, handReach);
     }
   }
   byT.set(t, out);
   return out;
 }
 
+/** How thick the upper arm and elbow are counted, from their bone line (m): what must stay behind a shield. */
+export const ARM_RADIUS = 0.055;
+/** How quickly a shield eases out and back as the arm moves (per second). */
+const SHIELD_EASE = 18;
+
+/** A piece's own bounding box, in its local frame (its meshes' geometry, through their transforms below it). */
+function localBox(piece: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  piece.updateMatrixWorld(true);
+  const toLocal = piece.matrixWorld.clone().invert();
+  const m = new THREE.Matrix4();
+  piece.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    mesh.geometry.computeBoundingBox();
+    m.multiplyMatrices(toLocal, mesh.matrixWorld);
+    box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(m));
+  });
+  return box;
+}
+
+/**
+ * Keep the upper arm and elbow behind a strapped shield (playtest 3 Dec: they still came through it). The shield
+ * rides the forearm, but the upper arm swings in its frame as the elbow bends, and in some poses it crossed the
+ * shield's back. Each frame, after the animation, the points along the upper arm (shoulder to elbow, as thick as
+ * ARM_RADIUS) are taken into the shield's frame: wherever one lies within the shield's outline and in front of its
+ * back, the shield is eased out along its face just far enough to cover it, and back in when the arm leaves.
+ * Returns how far it's pushed now (m), for tests.
+ */
+export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => number {
+  const rb = restBones(body);
+  const upper = rb?.bones.get('LeftArm')?.bone;
+  const fore = rb?.bones.get('LeftForeArm')?.bone;
+  const base = piece.position.clone();
+  // The shield's face normal is its local +Z (the outside of the forearm, as mounted); its back is the box's -Z side.
+  const box = localBox(piece);
+  const out = new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion); // in the bone's frame
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const ws = new THREE.Vector3();
+  let push = 0;
+  let last = performance.now();
+  const step = (dt: number) => {
+    if (!piece.parent || !upper || !fore) return push;
+    piece.position.copy(base);
+    piece.updateMatrixWorld(true);
+    piece.getWorldScale(ws);
+    const unitsPerMetre = 1 / Math.max(1e-6, ws.z); // the piece's local units, along its face normal
+    const r = ARM_RADIUS * unitsPerMetre;
+    upper.getWorldPosition(a);
+    fore.getWorldPosition(b);
+    piece.worldToLocal(a);
+    piece.worldToLocal(b);
+    let need = 0;
+    // Not the elbow joint itself: it's the forearm's end, which the shield rides, and the mount already clears it.
+    for (let i = 0; i < 8; i++) {
+      p.lerpVectors(a, b, i / 8);
+      // Within the outline (with the arm's thickness), and in front of the back.
+      if (p.x < box.min.x - r || p.x > box.max.x + r || p.y < box.min.y - r || p.y > box.max.y + r) continue;
+      need = Math.max(need, p.z + r - box.min.z);
+    }
+    const target = need / unitsPerMetre; // metres
+    push += (target - push) * Math.min(1, dt * SHIELD_EASE);
+    if (target > push) push = Math.max(push, target * 0.85); // out quickly, so it never shows through for long
+    const parentScale = piece.parent.getWorldScale(new THREE.Vector3()).x || 1;
+    piece.position.copy(base).addScaledVector(out, push / parentScale);
+    return push;
+  };
+  const tick = (dt: number) => {
+    if (!piece.parent) {
+      body.afterUpdate.delete(tick);
+      return;
+    }
+    step(dt);
+  };
+  body.afterUpdate.add(tick);
+  return () => {
+    const now = performance.now();
+    const dt = (now - last) / 1000;
+    last = now;
+    return step(Math.max(dt, 1));
+  };
+}
+
 /** A shield strapped along the outside of the left forearm (the workshop's shield mount). */
-function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
+export function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
   const piece = look.group.clone();
-  return attachAtRest(body, 'LeftForeArm', piece, (restM) => {
+  const placed = attachAtRest(body, 'LeftForeArm', piece, (restM) => {
     const elbow = restM('LeftForeArm');
     const wrist = restM('LeftHand');
     if (!elbow || !wrist) return null;
@@ -219,6 +370,8 @@ function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null 
     const point = new THREE.Vector3(...((look.meta.mount?.point ?? [0, 0, 0]) as [number, number, number])).applyMatrix4(new THREE.Matrix4().extractRotation(basis));
     return basis.setPosition(at.sub(point));
   });
+  if (placed) guardArm(body, placed);
+  return placed;
 }
 
 /** A character's head as modelled, in rest-pose metres (model space), or null if it can't be read. */
@@ -377,11 +530,16 @@ export class GearRack {
     if (!(body instanceof CharacterBody) || !body.isBase) return;
     void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coversOf }]) => {
       if (gen !== this.gen || this.body() !== body) return;
-      for (const { a, look } of list) {
+      // The cape last, laid over the pauldrons (playtest, 2 Dec: they came up through it).
+      const order = [...list].sort((x, y) => Number(x.look.type === 'cape') - Number(y.look.type === 'cape'));
+      const shoulders: THREE.Object3D[] = [];
+      for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          this.pieces.push(...wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, shape: look.shape, blend: look.blend }));
+          const worn = wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: look.type === 'cape' ? shoulders : undefined });
+          if (look.type === 'pauldrons') shoulders.push(...worn);
+          this.pieces.push(...worn);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }

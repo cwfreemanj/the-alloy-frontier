@@ -3,6 +3,9 @@
 Built 2026-11-30. It's roadmap item 1 ([roadmap.md](roadmap.md)): a player-run market, so things players make and
 find can be sold to anyone, even while the seller is away.
 
+Crafting orders, where players ask for a piece and crafters fill the order, are two more tabs here: see
+[crafting-orders.md](crafting-orders.md).
+
 ## Using it
 
 The trading post is a tab in Bram's window (press E at his stall), shown while connected to the world.
@@ -11,7 +14,7 @@ The trading post is a tab in Bram's window (press E at his stall), shown while c
   - Search by words, filter by category (weapons, armour, tools, rings/necks/capes, blueprints, materials and
     potions) and sort by price or newest. There are 30 results a page.
   - Each listing shows rarity and rating (items), worth (blueprints) or quality (materials), the seller and the time
-    left. Hover for affixes or lore.
+    left. Click one for its details.
   - **Buy** pays at once and puts it in your bag.
 - **Sell:**
   - Set a price (for materials, choose how many from a lot) and **List**.
@@ -37,7 +40,8 @@ The trading post is a tab in Bram's window (press E at his stall), shown while c
   - While it's being written, the character can't change anything else, and isn't written on its own (so a crash
     can't save one side).
 - **Market writes go one at a time, in order,** so a newer state is never overwritten by an older one.
-- **Items** keep their maker and provenance. An item whose id the buyer already has arrives under a new id (see
+- **Items** keep their maker and provenance. A piece made in the world shows its maker's name on its listing, and a
+  search for that name finds it ([crafting-orders.md](crafting-orders.md)). An item whose id the buyer already has arrives under a new id (see
   [trading.md](trading.md)).
 - **Limits:**
   - 20 listings per character and 2000 in all;
@@ -53,6 +57,7 @@ These rows live in the same key-value storage as accounts (Postgres live). There
 | `market:index` | `{ v: 1, nextId, ids, mail }`: the listing ids and the characters with something to collect |
 | `market:l:<id>` | one listing (null once sold, taken down or expired) |
 | `market:mail:<characterKey>` | one collection box (null once collected) |
+| `market:o:<id>` | one crafting order ([crafting-orders.md](crafting-orders.md)); the index lists them as `orders` |
 
 - **Loading:** the world server loads them at start, in small parallel batches.
 - **Expiry:** checked once a minute, and written on its own (no character involved).
@@ -73,6 +78,5 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 
 - Buy orders ("I'll pay X for Y").
 - Price history and averages.
-- Crafting orders (roadmap item 9).
 - A trading post outside Emberhold.
 - A sales tax on top of the listing fee: worth considering once there's enough trade to need a coin sink.

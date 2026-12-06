@@ -4,6 +4,7 @@
  * module whether a hit window is open and whether a target may be hit.
  */
 import type { WeaponStats } from '@alloy/item-gen';
+import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
   STAMINA_CONFIG,
   canAfford,
@@ -16,9 +17,10 @@ import {
   type StaminaState,
 } from './stamina';
 
-export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | 'lunging_thrust' | 'final_slash';
-/** Skill attacks (see skills.ts): learned at mastery milestones, used from the skill bar. */
-export type SkillAttackId = 'lunging_thrust' | 'final_slash';
+export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | SkillAttackId | RangedAttackId;
+/** Bows shoot arrows and staves cast bolts (playtest 3 Dec): the light and heavy attacks of a ranged weapon. */
+export type RangedAttackId = 'shot' | 'power_shot' | 'bolt' | 'blast';
+export type RangedKind = 'bow' | 'staff';
 export type ActionKind = 'light' | 'heavy' | 'guardbreaker' | 'dodge' | 'storm_arc' | SkillAttackId;
 
 export interface AttackDefinition {
@@ -33,13 +35,18 @@ export interface AttackDefinition {
   staggerMult: number;
   range: number;
   arcDeg: number;
-  /** Forward movement (m) spread over windup+active. */
+  /** Movement (m) spread over windup+active: forward, or back if it's negative (Parting Shot). */
   lunge: number;
   guardBreak: boolean;
   comboNext?: AttackId;
   cooldown?: number;
   /** Heavy-class hits interrupt targets more readily. */
   heavy: boolean;
+  /**
+   * A ranged attack: what flies (an arrow or a bolt) and how fast (m/s). It hits one target, chosen when it's let go,
+   * up to `range` away; the world server checks the range and that the weapon in hand shoots it.
+   */
+  projectile?: { kind: 'arrow' | 'bolt'; speed: number; weapon: RangedKind };
 }
 
 export const ATTACKS: Record<AttackId, AttackDefinition> = {
@@ -49,9 +56,13 @@ export const ATTACKS: Record<AttackId, AttackDefinition> = {
   heavy: { id: 'heavy', name: 'Heavy Strike', stamina: 'heavy', windup: 0.42, active: 0.16, recovery: 0.5, damageMult: 2.0, staggerMult: 2.6, range: 2.9, arcDeg: 100, lunge: 1.0, guardBreak: false, heavy: true },
   guardbreaker: { id: 'guardbreaker', name: 'Guardbreaker', stamina: 'guardbreaker', windup: 0.48, active: 0.16, recovery: 0.55, damageMult: 1.5, staggerMult: 4.0, range: 2.9, arcDeg: 80, lunge: 1.8, guardBreak: true, cooldown: 8, heavy: true },
   storm_arc: { id: 'storm_arc', name: 'Storm Arc', stamina: 'storm_arc', windup: 0.25, active: 0.2, recovery: 0.4, damageMult: 1.3, staggerMult: 2.2, range: 4.5, arcDeg: 360, lunge: 0, guardBreak: false, cooldown: 12, heavy: true },
-  // Skills (skills.ts says who may use them)
-  lunging_thrust: { id: 'lunging_thrust', name: 'Lunging Thrust', stamina: 'lunging_thrust', windup: 0.22, active: 0.14, recovery: 0.4, damageMult: 1.6, staggerMult: 1.8, range: 3.0, arcDeg: 50, lunge: 4.0, guardBreak: false, cooldown: 6, heavy: false },
-  final_slash: { id: 'final_slash', name: 'Final Slash', stamina: 'final_slash', windup: 0.6, active: 0.18, recovery: 0.65, damageMult: 3.0, staggerMult: 3.5, range: 3.0, arcDeg: 110, lunge: 1.2, guardBreak: false, cooldown: 15, heavy: true },
+  // Ranged (playtest 3 Dec): a bow's shot and drawn shot, a staff's bolt and blast. Narrow arcs: they aim.
+  shot: { id: 'shot', name: 'Shot', stamina: 'light', windup: 0.3, active: 0.06, recovery: 0.32, damageMult: 1, staggerMult: 0.6, range: 24, arcDeg: 14, lunge: 0, guardBreak: false, heavy: false, projectile: { kind: 'arrow', speed: 38, weapon: 'bow' } },
+  power_shot: { id: 'power_shot', name: 'Drawn Shot', stamina: 'heavy', windup: 0.72, active: 0.06, recovery: 0.42, damageMult: 2.1, staggerMult: 1.8, range: 28, arcDeg: 10, lunge: 0, guardBreak: false, heavy: true, projectile: { kind: 'arrow', speed: 50, weapon: 'bow' } },
+  bolt: { id: 'bolt', name: 'Bolt', stamina: 'light', windup: 0.26, active: 0.06, recovery: 0.36, damageMult: 0.95, staggerMult: 0.8, range: 18, arcDeg: 18, lunge: 0, guardBreak: false, heavy: false, projectile: { kind: 'bolt', speed: 22, weapon: 'staff' } },
+  blast: { id: 'blast', name: 'Blast', stamina: 'heavy', windup: 0.62, active: 0.06, recovery: 0.48, damageMult: 1.9, staggerMult: 2.4, range: 18, arcDeg: 14, lunge: 0, guardBreak: false, heavy: true, projectile: { kind: 'bolt', speed: 18, weapon: 'staff' } },
+  // Weapon skills (skills.ts has them, and says who may use them).
+  ...SKILL_ATTACKS,
 };
 
 export const DODGE = { duration: 0.45, iframeStart: 0.04, iframeEnd: 0.32, distance: 3.6 };
@@ -67,9 +78,32 @@ export interface CombatContext {
   reductions?: number[];
   /** Active imbuement abilities the equipped weapon grants. */
   abilities?: readonly string[];
-  /** Cooldown overrides from imbuement definitions. */
+  /** Cooldowns that differ from the attack's own: an imbuement's, or a skill's with the weapon's habits. */
   abilityCooldowns?: Record<string, number>;
+  /** A bow or staff in hand: light and heavy shoot instead of swing (playtest 3 Dec). */
+  ranged?: RangedKind | null;
 }
+
+/**
+ * The least time (s) one attack takes before the next can start: its windup and active time (a buffered input cancels
+ * the recovery). The world server spaces a player's shots by it.
+ */
+export const leastAttackSeconds = (a: AttackDefinition, attackSpeed: number): number => (a.windup + a.active) / Math.max(0.25, attackSpeed || 1);
+
+/** Where a shot leaves the shooter, and where it's aimed on a target, above their feet (m). */
+export const SHOT_HEIGHT = 1.45;
+export const AIM_HEIGHT = 1.1;
+
+/** The attack a request makes with a ranged weapon (light: shot or bolt; heavy: drawn shot or blast). */
+export function rangedAttackFor(kind: ActionKind, ranged: RangedKind | null | undefined): RangedAttackId | null {
+  if (!ranged) return null;
+  if (kind === 'light') return ranged === 'bow' ? 'shot' : 'bolt';
+  if (kind === 'heavy') return ranged === 'bow' ? 'power_shot' : 'blast';
+  return null;
+}
+
+/** The ranged weapon a family is (null for melee). */
+export const rangedOf = (family: string | null | undefined): RangedKind | null => (family === 'bow' ? 'bow' : family === 'staff' ? 'staff' : null);
 
 export type RequestResult = 'started' | 'buffered' | 'no_stamina' | 'cooldown' | 'busy' | 'unavailable';
 
@@ -180,7 +214,7 @@ export class PlayerCombat {
   request(kind: ActionKind, ctx: CombatContext): RequestResult {
     if (this.phase === 'dead' || this.phase === 'stagger') return this.reject(kind, 'busy');
     // Abilities and skills must be granted by the context (imbued weapon, learned skill in hand).
-    if ((kind === 'storm_arc' || kind === 'lunging_thrust' || kind === 'final_slash') && !(ctx.abilities ?? []).includes(kind)) return this.reject(kind, 'unavailable');
+    if ((kind === 'storm_arc' || isSkill(kind)) && !(ctx.abilities ?? []).includes(kind)) return this.reject(kind, 'unavailable');
     const cdKey = kind !== 'dodge' && kind !== 'light' && ATTACKS[kind].cooldown ? kind : null;
     if (cdKey && (this.cooldowns[cdKey] ?? 0) > 0) return this.reject(kind, 'cooldown');
 
@@ -215,7 +249,10 @@ export class PlayerCombat {
     }
 
     let id: AttackId;
-    if (kind === 'light') {
+    const ranged = rangedAttackFor(kind, ctx.ranged);
+    if (ranged) {
+      id = ranged;
+    } else if (kind === 'light') {
       const chain = this.phase === 'recovery' && this.attack?.comboNext;
       id = chain ? this.attack!.comboNext! : 'light1';
     } else {

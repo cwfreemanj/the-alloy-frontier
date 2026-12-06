@@ -7,10 +7,14 @@ import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
 import * as THREE from 'three';
-import {
+import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
-  finisherMultiplier,
+  targetMultiplier,
+  isSkill,
+  HABITS,
+  HABIT_LEVELS,
+  habitText,
   type ActionKind,
   STAT_POINTS_PER_RANK,
   incomingContest,
@@ -24,22 +28,27 @@ import {
   inCircle,
   mitigate,
   yawTo,
+  type AttackDefinition,
   type CombatContext,
+  rangedOf,
   type CombatEvent,
   type Vec2,
-  PROFICIENCY_NAMES, shownTitle, titleById } from '@alloy/game-rules';
+  PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower } from '@alloy/crafting';
-import { IMBUEMENTS, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
-import { foundBlueprint } from '@alloy/frontier';
+import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
+import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
+import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
 import { Enemy } from '../entities/Enemy';
 import { PLAYER_RADIUS, Player } from '../entities/Player';
-import { lookToNet, wornFromNet } from '../entities/Gear';
+import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
+import { skillEffect } from '../fx/skillEffects';
+import { noSkillText } from '../ui/SkillsScreen';
+import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
 import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
@@ -48,18 +57,30 @@ import { ForgePanel } from '../ui/ForgePanel';
 import { Hud } from '../ui/Hud';
 import { ChatBox } from '../ui/Chat';
 import { PartyFrame } from '../ui/Party';
+import { Lfg } from '../ui/Lfg';
+import { IgnoreList } from '../ui/Ignore';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
+import { DuelUi } from '../ui/Duel';
+import { DuelPlay } from './DuelPlay';
+import { DuelRing } from '../fx/duelRing';
 import { GuildUI } from '../ui/Guild';
 import { FriendsUI } from '../ui/Friends';
 import { PlayerMenu } from '../ui/PlayerMenu';
-import { pickPlayer } from './playerPick';
+import { InspectPanel } from '../ui/InspectPanel';
+import { ActivityLog } from '../ui/ActivityLog';
+import { GroundItems } from './GroundItems';
+import { lookedAtPlayer, pickPlayer } from './playerPick';
+import { Projectiles } from './Projectiles';
 import { TradingPost } from '../ui/TradingPost';
+import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
 import { CONTAINERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
-import { terrainHeight } from '@alloy/world';
+import { DEPTHS_EXIT, DEPTHS_ROOMS, inDepths, terrainHeight } from '@alloy/world';
+import type { DepthsView } from '@alloy/protocol';
+import { DEPTHS_ZONE, DepthsClient } from './Depths';
 import { FRONTIER_SPAWNS, RARITY } from '@alloy/frontier';
 
 /**
@@ -71,12 +92,16 @@ const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES } from '@alloy/session';
 import { EmberholdWorld } from '../world/EmberholdWorld';
 import { orlaDialogue } from './Dialogue';
+import { READINGS } from './Readings';
+import { BenchMarkStones } from '../world/BenchMarkStones';
 import type { RemotePlayer } from '../entities/RemotePlayer';
 import { findWorld } from '../net/WorldClient';
+import { shakeFor, strikeFeel, struckFeel, type Feel } from '../fx/hitFeel';
 import { AccountClient, type ApiError, type CharacterSlot, type CharacterSummary } from '../net/Accounts';
 import { deserialize as parseSave, serialize as encodeSave } from '@alloy/save';
 import type { AccountView } from '../ui/Panels';
 import { Online, type ActReply } from './Online';
+import { TitleSequence } from './TitleSequence';
 import { DEFAULT_PLAYER_CHARACTER, PLAYER_CHARACTERS, charactersReady, isPlayerCharacter, type PlayerCharacterId } from '../entities/models/Characters';
 
 const NAME_KEY = 'alloy-frontier.name.v1';
@@ -102,12 +127,17 @@ function loadCharacter(): PlayerCharacterId {
 }
 
 /** Level colour against the player's rank: grey (much lower) to red (much higher). */
+/** Set an element's text only when it differs (name tags are refreshed every frame). */
+function setText(el: HTMLElement, s: string): void {
+  if (el.textContent !== s) el.textContent = s;
+}
+
 function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
 
-type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts';
+type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -136,6 +166,15 @@ export class Game {
   readonly cam: CameraRig;
   readonly perf: PerfMonitor;
   readonly effects: Effects;
+  readonly activity: ActivityLog;
+  /** Things dropped on the ground (playtest 3 Dec). */
+  readonly ground: GroundItems;
+  /** The Survey's bench marks out on the paths (docs/bench-marks.md). */
+  private readonly stones = new BenchMarkStones();
+  /** The title screen and its opening (TitleSequence.ts). */
+  private readonly title = new TitleSequence();
+  /** Arrows and bolts in flight (playtest 3 Dec). */
+  readonly projectiles: Projectiles;
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
@@ -143,13 +182,23 @@ export class Game {
   readonly party: PartyFrame;
   /** Trades with other players (docs/trading.md). */
   readonly trade: TradeUI;
+  /** Duels (docs/duels.md): the bar and commands, the fighting, the ring on the ground. */
+  readonly duel: DuelUi;
+  private readonly duelPlay: DuelPlay;
+  private readonly duelRing: DuelRing;
   /** The guild window and invites (docs/guilds.md). */
   readonly guild: GuildUI;
+  /** Looking for a group (docs/parties.md). */
+  private lfg!: Lfg;
+  /** Players this one ignores (docs/chat.md). */
+  private ignores!: IgnoreList;
   /** Friends (docs/friends.md), and the menu that opens on a player clicked in the world. */
   readonly friends: FriendsUI;
   private playerMenu!: PlayerMenu;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
+  /** The Foundry Depths (docs/foundry-depths.md). */
+  private depths!: DepthsClient;
   session!: Session;
   player!: Player;
   enemies: Enemy[] = [];
@@ -199,6 +248,8 @@ export class Game {
   private accounts: AccountClient | null = null;
   /** The open inventory/merchant panel, re-rendered when the server's character changes. */
   private panel: { render(): void } | null = null;
+  /** Bram's shared blueprints left in the world, as the server last said (docs/reputation.md). */
+  private shopLeft: { day: number; left: number[] } | null = null;
   /** 'account' = character owned and saved by the server; 'guest' = saved in this browser. */
   mode: 'guest' | 'account' = 'guest';
   private accountView: AccountView = { state: 'checking' };
@@ -212,16 +263,27 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3;
+    // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
+    this.renderer.debug.checkShaderErrors = this.debug;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
     // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
     this.world = new EmberholdWorld(this.renderer, this.scene, this.camera, this.settings.quality);
+    this.depths = new DepthsClient(this.scene, this.world.colliders, this.settings.quality);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene);
+    this.ground = new GroundItems(this.scene);
+    this.scene.add(this.stones.group);
+    this.projectiles = new Projectiles(this.scene);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
+    // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
+    this.activity = new ActivityLog();
+    uiRoot.append(this.activity.el);
+    const show = this.hud.toast.bind(this.hud);
+    this.hud.toast = (text, tone) => (show(text, tone), this.activity.add(text, tone));
     this.applySettings();
 
     this.player = new Player(this.world.colliders, null, this.character);
@@ -253,8 +315,12 @@ export class Game {
       authorityChanged: (online) => {
         // Going offline: the browser takes the enemies back, fresh.
         if (!online) for (const e of this.enemies) e.respawn();
+        if (!online) this.ground.clearServer();
         this.lockTarget = null;
       },
+      // Playtest 3 Dec: what's on the ground, and another player's details.
+      drops: (list) => this.ground.setServer(list),
+      inspected: (id, view) => this.inspecting?.id === id && this.inspecting.setView(view),
       kicked: (reason) => this.endSession(reason),
       character: (data, events) => this.characterUpdate(data, events),
       // Raiders (AF-011): the server adds and removes them.
@@ -266,11 +332,21 @@ export class Game {
         this.enemies.splice(i, 1)[0].dispose(this.scene);
       },
       raid: (r) => this.hud.raid(r),
+      depths: (view, at) => this.depthsChanged(view, at),
+      shop: (left) => {
+        this.shopLeft = left;
+        this.session.shopLeft = left;
+        if (this.modal === 'merchant') this.panel?.render();
+      },
       chat: (m) => this.chat.receive(m),
+      chatHistory: (lines) => this.chat.history(lines),
       party: (m) => this.party.receive(m),
       trade: (m) => this.trade.receive(m),
+      duel: (m) => (m ? this.duel.receive(m) : this.duel.clear()),
       guild: (m) => this.guild.receive(m),
       friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
+      lfg: (m) => this.lfg.receive(m),
+      ignores: (v) => this.ignores.receive(v),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -295,7 +371,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.duel.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -304,8 +380,11 @@ export class Game {
           guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
         }),
         isFriend: (name) => this.friends.isFriend(name),
+        isIgnored: (name) => this.ignores.has(name),
+        section: () => (this.online.online ? this.lfg.section() : null),
       },
     });
+    this.chat.onSystem = (text) => this.activity.add(text, 'info');
     const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
     this.party = new PartyFrame({
       prompts,
@@ -323,7 +402,42 @@ export class Game {
       prompts,
       inventory: () => this.session.data.inventory,
       show: (el) => this.setModal('trade', el),
-      hide: () => this.modal === 'trade' && this.closeModal(),
+      // Closed by the server (cancelled, declined, finished): never leave the window up (playtest 3 Dec).
+      hide: () => (this.modal === 'trade' ? this.closeModal() : this.trade.el.remove()),
+      system: (text) => this.chat.system(text),
+    });
+    this.duelRing = new DuelRing(this.scene);
+    this.duel = new DuelUi({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'duel', ...op }), true) : false),
+      prompts,
+      system: (text) => this.chat.system(text),
+      hit: (m) => this.duelPlay.shown(m),
+      ring: (at) => (at ? this.duelRing.show(at.x, at.z, at.r, at.outside) : this.duelRing.hide()),
+    });
+    this.duelPlay = new DuelPlay({
+      ui: this.duel,
+      online: this.online,
+      player: this.player,
+      camera: this.camera,
+      colliders: this.world.colliders,
+      effects: this.effects,
+      projectiles: this.projectiles,
+      hud: this.hud,
+      family: () => this.session.weaponFamily,
+      feel: (f) => this.feel(f),
+      sfx: (n) => this.audio.sfx(n),
+    });
+    this.ignores = new IgnoreList({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'ignore', ...op }), true) : false),
+      system: (text) => this.chat.system(text),
+    });
+    this.lfg = new Lfg({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'lfg', ...op }), true) : false),
+      myId: () => this.online.myId,
+      leader: () => this.party.party?.leader ?? null,
+      invite: (name) => void this.party.command('invite', name),
+      whisper: (name) => this.chat.actions.whisper(name),
+      prompts,
       system: (text) => this.chat.system(text),
     });
     this.guild = new GuildUI({
@@ -344,7 +458,7 @@ export class Game {
       whisper: (name) => this.chat.actions.whisper(name),
     });
     this.playerMenu = new PlayerMenu(this.chat.actions);
-    uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el);
+    uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el, this.duel.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -393,6 +507,9 @@ export class Game {
     // Bootstrap with a fresh session behind the title screen.
     this.loadSession(newSessionData(Date.now()));
     this.showTitle();
+    // Every lamp lights through the pool (the Depths' and the way down's too), and every shader compiles now.
+    this.world.lightPool.adoptAll(this.scene);
+    this.prewarm();
     this.constructMs = performance.now() - t0;
     this.renderer.setAnimationLoop(() => this.frame());
     this.exposeDebug();
@@ -405,7 +522,15 @@ export class Game {
   private async joinWorld(): Promise<void> {
     this.online.message = 'Looking for the world…';
     this.updateWorldStatus();
-    const url = await findWorld();
+    const url = await findWorld({
+      // The hosted world sleeps when no one has played for a while (docs/waking.md).
+      waking: (since) => {
+        this.online.message = 'Waking the world…';
+        this.updateWorldStatus();
+        this.setAccountView({ state: 'waking', since });
+      },
+      canReload: () => !this.started,
+    });
     this.worldUrl = url;
     if (!url) {
       this.online.message = 'Offline: no world server reachable';
@@ -426,6 +551,8 @@ export class Game {
   /** Join the shared world as the current account or guest. */
   private connectWorld(): void {
     if (!this.worldUrl) return;
+    // The chat log is kept across a reload for the same character (docs/chat.md, "History").
+    this.chat.useLog(this.mode === 'account' && this.accounts?.username ? `${this.accounts.username}#${this.slot}` : 'guest');
     if (this.mode === 'account' && this.accounts?.username) this.online.connect(this.worldUrl, this.characterName, this.accounts.token, this.slot);
     else this.online.connect(this.worldUrl, this.playerName);
   }
@@ -522,6 +649,10 @@ export class Game {
     this.mode = mode;
     this.loadSession(data);
     this.started = true;
+    this.title.played();
+    this.hud.setRanged(rangedOf(this.session.weaponFamily));
+    // Each character's own activity log (kept in this browser), by account and name.
+    this.activity.setOwner(`${mode === 'account' ? `${this.accounts?.username ?? ''}:${this.slot}` : 'guest'}:${this.characterName}`);
     this.closeModal();
     this.hud.zoneBanner(banner === 'new' ? ZONES[0] : this.zone);
     if (banner === 'new') {
@@ -542,7 +673,8 @@ export class Game {
       if (!r.ok && r.message) this.hud.toast(r.message, 'warn');
       return r;
     }
-    const r = applyAction(this.session, a, { pos: this.player.pos2, y: this.player.position.y });
+    const r = applyAction(this.session, a, { pos: this.player.pos2, y: this.player.position.y, drops: this.ground.local, who: this.characterName, yaw: this.player.yaw });
+    if (a.k === 'drop' || a.k === 'dropMat' || a.k === 'pickup') this.ground.sync();
     // Refusals from the rules themselves were already shown as toasts by the session.
     if (!r.ok && !r.events.some((e) => e.type === 'toast' && e.tone === 'warn')) this.hud.toast(r.message, 'warn');
     return r.ok ? { ok: true, item: r.item, ...(r.mishap ? { mishap: r.mishap } : {}) } : { ok: false, error: r.error, message: r.message };
@@ -632,14 +764,14 @@ export class Game {
       y: r(p.position.y),
       z: r(p.position.z),
       yaw: r(p.yaw, 1000),
-      spd: r(this.avatarSpeed, 10),
+      spd: r(Math.min(this.avatarSpeed, 60), 10),
       ph,
       atk: c.attack?.id ?? null,
       pr: r(Math.min(1, c.t / Math.max(0.01, dur))),
       hp: Math.round(c.health),
       mhp: c.maxHealth,
-      // lk: a found weapon's look, so other players can draw it (they don't have its blueprint).
-      wpn: w ? { bp: w.blueprintId, spec: w.forge.specialization, imb: w.result.imbuements.includes('storm_arc'), rar: w.result.rarity, ...(w.blueprint?.look ? { lk: lookToNet(w.blueprint.look) } : {}) } : null,
+      // lk: the look of a weapon other players can't draw from its id: a found one, or one made of other materials.
+      wpn: w ? { bp: w.blueprintId, spec: w.forge.specialization, imb: w.result.imbuements.includes('storm_arc'), rar: w.result.rarity, ...(sentLook(w) ? { lk: sentLook(w) } : {}) } : null,
       mdl: this.character,
       gr: this.wornGear(),
       ...(this.wornArmour().length ? { ar: this.wornArmour() } : {}),
@@ -660,6 +792,17 @@ export class Game {
       this.effects.lightning(r.position, a.range);
       return;
     }
+    if (isSkill(a.id)) skillEffect(this.effects, a, r.position, r.yaw);
+    if (a.projectile) {
+      // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
+      const dir = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
+      const from = r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
+      const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
+      const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
+      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
+      return;
+    }
+    if (isSkill(a.id)) return;
     const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
     this.effects.slash(r.position, r.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : r.state?.wpn?.imb ? '#7ff0ff' : '#ffe6c8' });
   }
@@ -668,6 +811,8 @@ export class Game {
   private showHitResult(e: Enemy, r: HitVerdict): void {
     if (r.ignored) return;
     this.audio.sfx(r.guarded ? 'guarded' : r.crit ? 'crit' : 'hit');
+    // The freeze played on impact; the server's word on a crit or a kill adds a jolt.
+    if (r.killed || r.crit) this.cam.addShake(shakeFor(r.killed ? 0.08 : 0.04, this.settings.reducedShake));
     const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
     if (sp.visible) {
       this.hud.damageNumber(sp.x + (Math.random() - 0.5) * 30, sp.y, `${Math.round(r.damage)}${r.crit ? '!' : ''}`, r.crit ? 'crit' : '');
@@ -722,17 +867,22 @@ export class Game {
   // ---------------- Session ----------------
   loadSession(data: SessionData): void {
     this.session = new Session(data);
+    this.session.shopLeft = this.shopLeft;
     this.session.on((e) => {
       switch (e.type) {
         case 'toast':
           this.hud.toast(e.text, e.tone);
           break;
+        case 'log':
+          this.activity.add(e.text, 'info');
+          break;
         case 'equip':
           this.player.setWeapon(e.item);
+          this.hud.setRanged(rangedOf(this.session.weaponFamily));
           break;
         case 'skill_learned': {
           const sk = SKILLS[e.skill];
-          const key = this.session.skillBar.indexOf(e.skill);
+          const key = sk ? this.session.skillBarOf(sk.family).indexOf(e.skill) : -1;
           this.hud.toast(`New skill: ${sk?.name ?? e.skill}${key >= 0 ? ` · key ${key + 1}` : ' · assign it in I → Skills'}`, 'good');
           this.audio.sfx('levelUp');
           this.panel?.render();
@@ -759,7 +909,8 @@ export class Game {
           this.audio.sfx('drink');
           this.effects.ring(this.player.position, e.heal > 0 ? '#7fd28a' : '#d9b44a', 1.8, 0.6);
           this.effects.sparks(this.player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), e.heal > 0 ? '#7fd28a' : '#ffd27a', 14, 1.5);
-          this.hud.toast(e.heal > 0 ? `+${e.heal} health` : `+${e.stamina} stamina`, 'good');
+          this.hud.toast([e.heal > 0 ? `+${e.heal} health` : '', e.stamina > 0 ? `+${e.stamina} stamina` : ''].filter(Boolean).join(' · '), 'good');
+          this.applyCharacterStats();
           this.panel?.render();
           break;
         }
@@ -768,7 +919,12 @@ export class Game {
             this.audio.sfx('levelUp');
             this.effects.ring(this.player.position, '#ffd27a', 2.4, 0.8);
           }
-          if (e.kind === 'weapon') this.hud.toast(`${WEAPON_FAMILIES[e.family ?? 'longsword'].name} mastery ${this.session.masteryOf(e.family ?? 'longsword')} (+${e.levels})`, 'good');
+          if (e.kind === 'weapon') {
+            const f = e.family ?? 'longsword';
+            const now = this.session.masteryOf(f);
+            this.hud.toast(`${WEAPON_FAMILIES[f].name} mastery ${now} (+${e.levels})`, 'good');
+            HABIT_LEVELS.forEach((l, i) => l <= now && l > now - e.levels && this.hud.toast(`${WEAPON_FAMILIES[f].name}: ${habitText(HABITS[f][i])}`, 'good'));
+          }
           if (e.kind === 'smith') this.hud.toast(`Blacksmithing mastery ${this.session.smithMastery}`, 'good');
           if (e.kind === 'proficiency' && e.proficiency) this.hud.toast(`${PROFICIENCY_NAMES[e.proficiency]} ${this.session.data.progression.professions[e.proficiency]?.level ?? 1}`, 'good');
           if (e.kind === 'adventurer') this.hud.toast(`Adventurer rank ${this.session.data.progression.adventurer.rank} · +${STAT_POINTS_PER_RANK * e.levels} stat points (O)`, 'good');
@@ -795,7 +951,9 @@ export class Game {
       }
     });
     const p = data.player;
-    this.player.spawn(p.x, p.z, p.yaw);
+    // Nobody starts in the Depths (a copy lives on the server): a save made there starts at the way down.
+    if (inDepths(p)) this.player.spawn(DEPTHS_EXIT.x, DEPTHS_EXIT.z, DEPTHS_EXIT.yaw);
+    else this.player.spawn(p.x, p.z, p.yaw);
     this.applyCharacterStats();
     this.player.combat.revive();
     this.player.combat.health = Math.max(1, Math.min(this.player.combat.maxHealth, p.health));
@@ -836,9 +994,16 @@ export class Game {
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
     // Leaving the trade window (Esc, another menu) cancels the trade.
     if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
+    if (this.modal === 'player' && m !== 'player') {
+      this.inspecting?.dispose();
+      this.inspecting = null;
+    }
     this.modal = m;
     this.modalEl = el;
     if (m !== null) this.chat?.close();
+    if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
+    // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
+    this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
     if (m !== 'forge') this.forgePanel = null;
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
@@ -850,8 +1015,8 @@ export class Game {
       this.input.exitPointerLock();
     }
     this.hud.setVisible(m !== 'title');
-    // The character screens have their own top bar; the world-status pill would sit on it.
-    if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' ? 'none' : '';
+    // The character screens have their own top bar, and the trade window its own; the world-status pill would sit on it.
+    if (this.worldStatusEl) this.worldStatusEl.style.display = m === 'inventory' || m === 'trade' ? 'none' : '';
     if (this.chat) this.chat.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
     if (this.party) this.party.el.style.display = m === 'title' || m === 'inventory' ? 'none' : '';
   }
@@ -886,7 +1051,7 @@ export class Game {
     }
     this.setModal(
       'title',
-      titleScreen({
+      this.title.screen(titleScreen({
         hasSave: has && !loadError,
         loadError,
         onNew: () => this.newGame(),
@@ -905,7 +1070,7 @@ export class Game {
         onImportSlot: (slot, name) => void this.accountCharacter('import', slot, name),
         onNameSlot: (slot, name) => void this.nameSlot(slot, name),
         onDeleteSlot: (slot) => void this.deleteSlot(slot),
-      }),
+      })),
     );
   }
 
@@ -1001,8 +1166,8 @@ export class Game {
       async (id) => (await this.act({ k: 'discard', item: id })).ok,
       (attr, n) => this.act({ k: 'allocate', attr, n }),
       () => this.act({ k: 'respec' }),
-      (slot, skill) => this.act({ k: 'skillbar', slot, skill }),
-      (recipe, qty, evidence) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}) }),
+      (slot, skill, family) => this.act({ k: 'skillbar', slot, skill, family }),
+      (recipe, qty, evidence, herbs) => this.act({ k: 'brew', recipe, qty, ...(evidence ? { evidence } : {}), ...(herbs?.length ? { herbs } : {}) }),
       (item) => this.usePotion(item),
       (scroll) => this.act({ k: 'scrap', scroll }),
       (perk) => this.act({ k: 'perk', perk }),
@@ -1010,6 +1175,9 @@ export class Game {
       (title) => this.act({ k: 'title', title }),
       this.mode === 'account' ? { nearby: () => this.playersNear(RANGE.give), give: (scroll, to) => this.act({ k: 'giveScroll', scroll, to }), giveItem: (item, to) => this.act({ k: 'giveItem', item, to }) } : null,
     );
+    p.wornGear = () => wornFromNet(this.wornGear(), this.wornArmour());
+    p.drop = async (w) => (await this.act('item' in w ? { k: 'drop', item: w.item } : { k: 'dropMat', mat: w.mat, qty: w.qty })).ok;
+    p.render(); // the first draw (in the constructor) came before the model could be dressed
     this.setModal('inventory', p.el);
     this.panel = p;
   }
@@ -1072,6 +1240,14 @@ export class Game {
     this.panel = p;
   }
 
+  /** Read a bench mark (docs/bench-marks.md): the rules say whether it can be, and what it says shows without stopping the game. */
+  private async readMark(id: string): Promise<void> {
+    const r = await this.act({ k: 'mark', id });
+    if (!r.ok) return;
+    this.audio.sfx('click');
+    this.hud.caption(`Bench mark · ${benchMark(id)?.place ?? ''}`, READINGS[id] ?? []);
+  }
+
   /** Examine something in the world (lore card). */
   private openInspect(id: string): void {
     const it = INSPECTABLES.find((x) => x.id === id);
@@ -1079,10 +1255,25 @@ export class Game {
     this.setModal('dialog', dialogPanel(it.title, it.subtitle, it.lines, [{ label: 'Step back', primary: true, action: () => this.closeModal() }]));
   }
 
+  /** Another player's box (playtest 3 Dec): their figure, gear, stats and what you can do together. */
+  private inspecting: InspectPanel | null = null;
+  openPlayer(id: string): void {
+    const r = this.online.remotes.get(id);
+    if (!r) return;
+    const person = () => this.chat.actions.list().find((x) => x.id === id) ?? null;
+    const asking = this.online.online;
+    const p = new InspectPanel(id, r.name, () => this.online.remotes.get(id)?.state ?? null, () => person()?.dist ?? null, () => person()?.inParty ?? false, this.chat.actions, () => this.closeModal(), asking);
+    this.setModal('player', p.el);
+    this.inspecting = p;
+    if (asking) this.online.client?.send({ t: 'inspect', id });
+  }
+
   openMerchant(): void {
     // The trading post needs the world server (docs/trading-post.md); offline, Bram's own goods only.
     const post = this.online.online ? new TradingPost({ request: (q) => this.online.market(q), inventory: () => this.session.data.inventory, signedIn: () => !!this.accounts?.username }) : null;
-    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }), post);
+    // And the guild chest he keeps, for a guild's members (docs/guilds.md).
+    const chest = post && this.guild.guild ? new GuildChest({ request: (q) => this.online.guildChest(q), inventory: () => this.session.data.inventory }) : null;
+    const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (scroll) => this.act({ k: 'sellScroll', scroll }), (offer) => this.act({ k: 'buyBlueprint', offer }), post, (mat, qty) => this.act({ k: 'sellMat', mat, qty }), chest);
     this.setModal('merchant', p.el);
     this.panel = p;
     void this.act({ k: 'event', ev: 'open_merchant' });
@@ -1149,15 +1340,22 @@ export class Game {
         for (const e of this.enemies) e.presentIdle(rawDt);
       }
       this.cam.update(rawDt, this.player.position, null);
+      // The title's opening, and its own camera over Emberhold until the first play.
+      if (this.modal === 'title') this.title.update(this.camera);
     }
     if (this.started) {
-      // Online, the world never pauses: keep mirroring it behind menus.
+      // Online, the world never pauses: keep mirroring it behind menus, and the server's clock (potions, deposits) with it.
       if (this.modal !== null && this.online.online) this.updateEnemies(rawDt);
+      if (this.modal !== null && this.mode === 'account') this.session.data.playTime += rawDt;
       this.online.update(rawDt);
     }
     this.world.update(this.time, this.player.position);
+    this.depths.update(this.time, rawDt);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
+    this.ground.update(rawDt);
+    this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
+    this.projectiles.update(rawDt);
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1203,6 +1401,7 @@ export class Game {
     }
     // I opens the character screens (on Character) and closes them again.
     // Inside, the top tabs (or Q / E) switch screens.
+    if (this.input.pressed('log') && this.started && this.modal === null) this.activity.toggle();
     if (this.input.pressed('inventory') && this.started) {
       if (this.modal === 'inventory') this.closeModal();
       else if (this.modal === null) this.openInventory('character');
@@ -1223,14 +1422,14 @@ export class Game {
     };
     const o = at('offhand');
     const hd = at('head');
-    // Found pieces also send their look (other players don't have their blueprints).
+    // Found pieces, and ones made of other materials than their recipe's, also send their look (others can't work it out).
     return {
-      ...(o ? { o: o.blueprintId, or: o.result.rarity, ...(o.blueprint?.look ? { ol: lookToNet(o.blueprint.look) } : {}) } : {}),
-      ...(hd ? { h: hd.blueprintId, hr: hd.result.rarity, ...(hd.blueprint?.look ? { hl: lookToNet(hd.blueprint.look) } : {}) } : {}),
+      ...(o ? { o: o.blueprintId, or: o.result.rarity, ...(sentLook(o) ? { ol: sentLook(o) } : {}) } : {}),
+      ...(hd ? { h: hd.blueprintId, hr: hd.result.rarity, ...(sentLook(hd) ? { hl: sentLook(hd) } : {}) } : {}),
     };
   }
 
-  /** Worn body armour that shows (base bodies), in the network form: found pieces also send their look. */
+  /** Worn body armour that shows (base bodies), in the network form. */
   private wornArmour(): NonNullable<AvatarState['ar']> {
     const inv = this.session.inventory;
     const out: NonNullable<AvatarState['ar']> = [];
@@ -1238,7 +1437,7 @@ export class Game {
       const id = inv.equipped[slot];
       const it = id ? inv.items[id] : undefined;
       if (!it) continue;
-      out.push({ b: it.blueprintId, r: it.result.rarity, ...(it.blueprint?.look ? { l: lookToNet(it.blueprint.look) } : {}) });
+      out.push({ b: it.blueprintId, r: it.result.rarity, ...(sentLook(it) ? { l: sentLook(it) } : {}) });
     }
     return out;
   }
@@ -1255,11 +1454,14 @@ export class Game {
 
   private combatContext(): CombatContext {
     const w = this.weapon();
+    const usable = this.session.usableSkills();
     return {
       weapon: characterStats(this.session).weapon,
       // Imbued abilities plus learned skills usable with the weapon in hand.
-      abilities: [...(w?.result.imbuements ?? []), ...this.session.usableSkills()],
-      abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown },
+      abilities: [...(w?.result.imbuements ?? []), ...usable],
+      abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown, ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])) },
+      // A bow or staff shoots instead of swinging (playtest 3 Dec).
+      ranged: rangedOf(this.session.weaponFamily),
     };
   }
 
@@ -1299,7 +1501,6 @@ export class Game {
         if (r === 'no_stamina' || r === 'cooldown' || r === 'unavailable') {
           this.hud.flashSlot(slot);
           if (r === 'unavailable' && kind === 'storm_arc') this.hud.toast('This weapon has no active ability. A strong ironglass masterwork may awaken Storm Arc.', 'info');
-          else if (r === 'unavailable') this.hud.toast(`${SKILLS[kind]?.name ?? 'That skill'} needs a ${WEAPON_FAMILIES[SKILLS[kind]?.family ?? 'longsword'].name.toLowerCase()} in hand.`, 'info');
         }
       };
       if (this.player.grounded) {
@@ -1317,7 +1518,7 @@ export class Game {
           if (sk) tryAct(sk as ActionKind, key);
           else {
             this.hud.flashSlot(key);
-            this.hud.toast('No skill on this key. Skills unlock with weapon mastery (I → Skills).', 'info');
+            this.hud.toast(noSkillText(this.session, i), 'info');
           }
         });
       }
@@ -1333,7 +1534,10 @@ export class Game {
     const lungeRoom = this.lungeRoom();
     this.player.update(dt, { dir, sprint: inp.held('sprint'), jump: inp.pressed('jump') }, face, lungeRoom);
     const moved = Math.hypot(this.player.position.x - this.lastAvatarPos.x, this.player.position.z - this.lastAvatarPos.z);
-    this.avatarSpeed += (moved / Math.max(dt, 1e-3) - this.avatarSpeed) * Math.min(1, dt * 12);
+    // A jump (respawning, the server moving us into the Depths, a correction) isn't movement: others would see a blur,
+    // and the server refuses a speed no one can run at.
+    if (moved > 4) this.avatarSpeed = 0;
+    else this.avatarSpeed += (moved / Math.max(dt, 1e-3) - this.avatarSpeed) * Math.min(1, dt * 12);
     this.lastAvatarPos = this.player.pos2;
 
     this.updateEnemies(dt);
@@ -1351,6 +1555,7 @@ export class Game {
       if (n.def.kind) {
         const near = dist2(n.pos2, this.player.pos2) < FRONTIER_DRAW_DISTANCE;
         n.object.visible = near;
+        n.object.matrixWorldAutoUpdate = near;
         if (!near) continue;
         if (n.needsLook) {
           if (builds-- <= 0) continue;
@@ -1369,12 +1574,15 @@ export class Game {
     const z = zoneAt(this.player.pos2);
     if (z.id !== this.zone.id) {
       this.zone = z;
-      this.hud.zoneBanner(z);
+      if (!this.depths.inside) this.hud.zoneBanner(z);
     }
+    // In the Depths, each room is named as you walk in.
+    const room = this.depths.enteredRoom(this.player.pos2);
+    if (room) this.hud.zoneBanner({ ...DEPTHS_ZONE, name: room.name, subtitle: DEPTHS_ZONE.name });
     this.audio.music(this.pickMusic(rawDt));
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
-    this.hud.update(rawDt, c, this.session, this.weapon(), this.zone, c.alive && c.health < c.maxHealth * 0.25);
+    this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : this.zone, c.alive && c.health < c.maxHealth * 0.25);
     this.drawMinimap();
   }
 
@@ -1395,22 +1603,22 @@ export class Game {
   private onCombatEvent(e: CombatEvent, dir: THREE.Vector2): void {
     if (e.type === 'attack_start') {
       this.aimAttack(dir, e.attack.range + 2);
+      // A shot with nothing locked on goes where the camera looks (playtest 3 Dec).
+      if (e.attack.projectile && !this.lockTarget) this.player.yaw = this.cam.yaw;
       this.player.beginLunge(e.attack.lunge);
     } else if (e.type === 'active_start') {
       const a = e.attack;
       this.audio.sfx(a.heavy ? 'swingHeavy' : 'swing');
       const w = this.weapon();
       const col = w?.result.imbuements.length ? '#7ff0ff' : '#ffe6c8';
-      if (a.id === 'storm_arc') {
+      if (isSkill(a.id)) {
+        const shake = skillEffect(this.effects, a, this.player.position, this.player.yaw);
+        if (shake) this.cam.addShake(shakeFor(shake, this.settings.reducedShake));
+      } else if (a.projectile) {
+        // A shot: the arrow or bolt is the effect (loose()).
+      } else if (a.id === 'storm_arc') {
         this.effects.lightning(this.player.position, a.range);
-        this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.25);
-      } else if (a.id === 'lunging_thrust') {
-        this.effects.slash(this.player.position, this.player.yaw, { radius: a.range + 0.6, arcDeg: 24, tilt: 0, color: '#9fe8ff' });
-        this.effects.ring(this.player.position, '#9fe8ff', 1.6, 0.3);
-      } else if (a.id === 'final_slash') {
-        this.effects.slash(this.player.position, this.player.yaw, { radius: a.range + 0.4, arcDeg: a.arcDeg, tilt: 1.35, color: '#ffb03a' });
-        this.effects.ring(this.player.position, '#ff8a3d', a.range + 1, 0.5);
-        this.cam.addShake(this.settings.reducedShake ? 0.05 : 0.3);
+        this.cam.addShake(shakeFor(0.25, this.settings.reducedShake));
       } else {
         const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
         this.effects.slash(this.player.position, this.player.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : col });
@@ -1488,14 +1696,72 @@ export class Game {
     const c = this.player.combat;
     if (!c.hitWindowOpen() || !c.attack) return;
     const a = c.attack;
+    // A bow or staff lets one shot go per attack (playtest 3 Dec); it lands when it arrives.
+    if (a.projectile) {
+      if (c.tryRegisterHit('loose')) this.loose(a);
+      return;
+    }
     for (const e of this.enemies) {
       if (!e.brain.alive) continue;
       if (Math.abs(e.position.y - this.player.position.y) > 2.5) continue;
       if (!inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)) continue;
       if (!c.tryRegisterHit(e.id)) continue;
+      this.landHit(e, a);
+    }
+    // A duel opponent in the swing (the server decides the blow).
+    this.duelPlay.swing(a, (key) => c.tryRegisterHit(key));
+  }
+
+  /**
+   * Let a shot go (playtest 3 Dec): at the locked-on enemy if there is one in range, else the enemy nearest the middle
+   * of the view (within a few degrees), else straight ahead into the open.
+   */
+  private loose(a: AttackDefinition): void {
+    const p = a.projectile!;
+    const from = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+    const eyes = this.player.position.clone().setY(this.player.position.y + SHOT_HEIGHT);
+    // In reach, with nothing solid in the way (the world server checks both).
+    const inRange = (e: Enemy) => e.brain.alive && dist2(e.pos2, this.player.pos2) <= a.range + e.def.radius && Math.abs(e.position.y - this.player.position.y) < 6 && this.world.colliders.clearLine(eyes, e.position.clone().setY(e.position.y + AIM_HEIGHT * e.def.scale));
+    let target: Enemy | null = this.lockTarget && inRange(this.lockTarget) ? this.lockTarget : null;
+    if (!target) {
+      const eye = new THREE.Vector3().setFromMatrixPosition(this.camera.matrixWorld);
+      const fwd = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      let best = THREE.MathUtils.degToRad(7);
+      for (const e of this.enemies) {
+        if (!inRange(e)) continue;
+        const ang = e.position.clone().setY(e.position.y + 1.1 * e.def.scale).sub(eye).angleTo(fwd);
+        if (ang < best) ((best = ang), (target = e));
+      }
+    }
+    if (!target) {
+      // Nothing aimed at: anything in a narrow cone straight ahead of the player.
+      let bestD = Infinity;
+      for (const e of this.enemies) if (inRange(e) && inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius) && dist2(e.pos2, this.player.pos2) < bestD) ((bestD = dist2(e.pos2, this.player.pos2)), (target = e));
+    }
+    const colour = this.weapon()?.result.imbuements.length ? '#7ff0ff' : p.kind === 'bolt' ? '#c9a2ff' : '#ffe6c8';
+    if (target) {
+      const t = target;
+      const aimAt = () => (t.brain.alive ? t.position.clone().setY(t.position.y + 1.1 * t.def.scale) : null);
+      const dir = aimAt()!.sub(from);
+      this.projectiles.launch(p.kind, from, dir, p.speed, a.range + 4, aimAt, () => {
+        // Still in reach when it lands (it may have moved off): the rules' range, as the server checks it.
+        if (t.brain.alive && dist2(t.pos2, this.player.pos2) <= a.range + t.def.radius + 1) this.landHit(t, a);
+      }, colour);
+    } else if (this.duelPlay.shoot(a, from, colour)) {
+      // At the duel opponent (the server decides the blow).
+    } else {
+      const dir = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      dir.y = Math.max(-0.2, Math.min(0.35, dir.y));
+      this.projectiles.launch(p.kind, from, dir, p.speed, a.range, null, null, colour);
+    }
+  }
+
+  /** One enemy struck by an attack (a swing or a shot that arrived): the rules' damage, shown and sent. */
+  private landHit(e: Enemy, a: AttackDefinition): void {
+    {
       const out = hitAgainst(this.session, a, Math.random(), e.def.attributes);
       const landed = damageAgainst(this.session, out.damage, e.def, a.id);
-      const dmg = landed.damage * finisherMultiplier(a.id, { staggered: e.brain.state === 'stagger', healthFraction: e.brain.health / e.def.maxHealth });
+      const dmg = landed.damage * targetMultiplier(a.id, e.brain);
       if (this.online.online && e.def.kind !== 'dummy') {
         // The server decides the outcome; show impact now, numbers when it answers.
         this.online.sendHit(e, a.id, dmg, out.stagger, a.guardBreak, out.crit);
@@ -1503,19 +1769,17 @@ export class Game {
         const hp = e.position.clone();
         hp.y += 1.2 * e.def.scale;
         this.effects.sparks(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12);
-        this.hitstop = a.heavy ? 0.085 : 0.05;
-        this.cam.addShake(this.settings.reducedShake ? 0.02 : a.heavy ? 0.18 : 0.08);
-        continue;
+        this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
+        return;
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak });
-      if (res.ignored) continue;
+      if (res.ignored) return;
       e.hitFlash = 0.12;
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;
       this.effects.sparks(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14);
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
-      this.hitstop = a.heavy || res.staggered ? 0.085 : 0.05;
-      this.cam.addShake(this.settings.reducedShake ? 0.02 : a.heavy ? 0.18 : 0.08);
+      this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
       const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
       if (sp.visible) {
         this.hud.damageNumber(sp.x + (Math.random() - 0.5) * 30, sp.y, `${Math.round(res.damage)}${out.crit ? '!' : ''}`, out.crit ? 'crit' : '');
@@ -1527,6 +1791,12 @@ export class Game {
       if (this.mode !== 'account') rewardHit(this.session, e.spawn.type, res.damage, a.id, out.crit);
       if (res.killed) this.onEnemyKilled(e);
     }
+  }
+
+  /** A hit's freeze and camera shake (fx/hitFeel.ts). */
+  private feel(f: Feel): void {
+    if (Number.isFinite(f.stop)) this.hitstop = Math.max(this.hitstop, f.stop);
+    this.cam.addShake(shakeFor(f.shake, this.settings.reducedShake));
   }
 
   /** A short hint when the damage type matters against this enemy. */
@@ -1592,7 +1862,7 @@ export class Game {
     this.player.gathering = 0;
     this.gatherTarget = null;
     this.player.hitFlash = 0.15;
-    this.cam.addShake(this.settings.reducedShake ? 0.03 : out.blocked ? 0.08 : 0.25);
+    this.feel(struckFeel({ heavy, blocked: out.blocked, dodged: false, guardBroken: out.guardBroken, killed: out.killed }));
     const p = this.player.position.clone();
     p.y += 1.2;
     this.effects.sparks(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8);
@@ -1606,7 +1876,7 @@ export class Game {
 
   private respawnCheck(e: Enemy): void {
     if (e.brain.alive) return;
-    const r = e.def.respawnSeconds;
+    const r = respawnSecondsOf(e.def);
     if (r === null) return;
     const at = this.deadAt.get(e.id);
     if (at === undefined) {
@@ -1625,6 +1895,60 @@ export class Game {
     // PROTOTYPE DECISION: no potions in the slice (alchemy deferred), so health recovers out of combat.
     const inVillage = dist2(this.player.pos2, ZONES[0].center) < ZONES[0].radius;
     if (c.alive && this.sinceDamage > 6) c.heal((inVillage ? 12 : 4) * dt);
+    // The last potion's herbs (docs/alchemy.md): health over time, and the stats they raise until they wear off.
+    const perMinute = this.session.brewEffects().healthPerMinute;
+    if (c.alive && perMinute) c.heal((perMinute / 60) * dt);
+    const working = !!this.session.activeBrew;
+    if (this.brewWorking && !working) {
+      this.applyCharacterStats();
+      this.hud.toast('Your potion’s herbs have worn off.', 'info');
+    }
+    this.brewWorking = working;
+  }
+  private brewWorking = false;
+
+  /**
+   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one deposit or
+   * patch of each kind (the rest are built as you come near), one of each effect out of sight, and everything hidden.
+   */
+  private prewarm(): void {
+    const kinds = new Set<string>();
+    for (const n of this.nodes) {
+      const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
+      if (!n.needsLook || kinds.has(k)) continue;
+      kinds.add(k);
+      n.ensureLook();
+    }
+    const below = new THREE.Vector3(0, -60, 0);
+    this.effects.slash(below, 0, { radius: 2, arcDeg: 90, tilt: 0, color: '#ffffff' });
+    this.effects.ring(below, '#ffffff', 2);
+    this.effects.sparks(below, '#ffffff', 4);
+    this.effects.lightning(below, 2);
+    this.world.compileEverything();
+  }
+
+  /** The server moved us into or out of the Foundry Depths, or our copy changed (a door opened). */
+  private depthsChanged(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void {
+    // Nothing to do for a player who isn't down there (e.g. any disconnect says "not in a copy").
+    if (!view && !this.depths.inside) return;
+    const before = this.depths.view?.open ?? [];
+    const hardened = this.depths.view?.hardened ?? 0;
+    const change = this.depths.apply(view);
+    if (at) {
+      this.player.spawn(at.x, at.z, at.yaw);
+      this.cam.snapBehind(at.yaw);
+      this.lockTarget = null;
+      this.gatherTarget = null;
+      this.player.gathering = 0;
+    }
+    if (change) {
+      this.world.setUnderground(change === 'entered');
+      this.zone = zoneAt(this.player.pos2);
+      this.hud.zoneBanner(change === 'entered' ? DEPTHS_ZONE : this.zone);
+    }
+    const room = view ? this.depths.opened(before, view.open) : null;
+    if (room && !change) this.hud.toast(`A gate grinds open: ${room.name}.`, 'good');
+    if ((view?.hardened ?? 0) > hardened) this.hud.toast(`A pig got back in: the Sow heals and hardens (${view!.hardened}). Break them before they reach it.`, 'warn');
   }
 
   private updateDeath(rawDt: number): void {
@@ -1633,11 +1957,13 @@ export class Game {
     if (c.alive) return;
     this.deathTimer -= rawDt;
     if (this.deathTimer <= 0) {
-      this.player.spawn(RESPAWN_POINT.x, RESPAWN_POINT.z, 0);
+      // In the Depths, at the foot of the stairs (the party fights on); else by the forge.
+      const at = this.depths.respawn ?? { x: RESPAWN_POINT.x, z: RESPAWN_POINT.z, yaw: 0 };
+      this.player.spawn(at.x, at.z, at.yaw);
       c.revive();
       if (!this.online.online) for (const e of this.enemies) if (e.brain.alive) e.respawn();
-      this.cam.snapBehind(0);
-      this.hud.toast('You wake by the forge. Nothing was lost.', 'info');
+      this.cam.snapBehind(at.yaw);
+      this.hud.toast(this.depths.inside ? 'You come round at the foot of the stairs. Nothing was lost.' : 'You wake by the forge. Nothing was lost.', 'info');
     }
   }
 
@@ -1659,6 +1985,10 @@ export class Game {
     if (dw < 2.2 && this.player.position.y - terrainHeight(WORKBENCH.x, WORKBENCH.z) < 1) consider('bench', 'bench', 'Use the workbench', dw - 0.6);
     const db = dist2(CONTRACT_BOARD, p);
     if (db < RANGE.board) consider('board', 'board', 'Read the contract board', db);
+    for (const m of BENCH_MARKS) {
+      const d = dist2(m.pos, p);
+      if (d < MARK_RANGE - 0.2) consider('mark', m.id, this.session.data.marks?.includes(m.id) ? 'Read the bench mark again' : 'Read the bench mark', d - 0.3);
+    }
     for (const c of CONTAINERS) {
       const d = dist2(c.pos, p);
       if (d >= SEARCH_RANGE - 0.2 || Math.abs(this.player.position.y - (terrainHeight(c.pos.x, c.pos.z) + c.floor)) > SEARCH_HEIGHT) continue;
@@ -1670,6 +2000,9 @@ export class Game {
       const d = dist2(it.pos, p);
       if (d < 1.4 && Math.abs(this.player.position.y - it.floor) < 1) consider('inspect', it.id, it.label, d - 0.5);
     }
+    // Playtest 3 Dec: something on the ground.
+    const drop = this.ground.nearest(p);
+    if (drop) consider('pickup', drop.local ? `local:${drop.id}` : drop.id, drop.local || this.mode === 'account' ? `Pick up ${drop.view.name}` : `${drop.view.name} · sign in to pick it up`, drop.d - 0.3);
     for (const n of this.nodes) {
       const d = dist2(n.pos2, p);
       if (d < 2.6) {
@@ -1677,6 +2010,14 @@ export class Game {
         const label = rt.charges > 0 ? `Gather · ${n.traits.label}${this.toolNote(n)}` : `Depleted · regrows in ${Math.max(0, Math.ceil(rt.respawnAt - this.session.data.playTime))}s`;
         consider('node', n.def.id, label, d, n);
       }
+    }
+    // The way down into the Foundry Depths, and back up.
+    const dp = this.depths.prompt(p, this.online.online);
+    if (dp) consider('depths', dp.op, dp.label, dp.d);
+    // The player you're looking straight at, only when nothing else is in reach: someone at Bram's stall mustn't block it.
+    if (!best && this.started) {
+      const seen = lookedAtPlayer(this.camera, [...this.online.remotes.values()].filter((r) => r.state), this.player.position);
+      if (seen) consider('player', seen.id, `View ${seen.name}`, 0.5);
     }
     return best;
   }
@@ -1699,11 +2040,21 @@ export class Game {
       this.openWorkbench();
     } else if (it.kind === 'board') {
       this.openContracts();
+    } else if (it.kind === 'mark') {
+      void this.readMark(it.id);
     } else if (it.kind === 'search') {
       if (containerCooldown(this.session, it.id) > 0) this.hud.toast('Already searched. It refills over time.', 'info');
       else void this.act({ k: 'search', id: it.id });
+    } else if (it.kind === 'depths') {
+      if (this.online.online) this.online.sendDepths(it.id as 'enter' | 'leave');
+      else this.hud.toast('The Foundry Depths are run by the shared world: they open when you’re online.', 'info');
     } else if (it.kind === 'inspect') {
       this.openInspect(it.id);
+    } else if (it.kind === 'player') {
+      this.openPlayer(it.id);
+    } else if (it.kind === 'pickup') {
+      if (it.id.startsWith('local:') || this.mode === 'account') void this.act({ k: 'pickup', drop: it.id.replace(/^local:/, '') });
+      else this.hud.toast('Sign in to pick up what other players drop.', 'info');
     } else if (it.kind === 'node' && it.node) {
       const rt = nodeState(this.session.data, it.id);
       if (rt.charges <= 0) {
@@ -1720,6 +2071,8 @@ export class Game {
           return;
         }
         this.player.gatherTotal = plan.seconds;
+        this.player.gatherKind = plan.kind;
+        this.player.gatherTool = plan.kind ? (this.session.tool(plan.kind).item ?? null) : null;
         this.player.gathering = plan.seconds;
         this.gatherTarget = node;
         this.player.yaw = yawTo(this.player.pos2, node.pos2);
@@ -1774,7 +2127,8 @@ export class Game {
   /** Use a potion (keys 5 / 6, or from the Inventory screen). */
   private usePotion(item: string): Promise<unknown> {
     if (!this.player.combat.alive) return Promise.resolve();
-    return this.act({ k: 'consume', item });
+    const mix = mixToDrink(this.session.inventory, item as ConsumableId);
+    return this.act({ k: 'consume', item, ...(mix === undefined ? {} : { mix }) });
   }
 
   /** A risky stroke went wrong: a snapped tool, or a vein that crumbled (stage 3). */
@@ -1783,7 +2137,7 @@ export class Game {
     this.audio.sfx('mine');
     if (what === 'tool_broke') {
       this.effects.sparks(p, '#ffd0a0', 18, 3.5);
-      this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.1);
+      this.cam.addShake(shakeFor(0.1, this.settings.reducedShake));
     } else {
       this.effects.sparks(p, '#8a8076', 26, 2.5);
       this.effects.ring(p, '#8a8076', 1.8, 0.5);
@@ -1818,7 +2172,7 @@ export class Game {
           this.effects.sparks(land, '#6f8f3a', 26, 5);
           this.effects.sparks(land, '#b49a78', 16, 3);
           this.effects.ring(land, '#b49a78', 3.2, 0.7);
-          this.cam.addShake(this.settings.reducedShake ? 0.02 : 0.12);
+          this.cam.addShake(shakeFor(0.12, this.settings.reducedShake));
         }, 1000);
       }
     } else if (n.def.material === 'emberleaf' || n.def.kind === 'patch') {
@@ -1856,6 +2210,11 @@ export class Game {
   }
 
   // ---------------- Presentation helpers ----------------
+  /** The bench marks the quest asks for now and hasn't got yet. */
+  private marksWanted(): string[] {
+    const o = this.session.step()?.objective;
+    return o?.type === 'marks' ? o.ids.filter((id) => !this.session.data.marks?.includes(id)) : [];
+  }
   private objectivePos(): { x: number; z: number } | null {
     const step = this.session.step();
     if (!step) return null;
@@ -1866,6 +2225,13 @@ export class Game {
         return NPCS.bram.pos;
       case 'forge':
         return FORGE_ANVIL;
+      case 'bench':
+        return WORKBENCH;
+      case 'mark': {
+        // The nearest of the stones still to read.
+        const left = this.marksWanted().flatMap((id) => benchMark(id)?.pos ?? []);
+        return left.sort((a, b) => dist2(a, this.player.pos2) - dist2(b, this.player.pos2))[0] ?? null;
+      }
       case 'trail':
         return this.enemies.find((e) => e.spawn.type === 'scavenger' && e.brain.alive)?.pos2 ?? { x: 8, z: 58 };
       case 'foundry':
@@ -1901,7 +2267,7 @@ export class Game {
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
     // Other players in blue, party members in green.
     for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: this.party.has(r.id) ? '#8ad67a' : '#5ad1ff', r: 3 });
-    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.objectivePos());
+    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside ? null : this.objectivePos(), this.depths.inside ? DEPTHS_ROOMS : undefined);
   }
 
   private updateLabels(): void {
@@ -1977,8 +2343,10 @@ export class Game {
         this.hud.hideLabel(id);
         continue;
       }
-      const el = this.hud.label(id, () => h('div', { class: 'player-label' }, h('div', { class: 'ttl' }), h('div', { class: 'nm' }, r.name), h('div', { class: 'bar' }, h('div', { class: 'fill' }))));
-      (el.querySelector('.ttl') as HTMLElement).textContent = titleById(r.state.ttl)?.name ?? '';
+      const el = this.hud.label(id, () => h('div', { class: 'player-label' }, h('div', { class: 'ttl' }), h('div', { class: 'nm' }, r.name), h('div', { class: 'gt' }), h('div', { class: 'bar' }, h('div', { class: 'fill' }))));
+      // Their title over the name and guild under it (docs/guilds.md); written only when changed, to spare the layout.
+      setText(el.querySelector('.ttl') as HTMLElement, titleById(r.state.ttl)?.name ?? '');
+      setText(el.querySelector('.gt') as HTMLElement, r.state.gt ? `‹${r.state.gt}›` : '');
       const sp = this.hud.project(this.camera, r.position, 2.2, w, hgt);
       el.style.display = sp.visible ? '' : 'none';
       el.style.left = `${sp.x}px`;
@@ -2042,7 +2410,7 @@ export class Game {
           zone: this.zone.id,
           audio: this.audio.debug(),
           lock: this.lockTarget?.id ?? null,
-          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null })) },
+          world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null, lk: r.state?.wpn?.lk ?? null })) },
           character: this.character,
           enemies: this.enemies.map((e) => ({ id: e.id, type: e.spawn.type, state: e.brain.state, hp: +e.brain.health.toFixed(1), x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1) })),
         };
@@ -2088,6 +2456,8 @@ export class Game {
         return id ? (await this.act({ k: 'equip', item: id })).ok : false;
       },
       heal: () => this.player.combat.revive(),
+      /** Where the bench marks stand (docs/bench-marks.md), for tests. */
+      marks: () => BENCH_MARKS.map((m) => ({ id: m.id, place: m.place, x: m.pos.x, z: m.pos.z, yaw: m.yaw })),
       /** The best layout of a careful cut on this character's next hide (frontier stage 6b), for tests. */
       cutLayout: (bp: string, pattern: string) => cutBoardFor(this.session.inventory, bp, pattern)?.best.layout ?? null,
       /** Where another player's chest is on the screen (clientX/Y), for clicking them in tests. */
@@ -2100,6 +2470,8 @@ export class Game {
       },
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
+      // Beat the first two rooms of our copy of the Depths (local test servers only).
+      depthsSkip: () => this.online.client?.send({ t: 'debugDepths' }),
       hurt: (n: number) => (this.player.combat.health = Math.max(1, this.player.combat.health - n)),
       face: (yaw: number) => {
         this.player.yaw = yaw;

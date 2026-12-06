@@ -3,14 +3,15 @@
  * its own position, clock and random numbers; kill rewards, weapon XP and hit damage come
  * from the server's copy of the character; characters are saved and reloaded by the server.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ENEMIES, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
+import { equipItem, grantItem, itemSeedFor } from '@alloy/crafting';
 import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
-import { replayBrew, replayCut } from '@alloy/frontier';
+import { BENCH_MARKS, replayBrew, replayCut } from '@alloy/frontier';
 import { ENEMY_SPAWNS, FORGE_ANVIL, FORGE_PLAN, NPCS, RESOURCE_NODES, RESPAWN_POINT, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, SAVE_DELAY_MS } from '../src/characters';
-import { WorldRoom } from '../src/worldRoom';
+import { WorldRoom, worldColliders } from '../src/worldRoom';
 
 const avatar = (x: number, z: number, extra: Partial<AvatarState> = {}): AvatarState => ({ x, y: 0, z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null, ...extra });
 const ore = RESOURCE_NODES.find((n) => n.material === 'iron_ore')!;
@@ -139,6 +140,28 @@ describe('server-owned characters', () => {
     expect(p.lastChar()!.data.inventory.items[r.item!.itemId]).toBeTruthy();
   });
 
+  it('forges with the materials a player picks, and rolls the piece itself: a browser can’t work the roll out or send one', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-slots');
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'starsteel', 'storm_quartz'] as const) p.char.session.gather('test', m, 30, 0.6, {});
+    p.char.session.data.progression.professions.blacksmithing.mastery = 14;
+    p.at(NPCS.orla.pos.x, NPCS.orla.pos.z);
+    expect(p.act({ k: 'talk', npc: 'orla' }).ok).toBe(true);
+    p.at(FORGE_ANVIL.x, FORGE_ANVIL.z);
+    const forge = (txId: string, extra: object = {}) => p.act({ k: 'forge', req: { txId, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, slots: { core: 'starsteel', shards: 'storm_quartz' }, ...extra } });
+    expect(forge('tx-low')).toMatchObject({ ok: false, error: 'material_level' });
+    p.char.session.data.progression.professions.blacksmithing.mastery = 20;
+    const guessed = itemSeedFor(p.char.session.inventory, 'iron_longsword');
+    const r = forge('tx-slots', { rollSeed: 'mine' });
+    expect(r).toMatchObject({ ok: true, item: { forge: { level: 20, slots: { core: 'starsteel', frame: 'ironwood', shards: 'storm_quartz' } } } });
+    expect(r.item!.seed).toMatch(/^[0-9a-f]{16}$/);
+    expect(r.item!.seed).not.toBe(guessed);
+    expect(forge('tx-slots-2').item!.seed).not.toBe(r.item!.seed);
+    const bad = ctx.room.stats.malformed;
+    for (const slots of ['starsteel', ['starsteel'], { blade: 'starsteel' }, { core: 5 }, { core: 'x'.repeat(40) }, null]) forge('tx-bad', { slots });
+    expect(ctx.room.stats.malformed).toBe(bad + 6);
+  });
+
   it('forges and equips armor and a mace on the server: defense counts, the quest only counts weapons (forge expansion)', async () => {
     const ctx = setup();
     const p = await signedIn(ctx, 'acct-armor');
@@ -193,6 +216,82 @@ describe('server-owned characters', () => {
     for (const a of [{ k: 'give', item: 'x' }, { k: 'buy', stock: 'binding_flux', qty: 1e6 }, { k: 'forge', req: { txId: 'x', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2, evidence: { heat: 'hot', strikes: 'lots' } } }])
       p.act(a);
     expect(ctx.room.stats.malformed).toBe(before + 3);
+  });
+
+  it('accepts a shot from far off only with a bow in hand, and no sword swings with one (playtest 3 Dec)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-bow');
+    const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
+    const s = p.char.session;
+    // Unarmed: a shot is refused, even close.
+    p.at(e.x + 15, e.z);
+    let before = ctx.room.stats.rejectedHits;
+    p.hit(e.id, 'shot', 10);
+    expect(ctx.room.stats.rejectedHits).toBe(before + 1);
+    // With a bow: a shot from 15 m lands; one from beyond its range doesn't; a sword swing doesn't.
+    const g = grantItem(s.data.inventory, 'bow-1', 'ironwood_bow', 1);
+    if (!g.ok || !g.item) throw new Error('grant');
+    const eq = equipItem(g.inventory, g.item.itemId, 1, 'weapon');
+    if (!eq.ok) throw new Error(eq.message);
+    s.data.inventory = eq.inventory;
+    const hp = e.brain.health;
+    p.hit(e.id, 'shot', 10);
+    expect(e.brain.health).toBeLessThan(hp);
+    before = ctx.room.stats.rejectedHits;
+    p.at(e.x + 40, e.z);
+    p.hit(e.id, 'shot', 10);
+    p.at(e.x + 1.2, e.z);
+    p.hit(e.id, 'light1', 10);
+    expect(ctx.room.stats.rejectedHits).toBe(before + 2);
+  });
+
+  it('spaces shots by the time they take, and stops them at walls (but not for stepping behind one after)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-bow-rate');
+    const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
+    const s = p.char.session;
+    const g = grantItem(s.data.inventory, 'bow-2', 'ironwood_bow', 1);
+    if (!g.ok || !g.item) throw new Error('grant');
+    const eq = equipItem(g.inventory, g.item.itemId, 1, 'weapon');
+    if (!eq.ok) throw new Error(eq.message);
+    s.data.inventory = eq.inventory;
+    const landed = (): boolean => {
+      const before = ctx.room.stats.rejectedHits;
+      e.brain.health = e.def.maxHealth;
+      p.hit(e.id, 'power_shot', 10);
+      return ctx.room.stats.rejectedHits === before;
+    };
+    p.at(e.x + 15, e.z);
+    // A client sending 5 drawn shots a second for 10 s lands about one per 0.78 s, and the few that may be in the air.
+    let n = 0;
+    for (let i = 0; i < 50; i++) {
+      if (landed()) n++;
+      ctx.clock.advance(200);
+    }
+    expect(n).toBeGreaterThanOrEqual(10);
+    expect(n).toBeLessThanOrEqual(17);
+    // Shots at their real pace all land.
+    ctx.clock.advance(5000);
+    for (let i = 0; i < 10; i++) {
+      expect(landed(), `shot ${i}`).toBe(true);
+      ctx.clock.advance(1200);
+    }
+    // A wall between them.
+    ctx.clock.advance(5000);
+    const line = vi.spyOn(worldColliders(), 'clearLine').mockImplementation((from) => from.x !== e.x + 12);
+    try {
+      p.at(e.x + 12, e.z);
+      expect(landed()).toBe(false);
+      // Seen a moment ago, then behind it while the arrow flew: it lands. Not long after.
+      p.at(e.x + 15, e.z);
+      ctx.clock.advance(400);
+      p.at(e.x + 12, e.z);
+      expect(landed()).toBe(true);
+      ctx.clock.advance(4000);
+      expect(landed()).toBe(false);
+    } finally {
+      line.mockRestore();
+    }
   });
 
   it('computes hit damage from the server-side weapon, ignoring the reported damage', async () => {
@@ -304,6 +403,48 @@ describe('server-owned characters', () => {
     const before = ctx.room.stats.malformed;
     p.act({ k: 'brew', recipe: 'healing_salve', qty: 500 });
     expect(ctx.room.stats.malformed).toBe(before + 1);
+  });
+
+  it('keeps a potion’s herbs on the server: they change the character its hits are worked out from (docs/alchemy.md)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-herbs');
+    const s = p.char.session;
+    for (const m of ['emberleaf', 'cinderbloom', 'mossbell'] as const) s.gather('test', m, 4, 0.5, {});
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: ['cinderbloom'] })).toMatchObject({ ok: false, error: 'herb_level' });
+    s.data.progression.professions.alchemy = { level: 5, xp: 0 };
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: ['cinderbloom', 'mossbell'] }).ok).toBe(true);
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1 }).ok).toBe(true);
+    const before = characterStats(s).damageBonus;
+    expect(p.act({ k: 'consume', item: 'healing_salve', mix: 'cinderbloom+mossbell' }).ok).toBe(true);
+    expect(p.lastChar()!.data.player.brew).toMatchObject({ herbs: ['cinderbloom', 'mossbell'] });
+    expect(characterStats(s).damageBonus).toBeCloseTo(before + 0.04, 6);
+    expect(s.data.inventory.lots.filter((l) => l.materialId === 'healing_salve').map((l) => l.traits ?? null)).toEqual([null]);
+    // The server's clock wears them off.
+    s.data.playTime += 200;
+    expect(characterStats(s).damageBonus).toBeCloseTo(before, 6);
+    const malformed = ctx.room.stats.malformed;
+    p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: 'mossbell' } as never);
+    p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: [1] } as never);
+    p.act({ k: 'consume', item: 'healing_salve', mix: 7 } as never);
+    expect(ctx.room.stats.malformed).toBe(malformed + 3);
+  });
+
+  it('reads a bench mark only for a player standing at it, and only once its boss is beaten (docs/bench-marks.md)', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-marks');
+    const near = BENCH_MARKS.find((m) => m.id === 'briar_gate')!;
+    const far = BENCH_MARKS.find((m) => m.guard)!;
+    expect(p.act({ k: 'mark', id: near.id })).toMatchObject({ ok: false, error: 'out_of_range' });
+    p.at(near.pos.x + 1, near.pos.z);
+    expect(p.act({ k: 'mark', id: near.id }).ok).toBe(true);
+    expect(p.lastChar()!.data.marks).toEqual([near.id]);
+    p.at(far.pos.x + 1, far.pos.z);
+    expect(p.act({ k: 'mark', id: far.id })).toMatchObject({ ok: false, error: 'guarded' });
+    p.char.session.recordKill(far.guard!);
+    expect(p.act({ k: 'mark', id: far.id }).ok).toBe(true);
+    const malformed = ctx.room.stats.malformed;
+    p.act({ k: 'mark', id: 7 } as never);
+    expect(ctx.room.stats.malformed).toBe(malformed + 1);
   });
 
   it('replays a careful brew on the server and rejects malformed moves (frontier stage 6)', async () => {

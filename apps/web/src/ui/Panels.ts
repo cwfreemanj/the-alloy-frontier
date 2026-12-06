@@ -1,129 +1,21 @@
-/** Merchant, dialogue, pause/settings, title and summary panels. */
-import { buildLabel } from '../buildInfo';
-import { RARITY_COLORS } from '../entities/Weapons';
-import { MERCHANT_STOCK, materialTotal, merchantPreview } from '@alloy/crafting';
-import { estimateStats, itemDisplayName, type ItemInstance, RARITY_LABEL } from '@alloy/item-gen';
+/** Merchant, dialogue, pause/settings, the title's choices and summary panels. */
+import type { ItemInstance } from '@alloy/item-gen';
 import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-rules';
 import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
-import { clear, h } from './dom';
-import { drawSword, itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
+import { h } from './dom';
+import { wakingCard } from './Waking';
+import { drawShowcase } from './ItemThumbs';
+import { itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
 
 export const panelHead = (title: string, onClose: () => void, extra?: Node) =>
   h('div', { class: 'panel-head' }, h('h2', null, title), extra ?? null, h('button', { class: 'close-x', onclick: onClose, 'aria-label': 'Close', title: 'Close (Esc)' }, '✕'));
 
 // ---------------- Merchant ----------------
-export class MerchantPanel {
-  readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Merchant' });
-  constructor(
-    private session: Session,
-    private onClose: () => void,
-    /** Asks the authority to buy (server for accounts, this browser for guests). */
-    private onBuy: (stockId: string, qty: number) => Promise<unknown>,
-    /** Sell a found blueprint scroll at its worth (AF-022). */
-    private onSellScroll: (scrollId: string) => Promise<unknown> = async () => {},
-    /** Buy one of today's found blueprints (AF-025). */
-    private onBuyBlueprint: (offer: number) => Promise<unknown> = async () => {},
-    /** The trading post (docs/trading-post.md): a second tab, when there is a world server. */
-    private post: { el: HTMLElement; render(): void } | null = null,
-  ) {
-    this.render();
-  }
-  private tab: 'goods' | 'post' = 'goods';
-  render(): void {
-    clear(this.el);
-    const eq = this.session.equipped();
-    const body = h('div', { class: 'panel-body', style: 'display:grid;gap:12px' });
-    if (this.post) {
-      const t = (id: 'goods' | 'post', label: string) => h('button', { class: `post-tab${this.tab === id ? ' on' : ''}`, 'data-testid': `merchant-tab-${id}`, onclick: () => ((this.tab = id), this.render()) }, label);
-      body.append(h('div', { class: 'post-tabs' }, t('goods', 'Bram’s goods'), t('post', 'Trading post')));
-      if (this.tab === 'post') {
-        this.post.render();
-        body.append(this.post.el);
-        this.el.append(h('div', { class: 'panel dialog', style: 'width:min(720px,96vw);max-height:90vh;overflow:auto' }, panelHead("Bram's Frontier Goods", this.onClose), body));
-        return;
-      }
-    }
-    body.append(h('div', { class: 'small muted' }, `"Honest steel at an honest price. Same every time — no surprises, no flourishes." · You have `, h('b', { class: 'ember' }, `${this.session.inventory.coins} coins`)));
-    for (const s of MERCHANT_STOCK) {
-      const preview = merchantPreview(s);
-      const row = h('div', { class: 'card', style: 'cursor:default' });
-      row.append(h('div', { class: 'row' }, h('b', null, s.name), h('span', { class: 'spacer' }), h('span', { class: 'ember mono' }, `${s.price} c${s.kind === 'material' ? ' each' : ''}`)));
-      if (preview) {
-        row.append(h('div', { class: 'small muted' }, 'Fixed quality · Common · no specialization or imbuement. Equivalent to a mastery-0 Quick Forge.'));
-        row.append(statTable(preview, eq, eq ? `vs ${itemDisplayName(eq).split(' ').slice(-1)[0]}` : ''));
-        row.append(
-          h(
-            'div',
-            { class: 'small cyan', style: 'margin-top:4px' },
-            `Forge comparison: with your mastery (${this.session.smithMastery}) the same basic steel in an Iron Longsword already projects above this. Orla's mastery-100 hands would make ~42 damage.`,
-          ),
-        );
-        row.append(h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'spacer' }), h('button', { class: 'btn', 'data-buy': s.id, disabled: this.session.inventory.coins < s.price, onclick: () => void this.onBuy(s.id, 1).then(() => this.render()) }, 'Buy')));
-      } else {
-        const blurb = s.materialId === 'healing_salve' ? 'Restores health. Drink it with key 5.' : 'Buffer material for every forge recipe.';
-        row.append(h('div', { class: 'small muted' }, `${blurb} Owned: ${materialTotal(this.session.inventory, s.materialId ?? 'binding_flux')}`));
-        row.append(
-          h(
-            'div',
-            { class: 'row', style: 'margin-top:6px' },
-            h('span', { class: 'spacer' }),
-            ...[1, 5, 10].map((n) => h('button', { class: 'btn small', 'data-buy': `${s.id}x${n}`, disabled: this.session.inventory.coins < s.price * n, onclick: () => void this.onBuy(s.id, n).then(() => this.render()) }, `Buy ${n}`)),
-          ),
-        );
-      }
-      body.append(row);
-    }
-    // Found blueprints for sale: a new pair each day (AF-025).
-    const offers = this.session.blueprintOffers();
-    if (offers.length) {
-      const coins = this.session.inventory.coins;
-      const shop = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'blueprint-offers' }, h('b', null, 'Blueprints for sale'), h('div', { class: 'small muted' }, '"Plans from travellers on the trail. New ones every day."'));
-      offers.forEach((o, i) => {
-        const known = !!this.session.inventory.learned?.[o.bp.id];
-        // What the blueprint makes, so a buyer can judge it before paying (the same range a scroll shows).
-        const est = estimateStats(o.bp.piece, o.bp.requirement.level);
-        shop.append(
-          h(
-            'div',
-            { class: 'row', style: 'margin-top:6px;gap:8px' },
-            h('span', { style: `color:${RARITY_COLORS[o.bp.rarity]}` }, o.bp.name),
-            h('span', { class: 'small muted' }, `${RARITY_LABEL[o.bp.rarity]} · needs Smithing ${o.bp.requirement.level}${known ? ' · learned' : ''}`),
-            h('span', { class: 'spacer' }),
-            h('button', { class: 'btn small', 'data-testid': `buy-blueprint-${i}`, disabled: o.sold || coins < o.price, onclick: () => void this.onBuyBlueprint(i).then(() => this.render()) }, o.sold ? 'Sold' : `Buy · ${o.price} c`),
-          ),
-          ...(est
-            ? [h('div', { class: 'small muted', 'data-testid': `shop-estimate-${i}`, title: `From the worst craft to the best at Smithing ${est.level}, before rarity affixes and perks. Higher skill makes more.` }, `Estimated ${est.low}–${est.high} ${est.stat}`)]
-            : []),
-        );
-      });
-      body.append(shop);
-    }
-    // Found blueprints: Bram buys scrolls at their worth (learned ones stay learned).
-    const scrolls = Object.entries(this.session.inventory.scrolls ?? {});
-    if (scrolls.length) {
-      const sell = h('div', { class: 'card', style: 'cursor:default', 'data-testid': 'sell-scrolls' }, h('b', null, 'Sell blueprints'), h('div', { class: 'small muted' }, '"Good plans fetch a fair price." Selling a scroll keeps what you learned from it.'));
-      for (const [id, bp] of scrolls) {
-        const known = !!this.session.inventory.learned?.[bp.id];
-        sell.append(
-          h(
-            'div',
-            { class: 'row', style: 'margin-top:6px;gap:8px' },
-            h('span', { style: `color:${RARITY_COLORS[bp.rarity]}` }, bp.name),
-            h('span', { class: 'small muted' }, `${RARITY_LABEL[bp.rarity]}${known ? ' · learned' : ''}`),
-            h('span', { class: 'spacer' }),
-            h('button', { class: 'btn small', 'data-testid': `sell-${id}`, onclick: () => void this.onSellScroll(id).then(() => this.render()) }, `Sell · ${bp.worth} c`),
-          ),
-        );
-      }
-      body.append(sell);
-    }
-    this.el.append(h('div', { class: 'panel dialog', style: 'width:min(620px,94vw);max-height:88vh;overflow:auto' }, panelHead("Bram's Frontier Goods", this.onClose), body));
-  }
-}
+// Bram's shop moved to its own file in its overhaul (playtest 3 Dec).
+export { MerchantPanel } from './Merchant';
 
-// ---------------- Dialogue ----------------
 export interface DialogOption {
   label: string;
   action: () => void;
@@ -176,6 +68,7 @@ export function controlsGrid(): HTMLElement {
     ['Tab / T', 'Target lock (again to release)'],
     ['E', 'Interact / gather'],
     ['I', 'Character, inventory, proficiencies, skills (Q / E switch)'],
+    ['H', 'Activity log: what you got, dropped, traded and did'],
     ['Esc / P', 'Pause menu'],
     ['F3 / `', 'Performance overlay'],
     ['Mouse wheel', 'Camera zoom'],
@@ -261,6 +154,8 @@ export function pausePanel(opts: {
 // ---------------- Title ----------------
 export type AccountView =
   | { state: 'checking' }
+  /** The world server is asleep and waking (docs/waking.md), since this time. */
+  | { state: 'waking'; since: number }
   | { state: 'unavailable' }
   | { state: 'signed_out'; busy?: boolean; error?: string }
   /** slots: both character slots (null while loading); canImport: this browser has a guest character. */
@@ -466,6 +361,8 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
     accountBlock = h('div', { class: 'acct' }, form);
   } else if (a.state === 'checking') {
     accountBlock = h('div', { class: 'acct small muted' }, 'Connecting to the server…');
+  } else if (a.state === 'waking') {
+    accountBlock = wakingCard(a.since);
   } else {
     accountBlock = h('div', { class: 'acct small muted' }, 'Accounts are unavailable right now (offline). You can still play as a guest.');
   }
@@ -500,19 +397,16 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
           opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
         );
 
+  // The choices only: the title screen around them (the game's name, the opening) is ui/TitleStage.ts.
   return h(
     'div',
-    { class: 'title-screen' },
+    { class: 'title-panel', 'data-testid': 'title-choices' },
     h(
       'div',
       { class: 'title-card' },
-      h('div', { class: 'logo' }, h('span', null, 'ALLOY')),
-      h('div', { class: 'sub' }, 'The First Forge'),
-      h('div', { class: 'rule' }),
       chars.length ? h('div', { class: 'char-row' }, h('span', { class: 'small muted' }, 'Choose your character'), h('div', { class: 'char-cards', role: 'radiogroup', 'aria-label': 'Character' }, ...cards)) : null,
       accountBlock,
       guestBlock,
-      h('div', { class: 'foot' }, `Prototype ${buildLabel()} · GDD v0.6 · Click the view to capture the mouse, Esc to release`),
     ),
   );
 }
@@ -551,6 +445,6 @@ export function summaryPanel(session: Session, onClose: () => void): HTMLElement
     item ? h('details', null, h('summary', { class: 'small muted' }, 'Full item provenance record'), h('div', { class: 'prov' }, provenanceText(item))) : null,
     h('div', { class: 'row' }, h('span', { class: 'small dim' }, `${QUEST_EDGE_YOU_MAKE.name} complete. The forge stays open: try another recipe, specialization, or a hotter heat.`), h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: onClose }, 'Continue exploring')),
   );
-  if (item) requestAnimationFrame(() => drawSword(canvas, item));
+  if (item) requestAnimationFrame(() => drawShowcase(canvas, { item }));
   return h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Quest complete' }, h('div', { class: 'panel summary' }, panelHead('Quest complete — The Edge You Made', onClose), body));
 }

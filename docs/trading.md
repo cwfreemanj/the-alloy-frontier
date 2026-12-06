@@ -8,11 +8,11 @@ Built 2026-11-30, the third social feature. It comes after chat ([chat.md](chat.
   and choose **Trade** ([friends.md](friends.md)). They see a question and
   press **Y** to trade or **N** to decline. Requests last 60 s.
 - **The trade window** opens for both players:
-  - **Your bag** lists what you can put in, with **Add**. Equipped and broken things stay out: unequip or repair
-    them first.
-  - **You offer** shows what you've put in, with **Remove**, and the coins you're offering.
-  - **The other side** shows what they offer: each item's rarity and rating, and each blueprint's rarity and worth.
-    Hover for affixes or lore.
+  - **Your bag** shows what you can put in. Choose something and press **Put it in** (for materials, say how many), or
+    double-click it. Equipped and broken things stay out: unequip or repair them first.
+  - **You give** shows what you've put in, with an ✕ to take it back, and the coins you're offering.
+  - **You get** shows what they offer: each item's rarity and rating, each blueprint's rarity, each material's amount
+    and quality. Click one for its details, against what you wear.
 - **Accepting:**
   - **Accept trade** marks your side.
   - **Any change to either offer takes both accepts back**, so nobody can swap something at the last moment.
@@ -30,7 +30,9 @@ Built 2026-11-30, the third social feature. It comes after chat ([chat.md](chat.
   and both players are told why.
 - **Saving:** both characters are saved in one write, as for gifts (AF-023). If the write fails, both bags are put
   back.
-- **What can be traded:** items (they keep their maker and provenance), blueprint scrolls (they get a new scroll id),
+- **Materials:** choose how many from a lot in your bag and Add. The server checks the lot is yours and holds that
+  many; they arrive with their quality and traits (origin `trade`).
+- **What can be traded:** materials, items (they keep their maker and provenance), blueprint scrolls (they get a new scroll id),
   and coins.
 - **Limits:**
   - at most 12 items and 12 blueprints a side;
@@ -45,12 +47,12 @@ Built 2026-11-30, the third social feature. It comes after chat ([chat.md](chat.
 These are additive messages, so `WORLD_PROTOCOL` is unchanged:
 
 - Client → server: `{ t: 'trade', op: 'request', name }`, `{ op: 'accept' | 'decline', from }`,
-  `{ op: 'offer', items, scrolls, coins }`, `{ op: 'confirm', v }`, and `{ op: 'cancel' }`.
+  `{ op: 'offer', items, scrolls, coins, mats? }` (`mats`: up to 12 `{ lot, n }`, an amount from a lot; optional, so older
+  clients still work), `{ op: 'confirm', v }`, and `{ op: 'cancel' }`.
 - Server → client: `{ t: 'trade', trade: TradeView | null }` and `{ t: 'tradeRequest', from, name }`.
 
 ## Not built yet
 
-- Trading materials face to face (they can be bought and sold at the [trading post](trading-post.md)).
 - Starting a trade from the give menu. (Clicking the player is built: [friends.md](friends.md).)
 - A trade log or history.
 

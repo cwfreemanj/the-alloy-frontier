@@ -1,6 +1,7 @@
 # Design record: full-screen character screens, skills vs proficiencies
 
 Merged in PR #14. This was the handoff file for the task; it is kept as the record of what was decided and why.
+The layouts have changed since: see [menus.md](menus.md).
 
 ## Goal
 Rebuild the character window as full-screen tabbed screens in the style of the owner's mockup

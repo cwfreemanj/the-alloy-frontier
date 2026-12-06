@@ -1,0 +1,111 @@
+# The menus
+
+How the menus are laid out since the menu pass of 4 Dec 2026, and the rules they follow: the character screens (I), Orla's
+forge, the workbench, Bram's shop with the trading post, and the trade window. It replaces the
+layouts described in [character-screens.md](character-screens.md) and [frontier-stage-8.md](frontier-stage-8.md). What the
+screens do hasn't changed, only how they show it.
+
+The request: fewer words and more pictures, boxes that stand out from their frames, a smaller panel for the chosen item,
+fewer sections to scroll through, and a proficiency screen that isn't a mess.
+
+## Rules for every menu
+
+1. **Show the least that tells things apart: a picture, a number, a coloured edge.** Sentences go in a tooltip (`tip` in
+   `Tip.ts`). Every tooltip also opens from the keyboard.
+2. **Three steps of brightness.** A dark well, lighter tiles on it, a plain panel around both. A box never has the same
+   ground as its frame.
+3. **A colour means one thing.** Rarity is on edges. Ember is what's chosen or lit. Green is better and red is worse.
+4. **Categories instead of sections.** If a screen would need scrolling past one kind of thing to reach another, give it
+   buttons to show one kind at a time.
+5. **One place for details, and for acting on them.** Whatever is chosen opens in the same panel, on the right
+   (`DetailCard.ts`). The button that uses it (Equip, Forge, Craft, Buy, Sell, Repair) is always at that panel's foot.
+6. **The main screens fit the window.** Only a long list scrolls, inside its own box. Checked at 1100 × 680, 1366 × 768,
+   1920 × 1080 and 2560 × 1440.
+
+## The look
+
+Neal's picture of the Proficiencies screen (4 Dec 2026) sets it: a dark smithy behind, thin gold lines, carved capitals and
+ember light.
+
+- **Letters** (`apps/web/src/ui/fonts`): Cinzel (`--caps`) for headings, always in capitals and spread out. Crimson Pro
+  (`--display`) for names and levels. The plain system font for small words and numbers in tables.
+- **The hall** behind the window is one picture, `img/forge-hall.webp`, drawn from the game's own anvil, hearth, rack,
+  trough and chest. `node tools/menu-hall/render.mjs` makes it again (with `npm run dev` running).
+- **Glass and plates.** Panels that hold a few rows are glass over the hall (Proficiencies). Panels full of tiles are solid,
+  so the tiles stand out (the bag, the Codex).
+- **Headings** have an icon over a thin rule with a lozenge on it (`.cs-h`).
+- **What's chosen** glows: an ember ground, a light gold edge and a soft light round it.
+
+## The screens
+
+| Screen | Left | Middle | Right |
+|---|---|---|---|
+| Character | equipment around the live model, hands and tools below | | attributes, stats, records |
+| Inventory | the bag: All, Weapons, Armor, Tools, Materials, Potions, Blueprints | | the chosen thing |
+| Proficiencies | the three disciplines, each with its gathering under it; weapon masteries | the chosen discipline's tree | its perks and titles, or the chosen branch's path |
+| Skills | the eight weapons; the chosen one's skill bar, skills and habits | | attacks |
+| Codex | Resources, Blueprints, Bestiary | | the chosen entry |
+| Forge: Quick, Masterwork | what can be made, one kind at a time, or your materials | the piece, its parts and flux, and the Masterwork's step | what it will be, against what you wear; **Forge** |
+| Forge: Repairs | what's worn down, with what mending costs | | the chosen piece; **Repair** |
+| Workbench | recipes, one kind at a time, or your materials | the piece and its parts | what it will be, against what you wear; **Craft**, **Cut carefully** |
+| Shop: Buy, Sell, Blueprints | tiles with a price | | the chosen thing; how many; **Buy** or **Sell** |
+| Shop: Trading post | Find, Sell, My listings | | the chosen thing; **Buy**, **List** or **Take down** |
+| Trade window | your bag | what you get, what you give | the chosen thing; **Put it in** |
+
+- **The bag.**
+  - A tile shows the picture, the rating or how many, a tick on what's worn, an arrow on what's better than that, and a
+    line for wear.
+  - Double-click gear to wear it or take it off.
+- **The tree.**
+  - It's made of light and stands in the hall, rooted in the gathering its discipline grows from.
+  - The trunk is the discipline, brightest up to its level. Each bough carries item branches, shown as the item, with a
+    level and a ring of progress. Boughs with something trained on them are brighter.
+  - The crown on the trunk is the title after the last perk. All the titles are in the list on the right.
+  - Perks are the pairs of icons beside the trunk. The one to choose now pulses.
+  - Branches and perks that aren't in the game yet are shadows.
+  - Levels are spread out on the trunk so the early choices have room. They aren't to scale.
+- **The Codex.**
+  - Resources are on shelves by what they're for at the anvil, found ones first, with a blank for each still to find.
+  - The Bestiary is by place, with a portrait of each enemy you've beaten, what it's weak to, its attacks and its drops.
+
+- **The forge and the workbench.**
+  - A recipe is a row: picture, name, its materials as small pictures with how many it takes (outlined red if you're
+    short), and a tick if you can make it now or a padlock with the level it needs. The rest is in its tooltip.
+  - What it will be shows before you have the makings, as if what's missing were there at middling quality.
+  - A part opens what can go in it, in the place of the Masterwork's choices. Flux is one of the parts.
+  - "How it adds up" and "In other hands" are folded under the result.
+  - **The materials drawer is gone.** It repeated the bag and took a third of the list. Each recipe and part now says what
+    you carry, and the box over the list shows everything you carry in the list's place (the creative director asked on
+    3 Dec for a way to see it at every station).
+  - Orla's advice shows until a smith has made two things. After that it's behind the "i" over the anvil, unless it's
+    switched on there.
+- **The shop.**
+  - Goods that come with the next standing are grey, with a padlock, under the ones on sale now.
+  - On Sell, the plainest things come first, and once something is sold the next is chosen, so a bagful goes with one
+    button.
+  - The standing with Bram is in the bar. What it does is in its tooltip.
+- **The trade window** lies over the world instead of covering it, so the chat stays in view. Offers are rows with names
+  and not tiles, so what's agreed to is read and not guessed at.
+
+## Code (`apps/web/src/ui`)
+
+- `CharacterWindow.ts`: the window, its tabs, and the Character screen.
+- `SkillsScreen.ts`: the Skills screen ([weapon-skills.md](weapon-skills.md)).
+- `InventoryScreen.ts`, `ProficiencyScreen.ts` (with `ProficiencyTree.ts` and `ItemPath.ts`), `Codex.ts`: one each.
+- `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
+- `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,
+  `Trade.ts`: the stations, one each.
+- Shared by all of them:
+  - `Station.ts`: the bar over a station.
+  - `Tiles.ts`: the tile, the bar of kinds, the shelf, and the well that remembers how far it was scrolled.
+  - `GearDetails.ts`: what an item, material or blueprint is, for the panel and for tooltips.
+  - `RecipeList.ts`: the recipe rows. `MaterialsGrid.ts`: everything carried, on shelves by kind.
+- `menus.css`: the character screens, and the tiles and panels everything uses. `stations.css`: the stations. Both are
+  loaded after `styles.css`.
+
+## Not done
+
+- The dialogs, the contract board, the guild and friends windows, the player box and the pause menu keep their older look.
+- None of it has been tried on a phone or with touch.
+- Enemies on the three paths borrow the Scavenger's and the Warden's models until they have their own, so their portraits
+  look alike too.

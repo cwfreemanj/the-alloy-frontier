@@ -19,7 +19,20 @@ const STYLES: Record<string, RigStyle> = {
   raider: { kind: 'organic', skin: '#a77d62', body: '#6a2a1a', armor: '#4a3028', legs: '#3a2420', boots: '#2a1610', accent: '#ff5a1a', scale: 1 },
   raider_captain: { kind: 'organic', skin: '#a77d62', body: '#7a2414', armor: '#5a3a2a', legs: '#3a2420', boots: '#2a1610', accent: '#ff7a2e', scale: 1.3 },
   glass_wisp: { kind: 'construct', skin: '#9fe8ff', body: '#7fcfe8', armor: '#cfefff', legs: '#6aa8c0', boots: '#4a7a90', accent: '#e8fbff', core: '#bff4ff', scale: 0.95, bulk: 0.8 },
+  // The Foundry Depths (docs/foundry-depths.md): stand-ins until the creative director's models. The Sow is a hulk of
+  // cooling iron with the furnace in it; its pigs are small and still glowing.
+  sow: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4a3a30', legs: '#2a2624', boots: '#201c1a', accent: '#ff6a1a', core: '#ff5a10', scale: 2.6, bulk: 1.9 },
+  pig: { kind: 'construct', skin: '#5a4a40', body: '#4a3a32', armor: '#6a4a3a', legs: '#3a2e28', boots: '#2a221e', accent: '#ff8a3a', core: '#ff7a2a', scale: 0.6, bulk: 1.3 },
   dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
+  // The second roster (docs/enemies.md): stand-ins until the creative director's models. The Tuyère is a squat
+  // furnace mouth with a hot core; the Clinker a slag hulk behind a slab; the Frazil small needle-ice; the Penitent a
+  // tall, narrow hooded figure of packed snow; the Puckfist a pale, swollen puffball. The Woodwose wears the
+  // Scavenger's body (animSets.ts).
+  tuyere: { kind: 'construct', skin: '#4a3a32', body: '#3a2c26', armor: '#6a4a3a', legs: '#2e2622', boots: '#241e1a', accent: '#ff8a3a', core: '#ff6a1a', scale: 1.05, bulk: 1.3 },
+  clinker: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4e4440', legs: '#2a2624', boots: '#201c1a', accent: '#ff5a1a', core: '#ff4a12', scale: 1.25, bulk: 1.45 },
+  frazil: { kind: 'construct', skin: '#e0f6ff', body: '#c8ecff', armor: '#f4fcff', legs: '#a8d8ee', boots: '#88c0dc', accent: '#ffffff', core: '#dff8ff', scale: 0.55, bulk: 0.7 },
+  penitent: { kind: 'construct', skin: '#eef6fa', body: '#dfeaf2', armor: '#f6fbfe', legs: '#c6d8e4', boots: '#a8c0d0', accent: '#bfeaff', core: '#9fe8ff', scale: 1.5, bulk: 0.65 },
+  puckfist: { kind: 'construct', skin: '#e2d6bc', body: '#d8ccb0', armor: '#c8b894', legs: '#a8987a', boots: '#8a7a60', accent: '#b4e884', core: '#cfe8a0', scale: 0.8, bulk: 1.7 },
 };
 
 /** Enemies that carry the Scavenger's hatchet. */
@@ -41,13 +54,67 @@ const TINTS: Record<string, [THREE.Color, number]> = {
   thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.09],
   bramble_beast: [new THREE.Color('#5a8a2a'), 0.14],
   grove_matriarch: [new THREE.Color('#ffd65a'), 0.12],
+  // The second roster: the Woodwose borrows the Scavenger's body, so it gets the deepwood's moss.
+  woodwose: [new THREE.Color('#4f7a3a'), 0.22],
+  // The Depths: still glowing from the furnace, so the pigs stand out in the dark.
+  sow: [new THREE.Color('#ff4a12'), 0.18],
+  pig: [new THREE.Color('#ff6a1a'), 0.45],
 };
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   if (a.shape === 'circle') return ENEMY_POSES.overhead;
-  if (a.id === 'lunge' || a.id === 'piston') return ENEMY_POSES.thrust;
+  if (a.id === 'lunge' || a.id === 'piston' || a.id === 'lance' || a.id === 'blast') return ENEMY_POSES.thrust;
   if ((a.arcDeg ?? 90) >= 100) return ENEMY_POSES.sweep;
   return ENEMY_POSES.overhead;
+}
+
+/** An enemy's body, with what it carries. */
+function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleAnims | null; shield?: THREE.Group } {
+  const anims = ENEMY_ANIMS[type] ?? null;
+  const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
+  if (model) {
+    if (HATCHET.has(type)) model.rHand.add(buildHatchet());
+    if (GREAT_BLADE.has(type)) {
+      // A furnace-forged great blade sized to the Warden.
+      const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
+      blade.group.scale.setScalar(1.7);
+      model.rHand.add(blade.group);
+    }
+    return { body: model, anims };
+  }
+  const rig = new Rig(STYLES[type]);
+  rig.snapshotEmissive();
+  if (HATCHET.has(type)) rig.rHand.add(buildHatchet());
+  let shield: THREE.Group | undefined;
+  if (type === 'sentinel' || type === 'clinker') {
+    rig.rHand.add(buildConstructArm('#6c747c', 1));
+    shield = buildShield();
+    rig.lHand.add(shield);
+  }
+  if (type === 'warden') {
+    rig.rHand.add(buildConstructArm('#7a6a5a', 1.6));
+    rig.lHand.add(buildConstructArm('#7a6a5a', 1.3));
+  }
+  return { body: rig, anims: null, shield };
+}
+
+/**
+ * An enemy standing as it does in the world, for its picture in the Codex. Null when there's nothing to draw it from yet.
+ * The caller disposes of it.
+ */
+export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
+  if (!ENEMY_ANIMS[type] && !STYLES[type]) return null;
+  const { body, anims } = buildEnemyBody(type);
+  const tint = TINTS[type];
+  if (tint) body.setTint(tint[0], tint[1]);
+  if (body instanceof CharacterBody) {
+    // Long enough for the standing pose to have faded all the way in.
+    for (let i = 0; i < 3; i++) body.update(0.2, { kind: 'loco', speed: 0 });
+    return { object: body.root, height: anims!.heightM, dispose: () => body.dispose() };
+  }
+  body.apply({ rShoulder: [-0.4, 0, -0.1], rElbow: [-0.6, 0, 0] }, 1);
+  const size = new THREE.Box3().setFromObject(body.root).getSize(new THREE.Vector3());
+  return { object: body.root, height: size.y, dispose: () => body.root.removeFromParent() };
 }
 
 export class Enemy {
@@ -73,33 +140,10 @@ export class Enemy {
     this.sim = new EnemySim(spawn, colliders);
     this.id = spawn.id;
     const def = this.sim.def;
-    const roleAnims = ENEMY_ANIMS[spawn.type] ?? null;
-    const model = roleAnims ? createBody(roleAnims.model, roleAnims.heightM, roleAnims.loco) : null;
-    this.anims = model ? roleAnims : null;
-    if (model) {
-      this.body = model;
-      if (HATCHET.has(spawn.type)) this.body.rHand.add(buildHatchet());
-      if (GREAT_BLADE.has(spawn.type)) {
-        // A furnace-forged great blade sized to the Warden.
-        const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
-        blade.group.scale.setScalar(1.7);
-        this.body.rHand.add(blade.group);
-      }
-    } else {
-      const rig = new Rig(STYLES[spawn.type]);
-      rig.snapshotEmissive();
-      this.body = rig;
-      if (HATCHET.has(spawn.type)) rig.rHand.add(buildHatchet());
-      if (spawn.type === 'sentinel') {
-        rig.rHand.add(buildConstructArm('#6c747c', 1));
-        this.shield = buildShield();
-        rig.lHand.add(this.shield);
-      }
-      if (spawn.type === 'warden') {
-        rig.rHand.add(buildConstructArm('#7a6a5a', 1.6));
-        rig.lHand.add(buildConstructArm('#7a6a5a', 1.3));
-      }
-    }
+    const built = buildEnemyBody(spawn.type);
+    this.body = built.body;
+    this.anims = built.anims;
+    this.shield = built.shield;
     this.object.add(this.body.root);
     if (spawn.type === 'dummy') {
       // A post: hide legs by planting the rig in a stake.
@@ -107,8 +151,9 @@ export class Enemy {
       post.position.y = 0.6;
       this.object.add(post);
     }
-    for (const a of def.attacks) {
-      const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3) : new Telegraph('arc', a.range, a.arcDeg ?? 90);
+    // Its death burst (the Puckfist's spores) is marked like an attack, around where it fell.
+    for (const a of def.deathBurst ? [...def.attacks, def.deathBurst] : def.attacks) {
+      const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3, 360, a.heavy) : new Telegraph('arc', a.range, a.arcDeg ?? 90, a.heavy);
       this.telegraphs.set(a.id, t);
       scene.add(t.group);
     }
@@ -125,13 +170,15 @@ export class Enemy {
     return this.sim.brain;
   }
 
-  /** Far from the player (stage 2: the new paths add 69 enemies): hidden, and not animated. */
+  /** Far from the player (stage 2: the new paths add over 70 enemies): hidden, and not animated. */
   private far = false;
   setFar(far: boolean): void {
     if (far === this.far) return;
     this.far = far;
     if (far) this.object.visible = false;
     else this.object.visible = this.brain.alive || this.deadTime < 4.5;
+    // Out of sight, its seventy-odd parts aren't recomputed every frame either.
+    this.object.matrixWorldAutoUpdate = !far;
   }
 
   /** Take this enemy out of the scene (raiders the server removed). */
@@ -189,12 +236,14 @@ export class Enemy {
   applyNet(s: EnemyNetState): void {
     // The server's level for this enemy's area (adaptive world): same scaled stats here.
     if (s.lv !== undefined && s.lv !== this.sim.level) this.sim.setLevel(s.lv);
+    // A boss scaled to the party (the Sow): its full health as the server has it.
+    if (s.mh !== undefined && s.mh !== this.def.maxHealth) this.brain.setDef({ ...this.def, maxHealth: s.mh });
     const b = this.brain;
     const wasDead = !b.alive;
     if (s.s !== b.state || s.a !== (b.attack?.id ?? null)) {
       b.state = s.s as typeof b.state;
       b.stateTime = s.st;
-      b.attack = s.a ? (this.def.attacks.find((a) => a.id === s.a) ?? null) : null;
+      b.attack = s.a ? b.attackById(s.a) : null;
     } else if (Math.abs(b.stateTime - s.st) > 0.25) b.stateTime = s.st;
     b.health = s.hp;
     b.phase2 = s.p2;
@@ -235,7 +284,8 @@ export class Enemy {
     const b = this.brain;
     for (const [id, t] of this.telegraphs) {
       const a = b.attack;
-      if (a && a.id === id && (b.state === 'telegraph' || b.state === 'attack')) {
+      const burst = b.bursting();
+      if (a && a.id === id && (b.state === 'telegraph' || b.state === 'attack' || burst)) {
         if (a.shape === 'circle') {
           const c = this.attackCenter ?? forwardPoint(this.pos2, this.yaw, a.circleOffset ?? 0);
           t.group.position.set(c.x, terrainHeight(c.x, c.z) + 0.06, c.z);
@@ -243,7 +293,8 @@ export class Enemy {
           t.group.position.set(this.position.x, this.position.y + 0.06, this.position.z);
           t.group.rotation.y = this.yaw;
         }
-        t.show(b.state === 'attack' ? 1 : b.telegraphProgress(), b.state === 'attack');
+        const active = b.state === 'attack' || (burst && b.burstActive());
+        t.show(active ? 1 : b.telegraphProgress(), active);
       } else t.hide();
     }
   }

@@ -1,0 +1,95 @@
+# The second roster: two more enemies for each path
+
+Roadmap section 7. Each path out of Emberhold had two enemies and a boss. Now each has two more, and each new one
+asks the player for something the others don't. Their models are stand-ins until the creative director's arrive
+(section 4).
+
+## 1. The six
+
+| Path | Enemy | What it asks of you | Where |
+|---|---|---|---|
+| Ashfall Rift | **Tuyère** | Close in from the side. It keeps its distance and fires a long, narrow blast. | one in the first two zones, two in the caldera |
+| Ashfall Rift | **Clinker** | Break its guard (Guardbreaker), or wait out its slam and hit it after. It blocks most blows. | one in each of the deeper two zones |
+| Rimeglass Hollow | **Frazil** | Deal with a swarm. Three small, fast, fragile slivers come together; a hammer shatters them. | a swarm of three in each zone |
+| Rimeglass Hollow | **Penitent** | Watch the still figures. It doesn't move until you're close, then shatters the ground around it at once. | one in each zone |
+| Thornveil Deepwood | **Woodwose** | Keep your distance from its charge, and finish it fast. Below 40% of its health it's roused: faster, with shorter windups. | one in each of the deeper two zones |
+| Thornveil Deepwood | **Puckfist** | Step back from the kill. Slow and soft, but it bursts as it dies. | a pair in each zone |
+
+26 in all, at their zones' levels. Five of them can be asked for on the contract board's hunts. The Frazil isn't, since
+"kill 5 frazils" reads badly.
+
+## 2. Their names
+
+Following the project's naming rule: real words whose meaning tells the creature's story. The smiths of Emberhold
+named the Ashfall's with their trade's words, and travellers named the others for what they look like.
+
+- **Tuyère** (French, from *tuyau*, a pipe): the nozzle that blows air into a forge or blast furnace. This one blows
+  the furnace back out. [Merriam-Webster](https://www.merriam-webster.com/dictionary/tuyere),
+  [Wikipedia](https://en.wikipedia.org/wiki/Tuyere).
+- **Clinker** (Dutch *klinker*, from *klinken*, to ring): first a hard paving brick, then the hard, fused lumps a furnace
+  leaves. It rings when struck. [Wiktionary](https://en.wiktionary.org/wiki/clinker),
+  [Wikipedia](https://en.wikipedia.org/wiki/Clinker_brick).
+- **Frazil** (Canadian French *frasil*, from French *fraisil*, forge cinders): the loose needle-ice that forms in water
+  too cold to settle. The ice's name comes from the forge too. [Merriam-Webster](https://www.merriam-webster.com/dictionary/frazil%20ice),
+  [Dictionary of Canadianisms](https://dchp.arts.ubc.ca/entries/frazil).
+- **Penitent** (Spanish *nieves penitentes*, "penitent snows"): the tall blades of snow the sun carves on high passes,
+  named for hooded penitents in Holy Week processions. [Wikipedia](https://en.wikipedia.org/wiki/Penitente_(snow_formation)).
+- **Woodwose** (Middle English *wodewose*, from Old English *wudu*, wood, and a second part still argued over): the wild
+  man of the woods in medieval carving and heraldry. [Wikipedia](https://en.wikipedia.org/wiki/Wild_man).
+- **Puckfist** (Puck's fist, says the OED, though "apparently"): an old country name for the puffball, and in
+  Shakespeare's day an insult for an empty braggart. [Language Hat](https://languagehat.com/word-of-the-day/),
+  [YourDictionary](https://www.yourdictionary.com/puckfist).
+
+Names are the creative director's call: change any of them freely. Ids (`tuyere`, `clinker`, `frazil`,
+`penitent`, `woodwose`, `puckfist`) can stay as they are whatever the names become.
+
+## 3. How they work
+
+Three new behaviours, in the shared rules (`packages/game-rules/src/enemy.ts`), so the server and offline play run the
+same thing:
+
+- **Keeping away** (`keepAway`, the Tuyère): closer than 6 m, it backs away while it waits to attack, still facing you.
+  It holds 7.5 m out instead of closing in. Its Bellows Blast reaches 9.5 m in an 18° cone and can't be used closer than
+  3 m; inside that, its Gust answers anyone who corners it. A long, narrow cone's sides are drawn on the ground too, so
+  it reads as a lane.
+- **An ambush** (`opener`, the Penitent): the moment someone is within 5 m, it starts its opener (Shatter, a heavy
+  4.2 m ring around it) at once, without the usual alert. Once a fight; it can spring again after it has gone home.
+  An attack of weight 0 is never picked in the fight itself.
+- **A burst on death** (`deathBurst`, the Puckfist): the killing blow starts it. Its 3.2 m ring is marked on the ground
+  around the body for 1.1 seconds, then it hits once, as a heavy blow. The server sends it as the dead enemy's
+  attack (`s: 'dead'`, `a: 'burst'`), so older clients show only the death. The protocol is unchanged.
+
+The other two use what the rules already had: the Clinker guards (60% of the time, taking a tenth while guarding, as
+the Quarry Sentinel does), and the Woodwose has a second phase, as the bosses do.
+
+## 4. For the creative director
+
+They borrow bodies until theirs arrive:
+- the Woodwose: the Scavenger's, taller and tinted moss-green;
+- the Clinker: the Quarry Sentinel's construct rig and slab;
+- the other four: construct rigs in their path's colours.
+
+Each needs a model and moves. Their attacks, by id:
+- Tuyère: `blast`, `gust`;
+- Clinker: `bash`, `slagfall`, guard;
+- Frazil: `sliver`;
+- Penitent: `shatter`, `lance`, `sweep`;
+- Woodwose: `slash` (Swat), `overhead` (Uproot), `lunge` (Rush);
+- Puckfist: `puff`, and `burst` as it dies.
+
+## 5. Code
+
+- **Rules:** `packages/game-rules/src/frontierEnemies.ts` (the six), `enemy.ts` (the three behaviours), `adaptive.ts`
+  (a burst's damage scales with level like any attack).
+- **Placement:** `packages/frontier/src/roster.ts`. It runs after the plan, its scenery and the added deposits, with ids
+  of its own, so nothing already standing moves. A zone's share is by depth.
+- **Movement:** `packages/world/src/enemySim.ts` (backing away).
+- **Browser:**
+  - `apps/web/src/entities/Enemy.ts`: looks, the Clinker's slab, the burst's marking;
+  - `apps/web/src/fx/Effects.ts`: narrow cones' sides;
+  - `apps/web/src/ui/Codex.ts`: each path's shelf.
+- **Contracts:** `packages/session/src/contracts.ts`.
+- **Tests:**
+  - `packages/game-rules/test/roster.test.ts`;
+  - `packages/world/test/roster-sim.test.ts`;
+  - `packages/frontier/test/roster.test.ts`.

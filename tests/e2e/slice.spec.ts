@@ -188,7 +188,7 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   await call(page, 'teleport', 9.5, 4);
   await page.waitForTimeout(200);
   await page.keyboard.press('KeyE');
-  await expect(page.getByText("Bram's Frontier Goods")).toBeVisible();
+  await expect(page.getByText(/Bram.s Frontier Goods/)).toBeVisible();
   await page.keyboard.press('Escape');
   // Forge: Quick
   await call(page, 'teleport', -14.94, 13.4); // inside the forge, in front of the anvil
@@ -196,8 +196,8 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   await page.keyboard.press('KeyE');
   // Orla explains the current step in plain words.
   await expect(page.getByTestId('forge-guide')).toContainText('Quick Forge makes a solid blade');
-  // Everything on the forge screen is visible at once: no column overflows (no scrollbars).
-  expect(await page.evaluate(() => [...document.querySelectorAll('.fx .forge-col')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
+  // Everything on the forge screen is visible at once: no panel overflows.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.craft-cols > *')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
   // Nothing covers the Forge button and the game hasn't captured the mouse (a late pointer lock
   // would send every click to the game canvas instead).
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
@@ -293,10 +293,16 @@ test('character window: tabs, attributes that grow by use, derived stats', async
   await expect(win).toHaveAttribute('data-tab', 'proficiencies');
   // The proficiency tree: three branches (Smithing is blacksmithing mastery), each with its gathering root.
   await expect(page.getByTestId('branch-smithing')).toContainText('Smithing');
-  await expect(page.getByTestId('branch-alchemy')).toContainText('Root: Herbalism');
+  await expect(page.getByTestId('branch-alchemy')).toContainText('Alchemy');
+  await expect(page.getByTestId('prof-herbalism')).toContainText('Herbalism');
   await expect(page.getByTestId('branch-crafting')).toContainText('Crafting');
-  await expect(page.getByTestId('skill-longsword')).toContainText('Longsword mastery');
   await expect(page.getByTestId('prof-mining')).toContainText('Mining');
+  // The words are in the tooltips: pointing at a weapon says what its mastery does, and moving away hides it.
+  await expect(page.getByTestId('skill-longsword')).toContainText('Longsword');
+  await page.getByTestId('skill-longsword').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Longsword mastery 1');
+  await page.mouse.move(3, 3);
+  await expect(page.getByTestId('tooltip')).toBeHidden();
   await page.getByTestId('tab-skills').click();
   await expect(win).toHaveAttribute('data-tab', 'skills');
   await expect(win.locator('[data-attack="guardbreaker"]')).toContainText('Guardbreaker');
@@ -365,7 +371,7 @@ test('character window: tabs, attributes that grow by use, derived stats', async
 
   // Stat points: none at rank 1; 3 per rank after. Spending adds to the total; Reset refunds.
   await expect(page.getByTestId('unspent-points')).toHaveText('0');
-  await expect(page.getByTestId('add-strength')).toBeDisabled();
+  await expect(page.getByTestId('add-strength')).toHaveCount(0); // no points, no button
   await page.evaluate(() => (window as unknown as { __alloy: { session: () => { gainAdventurer: (xp: number) => void } } }).__alloy.session().gainAdventurer(100));
   // Reopen the window so it shows the new points (wait for the close: two quick presses can land in one frame).
   await page.keyboard.press('KeyI');
@@ -398,11 +404,63 @@ test('skills: learned at a mastery milestone, used from the skill bar, rearrange
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-skills').click();
   await expect(page.getByTestId('skill-status-lunging_thrust')).toContainText('Learned');
-  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Longsword mastery 6');
+  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Longsword 6');
   await page.getByTestId('assign-lunging_thrust-3').click();
   await page.keyboard.press('KeyI');
   await expect(page.getByTestId('skill-slot-3')).toContainText('Lunging');
   await expect(page.getByTestId('skill-slot-1')).not.toContainText('Lunging');
+  expect(errors).toEqual([]);
+});
+
+test('weapon skills: each weapon has its own bar, three skills and two habits, and a bow leaps back as it shoots', async ({ page }) => {
+  const errors = await newGame(page);
+  const hold = (bp: string, family: string, level: number) =>
+    page.evaluate(
+      async ([b, f, l]) => {
+        const a = (window as unknown as { __alloy: { wear: (bp: unknown) => Promise<boolean>; session: () => { data: { progression: { weaponMastery: Record<string, unknown> } } } } }).__alloy;
+        a.session().data.progression.weaponMastery[f as string] = { level: l, xp: 0 };
+        await a.wear(b);
+      },
+      [bp, family, level] as const,
+    );
+  // A mace at mastery 6: two skills on its bar, and nothing on key 3 yet.
+  await hold('iron_mace', 'mace', 6);
+  await expect(page.getByTestId('skill-slot-1')).toContainText('Stave');
+  await expect(page.getByTestId('skill-slot-2')).toContainText('Knell');
+  await page.keyboard.press('Digit3');
+  await expect(page.getByText('Mace mastery 12 teaches Pestle')).toBeVisible();
+  // A bow at 12: its own three. Parting Shot hits the post and takes the archer away from it.
+  await hold('ironwood_bow', 'bow', 12);
+  await expect(page.getByTestId('skill-slot-1')).toContainText('Parting');
+  await call(page, 'teleport', 5, 0);
+  await call(page, 'face', Math.PI);
+  await page.waitForTimeout(500);
+  const post = async () => (await state(page)).enemies.find((e) => e.id === 'dummy-1') as unknown as { hp: number; x: number; z: number };
+  const from = async () => {
+    const [s, p] = [await state(page), await post()];
+    return Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
+  };
+  const before = { hp: (await post()).hp, far: await from() };
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => (await post()).hp).toBeLessThan(before.hp);
+  expect(await from()).toBeGreaterThan(before.far + 2);
+  // The Skills screen opens on the weapon in hand, and shows any other's lessons and bar.
+  await page.waitForTimeout(600);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await expect(page.getByTestId('lessons')).toHaveAttribute('data-family', 'bow');
+  await expect(page.locator('[data-skill]')).toHaveCount(3);
+  await expect(page.locator('[data-habit="9"]')).toContainText('Always');
+  await expect(page.locator('[data-habit="18"]')).toContainText('Bow 18');
+  await page.getByTestId('skills-of-mace').click();
+  await expect(page.getByTestId('skill-status-pestle')).toContainText('Mace 12');
+  await page.getByTestId('assign-knell-4').click();
+  await expect(page.getByTestId('skill-key-4')).toContainText('Knell');
+  await expect(page.getByTestId('skill-key-2')).toContainText('Empty');
+  await page.keyboard.press('KeyI');
+  await expect(page.getByTestId('skill-slot-4')).toHaveText(/—/); // the bow's bar is as it was
+  await hold('iron_mace', 'mace', 6);
+  await expect(page.getByTestId('skill-slot-4')).toContainText('Knell');
   expect(errors).toEqual([]);
 });
 
@@ -439,6 +497,7 @@ test('herbs and potions: pick Emberleaf, brew a salve, heal with key 5', async (
   await call(page, 'give', 'emberleaf', 4, 0.6);
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
   await page.getByTestId('brew-healing_salve-1').click();
   await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
   await page.keyboard.press('KeyI');
@@ -453,11 +512,152 @@ test('herbs and potions: pick Emberleaf, brew a salve, heal with key 5', async (
   expect(errors).toEqual([]);
 });
 
+test('the bag: one kind at a time, details of what is chosen, a tooltip, and double-click to wear', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    (a.session() as { talk: (n: string) => void }).talk('orla');
+    for (const m of ['iron_ore', 'ironwood', 'emberleaf']) a.give(m, 6, 0.6);
+  });
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-inventory').click();
+  const card = page.getByTestId('bag-card');
+  // Everything at once, then only the materials.
+  await expect(page.locator('[data-item]').first()).toBeVisible();
+  await page.getByTestId('bag-materials').click();
+  await expect(page.getByTestId('bag-materials')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-item]')).toHaveCount(0);
+  await expect(page.locator('[data-brew]')).toHaveCount(0);
+  await page.getByTestId('inv-mat-ironwood').click();
+  await expect(card).toContainText('Ironwood');
+  await expect(card).toContainText('×6');
+  await expect(card).toContainText('60%');
+  // A tooltip says what it is without choosing it.
+  await page.getByTestId('inv-mat-iron_ore').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Iron Ore');
+  await expect(card).toContainText('Ironwood');
+  // Double-click takes the longsword off, and puts it back on.
+  const worn = () => page.evaluate(() => (window as unknown as { __alloy: { session: () => { inventory: { equipped: Record<string, string | null> } } } }).__alloy.session().inventory.equipped.weapon ?? null);
+  const sword = await worn();
+  expect(sword).toBeTruthy();
+  await page.getByTestId('bag-weapons').click();
+  await page.locator(`[data-item="${sword}"]`).dblclick();
+  await expect.poll(worn).toBeNull();
+  await expect(page.getByTestId('inv-equip')).toBeVisible();
+  await page.locator(`[data-item="${sword}"]`).dblclick();
+  await expect.poll(worn).toBe(sword);
+  expect(errors).toEqual([]);
+});
+
+test('herbs in a potion: add two, choose which key 5 drinks, and they work until they wear off', async ({ page }) => {
+  const errors = await newGame(page);
+  type S = { data: { playTime: number; progression: { professions: { alchemy?: { level: number; xp: number } } } }; activeBrew: { herbs: string[]; left: number } | null };
+  const brew = () => page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().activeBrew?.herbs ?? null));
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.progression.professions.alchemy = { level: 8, xp: 0 }));
+  for (const m of ['emberleaf', 'ash_thistle', 'cinderbloom', 'duskroot', 'trail_berries']) await call(page, 'give', m, 10, 0.6);
+  await page.keyboard.press('KeyI');
+  const defense = () => page.getByTestId('character-window').locator('[data-stat="Damage bonus"]').textContent();
+  const before = await defense();
+  await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
+  // A rare herb needs more Alchemy. Two fit, and a third doesn't.
+  await page.getByTestId('herb-duskroot').click({ force: true });
+  await expect(page.getByTestId('herb-duskroot')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('herb-cinderbloom').click();
+  await page.getByTestId('herb-ash_thistle').click();
+  await page.getByTestId('herb-trail_berries').click({ force: true });
+  await expect(page.getByTestId('brew-effects')).toContainText('+4% damage');
+  await expect(page.getByTestId('brew-effects')).toContainText('+5% defense');
+  await expect(page.getByTestId('brew-effects')).not.toContainText('stamina');
+  await page.getByTestId('brew-healing_salve-1').click();
+  await expect(page.getByTestId('mix-ash_thistle+cinderbloom')).toContainText('×1');
+  // A plain one too, and key 5 is set to it: that has no lasting effect.
+  await page.getByTestId('herb-cinderbloom').click();
+  await page.getByTestId('herb-ash_thistle').click();
+  await page.getByTestId('brew-healing_salve-1').click();
+  await page.getByTestId('mix-plain').click();
+  await expect(page.getByTestId('mix-plain')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await page.keyboard.press('Digit5');
+  await expect.poll(async () => (await state(page)).totals.healing_salve).toBe(1);
+  expect(await brew()).toBeNull();
+  await expect(page.getByTestId('brew-active')).toBeHidden();
+  // With no plain ones left it drinks the other. Its herbs show over the skill bar and on the character screen.
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.playTime += 10)); // past the cooldown
+  await page.keyboard.press('Digit5');
+  await expect.poll(brew).toEqual(['ash_thistle', 'cinderbloom']);
+  await expect(page.getByTestId('brew-active')).toContainText('+4% damage');
+  await page.keyboard.press('KeyI');
+  await expect.poll(defense).not.toBe(before);
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  // Two minutes on, they've worn off.
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.playTime += 120));
+  await expect(page.getByTestId('brew-active')).toBeHidden();
+  await page.keyboard.press('KeyI');
+  await expect.poll(defense).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('Bench Marks: Orla sends you out, a stone is read where it stands, and the tracker counts them in any order', async ({ page }) => {
+  const errors = await newGame(page);
+  type S = { data: { quest: { stepIndex: number; completed: boolean }; marks?: string[]; stats: { kills: Record<string, number> } }; step: () => { id: string } | null };
+  const at = () => page.evaluate(() => (window as unknown as { __alloy: { session: () => S } }).__alloy.session().step()?.id ?? 'done');
+  await page.evaluate(() => {
+    const q = (window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.quest;
+    q.stepIndex = 10;
+    q.completed = true;
+  });
+  await expect(page.getByTestId('objective')).toContainText('Bench Marks · 1/10');
+  await call(page, 'teleport', -9, 4.6);
+  await expect(async () => {
+    await page.keyboard.press('KeyE');
+    await expect(page.locator('[data-option="0"]')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await page.locator('[data-option="0"]').click();
+  await expect.poll(at).toBe('near_marks');
+  await expect(page.getByTestId('objective')).toContainText('○ Frostbit Pass');
+  // Stand in front of one and read it: what it says shows without stopping the game.
+  const marks = (await call(page, 'marks')) as Array<{ id: string; place: string; x: number; z: number; yaw: number }>;
+  const go = async (id: string) => {
+    const m = marks.find((x) => x.id === id)!;
+    await call(page, 'heal');
+    await call(page, 'teleport', m.x + Math.sin(m.yaw) * 1.2, m.z + Math.cos(m.yaw) * 1.2);
+    await expect(page.getByTestId('prompt')).toContainText('Read the bench mark');
+  };
+  const readIt = async (id: string) => {
+    await expect(async () => {
+      await go(id);
+      await page.keyboard.press('KeyE');
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.marks ?? []), { timeout: 2500 }).toContain(id);
+    }).toPass({ timeout: 30_000 });
+  };
+  await readIt('frostbit_pass');
+  await expect(page.getByTestId('caption')).toContainText('Bench mark · Frostbit Pass');
+  await expect(page.getByTestId('caption')).toContainText(/three fingers low/i);
+  expect((await state(page)).modal).toBeNull();
+  await expect(page.getByTestId('objective')).toContainText('✓ Frostbit Pass');
+  await expect(page.getByTestId('objective')).toContainText('○ Cinder Steps');
+  // One with a boss on it says so until the boss has been beaten.
+  await go('root_terrace');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast.warn', { hasText: 'Grove Matriarch' }).first()).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => S } }).__alloy.session().data.stats.kills.grove_matriarch = 1));
+  await readIt('root_terrace');
+  await readIt('cinder_steps');
+  await readIt('briar_gate');
+  await expect.poll(at).toBe('near_report');
+  await expect(page.getByTestId('objective')).toContainText('Three Fingers Low');
+  expect(errors).toEqual([]);
+});
+
 test('careful brew: steer the Brew puzzle into the target for a better potion (frontier stage 6)', async ({ page }) => {
   const errors = await newGame(page);
   await call(page, 'give', 'emberleaf', 6, 0.6);
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
   await page.getByTestId('brew-careful-healing_salve').click();
   await expect(page.getByTestId('brew-chart').locator('svg')).toBeVisible();
   await expect(page.getByTestId('brew-bottle-1')).toBeDisabled(); // no herb added yet
@@ -474,7 +674,7 @@ test('careful brew: steer the Brew puzzle into the target for a better potion (f
   await page.getByTestId('brew-bottle-1').click();
   await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
   // The authority replayed the moves to the same result the chart showed: 60% herbs + the brew's bonus.
-  const q = Number(/q (\d+)%/.exec(await page.locator('[data-brew="healing_salve"]').first().innerText())![1]);
+  const q = Number(/(\d+)%/.exec(await page.getByTestId('bag-card').locator('.bag-stat', { hasText: 'Quality' }).innerText())![1]);
   expect(Math.abs(q - (60 + bonus))).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
@@ -547,18 +747,19 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
     a.teleport(-14, 13.5);
     (a.game as unknown as { openForge: () => void }).openForge();
   });
-  await expect(page.locator('[data-category]')).toHaveCount(6); // swords, maces, shields, helmets, body, tools
+  await expect(page.locator('[data-category]')).toHaveCount(7); // swords, axes & maces, bows & staves, shields, helmets, body, tools
   for (const [tab, bp] of [['shields', 'iron_shield'], ['helmets', 'iron_helmet'], ['maces', 'iron_mace']] as const) {
     await page.locator(`[data-category="${tab}"]`).click();
     await page.locator(`[data-blueprint="${bp}"]`).click();
     // Armor shows defense; the mace shows damage.
-    await expect(page.locator('.stat-table').filter({ hasText: 'Equipment rating' }).first()).toContainText(bp === 'iron_mace' ? 'Damage' : 'Defense');
+    await expect(page.getByTestId('forge-stats')).toContainText(bp === 'iron_mace' ? 'Damage' : 'Defense');
     await page.getByTestId('quick-forge-confirm').click();
     await page.getByTestId('equip-result').click();
     await expect(page.getByTestId('equip-result')).toHaveText('Equipped');
     await page.getByRole('button', { name: 'Forge another' }).click();
   }
-  // Body armour holds more blueprints than fit: the list scrolls with the mouse wheel, down to the last one.
+  // In a small window body armour holds more blueprints than fit: the list scrolls with the mouse wheel, down to the last one.
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('[data-category="body"]').click();
   const bpList = page.getByTestId('forge-blueprints');
   expect(await bpList.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -579,6 +780,198 @@ test('forge expansion: forge a shield, helmet and mace from their tabs; they sho
   expect(errors).toEqual([]);
 });
 
+test('sets: the scroll says what a set gives, and the character screen counts the pieces worn', async ({ page }) => {
+  const errors = await newGame(page);
+  const made = await page.evaluate(() => {
+    type Bp = { id: string; set?: { id: string }; piece: { family: string; materials: Array<{ materialId: string; quantity: number }>; buffer: { min: number } } };
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as {
+      data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } }; itemBranches?: Record<string, { level: number; xp: number }> }; inventory: { scrolls?: Record<string, Bp> } };
+      forge: (r: unknown) => { ok: boolean; item: { itemId: string } };
+      equip: (id: string) => boolean;
+    };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 40;
+    s.data.progression.itemBranches = Object.fromEntries(['shield', 'helm', 'plate', 'platelegs'].map((b) => [b, { level: 50, xp: 0 }]));
+    // The village's set, two pieces of it and one of another kind left as a scroll.
+    const got = new Map<string, Bp>();
+    for (let i = 0; i < 9000 && got.size < 3; i++) {
+      const id = a.blueprint('village', `e2e-set-${i}`, 4) as string;
+      const bp = s.data.inventory.scrolls![id];
+      if (bp.set && !got.has(bp.piece.family)) got.set(bp.piece.family, bp);
+      else delete s.data.inventory.scrolls![id];
+    }
+    return [...got.values()].slice(0, 2).map((bp, i) => {
+      for (const m of bp.piece.materials) a.give(m.materialId, m.quantity, 0.6);
+      a.give('binding_flux', 10, 0.6);
+      const r = s.forge({ txId: `e2e-set-${i}`, blueprintId: bp.id, mode: 'quick', bufferQuantity: bp.piece.buffer.min });
+      return r.ok && s.equip(r.item.itemId);
+    });
+  });
+  expect(made).toEqual([true, true]);
+  await page.keyboard.press('KeyI');
+  const set = page.getByTestId('set-set_emberhold_watch');
+  await expect(set).toContainText('Emberhold Watch');
+  await expect(page.getByTestId('set-count-set_emberhold_watch')).toHaveText('2/4');
+  await expect(set.locator('.set-pieces .on')).toHaveCount(2);
+  await expect(set.locator('.good', { hasText: '+5% defense' })).toBeVisible();
+  await expect(set.locator('.dim', { hasText: '+20 max health' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Inventory' }).click();
+  await page.locator('[data-scroll]').last().click();
+  const scroll = page.getByTestId('bag-card');
+  await expect(scroll.locator('[data-testid^="scroll-set-"]')).toContainText('Emberhold Watch set');
+  await scroll.locator('[data-testid^="scroll-set-"]').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('2 worn: +5% defense');
+  await expect(scroll.locator('[data-testid^="pattern-"]')).toContainText('To the letter');
+  expect(errors).toEqual([]);
+});
+
+test('choosing materials at the anvil: what each adds, what is locked, the piece made of them, and the recipe again', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 20;
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'starsteel', 'obsidian_alloy', 'storm_quartz']) a.give(m, 12, 0.6);
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+  });
+  const core = page.getByTestId('slot-core');
+  const damage = async () => Number(await page.getByTestId('forge-stats').locator('[data-stat="Damage"] b').textContent());
+  await expect(core).toContainText('Iron Ore');
+  await expect(page.getByTestId('slot-shards')).toContainText('Optional');
+  const iron = await damage();
+  // The core: rarer metal says how much better it is; what can't be used yet says why, and doesn't go in.
+  await core.click();
+  await expect(page.getByTestId('pick-obsidian_alloy')).toContainText('Needs Smithing 30');
+  await page.getByTestId('pick-obsidian_alloy').click({ force: true }); // greyed: the click does nothing
+  await expect(core).toContainText('Iron Ore');
+  await expect(page.getByTestId('pick-storm_quartz')).toHaveCount(0); // shards don't make a blade
+  await page.getByTestId('pick-starsteel').click();
+  await expect(page.getByTestId('slot-tray')).toHaveCount(0);
+  await expect(core).toContainText('Starsteel');
+  expect(await damage()).toBeGreaterThan(iron * 1.5);
+  // An optional part: in, out, and in again.
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-storm_quartz').click();
+  await expect(page.getByTestId('slot-effect')).toContainText('+2.5% critical chance');
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-none').click();
+  await expect(page.getByTestId('slot-effect')).toHaveCount(0);
+  await page.getByTestId('slot-shards').click();
+  await page.getByTestId('pick-storm_quartz').click();
+  // None carried: the tray says so.
+  await page.getByTestId('slot-crystal').click();
+  await expect(page.getByTestId('slot-none')).toContainText('You carry no crystals');
+  await page.getByTestId('slot-tray-close').click();
+  await page.getByTestId('quick-forge-confirm').click();
+  const made = page.getByTestId('forge-result');
+  await expect(made).toContainText('Starsteel Longsword');
+  await expect(made).toContainText('Starsteel core');
+  expect(await made.getByTestId('made-of').locator('[data-part]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.part))).toEqual(['starsteel', 'ironwood', 'storm_quartz']);
+  // The next one starts with the same materials; one click goes back to the recipe.
+  await made.getByRole('button', { name: 'Forge another' }).click();
+  await expect(core).toContainText('9/3');
+  await page.getByTestId('slots-reset').click();
+  await expect(core).toContainText('Iron Ore');
+  expect(await damage()).toBe(iron);
+  // Masterwork has the same parts, and carries the choice through its steps.
+  await page.locator('[data-mode="masterwork"]').click();
+  await core.click();
+  await page.getByTestId('pick-starsteel').click();
+  await page.getByTestId('mw-begin').click();
+  await page.getByTestId('mw-heat-confirm').click();
+  await page.getByTestId('mw-hammer-done').click();
+  await page.getByTestId('mw-finish').click();
+  await expect(made).toContainText('Starsteel Longsword');
+  // Tools are made as written: no parts to choose.
+  await page.locator('[data-category="tools"]').click();
+  await expect(page.getByTestId('forge-slots')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the stations fit the window, from a small laptop to a large monitor, with a full bag', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; inventory: { coins: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.inventory.coins = 5000;
+    s.data.progression.professions.blacksmithing.mastery = 40;
+    for (const m of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux', 'starsteel', 'storm_quartz', 'ember_opal', 'emberleaf', 'ashwood', 'copper']) a.give(m, 90, 0.6);
+    for (let i = 0; i < 12; i++) a.blueprint(['village', 'trail', 'quarry', 'foundry'][i % 4], `e2e-fit-${i}`, 8);
+  });
+  // Nothing sticks out of the window, and the button that does the work is in it.
+  const fits = async (button: string, where: string) => {
+    await expect(page.getByTestId(button), where).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => [...document.querySelectorAll('.cs-frame, .cs-top, .cs-main, .cs-main section:not(.bag-shelf)')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.className)), where).toEqual([]);
+  };
+  const open = (fn: string, x: number, z: number) =>
+    page.evaluate(([f, px, pz]) => {
+      const a = (window as unknown as { __alloy: A }).__alloy;
+      a.teleport(px, pz);
+      (a.game as unknown as Record<string, () => void>)[f as string]();
+    }, [fn, x, z] as const);
+  for (const [width, height] of [[1100, 680], [1366, 768], [1920, 1080], [2560, 1440]]) {
+    const at = `${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await open('openForge', -14, 13.5);
+    await fits('quick-forge-confirm', `forge ${at}`);
+    await page.getByTestId('slot-core').click();
+    await expect(page.getByTestId('pick-starsteel'), at).toBeInViewport();
+    await page.locator('[data-mode="masterwork"]').click();
+    await fits('mw-begin', `masterwork ${at}`);
+    await page.getByTestId('mw-begin').click();
+    await page.getByTestId('mw-heat-confirm').click();
+    await fits('mw-hammer-done', `hammering ${at}`);
+    await expect(page.locator('.cell').last(), at).toBeInViewport({ ratio: 1 });
+    await open('openWorkbench', -18.86, 13.33);
+    await page.locator('[data-recipe="iron_band"]').click();
+    await fits('craft-iron_band', `workbench ${at}`);
+    await open('openMerchant', 11, 6.5);
+    await fits('shop-buy', `shop ${at}`);
+    await page.getByTestId('merchant-tab-sell').click();
+    await page.locator('[data-sell="iron_ore"]').click();
+    await fits('sell-mat-iron_ore', `selling ${at}`);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a bow: forge one, shoot the training post from afar, and see its attacks on the Skills screen', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 10;
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux']) a.give(m, 30, 0.6);
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+  });
+  await page.locator('[data-category="ranged"]').click();
+  await page.locator('[data-blueprint="ironwood_bow"]').click();
+  await page.getByTestId('quick-forge-confirm').click();
+  await page.getByTestId('equip-result').click();
+  await expect(page.getByTestId('equip-result')).toHaveText('Equipped');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await call(page, 'teleport', 5, 0);
+  await call(page, 'face', Math.PI);
+  await page.waitForTimeout(500);
+  const hp = async () => (await state(page)).enemies.find((e) => e.id === 'dummy-1')!.hp;
+  const before = await hp();
+  await page.keyboard.press('KeyJ');
+  await expect.poll(hp).toBeLessThan(before);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await expect(page.locator('[data-attack="shot"]')).toContainText('LMB / J');
+  await expect(page.locator('[data-attack="power_shot"]')).toHaveCount(1);
+  for (const id of ['light1', 'heavy', 'bolt', 'blast']) await expect(page.locator(`[data-attack="${id}"]`), id).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('found blueprints: forge from the scroll at the anvil, and each forge counts toward learning it', async ({ page }) => {
   // Stage 4 adds the branch lock and a tab round-trip: more than the default 2 minutes on slow software rendering.
   test.setTimeout(240_000);
@@ -596,12 +989,13 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   // The Inventory screen shows how far it is learned: it is learned by making it, not by reading it.
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Inventory' }).click();
-  await expect(page.locator(`[data-scroll="${scroll}"]`)).toBeVisible();
-  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText(/^Learning 0\/\d+: forge it at the anvil$/);
+  await page.locator(`[data-scroll="${scroll}"]`).click();
+  await expect(page.getByTestId(`learn-${scroll}`)).toHaveText(/^Learning 0\/\d+$/);
+  await expect(page.getByTestId('bag-card')).toContainText('Forge it at the anvil');
   // The scroll shows the range of stats it makes (the creative director's yes, 28 Nov).
-  await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
+  await expect(page.getByTestId(`estimate-${scroll}`)).toHaveText(/^(Damage|Defense)\d+–\d+$/);
   await page.keyboard.press('Escape');
-  // Forge it: it is listed under its category, marked Found.
+  // Forge it: it is listed under its category, in its rarity's colour.
   const bp = await page.evaluate(() => {
     const a = (window as unknown as { __alloy: A }).__alloy;
     const inv = (a.session() as { data: { inventory: { scrolls: Record<string, { id: string; rarity: string; piece: { family: string } }> } } }).data.inventory;
@@ -612,9 +1006,10 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   const tab = ({ longsword: 'swords', mace: 'maces', shield: 'shields', helmet: 'helmets', chest: 'body', legs: 'body' } as Record<string, string>)[bp.piece.family];
   await page.locator(`[data-category="${tab}"]`).click();
   const card = page.locator(`[data-blueprint="${bp.id}"]`);
-  await expect(card).toContainText('Found');
+  await expect(card).toHaveAttribute('data-found', bp.rarity);
+  await expect(card.locator('.rc-pic canvas[data-picture="forge"]')).toBeVisible(); // its own picture, not a blank card
   const learnNeed = ({ common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, mythic: 12 } as Record<string, number>)[bp.rarity];
-  await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`Learning 0/${learnNeed}`);
+  await expect(page.getByTestId(`learning-${bp.id}`)).toHaveText(`0/${learnNeed}`);
   // Stage 4: a found blueprint above Common also needs its item branch (Uncommon 3, Rare 8 …).
   const branch = ({ longsword: 'long_sword', mace: 'mace', shield: 'shield', helmet: 'helm', chest: 'plate', legs: 'platelegs' } as Record<string, string>)[bp.piece.family];
   const need = ({ common: 0, uncommon: 3, rare: 8, epic: 15, legendary: 25, mythic: 35 } as Record<string, number>)[bp.rarity];
@@ -629,7 +1024,9 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
     await page.locator(`[data-category="${tab}"]`).click();
     await expect(page.getByTestId(`lock-${bp.id}`)).toHaveCount(0);
   }
-  await expect(page.getByTestId(`trains-${bp.id}`)).toContainText('Trains');
+  // What it trains, and everything else about it, is in its tooltip.
+  await card.hover();
+  await expect(page.getByTestId('tooltip')).toContainText('Trains');
   await card.click();
   await page.getByTestId('quick-forge-confirm').click();
   await expect(page.getByTestId('equip-result')).toBeVisible();
@@ -653,11 +1050,17 @@ test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next s
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Proficiencies' }).click();
   // A new smith starts at Smithing 10: the first choice is waiting.
-  await expect(page.getByTestId('perk-smithing-10')).toContainText('choose one');
-  await expect(page.getByTestId('perk-crafting-10')).toContainText('Jeweler or Tailor');
-  await expect(page.getByTestId('perk-crafting-20')).toContainText('coming soon');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveClass(/waiting/);
+  await expect(page.locator('[data-perk]')).toHaveCount(2);
+  // One discipline at a time: Crafting's perks are on its own screen.
+  await page.getByTestId('branch-crafting').click();
+  await expect(page.getByTestId('perk-crafting-10')).toHaveText(/Jeweler.*Tailor/);
+  await expect(page.getByTestId('perk-crafting-20')).toContainText('Coming soon');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveCount(0);
+  await page.getByTestId('branch-smithing').click();
   await page.locator('[data-perk="weaponsmith"]').click();
-  await expect(page.getByTestId('perk-smithing-10')).toContainText('Weaponsmith ✓');
+  await expect(page.getByTestId('perk-smithing-10')).toHaveClass(/taken/);
+  await expect(page.getByTestId('perk-smithing-10').locator('.on')).toContainText('Weaponsmith');
   await expect(page.getByTestId('perk-respec-smithing')).toContainText('50');
   await page.keyboard.press('Escape');
   const perks = await page.evaluate(() => {
@@ -670,6 +1073,37 @@ test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next s
     return Object.values(s.data.inventory.items).find((i) => i.blueprintId === 'iron_longsword')?.forge.perks ?? null;
   });
   expect(perks).toEqual(['weaponsmith']);
+  expect(errors).toEqual([]);
+});
+
+test('the drawn proficiency tree chooses a perk, and the Codex names what was gathered and fought (frontier stage 8)', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const s = (window as unknown as { __alloy: A }).__alloy.session() as { data: { stats: { gathered?: Record<string, number>; kills: Record<string, number> } } };
+    s.data.stats.gathered = { iron_ore: 4 };
+    s.data.stats.kills = { scavenger: 2 };
+  });
+  await page.keyboard.press('KeyI');
+  await page.getByRole('tab', { name: 'Proficiencies' }).click();
+  await expect(page.getByTestId('proficiency-tree')).toBeVisible();
+  // A new smith starts at Smithing 10: the tree's button chooses the perk, as the list's does.
+  await page.locator('[data-tree-perk="weaponsmith"]').click();
+  await expect(page.getByTestId('perk-smithing-10').locator('.on')).toContainText('Weaponsmith');
+  await page.locator('[data-tree-tab="crafting"]').click();
+  await expect(page.locator('[data-tree-branch="ring"]')).toHaveCount(1);
+  // A limb shows its path: the rarities, and what a ring gives (not its placeholder damage).
+  await page.locator('[data-tree-branch="ring"]').click();
+  await expect(page.getByTestId('item-path-ring').locator('[data-path-step]')).toHaveCount(6);
+  await expect(page.locator('[data-path-piece="iron_band"]')).not.toContainText('base damage');
+  await page.getByRole('tab', { name: 'Codex' }).click();
+  await expect(page.locator('[data-codex-material="iron_ore"]')).toHaveText('4');
+  await expect(page.getByTestId('codex-card')).toContainText('Iron Ore');
+  await page.locator('[data-codex-tab="bestiary"]').click();
+  await expect(page.locator('[data-codex-enemy="scavenger"]')).toHaveText('2');
+  await expect(page.locator('[data-codex-enemy="scavenger"] canvas[data-picture="forge"]')).toBeVisible(); // its portrait
+  await expect(page.getByTestId('codex-card')).toContainText('Ironwood Scavenger');
+  await expect(page.locator('[data-codex-enemy="warden"]')).toHaveText('?');
   expect(errors).toEqual([]);
 });
 
@@ -687,7 +1121,9 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
   await expect(page.locator('[data-recipe]')).toHaveCount(9); // 4 accessories + 5 tools (stage 3)
-  await expect(page.locator('[data-recipe="ironglass_ring"]')).toContainText('Crafting 5'); // locked at level 1
+  await expect(page.getByTestId('lock-ironglass_ring')).toHaveText('5'); // locked at level 1
+  // Pick the recipe from the list; its detail (picture, needs, Craft) is on the right (playtest 3 Dec).
+  await page.locator('[data-recipe="iron_band"]').click();
   await page.getByTestId('craft-iron_band').click();
   await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');
   await page.getByTestId('equip-crafted').click();
@@ -698,6 +1134,60 @@ test('the workbench: press E at it, craft a ring, equip it; Crafting XP rises', 
   });
   expect(after.ring).toBe('ring');
   expect(after.xp).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('choosing materials at the workbench: a stone for a ring, a cloth and a lining for a cape', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { crafting?: { level: number; xp: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.crafting = { level: 20, xp: 0 };
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux', 'emberleaf', 'starsteel', 'ember_opal', 'dawn_topaz', 'rime_down', 'scav_leather']) a.give(m, 8, 0.6);
+    a.teleport(-18.86, 13.33);
+    (a.game as unknown as { openWorkbench: () => void }).openWorkbench();
+  });
+  const bag = () =>
+    page.evaluate(() => {
+      const inv = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { items: Record<string, { displayName: string; forge: { slots?: object }; result: { bonuses?: { attributes?: Record<string, number> } } }>; itemOrder: string[]; lots: { materialId: string; quantity: number }[] } } }).data.inventory;
+      const last = inv.items[inv.itemOrder[inv.itemOrder.length - 1]] ?? null;
+      return { last, has: (['ember_opal', 'rime_down', 'scav_leather', 'iron_ore', 'emberleaf'] as const).map((m) => inv.lots.reduce((n, l) => n + (l.materialId === m ? l.quantity : 0), 0)) };
+    });
+  // A ring: its stone gives an attribute. One that needs more Crafting says so.
+  await page.locator('[data-recipe="iron_band"]').click();
+  await page.getByTestId('slot-crystal').click();
+  await expect(page.getByTestId('pick-dawn_topaz')).toContainText('Needs Crafting 30');
+  await expect(page.getByTestId('pick-rime_down')).toHaveCount(0); // cloth isn't a stone
+  await expect(page.getByTestId('pick-ember_opal')).toContainText('+2 Strength');
+  await page.getByTestId('pick-ember_opal').click();
+  await page.getByTestId('slot-core').click();
+  await page.getByTestId('pick-starsteel').click();
+  await page.getByTestId('craft-iron_band').click();
+  await expect(page.getByTestId('crafted')).toContainText('Starsteel Signet Band');
+  let b = await bag();
+  expect(b.last!.forge.slots).toEqual({ core: 'starsteel', crystal: 'ember_opal' });
+  expect(b.last!.result.bonuses!.attributes!.strength).toBeGreaterThanOrEqual(4);
+  expect(b.has).toEqual([7, 8, 8, 8, 8]);
+  // Another recipe starts from its own materials. A cape takes a hide or a fibre, and a lining.
+  await page.locator('[data-recipe="emberleaf_cloak"]').click();
+  await expect(page.getByTestId('slot-core')).toContainText('Emberleaf');
+  await page.getByTestId('slot-core').click();
+  await page.getByTestId('pick-rime_down').click();
+  await page.getByTestId('slot-lining').click();
+  await expect(page.getByTestId('pick-scav_leather')).toContainText('max health');
+  await page.getByTestId('pick-scav_leather').click();
+  await page.getByTestId('craft-emberleaf_cloak').click();
+  await expect(page.getByTestId('crafted')).toContainText('Rime Down Weave Cloak');
+  b = await bag();
+  expect(b.last!.forge.slots).toEqual({ core: 'rime_down', lining: 'scav_leather', frame: 'ironwood' });
+  expect(b.has).toEqual([7, 4, 6, 8, 8]);
+  // Another starts with the same materials; back to the recipe undoes it.
+  await page.getByRole('button', { name: 'Make another' }).click();
+  await expect(page.getByTestId('slot-core')).toContainText('Rime down');
+  await page.getByTestId('slots-reset').click();
+  await expect(page.getByTestId('slot-core')).toContainText('Emberleaf');
   expect(errors).toEqual([]);
 });
 
@@ -714,6 +1204,7 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   await expect(page.getByTestId('prompt')).toContainText('Use the workbench');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('workbench');
+  await page.locator('[data-recipe="iron_band"]').click();
   await page.getByTestId('cut-iron_band').click();
   await expect(page.getByTestId('cut-puzzle')).toBeVisible();
   await page.getByTestId('cut-pattern-flowing').click();
@@ -726,8 +1217,7 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
     for (; rot !== p.rot; rot = (rot + 1) % 4) await page.getByTestId('cut-rotate').click();
     await page.getByTestId(`cut-cell-${p.x}-${p.y}`).click();
   }
-  await expect(page.getByTestId('cut-score')).toContainText('All 3 pieces laid');
-  await expect(page.getByTestId('cut-score')).toContainText('cut 100%');
+  await expect(page.getByTestId('cut-score')).toHaveText('A cut of 100%');
   await page.getByTestId('cut-make').click();
   await expect(page.getByTestId('crafted')).toContainText('Iron Signet Band');
   const made = await page.evaluate(() => {
@@ -736,6 +1226,29 @@ test('a careful cut at the workbench: lay the pattern on the hide, make a Master
   });
   expect(made).toEqual([['masterwork_forge', 1]]);
   expect(errors).toEqual([]);
+});
+
+test('the activity log: new entries leave the search box alone, and clicking the game gives the keys back', async ({ page }) => {
+  await newGame(page);
+  const toast = (text: string) => page.evaluate((t) => (window as unknown as { __alloy: { game: { hud: { toast: (x: string, tone: string) => void } } } }).__alloy.game.hud.toast(t, 'info'), text);
+  await toast('Picked up 3 Iron Ore.');
+  await page.keyboard.press('KeyH');
+  const log = page.getByTestId('activity-log');
+  await expect(log).toHaveClass(/open/);
+  const search = page.getByTestId('activity-search');
+  await search.focus();
+  await page.keyboard.type('iron');
+  await toast('Dropped Iron Mace.');
+  await toast('Something else.');
+  await expect(search).toBeFocused();
+  await page.keyboard.type(' mace');
+  await expect(search).toHaveValue('iron mace');
+  await expect(log.locator('.activity-row')).toHaveText([/Dropped Iron Mace\./]);
+  // Back to the game: the keys are the game's again, so H closes the log.
+  await page.locator('canvas#game-canvas').click({ position: { x: 900, y: 300 } });
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('KeyH');
+  await expect(log).not.toHaveClass(/open/);
 });
 
 test('the contract board: take a delivery, turn it in for coins (docs/contracts.md)', async ({ page }) => {
@@ -776,25 +1289,53 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
     return id;
   })) as string;
   const coins = () => page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins);
+  // Bram's shop has tabs (playtest 3 Dec): his shelves, selling, blueprints.
+  await expect(page.getByTestId('bram-shelves')).toBeVisible();
+  await page.getByTestId('merchant-tab-sell').click();
   const before = await coins();
+  await page.locator(`[data-sell="${scroll}"]`).click();
   await page.getByTestId(`sell-${scroll}`).click();
   await expect.poll(coins).toBeGreaterThan(before);
-  await expect(page.getByTestId(`sell-${scroll}`)).toHaveCount(0);
+  await expect(page.locator(`[data-sell="${scroll}"]`)).toHaveCount(0);
+  // He buys materials too: the whole stack, at his price.
+  await page.evaluate(() => (window as unknown as { __alloy: A }).__alloy.give('iron_ore', 4, 0.8));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
+  await page.getByTestId('merchant-tab-sell').click();
+  const beforeOre = await coins();
+  await page.locator('[data-sell="iron_ore"]').click();
+  // Some of it: the click straight after typing counts.
+  await page.getByTestId('sell-qty-iron_ore').fill('1');
+  await page.getByTestId('sell-mat-iron_ore').click();
+  await expect.poll(coins).toBeGreaterThan(beforeOre);
+  await expect(page.locator('[data-sell="iron_ore"] .bag-n')).toHaveText('3');
+  // Then the rest.
+  await page.getByTestId('sell-mat-iron_ore').click();
+  await expect(page.locator('[data-sell="iron_ore"]')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {
-    ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins = 100000;
+    const d = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number }; reputation?: Record<string, number> } }).data;
+    d.inventory.coins = 100000;
+    // Just short of Known: the blueprint's price changes with the day, and a cheap one wouldn't get there on its own.
+    d.reputation = { ...d.reputation, bram: 49 };
   });
   await page.keyboard.press('Escape');
   await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.game as unknown as { openMerchant: () => void }).openMerchant());
+  await page.getByTestId('merchant-tab-blueprints').click();
   await expect(page.getByTestId('blueprint-offers')).toBeVisible();
   // Each offer shows the stats it makes, as a scroll does (the shop's pieces are weapons or armour).
-  await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^Estimated \d+–\d+ (damage|defense)$/);
+  await expect(page.getByTestId('shop-estimate-0')).toHaveText(/^(Damage|Defense)\d+–\d+$/);
   const scrolls = () => page.evaluate(() => Object.keys(((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { scrolls?: object } } }).data.inventory.scrolls ?? {}).length);
   const had = await scrolls();
   await page.getByTestId('buy-blueprint-0').click();
-  await expect(page.getByTestId('buy-blueprint-0')).toHaveText('Sold');
+  await expect(page.getByTestId('buy-blueprint-0')).toHaveText('Bought');
   await expect(page.getByTestId('buy-blueprint-0')).toBeDisabled();
   expect(await scrolls()).toBe(had + 1);
+  // Trading raised the standing with Bram (docs/reputation.md): from Known he keeps one more blueprint aside.
+  await expect(page.getByTestId('bram-standing')).not.toContainText('Stranger');
+  await expect(page.getByTestId('blueprint-offers')).toContainText('Kept aside for you');
+  await page.locator('[data-offer="2"]').click();
+  await expect(page.getByTestId('buy-blueprint-2')).toBeEnabled();
   await page.keyboard.press('Escape');
   // A title: earned at Smithing 25, shown from the Proficiencies screen.
   await page.evaluate(() => {
@@ -803,7 +1344,7 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.keyboard.press('KeyI');
   await page.getByRole('tab', { name: 'Proficiencies' }).click();
   await page.getByTestId('title-journeyman_smith').click();
-  await expect(page.getByTestId('titles')).toContainText('Shown above your name: Journeyman Smith');
+  await expect(page.getByTestId('title-journeyman_smith')).toHaveText(/Journeyman Smith.*Shown/);
   await expect(page.getByTestId('title-forgewright')).toHaveCount(0); // not earned yet
   expect(errors).toEqual([]);
 });

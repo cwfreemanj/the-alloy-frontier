@@ -4,7 +4,7 @@
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const WORLD = 'http://localhost:2569';
+const WORLD = `http://localhost:${process.env.PW_WORLD_PORT ?? 2569}`;
 const uniq = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`.slice(0, 20);
 /** A unique character name (letters only, like real names). */
 const charName = () => 'Tess ' + Array.from({ length: 8 }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
@@ -18,8 +18,12 @@ async function createIn(page: Page, slot: 1 | 2, name = charName()): Promise<str
 type S = { started: boolean; modal: string | null; quest: { step: string }; equipped: { name: string } | null; coins: number; world: { status: string; name: string; account: string | null; mode: string } };
 const state = (p: Page) => p.evaluate(() => (window as unknown as { __alloy: { state: () => S } }).__alloy.state());
 
+/** Addresses for test browsers (the world server trusts x-forwarded-for in tests: see playwright.config.ts). */
+let browsers = Math.floor(Math.random() * 60_000);
 async function freshBrowser(browser: Browser): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); // separate storage = a different browser
+  const n = ++browsers;
+  // Separate storage = a different browser; its own address = a different computer, for the sign-in limit.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, extraHTTPHeaders: { 'x-forwarded-for': `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}` } });
   const page = await ctx.newPage();
   await page.goto(`${WORLD}/?debug`);
   return page;
@@ -268,6 +272,7 @@ test('give a blueprint scroll and an item to another signed-in player standing n
   // Give it from the inventory.
   await a.keyboard.press('KeyI');
   await a.getByRole('tab', { name: 'Inventory' }).click();
+  await a.locator(`[data-scroll="${scroll}"]`).click();
   await a.getByTestId(`give-${scroll}`).click();
   await a.getByTestId(`give-to-${bId}`).click();
   await expect.poll(async () => (await scrolls(a)).length, { timeout: 15_000 }).toBe(0);
@@ -290,7 +295,7 @@ test('give a blueprint scroll and an item to another signed-in player standing n
 test('trade with another signed-in player: request, Y to accept, offers, a change un-accepts, both accept (docs/trading.md)', async ({ browser }) => {
   test.setTimeout(150_000);
   type W = { world: { id: string; others: { id: string; name: string }[] } };
-  type Inv = { data: { inventory: { coins: number; items: Record<string, { blueprintId: string; itemId: string }>; scrolls?: object } } };
+  type Inv = { data: { inventory: { coins: number; items: Record<string, { blueprintId: string; itemId: string }>; scrolls?: object; lots: { lotId: string; materialId: string; quantity: number }[] } } };
   const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
   const swords = async (p: Page) => Object.values((await inv(p)).items).filter((i) => i.blueprintId === 'worn_longsword').map((i) => i.itemId);
   // Trader A: a guest with a found blueprint and a spare longsword, brought into a new account.
@@ -300,9 +305,10 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await a.evaluate(() => {
     const x = (window as unknown as { __alloy: { blueprint: (area: string, seed: string, level: number) => string; save: () => string } }).__alloy;
     x.blueprint('trail', 'e2e-trade', 3);
-    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean } }).session();
+    const s = (x as unknown as { session: () => { grantStarterWeapon: () => void; unequip: (slot: string) => boolean; gather: (src: string, m: string, q: number, quality: number, t: object) => boolean } }).session();
     s.grantStarterWeapon();
     s.unequip('weapon');
+    s.gather('e2e', 'ironglass', 5, 0.7, {}); // materials to trade (playtest, 2 Dec)
     x.save();
   });
   await a.reload();
@@ -312,7 +318,8 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
   const [scroll] = Object.keys((await inv(a)).scrolls ?? {});
   const [sword] = await swords(a);
-  expect(scroll && sword).toBeTruthy();
+  const glass = (await inv(a)).lots.find((l) => l.materialId === 'ironglass')!;
+  expect(scroll && sword && glass).toBeTruthy();
   // Trader B: another account, next to A.
   const b = await freshBrowser(browser);
   await signIn(b, uniq(), 'trade-for-coins', true);
@@ -332,14 +339,21 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   for (const p of [a, b]) await expect(p.getByTestId('trade')).toBeVisible();
 
   // A puts in the sword and the blueprint; B sees them, and puts in coins.
+  await a.getByTestId(`trade-pick-${sword}`).click();
   await a.getByTestId(`trade-add-${sword}`).click();
   await expect(a.getByTestId('trade-mine')).toContainText('Longsword');
+  await a.getByTestId(`trade-pick-${scroll}`).click();
   await a.getByTestId(`trade-add-${scroll}`).click();
-  await expect(b.getByTestId('trade-theirs')).toContainText('Blueprint:');
+  await expect(b.getByTestId('trade-theirs')).toContainText('blueprint');
   await expect(b.getByTestId('trade-theirs')).toContainText('Longsword');
+  // Materials too: choose how many of a lot (playtest, 2 Dec).
+  await a.getByTestId(`trade-pick-${glass.lotId}`).click();
+  await a.getByTestId(`trade-amount-${glass.lotId}`).fill('3');
+  await a.getByTestId(`trade-add-${glass.lotId}`).click();
+  await expect(b.getByTestId('trade-theirs')).toContainText('3 × Ironglass');
   await b.getByTestId('trade-coins').fill('15');
   await b.getByTestId('trade-coins').press('Enter');
-  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 15');
+  await expect(a.getByTestId('trade-their-coins')).toHaveText('15');
 
   // A accepts; B changing the offer takes it back.
   await a.getByTestId('trade-accept').click();
@@ -347,7 +361,7 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   await b.getByTestId('trade-coins').fill('12');
   await b.getByTestId('trade-coins').press('Enter');
   await expect(a.getByTestId('trade-me-status')).toContainText('not yet');
-  await expect(a.getByTestId('trade-theirs')).toContainText('Coins: 12');
+  await expect(a.getByTestId('trade-their-coins')).toHaveText('12');
 
   // Both accept: the window closes and the things change hands.
   await a.getByTestId('trade-accept').click();
@@ -357,6 +371,8 @@ test('trade with another signed-in player: request, Y to accept, offers, a chang
   expect(await swords(a)).toEqual([]);
   expect(Object.keys((await inv(a)).scrolls ?? {})).toHaveLength(0);
   expect(Object.keys((await inv(b)).scrolls ?? {})).toHaveLength(1);
+  expect((await inv(a)).lots.find((l) => l.lotId === glass.lotId)?.quantity).toBe(2);
+  expect((await inv(b)).lots.filter((l) => l.materialId === 'ironglass').reduce((n, l) => n + l.quantity, 0)).toBe(3);
   expect((await inv(a)).coins).toBe(coinsA + 12);
   expect((await inv(b)).coins).toBe(coinsB - 12);
   await a.context().close();
@@ -382,6 +398,8 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await expect(b.getByTestId('guild-invite')).toContainText(guildName);
   await b.keyboard.press('y');
   await expect(a.getByTestId('chat-log')).toContainText(`${bName} joined ${guildName}.`);
+  // The guild shows under the new member's name over their head.
+  await expect.poll(async () => a.locator('.player-label .gt').allTextContents(), { timeout: 10_000 }).toContain(`‹${guildName}›`);
 
   await chat(b, '/g hello guild');
   await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`${bName}: hello guild`);
@@ -483,7 +501,7 @@ test('the trading post: list binding flux at Bram’s stall, another player find
     await p.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(9.5, 4));
     await p.waitForTimeout(1200); // the server learns the position
     await p.keyboard.press('KeyE');
-    await expect(p.getByText("Bram's Frontier Goods")).toBeVisible();
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
     await p.getByTestId('merchant-tab-post').click();
     await expect(p.getByTestId('trading-post')).toBeVisible();
   };
@@ -499,6 +517,7 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await openPost(a);
   const coinsA = (await inv(a)).coins;
   await a.getByTestId('post-tab-sell').click();
+  await a.locator('[data-sell^="lot-"]').first().click();
   const priceBox = a.locator('[data-testid^="post-price-lot-"]').first();
   const lot = ((await priceBox.getAttribute('data-testid')) ?? '').replace('post-price-', '');
   await a.getByTestId(`post-qty-${lot}`).fill('5');
@@ -511,11 +530,12 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await openPost(b);
   await b.getByTestId('post-search').fill('flux');
   await b.getByTestId('post-go').click();
-  const row = b.getByTestId('post-results').locator('.post-row').first();
+  const row = b.getByTestId('post-results').locator('[data-listing]').first();
   await expect(row).toContainText('Binding Flux ×5');
-  await expect(row).toContainText('10 c');
+  await expect(row.locator('.price')).toHaveText('10');
+  await row.click();
   const coinsB = (await inv(b)).coins;
-  await row.getByRole('button', { name: 'Buy' }).click();
+  await b.locator('[data-testid^="post-buy-"]').click();
   await expect(b.getByTestId('post-note')).toHaveText('Bought Binding Flux ×5.');
   await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 10);
   expect((await inv(b)).lots.some((l) => l.origin === 'trading-post' && l.quantity === 5)).toBe(true);
@@ -530,6 +550,239 @@ test('the trading post: list binding flux at Bram’s stall, another player find
   await a.getByTestId('post-collect').click();
   await expect(a.getByTestId('post-note')).toHaveText('Collected 10 coins.');
   await expect.poll(async () => (await inv(a)).coins).toBe(coinsA - 1 + 10);
+  await a.context().close();
+  await b.context().close();
+});
+
+test('crafting orders: one player asks for a long sword, another makes one and hands it over, and the asker collects it with its maker’s mark (docs/crafting-orders.md)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  type It = { blueprintId: string; forge: { makerName: string } };
+  type Inv = { data: { inventory: { coins: number; items: Record<string, It> } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const swords = async (p: Page) => Object.values((await inv(p)).items).filter((i) => i.blueprintId === 'iron_longsword').map((i) => i.forge.makerName);
+  const teleport = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => (window as unknown as { __alloy: Hooks }).__alloy.teleport(x, z), [x, z]);
+  const openPost = async (p: Page) => {
+    await teleport(p, 9.5, 4);
+    await p.waitForTimeout(1200); // the server learns the position
+    await p.keyboard.press('KeyE');
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
+    await p.getByTestId('merchant-tab-post').click();
+    await expect(p.getByTestId('trading-post')).toBeVisible();
+  };
+
+  // The smith: a guest with the iron for a longsword, brought into a new account; Orla's commission, then the anvil.
+  const a = await freshBrowser(browser);
+  await expect(a.getByTestId('acct-username')).toBeVisible({ timeout: 15_000 });
+  await a.getByTestId('new-game').click();
+  await a.evaluate(() => {
+    const x = (window as unknown as { __alloy: Hooks }).__alloy;
+    x.give('iron_ore', 3);
+    x.give('ironwood', 1);
+    x.save();
+  });
+  await a.reload();
+  await signIn(a, uniq(), 'order-smith', true);
+  const smith = charName();
+  await a.getByTestId('slot-1-name').fill(smith);
+  await a.getByTestId('slot-1-import').click();
+  await expect.poll(async () => (await state(a)).world.status, { timeout: 15_000 }).toBe('online');
+  await teleport(a, ORLA.x, ORLA.z);
+  await actWhenThere(a, { k: 'talk', npc: 'orla' });
+  await teleport(a, -14.2, 14.2);
+  await actWhenThere(a, { k: 'forge', req: { txId: `tx-e2e-order-${Date.now()}`, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 } });
+  await expect.poll(() => swords(a), { timeout: 15_000 }).toEqual([smith]);
+
+  // The asker posts an order: a long sword, any rarity, for 20 coins (and a 1 coin fee).
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'order-asker', true);
+  await createIn(b, 1);
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  await openPost(b);
+  const coinsB = (await inv(b)).coins;
+  await b.getByTestId('post-tab-myorders').click();
+  await b.getByTestId('ask-kind').selectOption('long_sword');
+  await b.getByTestId('ask-price').fill('20');
+  await b.getByTestId('ask-post').click();
+  await expect(b.getByTestId('post-note')).toHaveText('Posted an order for Long sword.');
+  await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 21);
+  await expect(b.getByTestId('order-mine').locator('[data-order]')).toHaveCount(1);
+
+  // The smith finds it, sees their sword fits, and hands it over: paid at once.
+  await openPost(a);
+  const coinsA = (await inv(a)).coins;
+  await a.getByTestId('post-tab-orders').click();
+  const row = a.getByTestId('order-results').locator('[data-order]').first();
+  await expect(row).toContainText('Long sword');
+  await row.click();
+  await expect(a.locator('[data-fill]')).toHaveCount(1);
+  await a.locator('[data-testid^="order-fill-"]').click();
+  await expect(a.getByTestId('post-note')).toHaveText('Filled the order: 20 coins are yours.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA + 20);
+  expect(await swords(a)).toEqual([]);
+
+  // The asker is told, and collects the sword from the collection box, signed by the smith.
+  await expect(b.getByTestId('chat-log')).toContainText('made your Iron Longsword');
+  await b.getByTestId('post-tab-orders').click(); // any request brings what the box holds
+  await b.getByTestId('post-tab-mine').click();
+  await expect(b.getByTestId('post-mail')).toContainText('1 waiting');
+  await b.getByTestId('post-collect').click();
+  await expect(b.getByTestId('post-note')).toHaveText('Collected Iron Longsword.');
+  await expect.poll(() => swords(b)).toEqual([smith]);
+  await a.context().close();
+  await b.context().close();
+});
+
+test('the guild chest: a member puts binding flux and coins in at Bram’s stall, the leader takes them out, and the log shows it (docs/guilds.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
+  type Inv = { data: { inventory: { coins: number; lots: { materialId: string; quantity: number; origin: string }[] } } };
+  const inv = (p: Page) => p.evaluate(() => ((window as unknown as { __alloy: { session: () => unknown } }).__alloy.session() as Inv).data.inventory);
+  const openChest = async (p: Page) => {
+    await p.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(9.5, 4));
+    await p.waitForTimeout(1200); // the server learns the position
+    await p.keyboard.press('KeyE');
+    await expect(p.getByText(/Bram.s Frontier Goods/)).toBeVisible();
+    await p.getByTestId('merchant-tab-chest').click();
+    await expect(p.getByTestId('guild-chest')).toBeVisible();
+  };
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'chest-leader', true);
+  await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'chest-member', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => ((await state(a)) as unknown as { world: { others: { name: string }[] } }).world.others.map((o) => o.name), { timeout: 15_000 }).toContain(bName);
+  const guildName = `Chest ${uniq().slice(-6)}`;
+  await chat(a, `/gcreate ${guildName}`);
+  await expect(a.getByTestId('chat-log').locator('.chat-line').last()).toContainText(`You founded ${guildName}`);
+  await chat(a, `/ginvite ${bName}`);
+  await expect(b.getByTestId('guild-invite')).toContainText(guildName);
+  await b.keyboard.press('y');
+  await expect(a.getByTestId('chat-log')).toContainText(`${bName} joined ${guildName}.`);
+
+  // B, a member, puts 4 of their binding flux and 3 coins in.
+  await openChest(b);
+  await expect(b.getByTestId('chest-left')).toContainText('5 more things and 100 more coins today');
+  await b.getByTestId('chest-tab-put').click();
+  await b.locator('[data-put^="lot-"]').first().click();
+  const qty = b.locator('[data-testid^="chest-put-qty-"]').first();
+  const lot = ((await qty.getAttribute('data-testid')) ?? '').replace('chest-put-qty-', '');
+  await qty.fill('4');
+  await b.getByTestId(`chest-put-${lot}`).click();
+  await expect(b.getByTestId('chest-note')).toHaveText('You put Binding Flux ×4 in the guild chest.');
+  const coinsB = (await inv(b)).coins;
+  await b.getByTestId('chest-coins-put').fill('3');
+  await b.getByTestId('chest-coins-put-go').click();
+  await expect(b.getByTestId('chest-note')).toHaveText('You put 3 coins in the guild chest.');
+  await expect.poll(async () => (await inv(b)).coins).toBe(coinsB - 3);
+
+  // A, the leader, sees them, and takes them out (no daily limit).
+  await openChest(a);
+  const row = a.getByTestId('chest-entries').locator('[data-entry]').first();
+  await expect(row).toContainText('Binding Flux ×4');
+  await expect(row).toContainText(`From ${bName}`);
+  await expect(a.getByTestId('chest-coins')).toContainText('3 coins');
+  await expect(a.getByTestId('chest-left')).toHaveCount(0);
+  await row.click();
+  await a.locator('[data-testid^="chest-take-"]').click();
+  await expect(a.getByTestId('chest-note')).toHaveText('You took Binding Flux ×4 out of the guild chest.');
+  await expect.poll(async () => (await inv(a)).lots.some((l) => l.origin === 'guild-chest' && l.quantity === 4)).toBe(true);
+  const coinsA = (await inv(a)).coins;
+  await a.getByTestId('chest-coins-take').fill('3');
+  await a.getByTestId('chest-coins-take-go').click();
+  await expect(a.getByTestId('chest-note')).toHaveText('You took 3 coins out of the guild chest.');
+  await expect.poll(async () => (await inv(a)).coins).toBe(coinsA + 3);
+
+  // The log says who did what.
+  await a.getByTestId('chest-tab-log').click();
+  await expect(a.getByTestId('chest-log')).toContainText(`${bName} put in Binding Flux ×4.`);
+  await expect(a.getByTestId('chest-log').locator('.chest-log-line').first()).toContainText('took out 3 coins.');
+  await a.context().close();
+  await b.context().close();
+});
+
+test('chat history: a reload keeps the log, and what was said meanwhile arrives once, under "While you were away" (docs/chat.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const chat = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat(x), t);
+  const lines = (p: Page) => p.getByTestId('chat-log').locator('.chat-line').allTextContents();
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'history-a', true);
+  const aName = await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'history-b', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => ((await state(a)) as unknown as { world: { others: { name: string }[] } }).world.others.map((o) => o.name), { timeout: 15_000 }).toContain(bName);
+  await chat(a, '/world first light');
+  await chat(a, `/w ${bName} just for you`);
+  await expect.poll(async () => (await lines(b)).filter((l) => l.includes('first light') || l.includes('just for you')).length).toBe(2);
+
+  // B reloads the page; while B is on the title screen, A says more.
+  await b.reload();
+  await expect(b.getByTestId('slot-1-play')).toBeVisible({ timeout: 15_000 });
+  await chat(a, '/world while you were gone');
+  await b.getByTestId('slot-1-play').click();
+  await expect.poll(async () => (await state(b)).world.status, { timeout: 15_000 }).toBe('online');
+  await expect.poll(async () => (await lines(b)).some((l) => l.includes('while you were gone')), { timeout: 10_000 }).toBe(true);
+  const all = await lines(b);
+  // Kept from before the reload, once each; the whisper still reads as from A.
+  expect(all.filter((l) => l.includes('first light'))).toHaveLength(1);
+  expect(all.filter((l) => l.includes('just for you'))).toEqual([expect.stringContaining(`From ${aName}`)]);
+  // Then a line saying what follows, then what was said meanwhile.
+  const away = all.indexOf('While you were away');
+  expect(away).toBeGreaterThan(all.findIndex((l) => l.includes('just for you')));
+  expect(all.findIndex((l) => l.includes('while you were gone'))).toBeGreaterThan(away);
+  await a.context().close();
+  await b.context().close();
+});
+
+test('a duel: /duel, Y to accept, a countdown, blows the server decides, /yield ends it, and nothing is lost (docs/duels.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type W = { world: { id: string; others: { id: string }[] }; health: number; maxHealth: number };
+  const hook = (p: Page, name: string, ...args: unknown[]) => p.evaluate(([n, a]) => (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy[n as string](...(a as unknown[])), [name, args] as const);
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'duel-a-pass', true);
+  await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'duel-b-pass', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  const bId = ((await state(b)) as unknown as W).world.id;
+  await hook(a, 'teleport', 4, -4);
+  await hook(b, 'teleport', 5.4, -4);
+  await expect.poll(async () => ((await state(a)) as unknown as W).world.others.some((o) => o.id === bId), { timeout: 15_000 }).toBe(true);
+  await a.waitForTimeout(1500); // the server learns both positions
+
+  // The challenge, and Bea accepts it.
+  await hook(a, 'chat', `/duel ${bName}`);
+  await expect(b.getByTestId('duel-request')).toContainText('challenges you to a duel.', { timeout: 15_000 });
+  await b.keyboard.press('y');
+  for (const p of [a, b]) await expect(p.getByTestId('duel')).toBeVisible({ timeout: 10_000 });
+  await expect(a.getByTestId('duel-them')).toContainText(bName);
+  await expect(a.getByTestId('duel-count')).toBeVisible();
+  const before = (await state(b)) as unknown as W;
+
+  // After the countdown, blows land: Bea's duel health falls, as both see it.
+  await a.waitForTimeout(3300);
+  const hpOf = async (p: Page, side: 'me' | 'them') => Number(((await p.getByTestId(`duel-${side}`).locator('.duel-hp-num').textContent()) ?? '').split('/')[0]);
+  const full = await hpOf(b, 'me');
+  for (let i = 0; i < 12 && (await hpOf(b, 'me')) >= full; i++) {
+    await hook(a, 'face', Math.PI / 2); // Bea is to the east (+x)
+    await a.keyboard.press('KeyJ');
+    await a.waitForTimeout(500);
+  }
+  await expect.poll(() => hpOf(b, 'me'), { timeout: 5_000 }).toBeLessThan(full);
+  await expect.poll(() => hpOf(a, 'them'), { timeout: 5_000 }).toBe(await hpOf(b, 'me'));
+  await a.screenshot({ path: 'test-results/duel-bar.png' }); // for the pull request (test-results is not committed)
+
+  // Bea yields: Ada won, Bea lost; Bea's real health and coins are as they were.
+  await hook(b, 'chat', '/yield');
+  await expect(a.getByTestId('duel-result')).toContainText('You won the duel');
+  await expect(b.getByTestId('duel-result')).toContainText('You lost the duel');
+  const after = (await state(b)) as unknown as W;
+  expect(after.health).toBe(before.health);
+  expect((await state(b)).coins).toBe((before as unknown as { coins: number }).coins);
   await a.context().close();
   await b.context().close();
 });

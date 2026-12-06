@@ -99,7 +99,7 @@ describe('runtime loader, retargeting and bodies', () => {
       const a = playerAnims(id);
       const body = createBody(a.model, a.heightM, a.loco)!;
       expect(body).toBeInstanceOf(CharacterBody);
-      const base = { alive: true, deadTime: 0, gatherK: null, phase: 'idle', attackId: null, k: 0, t: 0, blocking: false, airTime: null, speed: 0, dirX: 0, dirZ: 1 };
+      const base = { alive: true, deadTime: 0, gather: null as { t: number; total: number } | null, phase: 'idle', attackId: null, k: 0, t: 0, blocking: false, airTime: null, speed: 0, dirX: 0, dirZ: 1 };
       const states = [
         base,
         { ...base, speed: 4.6 },
@@ -111,7 +111,9 @@ describe('runtime loader, retargeting and bodies', () => {
         { ...base, phase: 'stagger', t: 0.2 },
         { ...base, blocking: true },
         { ...base, airTime: 0.3 },
-        { ...base, gatherK: 0.9 },
+        { ...base, gather: { t: 0.9, total: 1 } },
+        { ...base, gather: { t: 4.2, total: 6 } },
+        { ...base, gather: { t: 2.5, total: Infinity } },
         { ...base, alive: false, deadTime: 1.5 },
       ];
       const hand = new THREE.Vector3();
@@ -142,5 +144,25 @@ describe('runtime loader, retargeting and bodies', () => {
       expect(box.max.y).toBeLessThan(r.heightM * 1.1);
     }
     for (const n of Object.values(NPC_ANIMS)) expect(createBody(n.model, n.heightM, { idle: n.idle, walk: n.idle, run: n.idle })).toBeTruthy();
+  });
+});
+
+describe('gather animation pace (playtest 2026-11-29)', () => {
+  it('chops at the clip\'s own pace however long the gather is, landing the last blow at the end', () => {
+    const at = (t: number, total: number) => {
+      const r = playerAnimRequest({ alive: true, deadTime: 0, gather: { t, total }, phase: 'idle', attackId: null, k: 0, t: 0, blocking: false, airTime: null, speed: 0, dirX: 0, dirZ: 1 });
+      return r.kind === 'clip' ? r.time : NaN;
+    };
+    // A 6-second gather: 0.1 s of game time moves the clip about 0.1 s (not 0.013 s, the old slow motion).
+    const step = at(1.1, 6) - at(1.0, 6);
+    expect(step).toBeGreaterThan(0.08);
+    expect(step).toBeLessThan(0.12);
+    // The end of a gather of any length is the same moment in the clip: just after the blow.
+    expect(at(6, 6)).toBeCloseTo(at(1, 1), 5);
+    expect(at(3, 3)).toBeCloseTo(at(1, 1), 5);
+    // Another player's gather (length unknown) loops at the same pace.
+    const loop = at(2.6, Infinity) - at(2.5, Infinity);
+    expect(loop).toBeGreaterThan(0.08);
+    expect(loop).toBeLessThan(0.14);
   });
 });

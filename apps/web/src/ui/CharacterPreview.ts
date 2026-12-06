@@ -1,6 +1,7 @@
 /**
  * A live 3D view of the player's character for the Character screen: the chosen model with
- * the equipped weapon, playing its idle animation. Drag to turn it.
+ * the equipped weapon, shield and armour (playtest 2026-11-29: show what you're wearing), playing its idle animation.
+ * Drag to turn it.
  *
  * It has its own small renderer, created when the screen opens and disposed when it closes,
  * so the main scene is untouched.
@@ -10,6 +11,7 @@ import type { ItemInstance } from '@alloy/item-gen';
 import { makePlayerBody } from '../entities/Player';
 import { CharacterBody, type PlayerCharacterId } from '../entities/models/Characters';
 import { buildSword } from '../entities/Weapons';
+import { GearRack, type WornGear } from '../entities/Gear';
 
 export class CharacterPreview {
   readonly canvas = document.createElement('canvas');
@@ -23,8 +25,11 @@ export class CharacterPreview {
   private yaw = Math.PI + 0.55; // three-quarter view from behind, like the mockup; drag to turn
   private drag: { x: number; yaw: number } | null = null;
   private disposed = false;
+  /** Worn shield, helmet and armour, fitted the same way as in the world (entities/Gear.ts). */
+  private gearRack: GearRack | null = null;
 
-  constructor(character: PlayerCharacterId, weapon: ItemInstance | null) {
+  /** `weaponModel`: a model to hold instead of building one from `weapon` (another player's, from what they show). */
+  constructor(character: PlayerCharacterId, weapon: ItemInstance | null, weaponModel?: THREE.Object3D) {
     this.canvas.className = 'cs-preview';
     this.canvas.setAttribute('aria-label', 'Your character');
     this.canvas.setAttribute('data-testid', 'character-preview');
@@ -48,7 +53,8 @@ export class CharacterPreview {
 
     const body = makePlayerBody(character);
     this.body = body;
-    body.rHand.add(buildSword(weapon).group);
+    body.rHand.add(weaponModel ?? buildSword(weapon).group);
+    this.gearRack = new GearRack(() => body);
     this.pivot.add(body.root);
     this.scene.add(this.pivot);
     this.camera.position.set(0, 1.05, 5.2);
@@ -86,6 +92,16 @@ export class CharacterPreview {
       this.renderer.render(this.scene, this.camera);
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  /** Turn to face the viewer (another player's box shows their front). */
+  faceFront(): void {
+    this.yaw = 0.45;
+  }
+
+  /** What the character is wearing; cheap to call on every redraw (unchanged gear does nothing). */
+  setGear(gear: WornGear): void {
+    this.gearRack?.set(gear);
   }
 
   dispose(): void {

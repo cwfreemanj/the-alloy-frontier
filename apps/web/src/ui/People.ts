@@ -5,6 +5,7 @@
  * typed command; the server decides.
  */
 import { TRADE_LIMITS } from '@alloy/session';
+import { DUEL_LIMITS } from '@alloy/protocol';
 import { clear, h } from './dom';
 
 export interface Person {
@@ -21,7 +22,13 @@ export interface PersonActions {
   friend(name: string): void;
   party(name: string): void;
   trade(name: string): void;
+  /** Challenge to a duel (docs/duels.md). Optional for older hooks. */
+  duel?(name: string): void;
   guild(name: string): void;
+  /** Stop hearing from them, or hear them again (docs/chat.md). */
+  ignore(name: string): void;
+  unignore(name: string): void;
+  isIgnored(name: string): boolean;
   /** What this player may do: invite to a party (not in one, or leading it), trade and keep friends (signed in), invite to a guild (leader or officer). */
   can(): { party: boolean; trade: boolean; guild: boolean };
   isFriend(name: string): boolean;
@@ -29,6 +36,8 @@ export interface PersonActions {
 
 export interface PeopleHooks extends PersonActions {
   list(): Person[];
+  /** What goes above the players: who is looking for a group (Lfg.ts). */
+  section?(): HTMLElement | null;
 }
 
 const GUEST = / \(guest\)$/;
@@ -51,6 +60,8 @@ export function personButtons(p: Person, a: PersonActions, cls: string, done: ()
     p.inParty ? null : btn('Invite to party', 'party-invite', () => a.party(base), can.party ? null : 'Only your party’s leader can invite.'),
     can.guild ? btn('Invite to guild', 'guild-invite', () => a.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
     btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
+    a.duel ? btn('Duel', 'duel', () => a.duel!(base), !can.trade ? 'Sign in to duel.' : guest ? 'Guests can’t duel.' : p.dist !== null && p.dist <= DUEL_LIMITS.range ? null : `Stand within ${DUEL_LIMITS.range} m to duel.`) : null,
+    a.isIgnored(p.name) ? btn('Unignore', 'unignore', () => a.unignore(p.name), null) : btn('Ignore', 'ignore', () => a.ignore(base), null),
   ].filter((b) => b !== null) as HTMLElement[];
 }
 
@@ -101,6 +112,10 @@ export class PeopleList {
         h('button', { class: 'party-btn', title: 'Close', onclick: () => this.close() }, '✕'),
       ),
     );
+    if (!this.only) {
+      const s = this.hooks.section?.();
+      if (s) this.el.append(s);
+    }
     if (!people.length) this.el.append(h('div', { class: 'small muted' }, this.only ? 'They are not in the world now.' : 'No one else is in the world right now.'));
     for (const p of people) {
       this.el.append(
@@ -111,8 +126,9 @@ export class PeopleList {
           h('span', { class: 'small muted' }, p.dist === null ? '' : ` ${Math.round(p.dist)} m`),
           p.inParty ? h('span', { class: 'tag good' }, 'Party') : null,
           this.hooks.isFriend(p.name) ? h('span', { class: 'tag' }, 'Friend') : null,
+          this.hooks.isIgnored(p.name) ? h('span', { class: 'tag' }, 'Ignored') : null,
           h('span', { class: 'spacer' }),
-          ...personButtons(p, this.hooks, 'party-btn'),
+          ...personButtons(p, this.hooks, 'party-btn', () => this.close()),
         ),
       );
     }

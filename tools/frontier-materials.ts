@@ -16,10 +16,13 @@ const CORE = new Set(['iron_ore', 'ironwood', 'ironglass', 'binding_flux', 'embe
 
 const KIND_OF_ROLE = { metal: 'primary', crystal: 'catalyst', shards: 'catalyst', infusion: 'infusion' } as const;
 
-const rows: Array<{ id: string; name: string; kind: string; description: string; traitNames: string[]; rarity: string }> = [];
+/** The trait a resource has most of (the first listed, on a tie). */
+const leadOf = (t: Partial<Record<string, number>>): string => Object.entries(t).reduce((a, b) => ((b[1] ?? 0) > (a[1] ?? 0) ? b : a))[0];
+
+const rows: Array<{ id: string; name: string; kind: string; description: string; traitNames: string[]; rarity: string; role?: string; lead?: string }> = [];
 for (const [id, r] of Object.entries(RESOURCES)) {
   if (r.game || CORE.has(id)) continue;
-  rows.push({ id, name: r.name, kind: WOODS.has(id) ? 'secondary' : KIND_OF_ROLE[r.role], description: r.description, traitNames: Object.keys(r.traits), rarity: RESOURCE_RARITY[id] });
+  rows.push({ id, name: r.name, kind: WOODS.has(id) ? 'secondary' : KIND_OF_ROLE[r.role], description: r.description, traitNames: Object.keys(r.traits), rarity: RESOURCE_RARITY[id], role: r.role, lead: leadOf(r.traits) });
 }
 for (const [id, g] of Object.entries(GATHERABLES)) {
   if (CORE.has(id)) continue;
@@ -33,8 +36,10 @@ const out = `/**
  * The frontier materials (Model Workshop resources and gatherables) the game accepts in inventories
  * and saves (docs/frontier-systems.md, stage 1). Nothing in the world drops them yet: the paths that
  * do come in stage 2. Old saves have none of them, so they load unchanged.
+ *
+ * role: which forge slot it fills (slots.ts); lead: the trait it has most of, which decides what it adds there.
  */
-import type { MaterialKind, Rarity } from './types';
+import type { MaterialKind, MaterialRole, Rarity } from './types';
 
 export const FRONTIER_MATERIAL_IDS = [
 ${rows.map((r) => `  ${q(r.id)},`).join('\n')}
@@ -42,8 +47,8 @@ ${rows.map((r) => `  ${q(r.id)},`).join('\n')}
 
 export type FrontierMaterialId = (typeof FRONTIER_MATERIAL_IDS)[number];
 
-export const FRONTIER_MATERIALS: Record<FrontierMaterialId, { name: string; kind: MaterialKind; description: string; traitNames: string[]; rarity: Rarity }> = {
-${rows.map((r) => `  ${r.id}: { name: ${q(r.name)}, kind: ${q(r.kind)}, description: ${q(r.description)}, traitNames: ${JSON.stringify(r.traitNames)}, rarity: ${q(r.rarity)} },`).join('\n')}
+export const FRONTIER_MATERIALS: Record<FrontierMaterialId, { name: string; kind: MaterialKind; description: string; traitNames: string[]; rarity: Rarity; role?: MaterialRole; lead?: string }> = {
+${rows.map((r) => `  ${r.id}: { name: ${q(r.name)}, kind: ${q(r.kind)}, description: ${q(r.description)}, traitNames: ${JSON.stringify(r.traitNames)}, rarity: ${q(r.rarity)}${r.role ? `, role: ${q(r.role)}` : ''}${r.lead ? `, lead: ${q(r.lead)}` : ''} },`).join('\n')}
 };
 `;
 writeFileSync(new URL('../packages/item-gen/src/frontierMaterials.ts', import.meta.url), out);

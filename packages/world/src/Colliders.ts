@@ -75,6 +75,18 @@ export class ColliderWorld {
       }
   }
 
+  /** Take a collider away again (a door that opens). */
+  remove(c: Collider): void {
+    const i = this.all.indexOf(c);
+    if (i < 0) return;
+    this.all.splice(i, 1);
+    for (const [k, list] of this.grid) {
+      const j = list.indexOf(c);
+      if (j >= 0) list.splice(j, 1);
+      if (!list.length) this.grid.delete(k);
+    }
+  }
+
   get count(): number {
     return this.all.length;
   }
@@ -134,6 +146,65 @@ export class ColliderWorld {
       if (contains(c, x, z, pad)) return true;
     }
     return false;
+  }
+
+  /**
+   * Does a straight line from a to b pass no collider (a shot's way to its target)? Slim round things (trunks, posts)
+   * don't count: a shot is drawn homing past them, and they don't hide anyone.
+   */
+  clearLine(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, slim = 0.6): boolean {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    for (const c of this.near((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(dx, dz) / 2)) {
+      // The part of the line (0 to 1) over the collider's footprint.
+      let t0 = 0;
+      let t1 = 1;
+      if (c.type === 'circle') {
+        if (c.r < slim) continue;
+        const ox = a.x - c.x;
+        const oz = a.z - c.z;
+        const A = dx * dx + dz * dz;
+        const B = ox * dx + oz * dz;
+        const C = ox * ox + oz * oz - c.r * c.r;
+        if (A < 1e-9) {
+          if (C > 0) continue;
+        } else {
+          const disc = B * B - A * C;
+          if (disc <= 0) continue;
+          t0 = Math.max(t0, (-B - Math.sqrt(disc)) / A);
+          t1 = Math.min(t1, (-B + Math.sqrt(disc)) / A);
+        }
+      } else {
+        // Into the box's own frame: start, direction and half size along each of its two axes.
+        const box = c.type === 'box';
+        const ox = a.x - (box ? (c.minX + c.maxX) / 2 : c.x);
+        const oz = a.z - (box ? (c.minZ + c.maxZ) / 2 : c.z);
+        const cos = box ? 1 : c.cos;
+        const sin = box ? 0 : c.sin;
+        const axes: Array<[number, number, number]> = [
+          [cos * ox - sin * oz, cos * dx - sin * dz, box ? (c.maxX - c.minX) / 2 : c.hw],
+          [sin * ox + cos * oz, sin * dx + cos * dz, box ? (c.maxZ - c.minZ) / 2 : c.hd],
+        ];
+        for (const [o, d, half] of axes) {
+          if (Math.abs(d) < 1e-9) {
+            if (Math.abs(o) >= half) t1 = -1;
+            continue;
+          }
+          const p = (-half - o) / d;
+          const q = (half - o) / d;
+          t0 = Math.max(t0, Math.min(p, q));
+          t1 = Math.min(t1, Math.max(p, q));
+        }
+      }
+      if (t0 >= t1) continue;
+      // Over it or under it all the way across?
+      const y0 = a.y + dy * t0;
+      const y1 = a.y + dy * t1;
+      if (Math.min(y0, y1) >= c.top || (c.bottom !== undefined && Math.max(y0, y1) <= c.bottom)) continue;
+      return false;
+    }
+    return true;
   }
 
   /**

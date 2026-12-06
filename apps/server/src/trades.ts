@@ -15,6 +15,8 @@ export interface Trader {
   name: string;
   state: AvatarState | null;
   char: LiveCharacter | null;
+  /** The Foundry Depths copy they're in (null: the world). Players in different places can't trade. */
+  space?: string | null;
   send(m: WorldServerMsg): void;
 }
 
@@ -32,6 +34,8 @@ interface Trade {
 export interface TradeDeskContext {
   member(id: string): Trader | undefined;
   inWorld(): Trader[];
+  /** Is `a` ignoring `b` (docs/chat.md)? Then `b` can't ask `a` to trade. */
+  ignoring?(a: Trader, b: Trader): boolean;
   host: CharacterHost | null;
   pushChar(t: Trader, events: SessionEvent[]): void;
   /** A completed trade (for the stats). */
@@ -64,6 +68,7 @@ export class TradeDesk {
         if (!to) return system(`No one called ${msg.name} is in the world.`);
         if (to.id === me.id) return system('You can’t trade with yourself.');
         if (!to.char) return system(`${to.name} is playing as a guest and can’t trade.`);
+        if (this.ctx.ignoring?.(to, me)) return system(`${to.name} isn’t taking trade requests from you.`);
         if (tr) return system('Finish your current trade first.');
         if (this.tradeOf(to.id)) return system(`${to.name} is already trading.`);
         if (!this.near(me, to)) return system(`Move closer to ${to.name} to trade.`);
@@ -94,7 +99,7 @@ export class TradeDesk {
       case 'offer': {
         if (!tr) return system('You are not trading.');
         if (tr.closing) return system('The trade is being completed.');
-        const offer: TradeOffer = { items: msg.items, scrolls: msg.scrolls, coins: msg.coins };
+        const offer: TradeOffer = { items: msg.items, scrolls: msg.scrolls, coins: msg.coins, mats: msg.mats ?? [] };
         const err = checkOffer(me.char.session.data.inventory, offer);
         if (err) return system(err);
         tr.offers[me.id] = offer;
@@ -127,7 +132,7 @@ export class TradeDesk {
   }
 
   private near(a: Trader, b: Trader): boolean {
-    return !!a.state && !!b.state && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
+    return !!a.state && !!b.state && (a.space ?? null) === (b.space ?? null) && Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z) <= TRADE_LIMITS.range;
   }
 
   private view(t: Trade, me: Trader, them: Trader): TradeView {
@@ -176,7 +181,7 @@ export class TradeDesk {
     }
     const before: [InventoryState, InventoryState] = [ca.session.data.inventory, cb.session.data.inventory];
     t.closing = true;
-    const got = (o: TradeOffer, n: number): string => [n ? `${n} item${n > 1 ? 's' : ''}` : '', o.scrolls.length ? `${o.scrolls.length} blueprint${o.scrolls.length > 1 ? 's' : ''}` : '', o.coins ? `${o.coins} coins` : ''].filter(Boolean).join(', ') || 'nothing';
+    const got = (o: TradeOffer, n: number): string => [n ? `${n} item${n > 1 ? 's' : ''}` : '', o.mats?.length ? `${o.mats.reduce((k, m) => k + m.n, 0)} material${o.mats.reduce((k, m) => k + m.n, 0) > 1 ? 's' : ''}` : '', o.scrolls.length ? `${o.scrolls.length} blueprint${o.scrolls.length > 1 ? 's' : ''}` : '', o.coins ? `${o.coins} coins` : ''].filter(Boolean).join(', ') || 'nothing';
     const ea = captureEvents(ca.session, () => ca.session.applyTrade(r.a, `Traded with ${b.name}: you got ${got(t.offers[b.id], t.offers[b.id].items.length)}.`)).events;
     const eb = captureEvents(cb.session, () => cb.session.applyTrade(r.b, `Traded with ${a.name}: you got ${got(t.offers[a.id], t.offers[a.id].items.length)}.`)).events;
     const finish = (saved: boolean): void => {

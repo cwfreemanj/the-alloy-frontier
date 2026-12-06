@@ -64,6 +64,7 @@ export function scaledArchetype(def: EnemyArchetype, level: number): EnemyArchet
     defense: Math.round(def.defense * k(0.1) * 10) / 10,
     poise: Math.round(def.poise * k(0.15)),
     attacks: def.attacks.map((a) => ({ ...a, damage: Math.round(a.damage * k(0.15)) })),
+    ...(def.deathBurst ? { deathBurst: { ...def.deathBurst, damage: Math.round(def.deathBurst.damage * k(0.15)) } } : {}),
     attributes: Object.fromEntries(Object.entries(def.attributes).map(([id, v]) => [id, v + L])) as EnemyArchetype['attributes'],
     xp: Math.round(def.xp * k(0.35)),
     coins: [Math.round(def.coins[0] * k(0.25)), Math.round(def.coins[1] * k(0.25))],

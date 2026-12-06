@@ -16,7 +16,8 @@ import { createBody, loadCharacters, type CharacterBody } from '../src/entities/
 import { playerAnims } from '../src/entities/models/animSets';
 import { ARMOUR_TYPES, girthOf, mannequinBone, restMetres, wearPiece, type ArmourType, type LookSpec } from '../src/entities/WornArmour';
 import { BodySkin } from '../src/entities/ArmourSkin';
-import { forearmTop, helmetFit, skullOf } from '../src/entities/Gear';
+import { ClothCape } from '../src/entities/ClothCape';
+import { ARM_RADIUS, forearmTop, gearLook, guardArm, helmetFit, skullOf, wearShield } from '../src/entities/Gear';
 import { buildModel } from '../src/world/workshop/core.js';
 import { workshopBank } from '../src/world/WorkshopModels';
 import { coversOf, tuckBody } from '../src/entities/BodyTuck';
@@ -315,12 +316,318 @@ describe('worn on a base body', () => {
     }
   });
 
+  it('covers the pelvis: what rides the hips keeps the forge gap over it, on the slim body too (creative director, 1 Dec)', () => {
+    // The slim body's waist is a narrow joint and its pelvis is wider: fitted by the waist alone, the seat and sides
+    // of leg pieces sat inside the pelvis and the body came through.
+    const legs = FORGE.filter((f) => f.type === 'legs');
+    expect(legs.length).toBeGreaterThan(0);
+    for (const b of [body, slim]) {
+      const skin = BodySkin.of(b)!;
+      const names = skin.target.skeleton.bones.map((x) => x.name.replace(/^mixamorig:?/, ''));
+      // Between the hip joints and the hips bone: pelvis, not thighs.
+      const hipsY = (restMetres(b, 'Hips')!.y + restMetres(b, 'LeftUpLeg')!.y) / 2;
+      const xs: number[] = [];
+      const zs: number[] = [];
+      skin.forEachPoint((x, y, z, bone) => {
+        if (names[bone] !== 'Hips' || Math.abs(y - hipsY) > 0.03) return;
+        xs.push(Math.abs(x));
+        zs.push(z);
+      });
+      xs.sort((p, q) => p - q);
+      zs.sort((p, q) => p - q);
+      const side = xs[Math.floor(xs.length * 0.95)];
+      const seat = zs[Math.floor(zs.length * 0.05)];
+      for (const f of legs) {
+        const pieces = wearPiece(b, f.type, f.spec);
+        // The parts across the middle of the body at the hips (not one leg's).
+        const across = coversOf(pieces).filter((c) => Math.abs(c.min.x + c.max.x) < 0.01 && c.min.y < hipsY && c.max.y > hipsY);
+        expect(across.length, `${b.id} ${f.id}`).toBeGreaterThan(0);
+        // Within the tuck depth (BodyTuck pulls the last of the body in under it).
+        expect(Math.max(...across.map((c) => c.max.x)), `${b.id} ${f.id} sides`).toBeGreaterThan(side - 0.02);
+        expect(Math.min(...across.map((c) => c.min.z)), `${b.id} ${f.id} seat`).toBeLessThan(seat + 0.02);
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 30_000);
+
+  it('straps a shield clear of the fist as well as the forearm (playtest 2026-11-29)', () => {
+    for (const b of [body, slim]) {
+      const skin = BodySkin.of(b)!;
+      const names = skin.target.skeleton.bones.map((x) => x.name.replace(/^mixamorig:?/, ''));
+      const elbow = restMetres(b, 'LeftForeArm')!;
+      const axis = restMetres(b, 'LeftHand')!.sub(elbow).normalize();
+      const reach: number[] = [];
+      skin.forEachPoint((x, y, z, bone) => {
+        if (names[bone] !== 'LeftHand') return;
+        const d = new THREE.Vector3(x, y, z).sub(elbow);
+        reach.push(d.sub(axis.clone().multiplyScalar(d.dot(axis))).length());
+      });
+      reach.sort((p, q) => p - q);
+      const fist = reach[Math.floor(reach.length * 0.95)];
+      expect(forearmTop(b, 0.62)!, `${b.id} (fist ${fist.toFixed(3)} m)`).toBeGreaterThan(fist - 0.005);
+      // Short of the hand (a buckler sits on the wrist): the forearm alone.
+      expect(forearmTop(b, 0.3)!, b.id).toBeLessThan(0.055);
+    }
+  });
+
+  it('keeps the upper arm and elbow behind a shield in every pose (playtest 3 Dec)', async () => {
+    const clips: Array<{ clip: string; dur: number } | 'idle' | 'walk' | 'run'> = ['idle', 'walk', 'run', { clip: 'p_block', dur: 1 }, { clip: 'p_light1', dur: 1 }, { clip: 'p_light2', dur: 1 }, { clip: 'p_heavy', dur: 1.4 }, { clip: 'p_dodge', dur: 0.6 }, { clip: 'p_stagger', dur: 0.8 }];
+    let worstBefore = 0;
+    for (const b of [body, slim]) {
+      for (const id of ['iron_shield', 'ironglass_shield']) {
+        const look = await gearLook(id, 'common');
+        expect(look, id).not.toBeNull();
+        const piece = wearShield(b, look!)!;
+        expect(piece, id).not.toBeNull();
+        const settle = guardArm(b, piece);
+        const bone = (n: string) => {
+          let f: THREE.Object3D | null = null;
+          b.root.traverse((o) => {
+            if (!f && (o as THREE.Bone).isBone && o.name.replace(/^mixamorig:?/, '') === n) f = o;
+          });
+          return f! as THREE.Object3D;
+        };
+        const upper = bone('LeftArm');
+        const fore = bone('LeftForeArm');
+        // The shield's back and outline in its own frame, at the mount (before any push).
+        const inFront = () => {
+          piece.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          const inv = piece.matrixWorld.clone().invert();
+          piece.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            m.geometry.computeBoundingBox();
+            box.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
+          });
+          const ws = piece.getWorldScale(new THREE.Vector3());
+          const r = (ARM_RADIUS * 0.6) / ws.z; // a little inside the counted thickness
+          const a = piece.worldToLocal(upper.getWorldPosition(new THREE.Vector3()));
+          const c = piece.worldToLocal(fore.getWorldPosition(new THREE.Vector3()));
+          let worst = 0;
+          for (let i = 0; i < 8; i++) {
+            const p = new THREE.Vector3().lerpVectors(a, c, i / 8);
+            if (p.x < box.min.x || p.x > box.max.x || p.y < box.min.y || p.y > box.max.y) continue;
+            worst = Math.max(worst, (p.z + r - box.min.z) * ws.z);
+          }
+          return worst;
+        };
+        for (const c of clips) {
+          for (let k = 0; k < 12; k++) {
+            if (typeof c === 'string') b.update(1 / 12, { kind: 'loco', speed: c === 'idle' ? 0 : c === 'walk' ? 1.6 : 4 });
+            else b.update(1 / 60, { kind: 'clip', clip: c.clip, time: (k / 11) * c.dur, fade: 0 });
+            b.root.updateMatrixWorld(true);
+            // Without the guard (where the mount alone leaves it), then with it settled.
+            const pushed = settle();
+            piece.position.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion), -pushed / (piece.parent!.getWorldScale(new THREE.Vector3()).x || 1));
+            worstBefore = Math.max(worstBefore, inFront());
+            settle();
+            expect(inFront(), `${b.id} ${id} ${typeof c === 'string' ? c : c.clip} frame ${k}`).toBeLessThan(0.004);
+          }
+        }
+        piece.removeFromParent();
+      }
+    }
+    // The arm did reach through somewhere before the guard (or this test would prove nothing).
+    expect(worstBefore).toBeGreaterThan(0.004);
+  }, 60_000);
+
   it('measures the forearm, so a shield is strapped against it', () => {
     for (const b of [body, slim]) {
       const top = forearmTop(b, 0.62);
       expect(top, b.id).not.toBeNull();
       expect(top!, `${b.id} forearm (m)`).toBeGreaterThan(0.025);
-      expect(top!, `${b.id} forearm (m)`).toBeLessThan(0.055);
+      // With the fist under the shield's face (playtest 2026-11-29), still a strap's width from the arm.
+      expect(top!, `${b.id} forearm (m)`).toBeLessThan(0.08);
     }
   });
+
+  /** A skinned cape's vertices back in rest-pose metres (undoing skinCape's move into the body's geometry space). */
+  /** A piece's vertices in rest metres: a skinned piece through its bind; a cloth cape in the body root's space. */
+  const capeMetres = (b: CharacterBody, m: THREE.Mesh): THREE.Vector3[] => {
+    const P = m.geometry.getAttribute('position');
+    if (!(m as THREE.SkinnedMesh).isSkinnedMesh) {
+      b.root.updateMatrixWorld(true);
+      return Array.from({ length: P.count }, (_, i) => b.root.worldToLocal(m.localToWorld(new THREE.Vector3().fromBufferAttribute(P, i))));
+    }
+    const f = BodySkin.of(b)!.f;
+    const back = new THREE.Matrix4().makeScale(1 / f, 1 / f, 1 / f).multiply((m as THREE.SkinnedMesh).bindMatrix);
+    return Array.from({ length: P.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(back));
+  };
+  const CAPES = FORGE.filter((x) => x.type === 'cape');
+  const boneOf = (b: CharacterBody, n: string) => {
+    let f: THREE.Object3D | null = null;
+    b.root.traverse((o) => {
+      if (!f && (o as THREE.Bone).isBone && o.name.replace(/^mixamorig:?/, '') === n) f = o;
+    });
+    return f! as THREE.Object3D;
+  };
+
+  it('keeps a cape below the hips when a runner starts and stops (playtest 3 Dec: it flew up to the shoulders)', () => {
+    const f = CAPES.find((x) => x.spec.shape === undefined || x.spec.shape === 'cloak') ?? CAPES[0];
+    for (const dt of [1 / 20, 1 / 60]) {
+      const pieces = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
+      const cloth = pieces[0].userData.cloth as ClothCape;
+      body.update(1 / 30, { kind: 'loco', speed: 0 });
+      cloth.settle(1);
+      const lowest = () => Math.min(...pieces.flatMap((m) => capeMetres(body, m)).map((p) => p.y));
+      let worst = -Infinity;
+      // Standing to a run in one frame (as the game's players do), a second's run, then a dead stop.
+      for (let i = 0; i < 2.5 / dt; i++) {
+        const speed = i < 1.2 / dt ? 4.6 : 0;
+        body.root.position.z += speed * dt;
+        body.root.updateMatrixWorld(true);
+        body.update(dt, { kind: 'loco', speed });
+        worst = Math.max(worst, lowest());
+      }
+      expect(worst, `${dt}: the cape's lowest point, at its highest (m)`).toBeLessThan(0.95);
+      for (const p of pieces) p.removeFromParent();
+      body.root.position.set(0, 0, 0);
+      body.root.updateMatrixWorld(true);
+    }
+  }, 60_000);
+
+  it('hangs a cape as cloth from the upper spine, the way the forge does (playtest 3 Dec)', () => {
+    expect(CAPES.length).toBeGreaterThan(0);
+    for (const b of [body, slim]) {
+      for (const f of CAPES) {
+        const pieces = wearPiece(b, f.type, f.spec) as THREE.Mesh[];
+        expect(pieces.length, `${b.id} ${f.id}`).toBeGreaterThan(0);
+        const cloth = pieces[0].userData.cloth as ClothCape;
+        expect(cloth, `${b.id} ${f.id}: a cloth sheet, not a skinned chain`).toBeInstanceOf(ClothCape);
+        for (const m of pieces) expect((m as THREE.SkinnedMesh).isSkinnedMesh, `${b.id} ${f.id}`).toBeFalsy();
+        // Standing, it falls into a drape behind the back, its top still at the shoulders.
+        const before = pieces.flatMap((m) => capeMetres(b, m));
+        b.update(1 / 30, { kind: 'loco', speed: 0 });
+        cloth.settle(1.5);
+        const after = pieces.flatMap((m) => capeMetres(b, m));
+        const top = (v: THREE.Vector3[]) => Math.max(...v.map((p) => p.y));
+        // Rest metres are the skin's bind space: the top, moved to where the upper spine is now.
+        const skin = BodySkin.of(b)!;
+        const i2 = skin.boneIndex('Spine2');
+        const restSpine2 = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i2].clone().invert()).divideScalar(skin.f);
+        const nowSpine2 = b.root.worldToLocal(skin.target.skeleton.bones[i2].getWorldPosition(new THREE.Vector3()));
+        expect(Math.abs(top(after) - (top(before) - restSpine2.y + nowSpine2.y)), `${b.id} ${f.id}: the top stays pinned`).toBeLessThan(0.05);
+        const spine = b.root.worldToLocal(boneOf(b, 'Spine1').getWorldPosition(new THREE.Vector3()));
+        const low = after.filter((p) => p.y < spine.y - 0.2 && Math.abs(p.x) < 0.1);
+        expect(low.length, `${b.id} ${f.id}`).toBeGreaterThan(0);
+        expect(Math.max(...low.map((p) => p.z)), `${b.id} ${f.id}: hangs behind the body`).toBeLessThan(spine.z);
+        for (const p of after) expect(Number.isFinite(p.x + p.y + p.z), `${b.id} ${f.id}`).toBe(true);
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 60_000);
+
+  it('steps a cape cheaply enough for a world of players', () => {
+    const f = CAPES.find((x) => x.spec.shape === undefined || x.spec.shape === 'cloak') ?? CAPES[0];
+    const pieces = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
+    const cloth = pieces[0].userData.cloth as ClothCape;
+    cloth.settle(0.5);
+    const t0 = performance.now();
+    for (let i = 0; i < 120; i++) cloth.step(1 / 60);
+    const ms = (performance.now() - t0) / 120;
+    console.log(`cloth step: ${ms.toFixed(2)} ms a frame`);
+    // About 2 ms on a developer's machine. The limit only catches something far slower: shared CI machines vary a lot.
+    expect(ms).toBeLessThan(40);
+    for (const p of pieces) p.removeFromParent();
+  });
+
+  it('lets a cape trail and flutter when running, as in the forge (playtest 3 Dec)', () => {
+    const f = CAPES.find((x) => x.spec.shape === undefined || x.spec.shape === 'cloak') ?? CAPES[0];
+    const pieces = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
+    const cloth = pieces[0].userData.cloth as ClothCape;
+    body.update(1 / 30, { kind: 'loco', speed: 0 });
+    cloth.settle(1.5);
+    const hem = () => {
+      const pts = pieces.flatMap((m) => capeMetres(body, m));
+      // The lower half of the cape.
+      const lowY = Math.min(...pts.map((p) => p.y));
+      const highY = Math.max(...pts.map((p) => p.y));
+      const bottom = pts.filter((p) => p.y < (lowY + highY) / 2);
+      return { z: bottom.reduce((a, p) => a + p.z, 0) / bottom.length, y: bottom.reduce((a, p) => a + p.y, 0) / bottom.length, x: bottom.reduce((a, p) => a + p.x, 0) / bottom.length };
+    };
+    const still = hem();
+    const zs: number[] = [];
+    const xs: number[] = [];
+    for (let i = 0; i < 150; i++) {
+      body.root.position.z += 5 / 60;
+      body.root.updateMatrixWorld(true);
+      body.update(1 / 60, { kind: 'loco', speed: 5 });
+      if (i > 60) {
+        const hm = hem();
+        zs.push(hm.z);
+        xs.push(hm.x);
+      }
+    }
+    // Running straight, it streams back, not off to one side.
+    expect(Math.max(...xs.map(Math.abs)), 'the lower cape stays behind, not off to a side (m)').toBeLessThan(0.12);
+    const run = zs.reduce((a, z) => a + z, 0) / zs.length;
+    // Back (the body faces +z) and up behind the runner...
+    expect(run, 'the hem trails behind when running').toBeLessThan(still.z - 0.05);
+    // ...and not stiff: it keeps moving.
+    expect(Math.max(...zs) - Math.min(...zs), 'the hem moves while running').toBeGreaterThan(0.01);
+    for (const p of pieces) p.removeFromParent();
+    body.root.position.set(0, 0, 0);
+    body.root.updateMatrixWorld(true);
+  }, 60_000);
+
+  it('lays a cape over the pauldrons at the shoulders, not under them (playtest, 2 Dec)', () => {
+    for (const b of [body, slim]) {
+      const pauldrons = FORGE.filter((x) => x.type === 'pauldrons');
+      for (const f of CAPES) {
+        for (const p of pauldrons) {
+          const worn = wearPiece(b, p.type, p.spec);
+          const capes = wearPiece(b, f.type, f.spec, { under: worn }) as THREE.Mesh[];
+          const pts = capes.flatMap((m) => capeMetres(b, m));
+          // Seen from behind, wherever the cape and a pauldron's back half overlap (within 1.5 cm), the cape is the one
+          // further back: it lies over the pauldron.
+          const pv = (worn as THREE.SkinnedMesh[]).flatMap((m) => capeMetres(b, m));
+          const joint = restMetres(b, 'LeftArm')!;
+          let through = 0;
+          for (const q of pv) {
+            if (q.z > joint.z - 0.01) continue; // the pauldron's back half
+            // Inside the cape's cover, not at its side edge (where a pauldron wider than the cape shows beside it).
+            const back = pts.filter((v) => v.z < joint.z && Math.abs(v.y - q.y) < 0.015);
+            if (!back.some((v) => v.x > q.x + 0.03) || !back.some((v) => v.x < q.x - 0.03)) continue;
+            const near = back.filter((v) => Math.abs(v.x - q.x) < 0.015);
+            if (near.length && Math.min(...near.map((v) => v.z)) > q.z) through++;
+          }
+          expect(through, `${b.id} ${f.id} over ${p.id}: pauldron points in front of no cape`).toBe(0);
+          for (const x of [...worn, ...capes]) x.removeFromParent();
+        }
+      }
+    }
+  }, 60_000);
+
+  it('keeps a cape behind the knees and feet while running (playtest, 2 Dec)', () => {
+    const f = CAPES.find((x) => x.spec.shape === undefined || x.spec.shape === 'cloak') ?? CAPES[0];
+    const capes = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
+    (capes[0].userData.cloth as ClothCape).settle(1);
+    const local = (o: THREE.Object3D) => body.root.worldToLocal(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+    let worst = Infinity;
+    let checked = 0;
+    for (let i = 0; i < 240; i++) {
+      // Running forward at 4 m/s, as the game moves the player.
+      body.root.position.z += 4 / 60;
+      body.root.updateMatrixWorld(true);
+      body.update(1 / 60, { kind: 'loco', speed: 4 });
+      body.root.updateMatrixWorld(true);
+      if (i < 60) continue;
+      if (i % 6) continue;
+      // Each knee and foot against the cloth level with it and beside it (within 8 cm): it's in front of the cloth.
+      const pts = capes.flatMap((m) => capeMetres(body, m));
+      for (const n of ['LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']) {
+        const p = local(boneOf(body, n));
+        const beside = pts.filter((q) => Math.abs(q.y - p.y) < 0.05 && Math.abs(q.x - p.x) < 0.08);
+        if (!beside.length) continue;
+        checked++;
+        worst = Math.min(worst, p.z - Math.min(...beside.map((q) => q.z)));
+      }
+    }
+    for (const p of capes) p.removeFromParent();
+    body.root.position.set(0, 0, 0);
+    body.root.updateMatrixWorld(true);
+    expect(checked, 'leg joints level with the cape were checked').toBeGreaterThan(0);
+    expect(worst, 'how far the cloth stays behind a knee or foot level with it (m)').toBeGreaterThan(0);
+  }, 30_000);
 });

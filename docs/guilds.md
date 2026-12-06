@@ -19,6 +19,48 @@ message of the day survive logging out, reconnects, deploys and restarts.
   - `/gmotd text`: set the message of the day (leader and officers). Members see it when they come online.
   - `/gleave`: leave the guild.
   - `/gkick Name`, `/gpromote Name`, `/gdemote Name`, `/glead Name`: the same as the buttons in the window.
+- **Over your head:** other players see your guild's name under yours, as ‹Name› (added 2026-12-05). The server
+  sets it from the guild you're in, so no one can show a guild they don't belong to, and a guest shows none.
+
+## The guild chest
+
+Built 2026-12-05 (roadmap item 5's guild bank). Bram keeps a chest for every guild behind his stall: shared storage for
+gear, blueprints, materials and coins.
+
+- **Where:** press **E** at Bram's stall; the **Guild chest** tab shows for a signed-in guild member when the world
+  server is there.
+- **In the chest:** what's in it, who put each thing in and when, the coins, and **Take** (choose how many of a
+  material). **Take coins** takes coins.
+- **Put in:** anything from your bag except what you're wearing, what's broken and your last working tool of a kind
+  (the same rules as selling), and coins. A material joins a matching stack already in the chest.
+- **Log:** the last 40 puts and takes, newest first ("Ada put in Iron Ore ×10.").
+
+| | Leader | Officer | Member |
+|---|---|---|---|
+| See the chest and put things in | yes | yes | yes |
+| Take things out | no limit | no limit | 5 things a day |
+| Take coins out | no limit | no limit | 100 coins a day |
+
+- A member's day starts at midnight UTC. Taking part of a material stack counts as one thing.
+- **Size:** 50 places (a stack of a material is one place), and at most 10,000,000 coins.
+- **A guild can't end while its chest holds anything:** the leader can't disband it, and the last member can't leave,
+  until it's empty. The one exception is the last member deleting their character (a deliberate, confirmed act): the
+  guild and its chest go with it.
+
+### Rules (server-owned)
+
+- **The server holds what's in the chest,** as it holds trading post listings. The browser names things by id from the
+  player's own bag, or the chest's own ids, and the server checks each request against the character, their guild and
+  rank, and that they're at Bram's stall (`apps/server/src/guildChest.ts`, `takeGoods` and `giveGoods` in
+  `packages/session/src/market.ts`).
+- **Every change is saved with the character in one all-or-nothing write,** like the trading post's
+  (`CharacterHost.saveTogether`). If the write fails, the chest and the bag are put back as they were.
+- **One change at a time:** while a chest's change is being written, another member's request is refused ("Someone
+  else is at the chest: try again in a moment."). That keeps an undo from catching anyone else's change.
+- **Storage:** one row per guild, `guildchest:<guildId>`, in the same key-value storage as accounts (Postgres live). No
+  new table or service. The chests are loaded when the server starts. Until they've loaded they can be looked at but
+  not changed, and no guild can end, so a chest that wasn't read is never written over.
+- **Items** keep their maker, provenance and wear. Materials taken out are marked as from the guild chest.
 
 ## Ranks
 
@@ -61,8 +103,14 @@ These are additive messages, so `WORLD_PROTOCOL` is unchanged:
   `{ op: 'leave' | 'disband' }`, `{ op: 'kick' | 'promote' | 'demote' | 'lead', key }`, and `{ op: 'motd', text }`.
 - Server → client: `{ t: 'guild', guild: GuildView | null }` (sent on joining the world and on every change) and
   `{ t: 'guildInvite', from, name, guild }`.
+- The guild chest: `{ t: 'guildChest', id, q }`, where `q` is `{ op: 'view' }`, `{ op: 'put', pick }`,
+  `{ op: 'putCoins', amount }`, `{ op: 'take', entry, quantity? }` or `{ op: 'takeCoins', amount }`. The server
+  answers `{ t: 'guildChestResult', id, ok, message?, chest }`.
+- A player's guild name rides on their avatar state as `gt`, set by the server (whatever a browser sends is dropped).
+  Older clients don't draw it.
 
 ## Not built yet
 
-- Guild names or tags above players' heads, a guild bank, guild halls, and a founding cost.
+- A short tag (like "[FRG]") chosen apart from the name, guild halls, and a founding cost.
+- Guild chest: limits the leader can set per rank, several tabs, and seeing it from anywhere but Bram's stall.
 - Renaming a guild.

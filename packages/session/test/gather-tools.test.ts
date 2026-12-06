@@ -1,8 +1,9 @@
 /** Stage 3: gathering with tools — tier against rarity, risky strokes, repairs, tool recipes. */
 import { describe, expect, it } from 'vitest';
+import { deserialize, serialize, validGathered } from '@alloy/save';
 import { FRONTIER_NODES } from '@alloy/frontier';
 import { FORGE_ANVIL, HERB_NODES, WORKBENCH } from '@alloy/world';
-import { NODE_MAX_CHARGES, Session, applyAction, newSessionData, repairCost } from '../src';
+import { NODE_MAX_CHARGES, Session, applyAction, durabilityOf, newSessionData, repairQuote } from '../src';
 
 const fresh = () => {
   const s = new Session(newSessionData(1000));
@@ -50,6 +51,21 @@ describe('gathering against rarity', () => {
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.mishap).toBeFalsy();
     expect(r.ok && r.gathered?.qty).toBeGreaterThan(0);
+  });
+
+  it('counts what was gathered, for the Codex (stage 8)', () => {
+    const s = fresh();
+    const rock = node('rock', 'common');
+    const r = applyAction(s, { k: 'gather', node: rock.id }, at(rock.pos));
+    expect(r.ok).toBe(true);
+    if (!r.ok || !r.gathered) return;
+    expect(s.data.stats.gathered?.[rock.material]).toBe(r.gathered.qty);
+    const json = serialize(s.data, 1000);
+    const back = deserialize(json);
+    expect(back.ok && back.data.stats.gathered).toEqual(s.data.stats.gathered);
+    expect(validGathered(undefined)).toBe(true);
+    expect(validGathered({ iron_ore: 3 })).toBe(true);
+    for (const bad of [[], { iron_ore: -1 }, { iron_ore: 1.5 }, { iron_ore: '3' }, 'x']) expect(validGathered(bad), JSON.stringify(bad)).toBe(false);
   });
 
   it('needs a sickle for herbs', () => {
@@ -131,13 +147,16 @@ describe('repairs', () => {
   it('repairs a broken tool at the anvil for coins', () => {
     const { s, id } = broken();
     s.data.inventory.coins = 100;
-    const cost = repairCost(1);
+    const quote = repairQuote(s.data.inventory, s.data.inventory.items[id])!;
+    expect(quote.coins).toBeGreaterThan(0);
     expect(applyAction(s, { k: 'repair', item: id }, at({ x: 0, z: 0 }))).toMatchObject({ ok: false, error: 'out_of_range' });
     expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: true });
-    expect(s.data.inventory.coins).toBe(100 - cost);
-    expect(s.data.inventory.wear?.[id]).toBeUndefined();
+    expect(s.data.inventory.coins).toBe(100 - quote.coins);
+    // Stage 7: back to full, and its max a little lower (the forge's 4%).
+    const d = durabilityOf(s.data.inventory, s.data.inventory.items[id]);
+    expect(d).toMatchObject({ broken: false, cur: quote.maxAfter, max: quote.maxAfter });
     expect(s.toolPower('mining')).toBe(1);
-    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_broken' });
+    expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_worn' });
   });
 
   it("a broken tool can't be given away (its broken state stays with the character, so it would arrive mended)", () => {
@@ -155,15 +174,21 @@ describe('repairs', () => {
 
   it('refuses without enough coins, and for items not owned', () => {
     const { s, id } = broken();
-    s.data.inventory.coins = repairCost(1) - 1;
+    s.data.inventory.coins = repairQuote(s.data.inventory, s.data.inventory.items[id])!.coins - 1;
     expect(applyAction(s, { k: 'repair', item: id }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'coins' });
     expect(s.data.inventory.wear?.[id]?.broken).toBe(true);
     expect(applyAction(s, { k: 'repair', item: 'itm-nope' }, at(FORGE_ANVIL))).toMatchObject({ ok: false, error: 'not_owned' });
   });
 
-  it('costs more for a higher tier', () => {
-    expect(repairCost(1)).toBeLessThan(repairCost(2));
-    expect(repairCost(3)).toBeLessThan(repairCost(4));
+  it('costs more for a rarer piece, and more the more it has lost', () => {
+    const { s, id } = broken();
+    const item = s.data.inventory.items[id];
+    const full = repairQuote(s.data.inventory, item)!.coins;
+    const rare = repairQuote(s.data.inventory, { ...item, result: { ...item.result, rarity: 'rare' } })!.coins;
+    expect(rare).toBeGreaterThan(full);
+    const max = durabilityOf(s.data.inventory, item).max;
+    s.data.inventory.wear![id] = { broken: false, cur: max - 1, max };
+    expect(repairQuote(s.data.inventory, item)!.coins).toBeLessThanOrEqual(full);
   });
 });
 

@@ -9,8 +9,10 @@ import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
 import { playableSdf } from '@alloy/world';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, type SwordVisual } from './Weapons';
+import { buildSword, toolVisual, type SwordVisual } from './Weapons';
+import type { ToolKind } from '@alloy/item-gen';
 import { GearRack, type WornGear } from './Gear';
+import { rollBody } from './DodgeRoll';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, clipMeta, createBody, phaseClipTime, type AnimRequest, type PlayerCharacterId } from './models/Characters';
 import { EMOTE_CLIPS, playerAnims } from './models/animSets';
 
@@ -27,7 +29,11 @@ export function makePlayerBody(character: PlayerCharacterId, palette?: { body: s
 export interface PlayerAnimInput {
   alive: boolean;
   deadTime: number;
-  gatherK: number | null;
+  /**
+   * Gathering: seconds into the channel, and its length (Infinity when unknown, e.g. another player). Null when not
+   * gathering.
+   */
+  gather: { t: number; total: number } | null;
   phase: string;
   attackId: string | null;
   /** 0..1 within the current phase. */
@@ -43,15 +49,23 @@ export interface PlayerAnimInput {
   emote?: string | null;
 }
 
+/** Seconds of the gather clip one chop plays (from just before the blow to just after it). */
+export const GATHER_CHOP = 0.78;
+
 /** Shared by the local player and remote players: game state -> animation request. */
 export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   const A = playerAnims('maria');
   if (!i.alive) return { kind: 'clip', clip: A.death!, time: i.deadTime, fade: 0.12 };
-  if (i.gatherK !== null) {
-    // One chop per gather; the blow lands as the material is granted.
+  if (i.gather !== null) {
+    // Chop at the clip's own pace for as long as the gather lasts (playtest 2026-11-29: stretching one chop over a
+    // long gather played it in slow motion). A known length is split into whole chops, so the last blow lands as the
+    // material is granted; an unknown one just loops.
     const m = clipMeta(A.gather!);
     const peak = m?.peak ?? 0.8;
-    return { kind: 'clip', clip: A.gather!, time: peak - 0.7 + i.gatherK * 0.78, fade: 0.15 };
+    const chops = Number.isFinite(i.gather.total) ? Math.max(1, Math.round(i.gather.total / GATHER_CHOP)) : 0;
+    const k = chops ? ((i.gather.t / i.gather.total) * chops) % 1 : (i.gather.t / GATHER_CHOP) % 1;
+    const last = chops > 0 && i.gather.t >= i.gather.total;
+    return { kind: 'clip', clip: A.gather!, time: peak - 0.7 + (last ? 1 : k) * GATHER_CHOP, fade: 0.15 };
   }
   if (i.phase === 'dodge') return { kind: 'clip', clip: A.dodge!, time: i.k * (clipMeta(A.dodge!)?.duration ?? 0.5), fade: 0.05 };
   if (i.phase === 'stagger') return { kind: 'clip', clip: A.stagger!, time: i.t, fade: 0.05 };
@@ -99,9 +113,26 @@ export class Player {
   sword: SwordVisual;
   private lungeRemaining = 0;
   private dodgeDir = new THREE.Vector2();
+  /** A dodge with no direction rolls backward (the player keeps facing ahead). */
+  private dodgeBack = false;
   gathering = 0;
   /** How long the current gather channel lasts (stage 3: rarer nodes and weaker tools take longer). */
   gatherTotal = 1;
+  /** The kind of tool the current gather uses: shown in the hand instead of the weapon while gathering. */
+  gatherKind: ToolKind | null = null;
+  /** The tool item the gather uses: shown with its own forge look (playtest 3 Dec: the same as in the forge). */
+  gatherTool: ItemInstance | null = null;
+  private heldTool: { kind: ToolKind; id: string | null; group: THREE.Group } | null = null;
+
+  /** Show a tool in the hand (the weapon hidden) while gathering; put the weapon back after. */
+  private holdTool(kind: ToolKind | null): void {
+    const id = kind ? (this.gatherTool?.itemId ?? null) : null;
+    if ((this.heldTool?.kind ?? null) === kind && (this.heldTool?.id ?? null) === id) return;
+    if (this.heldTool) this.body.rHand.remove(this.heldTool.group);
+    this.heldTool = kind ? { kind, id, group: toolVisual(kind, kind ? this.gatherTool : null) } : null;
+    if (this.heldTool) this.body.rHand.add(this.heldTool.group);
+    this.sword.group.visible = !this.heldTool;
+  }
   hitFlash = 0;
 
   constructor(
@@ -126,6 +157,7 @@ export class Player {
   setCharacter(id: PlayerCharacterId): void {
     if (id === this.character && this.body instanceof CharacterBody) return;
     this.character = id;
+    this.holdTool(null); // the tool goes back to the new body's hand on the next frame of a gather
     this.body.rHand.remove(this.sword.group);
     if (this.body instanceof CharacterBody) this.body.dispose();
     else this.object.remove(this.body.root);
@@ -143,6 +175,7 @@ export class Player {
   setWeapon(item: ItemInstance | null): void {
     this.body.rHand.remove(this.sword.group);
     this.sword = buildSword(item);
+    this.sword.group.visible = !this.heldTool;
     this.body.rHand.add(this.sword.group);
   }
 
@@ -162,12 +195,18 @@ export class Player {
     return new THREE.Vector2(Math.sin(this.yaw), Math.cos(this.yaw));
   }
 
+  /** Move this far (m) with the attack: forward, or a leap back if it's negative. */
   beginLunge(distance: number): void {
-    this.lungeRemaining = distance;
+    this.lungeRemaining = Math.abs(distance);
+    if (distance < 0 && this.grounded) {
+      this.velocity.y = 3;
+      this.grounded = false;
+    }
   }
 
   beginDodge(dir: THREE.Vector2): void {
     this.dodgeDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.forward().multiplyScalar(-1));
+    this.dodgeBack = dir.lengthSq() <= 0.01;
     if (dir.lengthSq() > 0.01) this.yaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.y);
   }
 
@@ -177,6 +216,7 @@ export class Player {
     let move = new THREE.Vector2();
     let speed = 0;
 
+    this.holdTool(alive && this.gathering > 0 ? this.gatherKind : null);
     if (alive && this.gathering > 0) {
       this.gathering = Math.max(0, this.gathering - dt);
     } else if (alive && c.phase === 'idle') {
@@ -204,12 +244,13 @@ export class Player {
       this.sprinting = false;
     }
 
-    // Attack lunge (forward movement during windup/active), stopping short of the target.
+    // Attack lunge (movement during windup/active): forward, stopping short of the target, or back.
     if (alive && (c.phase === 'windup' || c.phase === 'active') && this.lungeRemaining > 0) {
       const total = c.durations.windup + c.durations.active;
-      const step = Math.min(this.lungeRemaining, ((c.attack?.lunge ?? 0) / Math.max(0.05, total)) * dt);
-      if (maxLungeStop > 0.05) {
-        move = this.forward();
+      const lunge = c.attack?.lunge ?? 0;
+      const step = Math.min(this.lungeRemaining, (Math.abs(lunge) / Math.max(0.05, total)) * dt);
+      if (lunge < 0 || maxLungeStop > 0.05) {
+        move = this.forward().multiplyScalar(lunge < 0 ? -1 : 1);
         speed = step / dt;
         this.lungeRemaining -= step;
       } else this.lungeRemaining = 0;
@@ -280,7 +321,7 @@ export class Player {
         playerAnimRequest({
           alive: c.alive,
           deadTime: this.deadTime,
-          gatherK: this.gathering > 0 ? 1 - this.gathering / this.gatherTotal : null,
+          gather: this.gathering > 0 ? { t: this.gatherTotal - this.gathering, total: this.gatherTotal } : null,
           phase: c.phase,
           attackId: c.attack?.id ?? null,
           k: c.t / Math.max(0.01, dur),
@@ -293,6 +334,7 @@ export class Player {
           emote: this.emote,
         }),
       );
+      rollBody(this.body.root, c.alive && c.phase === 'dodge' ? c.t / DODGE.duration : -1, this.dodgeBack);
       this.flash(dt);
       return;
     }

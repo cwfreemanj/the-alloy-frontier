@@ -9,7 +9,8 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, HitVerdict, MarketQuery, MarketReply, RaidInfo, WorldServerMsg } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemySpawnInfo, GuildChestQuery, GuildChestReply, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
+import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
 import { WorldClient, type WorldStatus } from '../net/WorldClient';
@@ -38,8 +39,16 @@ export interface OnlineGameHooks {
   despawnEnemy(id: string): void;
   /** A raid started, changed or ended (null: none, e.g. offline). */
   raid(info: RaidInfo | null): void;
+  /** Bram's shared blueprints: copies left in the world today (docs/reputation.md). */
+  shop(left: ShopLeft): void;
+  /** Everything on the ground (playtest 3 Dec); called with [] when the world is left. Optional for older hooks. */
+  drops?(list: DropView[]): void;
+  /** Another player, looked at (playtest 3 Dec). */
+  inspected?(id: string, view: InspectView | null): void;
   /** A chat line or an emote (docs/chat.md). */
   chat(m: Extract<WorldServerMsg, { t: 'chat' | 'emote' }>): void;
+  /** Recent lines the server kept, on coming into the world (docs/chat.md, "History"). */
+  chatHistory?(lines: Extract<WorldServerMsg, { t: 'chatHistory' }>['lines']): void;
   /** Our party changed, or someone invited us (docs/parties.md). */
   party(m: Extract<WorldServerMsg, { t: 'party' | 'partyInvite' }>): void;
   /** Our trade window changed, or someone asked to trade (docs/trading.md). */
@@ -48,6 +57,14 @@ export interface OnlineGameHooks {
   guild(m: Extract<WorldServerMsg, { t: 'guild' | 'guildInvite' }>): void;
   /** Our friends list, or a friend request (docs/friends.md); null: disconnected (forget the list). */
   friends(m: Extract<WorldServerMsg, { t: 'friends' | 'friendRequest' }> | null): void;
+  /** Our copy of the Foundry Depths (null: not in one), and where the server put us (docs/foundry-depths.md). */
+  depths?(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void;
+  /** Who is looking for a group, and someone asking to join us (docs/parties.md). */
+  lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
+  /** Our ignore list (docs/chat.md). */
+  ignores?(v: IgnoreView): void;
+  /** Our duel, a challenge, or a blow in it (docs/duels.md); null: disconnected (no duel). */
+  duel?(m: Extract<WorldServerMsg, { t: 'duel' | 'duelRequest' | 'duelHit' }> | null): void;
 }
 
 /** The server's answer to a character action. */
@@ -73,6 +90,7 @@ export class Online {
   private waiting = new Map<number, (r: ActReply) => void>();
   private marketSeq = 0;
   private marketWaiting = new Map<number, (r: MarketReply) => void>();
+  private chestWaiting = new Map<number, (r: GuildChestReply) => void>();
   /** Enemies the server added (raiders); they exist only while online. */
   private spawned = new Set<string>();
 
@@ -127,11 +145,27 @@ export class Online {
     });
   }
 
+  /** A guild chest request (docs/guilds.md); resolves with the server's answer. */
+  guildChest(q: GuildChestQuery): Promise<GuildChestReply> {
+    const fail = (message: string): GuildChestReply => ({ id: 0, ok: false, message, chest: null });
+    if (!this.client || !this.online) return Promise.resolve(fail('The guild chest needs the world server, and you are playing offline.'));
+    const id = ++this.marketSeq;
+    this.client.send({ t: 'guildChest', id, q });
+    return new Promise((resolve) => {
+      this.chestWaiting.set(id, resolve);
+      setTimeout(() => {
+        if (this.chestWaiting.delete(id)) resolve(fail('The server did not answer. Try again.'));
+      }, ACT_TIMEOUT_MS);
+    });
+  }
+
   private failWaiting(): void {
     for (const r of this.waiting.values()) r({ ok: false, error: 'offline', message: 'Lost connection to the world.' });
     this.waiting.clear();
     for (const r of this.marketWaiting.values()) r({ id: 0, ok: false, message: 'Lost connection to the world.', mine: [], mail: { coins: 0, goods: 0 }, now: Date.now() });
     this.marketWaiting.clear();
+    for (const r of this.chestWaiting.values()) r({ id: 0, ok: false, message: 'Lost connection to the world.', chest: null });
+    this.chestWaiting.clear();
   }
 
   disconnect(): void {
@@ -145,6 +179,7 @@ export class Online {
     this.g.trade({ t: 'trade', trade: null });
     this.g.guild({ t: 'guild', guild: null });
     this.g.friends(null);
+    this.g.duel?.(null);
     if (this.status === 'online') this.g.authorityChanged(false);
     this.status = 'offline';
     this.message = 'Offline';
@@ -168,9 +203,13 @@ export class Online {
       this.g.trade({ t: 'trade', trade: null });
       this.g.guild({ t: 'guild', guild: null });
       this.g.friends(null);
+      this.g.duel?.(null);
+      this.g.lfg?.({ t: 'lfg', list: [] });
       this.clearRemotes();
       this.clearSpawned();
       this.failWaiting();
+      // A copy of the Depths lives on the server: without it, back up to the Foundry.
+      this.g.depths?.(null, { ...DEPTHS_EXIT });
       if (was === 'online') this.g.toast(reason ?? 'Disconnected.', 'warn');
     }
     if ((was === 'online') !== (s === 'online')) this.g.authorityChanged(s === 'online');
@@ -227,6 +266,7 @@ export class Online {
         this.spawn(m.spawns ?? []);
         for (const s of m.enemies) this.enemy(s.id)?.applyNet(s);
         this.g.raid(m.raid ?? null);
+        if (m.shop) this.g.shop(m.shop);
         {
           const others = m.players.filter((p) => p.id !== m.id).length;
           if (others) this.g.toast(`${others} other player${others > 1 ? 's' : ''} in the world.`, 'info');
@@ -235,11 +275,16 @@ export class Online {
         break;
       case 'joined':
         this.addRemote(m.player.id, m.player.name).name = m.player.name;
-        this.g.toast(`${m.player.name} entered the world.`, 'good');
+        if (!m.quiet) this.g.toast(`${m.player.name} entered the world.`, 'good');
         this.g.statusChanged();
         break;
       case 'left': {
         if (!this.remotes.has(m.id)) break;
+        // Quiet: out of range or somewhere else, still in the world (kept by name, not drawn).
+        if (m.quiet) {
+          this.remotes.get(m.id)?.hide();
+          break;
+        }
         this.remotes.get(m.id)?.dispose(this.g.scene);
         this.remotes.delete(m.id);
         this.g.toast(`${m.name} left the world.`, 'info');
@@ -263,6 +308,9 @@ export class Online {
       case 'emote':
         this.g.chat(m);
         break;
+      case 'chatHistory':
+        this.g.chatHistory?.(m.lines);
+        break;
       case 'party':
       case 'partyInvite':
         this.g.party(m);
@@ -270,6 +318,11 @@ export class Online {
       case 'trade':
       case 'tradeRequest':
         this.g.trade(m);
+        break;
+      case 'duel':
+      case 'duelRequest':
+      case 'duelHit':
+        this.g.duel?.(m);
         break;
       case 'guild':
       case 'guildInvite':
@@ -282,11 +335,33 @@ export class Online {
       case 'spawn':
         this.spawn(m.list);
         break;
+      case 'lfg':
+      case 'lfgAsk':
+        this.g.lfg?.(m);
+        break;
+      case 'ignores':
+        this.g.ignores?.({ list: m.list });
+        break;
+      case 'depths':
+        // Somewhere else: the players there come in 'joined' straight after.
+        if (m.at) this.clearRemotes();
+        this.g.depths?.(m.view, m.at);
+        this.g.statusChanged();
+        break;
       case 'despawn':
         for (const id of m.ids) this.despawn(id);
         break;
       case 'raid':
         this.g.raid(m.raid);
+        break;
+      case 'shop':
+        this.g.shop(m.shop);
+        break;
+      case 'drops':
+        this.g.drops?.(m.list);
+        break;
+      case 'inspect':
+        this.g.inspected?.(m.id, m.view);
         break;
       case 'hitResult': {
         const e = this.enemy(m.enemyId);
@@ -313,6 +388,12 @@ export class Online {
         r?.(m);
         break;
       }
+      case 'guildChestResult': {
+        const r = this.chestWaiting.get(m.id);
+        this.chestWaiting.delete(m.id);
+        r?.(m);
+        break;
+      }
       case 'correct':
         // The server refused our position (moved too fast): go back to the last accepted one.
         this.g.correctPosition(m.x, m.z);
@@ -335,6 +416,13 @@ export class Online {
         }
         break;
     }
+  }
+
+  /** Go down into the Foundry Depths, or back up (the server checks where we stand). */
+  sendDepths(op: 'enter' | 'leave'): void {
+    // Where we stand now, first: positions go out a few times a second, and the server checks this one.
+    this.client?.send({ t: 'state', s: this.g.localAvatar() });
+    this.client?.send({ t: 'depths', op });
   }
 
   sendHit(e: Enemy, attackId: string, damage: number, stagger: number, guardBreak: boolean, crit: boolean): void {

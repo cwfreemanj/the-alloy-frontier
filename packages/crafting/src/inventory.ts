@@ -3,6 +3,7 @@
  * All mutations return a NEW state; on failure the original state is untouched,
  * so a failed or repeated request can never consume materials or duplicate items.
  */
+import { herbsOf, mixKey } from './herbs';
 import {
   MATERIALS,
   blueprintOf,
@@ -63,7 +64,17 @@ export interface InventoryState {
 
 export interface ItemWear {
   broken: boolean;
+  /**
+   * Durability (stage 7): what's left of it, and its most. Both missing: as the item was made (full, or 0 when
+   * broken: a stage 3 tool break). Max starts at the item's own (`maxDurabilityOf` in @alloy/session) and drops a
+   * little with each repair.
+   */
+  cur?: number;
+  max?: number;
 }
+
+/** Most durability any item can have (a mythic piece is well under it). */
+export const MAX_DURABILITY = 100_000;
 
 /** Most scrolls a character can carry. */
 export const MAX_SCROLLS = 200;
@@ -142,7 +153,9 @@ export function addMaterial(inv: InventoryState, input: AddMaterialInput): { ok:
   if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_STACK) return fail('invalid_quantity', 'Quantity must be a positive integer');
   const quality = Math.round(Math.max(0, Math.min(1, Number.isFinite(input.quality) ? input.quality : 0)) * 1000) / 1000;
   const draft = cloneInventory(inv);
-  const existing = draft.lots.find((l) => l.materialId === input.materialId && l.origin === input.origin && l.quality === quality);
+  // Potions brewed with different herbs do different things, so they never share a lot.
+  const same = (l: { traits?: Record<string, number> }) => MATERIALS[input.materialId].kind !== 'consumable' || mixKey(herbsOf(l.traits)) === mixKey(herbsOf(input.traits));
+  const existing = draft.lots.find((l) => l.materialId === input.materialId && l.origin === input.origin && l.quality === quality && same(l));
   if (existing) {
     if (existing.quantity + qty > MAX_STACK) return fail('stack_overflow', 'Stack limit reached');
     existing.quantity += qty;
@@ -491,7 +504,12 @@ export function validateInventory(inv: unknown): { ok: true } | Fail {
   }
   if (s.wear !== undefined) {
     if (!s.wear || typeof s.wear !== 'object' || Array.isArray(s.wear)) return fail('wear', 'Invalid wear');
-    for (const [id, w] of Object.entries(s.wear)) if (!w || typeof w !== 'object' || typeof w.broken !== 'boolean' || id.length > 64) return fail('wear', `Invalid wear for ${id}`);
+    for (const [id, w] of Object.entries(s.wear)) {
+      if (!w || typeof w !== 'object' || typeof w.broken !== 'boolean' || id.length > 64) return fail('wear', `Invalid wear for ${id}`);
+      // Durability: both or neither, whole numbers, 0 <= cur <= max.
+      if ((w.cur === undefined) !== (w.max === undefined)) return fail('wear', `Invalid durability for ${id}`);
+      if (w.cur !== undefined && (!Number.isInteger(w.cur) || !Number.isInteger(w.max) || w.cur < 0 || w.max! < 1 || w.cur > w.max! || w.max! > MAX_DURABILITY)) return fail('wear', `Invalid durability for ${id}`);
+    }
   }
   if (s.learned !== undefined) {
     if (!s.learned || typeof s.learned !== 'object') return fail('learned', 'Invalid learned blueprints');

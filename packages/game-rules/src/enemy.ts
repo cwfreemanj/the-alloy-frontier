@@ -5,7 +5,10 @@
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker } from './combat';
-import { FRONTIER_ENEMIES } from './frontierEnemies';
+import { BOSS_RESPAWN_SECONDS, FRONTIER_ENEMIES } from './frontierEnemies';
+import { PIG, SOW } from './sow';
+
+export { BOSS_RESPAWN_SECONDS };
 
 export type EnemyState =
   | 'idle'
@@ -66,6 +69,21 @@ export interface EnemyArchetype {
   /** Elite: does not get interrupted by poise breaks during the active window. */
   hyperArmorActive?: boolean;
   phase2?: { healthFraction: number; windupMult: number; speedMult: number };
+  /**
+   * Keeps its distance (docs/enemies.md): closer than this, it backs away while it waits to attack, and it holds
+   * this far out instead of closing in. Its short attacks still answer anyone who corners it.
+   */
+  keepAway?: number;
+  /**
+   * An ambush (docs/enemies.md): the id of the attack it opens with the moment it sees someone within that attack's
+   * range, at once, without the usual alert. Once per fight; it can open again after it has gone home.
+   */
+  opener?: string;
+  /**
+   * What it does as it dies (docs/enemies.md): an attack centred on where it fell, marked on the ground for its windup
+   * after the killing blow, then active as usual. Use a circle with no offset. Its id must differ from the attacks'.
+   */
+  deathBurst?: EnemyAttackDef;
   xp: number;
   coins: [number, number];
   respawnSeconds: number | null;
@@ -81,6 +99,14 @@ export interface EnemyArchetype {
    * enemies with no list drop Binding Flux as before.
    */
   drops?: Array<[material: string, chance: number, min: number, max: number]>;
+}
+
+/**
+ * How long an enemy stays dead before it returns; null for those that don't (raiders and their Captain, which the raid
+ * brings, and the training post). Every boss has its own time set (BOSS_RESPAWN_SECONDS; tested).
+ */
+export function respawnSecondsOf(def: { respawnSeconds: number | null }): number | null {
+  return def.respawnSeconds;
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
@@ -165,7 +191,7 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
     phase2: { healthFraction: 0.5, windupMult: 0.8, speedMult: 1.15 },
     xp: 200,
     coins: [40, 40],
-    respawnSeconds: null,
+    respawnSeconds: BOSS_RESPAWN_SECONDS, // playtest 3 Dec: bosses come back, offline too
     radius: 1.1,
     scale: 1.8,
     attributes: { strength: 6, dexterity: 3, vitality: 8, endurance: 6 },
@@ -254,6 +280,9 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
   },
   // The three new paths (stage 2).
   ...FRONTIER_ENEMIES,
+  // The Foundry Depths' boss and the pigs it casts (sow.ts).
+  sow: SOW,
+  pig: PIG,
 };
 
 export interface EnemyPerception {
@@ -266,7 +295,8 @@ export interface EnemyPerception {
   hasPatrol: boolean;
 }
 
-export type MoveIntent = 'none' | 'toPlayer' | 'toHome' | 'toWaypoint' | 'lunge';
+/** 'away': back off from the player, still facing them (keepAway). */
+export type MoveIntent = 'none' | 'toPlayer' | 'toHome' | 'toWaypoint' | 'lunge' | 'away';
 
 export interface EnemyIntent {
   move: MoveIntent;
@@ -302,6 +332,8 @@ export class EnemyBrain {
   phase2 = false;
   timeSinceHit = 99;
   guardUsedThisCycle = false;
+  /** Its opener (an ambush) has been used this fight. */
+  openerUsed = false;
   /** Seconds during which poise damage is ignored (prevents stagger-locking). */
   staggerImmunity = 0;
   readonly swing = new SwingTracker();
@@ -327,14 +359,30 @@ export class EnemyBrain {
     return a.windup * (this.phase2 && this.def.phase2 ? this.def.phase2.windupMult : 1);
   }
 
-  /** 0..1 progress of the current telegraph (for readable visuals). */
+  /** 0..1 progress of the current telegraph (for readable visuals), the death burst's included. */
   telegraphProgress(): number {
+    if (this.bursting()) return Math.min(1, this.stateTime / this.attack!.windup);
     if (this.state !== 'telegraph' || !this.attack) return 0;
     return Math.min(1, this.stateTime / this.windupFor(this.attack));
   }
 
+  /** Dead, with its death burst still to come or under way (deathBurst). */
+  bursting(): boolean {
+    return this.state === 'dead' && this.attack !== null && this.attack.id === this.def.deathBurst?.id;
+  }
+
+  /** The death burst is in its active window: its windup is over and it can hit. */
+  burstActive(): boolean {
+    return this.bursting() && this.stateTime >= this.attack!.windup;
+  }
+
+  /** One of its attacks, or its death burst, by id (what the server's state names). */
+  attackById(id: string): EnemyAttackDef | null {
+    return this.def.attacks.find((a) => a.id === id) ?? (this.def.deathBurst?.id === id ? this.def.deathBurst : null);
+  }
+
   hitWindowOpen(): boolean {
-    return this.state === 'attack' && this.attack !== null;
+    return (this.state === 'attack' && this.attack !== null) || this.burstActive();
   }
 
   tryHitPlayer(): boolean {
@@ -369,9 +417,12 @@ export class EnemyBrain {
 
     switch (this.state) {
       case 'dead':
+        // The death burst: its windup, then its active window, then nothing more.
+        if (this.bursting() && this.stateTime >= this.attack!.windup + this.attack!.active) this.attack = null;
         return idle;
       case 'idle':
         if (sees) {
+          if (this.ambush(p)) return { ...idle, facePlayer: true };
           this.enter('alert');
           return { ...idle, facePlayer: true };
         }
@@ -379,6 +430,7 @@ export class EnemyBrain {
         return idle;
       case 'patrol':
         if (sees) {
+          if (this.ambush(p)) return { ...idle, facePlayer: true };
           this.enter('alert');
           return { ...idle, facePlayer: true };
         }
@@ -396,6 +448,7 @@ export class EnemyBrain {
         if (p.distFromHome < 1.5) {
           this.health = d.maxHealth;
           this.phase2 = false;
+          this.openerUsed = false;
           this.enter('idle');
           return idle;
         }
@@ -405,7 +458,8 @@ export class EnemyBrain {
           this.enter('return');
           return idle;
         }
-        const options = d.attacks.filter((a) => p.distToPlayer <= a.range * 0.92 && p.distToPlayer >= (a.minRange ?? 0));
+        // An attack of weight 0 is never chosen here: it's an opener, used only to spring an ambush.
+        const options = d.attacks.filter((a) => a.weight > 0 && p.distToPlayer <= a.range * 0.92 && p.distToPlayer >= (a.minRange ?? 0));
         if (this.cooldown <= 0 && options.length > 0 && p.angleToPlayer < (35 * Math.PI) / 180) {
           this.attack = this.weightedPick(options);
           this.guardUsedThisCycle = false;
@@ -420,10 +474,12 @@ export class EnemyBrain {
             return { ...idle, facePlayer: true };
           }
         }
-        const holdDistance = closest * 0.75;
+        // One that keeps its distance holds further out, and backs off from anyone who comes too close.
+        const holdDistance = d.keepAway ? d.keepAway + 1.5 : closest * 0.75;
         if (p.distToPlayer > holdDistance) {
           return { move: 'toPlayer', speed: d.chaseSpeed * this.speedMult(), facePlayer: true, turnRate: d.turnRate };
         }
+        if (d.keepAway && p.distToPlayer < d.keepAway) return { move: 'away', speed: d.walkSpeed * 1.5 * this.speedMult(), facePlayer: true, turnRate: d.turnRate };
         return { ...idle, facePlayer: true };
       }
       case 'guard':
@@ -471,6 +527,17 @@ export class EnemyBrain {
 
   private lastStaggerScale = 1;
 
+  /** Spring its opener at once, if it has one unused and the player is within its reach. */
+  private ambush(p: EnemyPerception): boolean {
+    const a = this.def.opener && !this.openerUsed ? this.def.attacks.find((x) => x.id === this.def.opener) : undefined;
+    if (!a || p.distToPlayer > a.range) return false;
+    this.openerUsed = true;
+    this.attack = a;
+    this.guardUsedThisCycle = false;
+    this.enter('telegraph');
+    return true;
+  }
+
   private weightedPick(options: EnemyAttackDef[]): EnemyAttackDef {
     const total = options.reduce((s, a) => s + a.weight, 0);
     let r = this.rng() * total;
@@ -505,7 +572,9 @@ export class EnemyBrain {
     this.health = Math.max(0, this.health - res.damage);
     if (this.health <= 0 && this.def.kind !== 'dummy') {
       this.health = 0;
-      this.attack = null;
+      // A death burst starts now: its mark on the ground, then the blow (deathBurst).
+      this.attack = this.def.deathBurst ?? null;
+      if (this.attack) this.swing.begin();
       this.enter('dead');
       res.killed = true;
       return res;
@@ -535,7 +604,7 @@ export class EnemyBrain {
     if (def === this.def) return;
     const frac = this.def.maxHealth > 0 ? this.health / this.def.maxHealth : 1;
     this.def = def;
-    if (this.attack) this.attack = def.attacks.find((a) => a.id === this.attack!.id) ?? null;
+    if (this.attack) this.attack = def.attacks.find((a) => a.id === this.attack!.id) ?? (def.deathBurst?.id === this.attack.id ? def.deathBurst : null);
     this.health = this.alive ? Math.max(1, Math.round(def.maxHealth * frac * 10) / 10) : 0;
   }
 
@@ -545,6 +614,7 @@ export class EnemyBrain {
     this.poiseDamage = 0;
     this.attack = null;
     this.phase2 = false;
+    this.openerUsed = false;
     this.cooldown = 0;
     this.enter('idle');
   }

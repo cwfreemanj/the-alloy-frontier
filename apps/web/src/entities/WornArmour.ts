@@ -9,20 +9,23 @@ import type { CharacterBody } from './models/Characters';
 import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
 import { GirthFit } from './ArmourFit';
+import { layerOver, liftCapeShoulders, restPoints, skinCape } from './CapeCloth';
+import { clothCape } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
-import { workshopBank } from '../world/WorkshopModels';
-import { generateEquipment, MANNEQUIN } from '../world/workshop/equipment.js';
+import { gearBank } from '../world/WorkshopModels';
+import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
 
 /** Worn armour types (the workshop's body pieces). */
 export type ArmourType = 'helmet' | 'chest' | 'pauldrons' | 'bracers' | 'gloves' | 'legs' | 'greaves' | 'boots' | 'cape';
 export const ARMOUR_TYPES: readonly ArmourType[] = ['helmet', 'chest', 'pauldrons', 'bracers', 'gloves', 'legs', 'greaves', 'boots', 'cape'];
 
-/** What the generator needs: the seed (the blueprint), rarity, and the look's shape and blend if it has them. */
+/** What the generator needs: the seed (the blueprint), rarity, and what the look is made from (lookMaterials in Gear). */
 export interface LookSpec {
   seed: string;
   rarity: string;
   shape?: string;
   blend?: string;
+  ingredients?: EquipmentIngredients;
 }
 
 export type ArmourFitMode = 'rigid' | 'skinned' | 'limited';
@@ -115,13 +118,13 @@ export function girthOf(body: CharacterBody): GirthFit | null {
   return girths.get(body)!;
 }
 
-function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limited: boolean, girth: boolean): THREE.Object3D[] {
+function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limited: boolean, girth: boolean, under?: THREE.Object3D[]): THREE.Object3D[] {
   // Hard pieces stay rigid: a hat's brim picked up shoulder weights and folded as the arms moved.
   if (RIGID.has(type)) return wearRigid(body, type, spec);
   const skin = BodySkin.of(body);
   if (!skin) return [];
   const recipe = generateEquipment(type, spec);
-  const built = buildModel(recipe, workshopBank());
+  const built = buildModel(recipe, gearBank());
   const groups = new Map<string, THREE.Group>();
   for (const m of [...built.children] as THREE.Mesh[]) {
     const bone = (m.userData.bone as string | undefined) ?? 'Spine2';
@@ -134,6 +137,22 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     g.add(m);
   }
   const out: THREE.Object3D[] = [];
+  // Capes hang from a chain of their own (CapeCloth): weighted by gravity, not stuck to the legs, and lifted over the
+  // shoulders so pauldrons lie under them.
+  if (type === 'cape' && limited) {
+    const parts = [...groups.values()].flatMap((g) => [...optimizeForGame(g).children] as THREE.Mesh[]);
+    const spine = restMetres(body, 'Spine2');
+    if (spine && parts.length) {
+      const top = Math.max(...parts.map((m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox!.max.y)));
+      for (const m of parts) liftCapeShoulders(m.geometry, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT);
+      // Over what's worn under it (pauldrons): behind the shoulder joints' depth, the cape lies behind them.
+      const arm = restMetres(body, 'LeftArm');
+      if (under?.length && arm) layerOver(parts.map((m) => m.geometry), restPoints(body, under), arm.z);
+      // As cloth, the forge's way (playtest 3 Dec); the chain of bones if it can't be.
+      const capes = clothCape(body, parts) ?? skinCape(body, parts);
+      if (capes) return capes;
+    }
+  }
   // Capes hang free of the body: they aren't fitted to its girth.
   const fit = girth && type !== 'cape' ? girthOf(body) : null;
   for (const [bone, g] of groups) {
@@ -177,7 +196,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
 /** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
 function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE.Object3D[] {
   const recipe = generateEquipment(type, spec);
-  const built = buildModel(recipe, workshopBank());
+  const built = buildModel(recipe, gearBank());
   const byBone = new Map<string, THREE.Mesh[]>();
   for (const m of [...built.children] as THREE.Mesh[]) {
     const bone = (m.userData.bone as string | undefined) ?? (type === 'helmet' ? 'Head' : 'Spine2');
@@ -212,9 +231,12 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
   return out;
 }
 
-/** Put one piece on a character. Returns what was added (to remove later). */
-export function wearPiece(body: CharacterBody, type: ArmourType, spec: LookSpec, opts: { fit?: ArmourFitMode; girth?: boolean } = {}): THREE.Object3D[] {
+/**
+ * Put one piece on a character. Returns what was added (to remove later). `under`: pieces already worn that a cape lies
+ * over (pauldrons): wear it after them.
+ */
+export function wearPiece(body: CharacterBody, type: ArmourType, spec: LookSpec, opts: { fit?: ArmourFitMode; girth?: boolean; under?: THREE.Object3D[] } = {}): THREE.Object3D[] {
   const fit = opts.fit ?? 'limited';
   if (fit === 'rigid') return wearRigid(body, type, spec);
-  return wearSkinned(body, type, spec, fit === 'limited', opts.girth ?? true);
+  return wearSkinned(body, type, spec, fit === 'limited', opts.girth ?? true, opts.under);
 }
