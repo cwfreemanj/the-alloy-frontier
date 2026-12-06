@@ -31,7 +31,7 @@ import type { WornGear } from '../entities/Gear';
 import { clear, h } from './dom';
 import { icon } from './icons';
 import { setBlock } from './PatternInfo';
-import { drawItem } from './ItemThumbs';
+import { thumb } from './ItemThumbs';
 import { InventoryScreen } from './InventoryScreen';
 import { ProficiencyScreen } from './ProficiencyScreen';
 import { SLOT_DEFS } from './Slots';
@@ -57,13 +57,6 @@ const RIGHT_SLOTS: EquipSlot[] = ['shoulders', 'neck', 'belt', 'legs', 'feet'];
 const TOOL_SLOTS: EquipSlot[] = ['tool', 'tool_wood', 'tool_herb'];
 
 const pct = (v: number, dp = 0) => `${(v * 100).toFixed(dp)}%`;
-const bar = (cur: number, max: number, label: string, maxed = false) =>
-  h(
-    'div',
-    { class: 'xpbar', title: maxed ? 'Maximum' : `${Math.floor(cur)} / ${max} XP` },
-    h('div', { class: 'xpbar-fill', style: `width:${maxed ? 100 : Math.max(0, Math.min(100, (cur / max) * 100))}%` }),
-    h('span', null, label),
-  );
 const playTime = (s: number) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 /** One "label ... value" stat line with an icon; what it means is in its tooltip. */
 const statRow = (ic: string, label: string, value: string, note = '', vClass = '') =>
@@ -218,7 +211,11 @@ export class CharacterWindow {
     }
     if (this.wornGear) this.preview.setGear(this.wornGear());
 
-    const slot = (id: EquipSlot) => {
+    /**
+     * An equipment slot. Round the model: a wide card, the picture on the left and the name beside it. Along the bottom
+     * (`big`: hands and tools): the picture large, the name under it (Neal's picture, 5 Dec).
+     */
+    const slot = (id: EquipSlot, big = false) => {
       const itemId = inv.equipped[id];
       const item = itemId ? (inv.items[itemId] ?? null) : null;
       const blocked = id === 'offhand' && twoHanded;
@@ -226,7 +223,7 @@ export class CharacterWindow {
       const cell = h(
         'button',
         {
-          class: `cs-slot ${blocked ? 'locked' : ''} ${item ? 'filled' : ''}`,
+          class: `cs-slot ${big ? 'cs-slot-big' : ''} ${blocked ? 'locked' : ''} ${item ? 'filled' : ''}`,
           'data-slot': id,
           style: item ? `--rarity:${RARITY_COLORS[item.result.rarity]}` : '',
           onclick: () => {
@@ -236,26 +233,33 @@ export class CharacterWindow {
           },
         },
       );
-      if (item) {
-        const c = h('canvas', { class: 'cs-slot-art' });
-        cell.append(c, h('span', { class: 'cs-slot-name' }, itemDisplayName(item)));
-        requestAnimationFrame(() => drawItem(c, item));
-      } else cell.append(icon(d.icon, 'cs-slot-ico'), h('span', { class: 'cs-slot-empty' }, blocked ? 'Two-handed' : 'Empty'));
-      cell.append(h('span', { class: 'cs-slot-label' }, d.label));
+      const name = item ? itemDisplayName(item) : null;
+      const pic = h('span', { class: 'cs-slot-pic' }, item ? thumb({ item }, 'cs-slot-art', name!) : icon(blocked ? 'offhand' : d.icon, 'cs-slot-ico'));
+      const label = h('span', { class: 'cs-slot-label' }, big ? icon(d.icon) : null, d.label);
+      const words = name ? h('span', { class: 'cs-slot-name' }, name) : h('span', { class: 'cs-slot-empty' }, blocked ? 'Two-handed' : 'Empty');
       // Tools show their tier (what rarity they gather cleanly) or that they're broken.
       const kind = TOOL_KIND[id];
-      if (item && kind) {
-        const broken = isBroken(inv, item.itemId);
-        cell.append(h('span', { class: `cs-slot-tier ${broken ? 'bad' : ''}`, 'data-testid': `tier-${id}` }, broken ? 'Broken' : `Tier ${toolTier(item, kind)}`));
-      } else if (item && isBroken(inv, item.itemId)) {
-        cell.classList.add('broken');
-        cell.append(h('span', { class: 'cs-slot-broken', title: "It gives nothing until it's repaired at Orla's anvil", 'aria-label': 'Broken' }, '✕'));
+      const broken = !!item && isBroken(inv, item.itemId);
+      const mark =
+        item && kind
+          ? h('span', { class: `cs-slot-tier ${broken ? 'bad' : ''}`, 'data-testid': `tier-${id}` }, broken ? 'Broken' : `Tier ${toolTier(item, kind)}`)
+          : broken
+            ? h('span', { class: 'cs-slot-broken', title: "It gives nothing until it's repaired at Orla's anvil", 'aria-label': 'Broken' }, '✕')
+            : item && !big
+              ? h('span', { class: 'cs-slot-mark', 'aria-hidden': 'true' })
+              : null;
+      if (broken && !kind) cell.classList.add('broken');
+      if (big) cell.append(h('span', { class: 'cs-slot-head' }, label, mark ?? ''), pic, words);
+      else {
+        cell.append(pic, h('span', { class: 'cs-slot-words' }, label, words));
+        if (mark) cell.append(mark);
       }
       return tip(cell, item ? () => this.slotTip(item, d.label) : blocked ? 'Your two-handed weapon uses both hands' : `${d.label}: empty. Equip something from the bag.`);
     };
     const rank = p.adventurer.rank;
     const rankMax = rank >= ADVENTURER_RANK_MAX;
     const rankNext = adventurerXpToNext(rank);
+    const n = (v: number) => Math.floor(v).toLocaleString('en-US');
     const header = h(
       'div',
       { class: 'cs-hero' },
@@ -263,18 +267,35 @@ export class CharacterWindow {
       h(
         'div',
         { class: 'cs-hero-text' },
-        h('div', { class: 'row' }, h('span', { class: 'cs-hero-name' }, this.name), h('span', { class: 'spacer' }), h('span', { class: 'cs-hero-level' }, `Lv. ${rank}`)),
-        bar(p.adventurer.xp, rankNext, rankMax ? 'MAX' : `Adventurer rank ${rank} · ${Math.floor(p.adventurer.xp)} / ${rankNext}`, rankMax),
+        h(
+          'div',
+          { class: 'cs-hero-line' },
+          h('span', { class: 'cs-hero-name' }, this.name),
+          h('span', { class: 'cs-hero-rank' }, `Adventurer Rank ${rank}`),
+          h('span', { class: 'cs-hero-sep', 'aria-hidden': 'true' }, '◆'),
+          h('span', { class: 'cs-hero-xp' }, rankMax ? 'Highest rank' : `${n(p.adventurer.xp)} / ${n(rankNext)}`),
+        ),
+        h('div', { class: 'cs-hero-bar', title: rankMax ? 'Maximum' : `${n(p.adventurer.xp)} / ${n(rankNext)} XP` }, h('div', { class: 'cs-hero-fill', style: `width:${rankMax ? 100 : Math.max(0, Math.min(100, (p.adventurer.xp / rankNext) * 100))}%` })),
       ),
+      h('div', { class: 'cs-hero-level' }, h('span', null, `Lv. ${rank}`)),
     );
     const doll = h(
       'div',
       { class: 'cs-doll' },
       h('div', { class: 'cs-doll-col' }, ...LEFT_SLOTS.map((x) => slot(x))),
-      h('div', { class: 'cs-doll-model' }, this.preview.canvas, h('div', { class: 'cs-doll-hint' }, 'Drag to turn')),
+      h(
+        'div',
+        { class: 'cs-doll-model' },
+        // The model stands on a plinth under an arch (drawn by CSS behind its see-through canvas).
+        h('div', { class: 'cs-stage-arch', 'aria-hidden': 'true' }),
+        h('div', { class: 'cs-stage-plinth', 'aria-hidden': 'true' }),
+        this.preview.canvas,
+        h('div', { class: 'cs-doll-hint' }, h('span', { class: 'cs-chev' }, '‹'), icon('mouse'), h('span', null, 'Drag to rotate'), h('span', { class: 'cs-chev' }, '›')),
+      ),
       h('div', { class: 'cs-doll-col' }, ...RIGHT_SLOTS.map((x) => slot(x))),
-      h('div', { class: 'cs-doll-belt' }, h('div', { class: 'cs-doll-hands' }, slot('weapon'), slot('offhand')), h('div', { class: 'cs-doll-tools', 'data-testid': 'tool-belt' }, ...TOOL_SLOTS.map((x) => slot(x)))),
     );
+    // Hands and tools: big cards along the bottom of the screen.
+    const belt = h('div', { class: 'cs-belt' }, h('div', { class: 'cs-belt-hands' }, slot('weapon', true), slot('offhand', true)), h('div', { class: 'cs-belt-tools', 'data-testid': 'tool-belt' }, ...TOOL_SLOTS.map((x) => slot(x, true))));
 
     // Attributes
     const totals = s.attributeTotals();
@@ -344,21 +365,23 @@ export class CharacterWindow {
       statRow('stamina', 'Stamina cost', `${w.staminaCostMultiplier.toFixed(2)}×`),
     );
     const record = (ic: string, label: string, value: string) => tip(h('span', { class: 'cs-record' }, icon(ic), h('b', null, value)), label);
+    const section = (ic: string, title: string) => h('h3', { class: 'prof-h cs-sec' }, icon(ic), h('span', null, title));
     return h(
       'div',
       { class: 'cs-cols cs-cols-char' },
-      h('section', { class: 'cs-panel cs-sheet' }, h('div', { class: 'cs-panel-body' }, header, doll)),
+      // The name, the model and what's worn stand on the hall itself (no panel round them).
+      h('section', { class: 'cs-sheet' }, header, doll),
       h(
         'section',
         { class: 'cs-panel cs-numbers' },
         h(
           'div',
           { class: 'cs-panel-body' },
-          h('div', { class: 'row' }, h('h3', { class: 'prof-h' }, 'Attributes'), h('span', { class: 'spacer' }), points),
+          h('div', { class: 'row cs-sec-row' }, section('rating', 'Attributes'), h('span', { class: 'spacer' }), points),
           attrs,
-          h('h3', { class: 'prof-h' }, 'Stats'),
+          section('defense', 'Stats'),
           stats,
-          ...(sets.length ? [h('h3', { class: 'prof-h' }, 'Sets'), ...sets.map((w) => setBlock(w.set, w.worn))] : []),
+          ...(sets.length ? [section('gear', 'Sets'), ...sets.map((w) => setBlock(w.set, w.worn))] : []),
           h(
             'div',
             { class: 'cs-records' },
@@ -369,6 +392,7 @@ export class CharacterWindow {
           ),
         ),
       ),
+      belt,
     );
   }
 
