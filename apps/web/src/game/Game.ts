@@ -61,6 +61,9 @@ import { Lfg } from '../ui/Lfg';
 import { IgnoreList } from '../ui/Ignore';
 import { Prompts } from '../ui/Prompts';
 import { TradeUI } from '../ui/Trade';
+import { DuelUi } from '../ui/Duel';
+import { DuelPlay } from './DuelPlay';
+import { DuelRing } from '../fx/duelRing';
 import { GuildUI } from '../ui/Guild';
 import { FriendsUI } from '../ui/Friends';
 import { PlayerMenu } from '../ui/PlayerMenu';
@@ -176,6 +179,10 @@ export class Game {
   readonly party: PartyFrame;
   /** Trades with other players (docs/trading.md). */
   readonly trade: TradeUI;
+  /** Duels (docs/duels.md): the bar and commands, the fighting, the ring on the ground. */
+  readonly duel: DuelUi;
+  private readonly duelPlay: DuelPlay;
+  private readonly duelRing: DuelRing;
   /** The guild window and invites (docs/guilds.md). */
   readonly guild: GuildUI;
   /** Looking for a group (docs/parties.md). */
@@ -332,6 +339,7 @@ export class Game {
       chatHistory: (lines) => this.chat.history(lines),
       party: (m) => this.party.receive(m),
       trade: (m) => this.trade.receive(m),
+      duel: (m) => (m ? this.duel.receive(m) : this.duel.clear()),
       guild: (m) => this.guild.receive(m),
       friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
       lfg: (m) => this.lfg.receive(m),
@@ -360,7 +368,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.duel.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -395,6 +403,27 @@ export class Game {
       hide: () => (this.modal === 'trade' ? this.closeModal() : this.trade.el.remove()),
       system: (text) => this.chat.system(text),
     });
+    this.duelRing = new DuelRing(this.scene);
+    this.duel = new DuelUi({
+      send: (op) => (this.online.online ? (this.online.client!.send({ t: 'duel', ...op }), true) : false),
+      prompts,
+      system: (text) => this.chat.system(text),
+      hit: (m) => this.duelPlay.shown(m),
+      ring: (at) => (at ? this.duelRing.show(at.x, at.z, at.r, at.outside) : this.duelRing.hide()),
+    });
+    this.duelPlay = new DuelPlay({
+      ui: this.duel,
+      online: this.online,
+      player: this.player,
+      camera: this.camera,
+      colliders: this.world.colliders,
+      effects: this.effects,
+      projectiles: this.projectiles,
+      hud: this.hud,
+      family: () => this.session.weaponFamily,
+      feel: (f) => this.feel(f),
+      sfx: (n) => this.audio.sfx(n),
+    });
     this.ignores = new IgnoreList({
       send: (op) => (this.online.online ? (this.online.client!.send({ t: 'ignore', ...op }), true) : false),
       system: (text) => this.chat.system(text),
@@ -426,7 +455,7 @@ export class Game {
       whisper: (name) => this.chat.actions.whisper(name),
     });
     this.playerMenu = new PlayerMenu(this.chat.actions);
-    uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el);
+    uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el, this.duel.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -1673,6 +1702,8 @@ export class Game {
       if (!c.tryRegisterHit(e.id)) continue;
       this.landHit(e, a);
     }
+    // A duel opponent in the swing (the server decides the blow).
+    this.duelPlay.swing(a, (key) => c.tryRegisterHit(key));
   }
 
   /**
@@ -1710,6 +1741,8 @@ export class Game {
         // Still in reach when it lands (it may have moved off): the rules' range, as the server checks it.
         if (t.brain.alive && dist2(t.pos2, this.player.pos2) <= a.range + t.def.radius + 1) this.landHit(t, a);
       }, colour);
+    } else if (this.duelPlay.shoot(a, from, colour)) {
+      // At the duel opponent (the server decides the blow).
     } else {
       const dir = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
       dir.y = Math.max(-0.2, Math.min(0.35, dir.y));

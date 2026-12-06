@@ -5,6 +5,7 @@
  * typed command; the server decides.
  */
 import { TRADE_LIMITS } from '@alloy/session';
+import { DUEL_LIMITS } from '@alloy/protocol';
 import { clear, h } from './dom';
 
 export interface Person {
@@ -21,6 +22,8 @@ export interface PersonActions {
   friend(name: string): void;
   party(name: string): void;
   trade(name: string): void;
+  /** Challenge to a duel (docs/duels.md). Optional for older hooks. */
+  duel?(name: string): void;
   guild(name: string): void;
   /** Stop hearing from them, or hear them again (docs/chat.md). */
   ignore(name: string): void;
@@ -57,6 +60,7 @@ export function personButtons(p: Person, a: PersonActions, cls: string, done: ()
     p.inParty ? null : btn('Invite to party', 'party-invite', () => a.party(base), can.party ? null : 'Only your party’s leader can invite.'),
     can.guild ? btn('Invite to guild', 'guild-invite', () => a.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
     btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
+    a.duel ? btn('Duel', 'duel', () => a.duel!(base), !can.trade ? 'Sign in to duel.' : guest ? 'Guests can’t duel.' : p.dist !== null && p.dist <= DUEL_LIMITS.range ? null : `Stand within ${DUEL_LIMITS.range} m to duel.`) : null,
     a.isIgnored(p.name) ? btn('Unignore', 'unignore', () => a.unignore(p.name), null) : btn('Ignore', 'ignore', () => a.ignore(base), null),
   ].filter((b) => b !== null) as HTMLElement[];
 }

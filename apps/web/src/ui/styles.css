@@ -536,3 +536,24 @@ body:has(.station) .toasts { z-index: 55; top: 70px; }
 .activity-kind.k-progress .ico { color: #d6a8ff; }
 .activity-foot { display: flex; padding: 4px 10px 8px; }
 /* ---------- An item branch's path (playtest 3 Dec) ---------- */
+
+/* Duels (docs/duels.md): the bar at the top of the screen while a duel is on, and how it ended. */
+.duel-bar { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); display: none; min-width: 480px; padding: 8px 14px 6px; background: rgba(14, 12, 10, 0.84); border: 1px solid rgba(255, 138, 61, 0.4); border-radius: 4px; pointer-events: none; z-index: 6; text-align: center; }
+.duel-bar.open { display: block; }
+.duel-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
+.duel-side { display: grid; gap: 3px; text-align: left; }
+.duel-side.them { text-align: right; }
+.duel-name { font: 15px var(--display); color: var(--text); }
+.duel-hp { height: 8px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+.duel-side.them .duel-hp { transform: scaleX(-1); }
+.duel-hp-fill { height: 100%; background: linear-gradient(90deg, var(--hp), #e8603e); transition: width 0.2s; }
+.duel-hp-num { font: 11px var(--mono); color: var(--muted); }
+.duel-mid { min-width: 70px; }
+.duel-vs { font: 11px var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ember); }
+.duel-count { font: 26px var(--display); line-height: 1.1; color: var(--ember); }
+.duel-clock { font: 14px var(--mono); color: var(--muted); }
+.duel-warn { margin-top: 6px; font-weight: 600; color: var(--bad); }
+.duel-help { margin-top: 4px; }
+.duel-result b { font: 20px var(--display); }
+.duel-result.won b { color: var(--good); }
+.duel-result.lost b { color: var(--bad); }

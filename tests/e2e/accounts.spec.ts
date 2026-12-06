@@ -658,3 +658,52 @@ test('chat history: a reload keeps the log, and what was said meanwhile arrives 
   await a.context().close();
   await b.context().close();
 });
+
+test('a duel: /duel, Y to accept, a countdown, blows the server decides, /yield ends it, and nothing is lost (docs/duels.md)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  type W = { world: { id: string; others: { id: string }[] }; health: number; maxHealth: number };
+  const hook = (p: Page, name: string, ...args: unknown[]) => p.evaluate(([n, a]) => (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy[n as string](...(a as unknown[])), [name, args] as const);
+  const a = await freshBrowser(browser);
+  await signIn(a, uniq(), 'duel-a-pass', true);
+  await createIn(a, 1);
+  const b = await freshBrowser(browser);
+  await signIn(b, uniq(), 'duel-b-pass', true);
+  const bName = await createIn(b, 1);
+  for (const p of [a, b]) await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  const bId = ((await state(b)) as unknown as W).world.id;
+  await hook(a, 'teleport', 4, -4);
+  await hook(b, 'teleport', 5.4, -4);
+  await expect.poll(async () => ((await state(a)) as unknown as W).world.others.some((o) => o.id === bId), { timeout: 15_000 }).toBe(true);
+  await a.waitForTimeout(1500); // the server learns both positions
+
+  // The challenge, and Bea accepts it.
+  await hook(a, 'chat', `/duel ${bName}`);
+  await b.getByTestId('duel-request-accept').click({ timeout: 15_000 });
+  for (const p of [a, b]) await expect(p.getByTestId('duel')).toBeVisible({ timeout: 10_000 });
+  await expect(a.getByTestId('duel-them')).toContainText(bName);
+  await expect(a.getByTestId('duel-count')).toBeVisible();
+  const before = (await state(b)) as unknown as W;
+
+  // After the countdown, blows land: Bea's duel health falls, as both see it.
+  await a.waitForTimeout(3300);
+  const hpOf = async (p: Page, side: 'me' | 'them') => Number(((await p.getByTestId(`duel-${side}`).locator('.duel-hp-num').textContent()) ?? '').split('/')[0]);
+  const full = await hpOf(b, 'me');
+  for (let i = 0; i < 12 && (await hpOf(b, 'me')) >= full; i++) {
+    await hook(a, 'face', Math.PI / 2); // Bea is to the east (+x)
+    await a.keyboard.press('KeyJ');
+    await a.waitForTimeout(500);
+  }
+  await expect.poll(() => hpOf(b, 'me'), { timeout: 5_000 }).toBeLessThan(full);
+  await expect.poll(() => hpOf(a, 'them'), { timeout: 5_000 }).toBe(await hpOf(b, 'me'));
+  await a.screenshot({ path: 'test-results/duel-bar.png' }); // for the pull request (test-results is not committed)
+
+  // Bea yields: Ada won, Bea lost; Bea's real health and coins are as they were.
+  await hook(b, 'chat', '/yield');
+  await expect(a.getByTestId('duel-result')).toContainText('You won the duel');
+  await expect(b.getByTestId('duel-result')).toContainText('You lost the duel');
+  const after = (await state(b)) as unknown as W;
+  expect(after.health).toBe(before.health);
+  expect((await state(b)).coins).toBe((before as unknown as { coins: number }).coins);
+  await a.context().close();
+  await b.context().close();
+});
