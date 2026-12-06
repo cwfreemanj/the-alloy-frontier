@@ -9,7 +9,7 @@
  */
 import { BRANCH_INFO, DAMAGE_TYPE_NAMES, ENEMIES, type EnemyArchetype } from '@alloy/game-rules';
 import { BLUEPRINTS, MATERIALS, MATERIAL_IDS, RARITY_LABEL, RARITY_ORDER, estimateStats, forgeMaterial, materialName, type BlueprintDefinition, type DamageType, type GeneratedBlueprint, type MaterialId, type Rarity } from '@alloy/item-gen';
-import { BIOMES, FRONTIER_SPAWNS } from '@alloy/frontier';
+import { BIOMES, FRONTIER_SPAWNS, rosterTypes } from '@alloy/frontier';
 import { LEARN_FORGES, herbLevel, herbText, materialTotal } from '@alloy/crafting';
 import type { Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -37,7 +37,7 @@ export function sortOf(id: MaterialId): string {
 
 /** Where each enemy lives: Emberhold's own road first, then each path. */
 const HOMES: Array<{ name: string; foes: string[] }> = (() => {
-  const paths = BIOMES.map((b) => ({ name: b.name, foes: [...b.enemies, b.elite] }));
+  const paths = BIOMES.map((b) => ({ name: b.name, foes: [...b.enemies, ...rosterTypes(b.id), b.elite] }));
   const placed = new Set(paths.flatMap((p) => p.foes));
   return [{ name: 'Emberhold', foes: Object.keys(ENEMIES).filter((id) => id !== 'dummy' && !placed.has(id)) }, ...paths];
 })();

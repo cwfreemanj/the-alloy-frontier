@@ -173,6 +173,8 @@ export class Telegraph {
   private outline: THREE.Mesh;
   private fill: THREE.Mesh;
   private edge: THREE.Mesh;
+  /** A narrow cone's two sides (a long blast reads as a lane, not a faint wedge). */
+  private sides: THREE.Mesh[] = [];
   private outlineMat: THREE.MeshBasicMaterial;
   private fillMat: THREE.MeshBasicMaterial;
   private edgeMat: THREE.MeshBasicMaterial;
@@ -205,6 +207,22 @@ export class Telegraph {
     // Sector geometry is built around +Y in XY; after rotation that becomes -Z, so flip to +Z.
     if (shape === 'arc') for (const m of [this.outline, this.fill, this.edge]) m.rotation.z = Math.PI;
     this.group.add(this.outline, this.fill, this.edge);
+    // A long, narrow cone (the Tuyère's blast) also gets its sides drawn, from the enemy out to the rim.
+    if (shape === 'arc' && arcDeg <= 40) {
+      for (const sign of [-1, 1]) {
+        const strip = new THREE.PlaneGeometry(rim, radius);
+        strip.translate(0, radius / 2, 0);
+        const side = new THREE.Mesh(strip, this.edgeMat);
+        // Lay it flat pointing +Z, then turn it to the cone's edge.
+        side.rotation.x = Math.PI / 2;
+        side.renderOrder = 2;
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (sign * theta) / 2;
+        pivot.add(side);
+        this.group.add(pivot);
+        this.sides.push(side);
+      }
+    }
     this.group.visible = false;
   }
 
@@ -235,6 +253,7 @@ export class Telegraph {
     this.outline.geometry.dispose();
     this.fill.geometry.dispose();
     this.edge.geometry.dispose();
+    for (const s of this.sides) s.geometry.dispose();
     this.outlineMat.dispose();
     this.fillMat.dispose();
     this.edgeMat.dispose();

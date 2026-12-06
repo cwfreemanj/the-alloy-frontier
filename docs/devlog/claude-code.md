@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 11:26 — Browser tests for the new enemies
+- **PR:** 129
+- **Asked for:** Neal: yes, run the browser tests for #129 and #130 in one batch.
+- **Done:** Ran the full browser test suite on this branch (head 7afa1d6).
+- **Not done / deferred:** Nothing changed in the code.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 57 passed in 20.1 minutes, no retries. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
+## 2026-12-05 23:29 — Two new enemies for each path
+- **PR:** 129
+- **Asked for:** Neal said to continue developing after the duels. The roadmap's next item (section 7) was two new enemy types per frontier path.
+- **Done:** Six enemies (docs/enemies.md), each asking something new: Ashfall Rift's Tuyère (keeps its distance, blasts a 9.5 m, 18° cone; close in from the side) and Clinker (guards 60% of the time, taking a tenth: break its guard); Rimeglass Hollow's Frazil (swarms of three, small, fast, fragile, weak to blunt) and Penitent (stands still until someone is within 5 m, then opens with Shatter, a heavy 4.2 m ring, at once); Thornveil Deepwood's Woodwose (charges from range, roused below 40% health) and Puckfist (slow and soft, bursts as it dies: a 3.2 m ring marked for 1.1 s around the body, then one heavy hit). Names are real words with their etymology checked on the web and given in the doc (tuyère, clinker, frazil, penitentes, woodwose, puckfist). Three new behaviours in the shared rules (enemy.ts): keepAway (a new 'away' move in the sim), opener (weight-0 attacks are never picked in a fight), deathBurst (sent as the dead enemy's attack, so the protocol is unchanged and old clients just show the death; its damage scales with level). Placement has its own plan (packages/frontier/src/roster.ts), run after the plan, scenery and added deposits, with its own ids, so nothing already standing moves: 26 in all, by zone depth, off the paths. Stand-in looks: construct rigs in each path's colours, the Clinker with the Sentinel's slab, the Woodwose the Scavenger's body tinted moss. Narrow cones (40° or less) get their sides drawn on the ground. Codex shelves, five contract hunts, and a new item for the creative director in NEEDED.md.
+- **Not done / deferred:** Browser tests not run yet: waiting for Neal's go, since the test Chrome traps the mouse. No models or animations of their own (the creative director's). The Frazil isn't on the hunt board (its plural reads badly). Arc markers are flat at the enemy's height, so a long cone can pass under rising ground, as any marker can.
+- **Verified:** npm run typecheck OK; npm test 809 passed (112 files), including the new roster tests in game-rules (keeping away, the ambush, the burst, the Clinker's guard, the Woodwose's second phase), world (backing away and the burst in the sim) and frontier (placement per zone, swarms together, after everything already placed, off the paths); npm run build OK. In the dev server offline (guest, ?debug): a Frazil swarm and a Rime Stalker engaged; the Penitent went straight to its Shatter windup without an alert; a Puckfist killed beside the player hit once, as a heavy blow, 1.07 s after the kill (windup 1.1 s), and only that one; the Tuyère wound up its Bellows Blast at 7.5 m and its cone showed as a long red lane with bright sides. The guest save the check made was removed afterwards. The nine bench mark stones, which keep clear of every spawn, are all where they were (compared with and without the new enemies).
+
 ## 2026-12-05 23:07 — Duels: challenge, a ring, and blows the server decides
 - **PR:** 128
 - **Asked for:** Neal picked combat feel (roadmap section 7); after hit-stop, shake and telegraphs (PR 124), duels were the next item: both players agree, no loot, and the server decides hits as it does for enemies.
