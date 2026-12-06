@@ -438,15 +438,36 @@ screen. Four problems, all live since the set shipped:
   (`liftCapeShoulders`), so it sits on them. The collar is built 7 cm clear of the body already. Lifted as well, it
   stood out round the neck like a ring. Now it sits over the shoulders as the generator's short cowl.
 
+**Pauldrons under a cape** (the same day, at the owner's yes). They showed through the cape's top corners and side
+edges, and through the collar, standing and running (on main too):
+- **Laid over in the T-pose only.** The cape was laid over the pauldrons (`layerOver`) as they are in the T-pose. With
+  the arms down, or swinging, a pauldron turns about the shoulder joint into cloth that was never laid over it.
+- **The cloth didn't know about them.** The cape's cloth collides with the torso and the limbs, not the pauldrons, so
+  below its pinned top it slid back under them at its edges.
+
+**What changed:**
+- **`ShoulderReach`** (`CapeCloth.ts`) maps how far each pauldron reaches from its shoulder joint, in each direction
+  (10° bins). The pauldron is turned with the arm from the T-pose down to hanging (0-75°) and forward and back (±30°):
+  turning about the joint, it never comes nearer than that.
+- **Draped when it's put on.** The cape's top is pushed out of that reach, 2 cm clear, along its line from the joint
+  (`drapeOverPauldrons`), spread over 5 cm so it drapes rather than dents.
+- **Kept out as cloth.** The moving cloth is kept out of the same reach on every collision pass (`ClothCape`), centred
+  on where each shoulder joint is that step (it moves against the spine in a shrug or a reach).
+- **No collar while pauldrons are worn.** The collar is left out and the clasps stay (`dropCollar`). Laid over the
+  pauldrons, it hid them under a thick cowl; laid under them, they poked through it. Without pauldrons it's as built.
+
 **Tests:**
 - `apps/web/test/armour-tone.test.ts`: the ironglass pieces' rows, tassets and sleeves; trousers and helmets
   unchanged.
-- `armour-worn.test.ts`: a cape's collar keeps its shape on both bodies. Without the fix, its points moved up to 19 cm
-  relative to each other.
+- `armour-worn.test.ts`:
+  - a cape's collar keeps its shape on both bodies. Without the fix, its points moved up to 19 cm relative to each
+    other;
+  - on both bodies, under both forge pauldrons, standing and running, at most 6 pauldron points the cape covers show
+    through it, by under 2 cm. Without the drape and the cloth's reach: 12 points, up to 5.7 cm;
+  - the collar is left out over pauldrons, and the clasps kept; without pauldrons the collar is there.
 
 **Still open:**
-- **Pauldrons through the cape's edge.** A pauldron can show through the cape's side edge at the shoulder. The cloth
-  collides with the arms and torso, not the pauldrons. It does this on main too.
+- **Leg armour** can show through the lower cape in a few spots (the cloth collides with the legs as capsules).
 - **The bare base body** (a faceless tan head, hands and feet) shows wherever no helmet, gloves or boots are worn.
   That's the undersuit art (CD).
 

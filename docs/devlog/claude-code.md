@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 16:04 — Pauldrons no longer show through a cape
+- **PR:** 131
+- **Asked for:** Neal: yes, also stop shoulder plates showing through the cape's edge, in this PR.
+- **Done:** Measured it on the real bodies first: the cape was laid over the pauldrons only as they are in the T-pose, and its cloth didn't collide with them, so with the arms down or swinging they came through its top corners, side edges and collar (on main too). New ShoulderReach (CapeCloth.ts) maps how far each pauldron reaches from its shoulder joint in each direction, turned with the arm from the T-pose down to hanging and forward and back. The cape's top is draped out of that reach when it's worn (drapeOverPauldrons), and the moving cloth is kept out of it on every collision pass, centred on where each joint is that step (ClothCape). While pauldrons are worn the cape's collar is left out and its clasps kept (dropCollar): draped over them it hid them under a thick cowl, under them they poked through it. The collar is also left out of layerOver, which pushed only its back half and tore it at the shoulders. armour-lab.md updated.
+- **Not done / deferred:** Leg armour can still show through the lower cape in a few spots (legs collide as capsules). Browser tests not run (they need Neal's go). The creative director hasn't seen the look.
+- **Verified:** npm run typecheck passed. npm test: 117 files, 858 tests passed, including two new armour-worn tests: under both forge pauldrons on both base bodies, standing and running, at most 6 covered pauldron points show through the cape, by under 2 cm (with the drape and the cloth's reach turned off: 12 points, up to 5.7 cm, and the test fails); the collar is left out over pauldrons, clasps kept, and present without them. npm run build passed. Looked at it in the Armour Lab (ironglass and rare iron sets, front and back, idle) and in the in-game Character screen (offline guest in the iron helmet and the ironglass cuirass, pauldrons and legs with the Emberleaf cloak); the test game's browser storage was removed afterwards.
+
 ## 2026-12-06 15:23 — Fixing the ironglass armour look
 - **PR:** 131
 - **Asked for:** Neal sent a Character screen screenshot of a Smith in the ironglass set and asked what is wrong with the model, to keep developing (handed to this session from the original one).

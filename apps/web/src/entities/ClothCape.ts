@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { BodySkin } from './ArmourSkin';
 import { girthOf } from './WornArmour';
+import type { ShoulderReach } from './CapeCloth';
 import type { CharacterBody } from './models/Characters';
 
 const GRAVITY = new THREE.Vector3(0, -9.81, 0);
@@ -81,13 +82,10 @@ function restToBone(skin: BodySkin, bone: number, p: THREE.Vector3): THREE.Vecto
   return p.clone().multiplyScalar(skin.f).applyMatrix4(skin.target.skeleton.boneInverses[bone]);
 }
 
-/**
- * The vertices of a layer (rest metres) whose connected piece reaches in front of `backZ`: the collar and the clasps.
- * `cloth(i)`: the vertex is a particle of the sheet itself (never one of these).
- */
-export function frontPieces(geo: THREE.BufferGeometry, cloth: (i: number) => boolean, backZ: number): Uint8Array {
+/** Each vertex's connected piece (an id per piece): joined by triangles, and welded where two share a point. */
+export function pieceIds(geo: THREE.BufferGeometry): Int32Array {
   const P = geo.getAttribute('position');
-  const root = Array.from({ length: P.count }, (_, i) => i);
+  const root = Int32Array.from({ length: P.count }, (_, i) => i);
   const find = (i: number): number => {
     while (root[i] !== i) i = root[i] = root[root[i]];
     return i;
@@ -108,11 +106,53 @@ export function frontPieces(geo: THREE.BufferGeometry, cloth: (i: number) => boo
     join(a, b);
     join(b, c);
   }
+  for (let i = 0; i < P.count; i++) root[i] = find(i);
+  return root;
+}
+
+/**
+ * The vertices of a layer (rest metres) whose connected piece reaches in front of `backZ`: the collar and the clasps.
+ * `cloth(i)`: the vertex is a particle of the sheet itself (never one of these).
+ */
+export function frontPieces(geo: THREE.BufferGeometry, cloth: (i: number) => boolean, backZ: number): Uint8Array {
+  const P = geo.getAttribute('position');
+  const id = pieceIds(geo);
   const front = new Set<number>();
-  for (let i = 0; i < P.count; i++) if (!cloth(i) && P.getZ(i) > backZ) front.add(find(i));
+  for (let i = 0; i < P.count; i++) if (!cloth(i) && P.getZ(i) > backZ) front.add(id[i]);
   const out = new Uint8Array(P.count);
-  for (let i = 0; i < P.count; i++) if (!cloth(i) && front.has(find(i))) out[i] = 1;
+  for (let i = 0; i < P.count; i++) if (!cloth(i) && front.has(id[i])) out[i] = 1;
   return out;
+}
+
+/** A front piece wider than this (m) is a cape's collar, round the neck; clasps are a few centimetres. */
+const COLLAR_WIDTH = 0.15;
+
+/**
+ * Leave out a cape's collar (the wide piece among `front`'s), keeping the clasps: while pauldrons are worn, they cover
+ * the shoulders. Laid over them the collar hid them under a cowl; under them they poked through it (6 Dec). Drops its
+ * triangles from an indexed geometry; returns how many.
+ */
+export function dropCollar(geo: THREE.BufferGeometry, front: Uint8Array): number {
+  const index = geo.index;
+  if (!index) return 0;
+  const P = geo.getAttribute('position');
+  const id = pieceIds(geo);
+  const span = new Map<number, [number, number]>();
+  for (let i = 0; i < P.count; i++) {
+    if (!front[i]) continue;
+    const s = span.get(id[i]) ?? [Infinity, -Infinity];
+    span.set(id[i], [Math.min(s[0], P.getX(i)), Math.max(s[1], P.getX(i))]);
+  }
+  const collar = new Set([...span].filter(([, [lo, hi]]) => hi - lo > COLLAR_WIDTH).map(([k]) => k));
+  if (!collar.size) return 0;
+  const kept: number[] = [];
+  for (let t = 0; t + 2 < index.count; t += 3) {
+    const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+    if (!tri.some((v) => front[v] && collar.has(id[v]))) kept.push(...tri);
+  }
+  const dropped = (index.count - kept.length) / 3;
+  geo.setIndex(kept);
+  return dropped;
 }
 
 export class ClothCape {
@@ -139,6 +179,15 @@ export class ClothCape {
   private readonly prevPin = new THREE.Vector3();
   /** The upper spine's velocity last frame (m/s), for the inertia it hands on; null right after hanging. */
   private bodyVel: THREE.Vector3 | null = null;
+  /** World to the upper spine's rest frame (metres) and back, this step: where the pauldrons' reach is. */
+  private readonly toRest = new THREE.Matrix4();
+  private readonly toWorld = new THREE.Matrix4();
+  /** The upper spine's bind (bone to bind space) and the body's bind units per metre. */
+  private readonly spineBind: THREE.Matrix4;
+  private readonly f: number;
+  /** The shoulder joints' bones, and where the joints are this step in the upper spine's rest frame. */
+  private readonly arms: Array<THREE.Bone | null>;
+  private readonly armsNow = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(
     private readonly body: CharacterBody,
@@ -147,7 +196,12 @@ export class ClothCape {
     spineIdx: number,
     sources: THREE.Mesh[],
     backZ: number,
+    /** The pauldrons worn under the cape, which the cloth is kept out of. */
+    private readonly shoulders?: ShoulderReach,
   ) {
+    this.spineBind = skin.target.skeleton.boneInverses[spineIdx].clone();
+    this.f = skin.f;
+    this.arms = ['LeftArm', 'RightArm'].map((name) => skin.target.skeleton.bones[skin.boneIndex(name)] ?? null);
     // The main sheet: the layer with the most triangles. Its vertices, welded, are the candidate particles.
     const main = [...sources].sort((x, y) => (y.geometry.index?.count ?? y.geometry.getAttribute('position').count) - (x.geometry.index?.count ?? x.geometry.getAttribute('position').count))[0];
     const mp = main.geometry.getAttribute('position');
@@ -423,6 +477,12 @@ export class ClothCape {
       this.placeRigid();
       pinPrev.copy(this.spineM);
     }
+    if (this.shoulders) {
+      this.toWorld.copy(this.spineM).multiply(this.spineBind).scale(new THREE.Vector3(this.f, this.f, this.f));
+      this.toRest.copy(this.toWorld).invert();
+      // The pauldrons ride the shoulder joints, which move against the spine (a shrug, an arm reaching forward).
+      this.arms.forEach((b, i) => (b ? b.getWorldPosition(this.armsNow[i]).applyMatrix4(this.toRest) : this.armsNow[i].copy(this.shoulders!.joint(i))));
+    }
     for (const c of this.colliders) {
       if (c.local) c.pa.copy(c.local).applyMatrix4(c.a.matrixWorld);
       else c.a.getWorldPosition(c.pa);
@@ -573,7 +633,32 @@ export class ClothCape {
         Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.15;
       }
     }
+    // The pauldrons: out of their reach from the shoulder joints (where they are now), in the upper spine's rest frame
+    // (ShoulderReach). The cape's top is laid over them when it's worn; the cloth below it slid back under them at the
+    // cape's edges.
+    const sh = this.shoulders;
+    if (!sh) return;
+    const v = this.tmpP;
+    for (let i = 0; i < n; i++) {
+      if (pinned[i]) continue;
+      const k = i * 3;
+      v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(this.toRest);
+      const side = v.x >= 0 ? 0 : 1;
+      const j = this.armsNow[side];
+      const need = sh.need(v, side, this.tmpQ, j);
+      if (need <= 0) continue;
+      const l = v.distanceTo(j) || 1;
+      v.addScaledVector(this.tmpQ.subVectors(v, j), need / l).applyMatrix4(this.toWorld);
+      P[k] = v.x;
+      P[k + 1] = v.y;
+      P[k + 2] = v.z;
+      Q[k] += (P[k] - Q[k]) * 0.15;
+      Q[k + 1] += (P[k + 1] - Q[k + 1]) * 0.15;
+      Q[k + 2] += (P[k + 2] - Q[k + 2]) * 0.15;
+    }
   }
+  private readonly tmpP = new THREE.Vector3();
+  private readonly tmpQ = new THREE.Vector3();
 
   /** Write every layer, in its parent's space (the body's root). */
   private write(tmp: THREE.Vector3): void {
@@ -612,14 +697,14 @@ const sims = new WeakMap<CharacterBody, Set<ClothCape>>();
  * Hang a cape's meshes (rest-pose metres, as placed on this body) as cloth. Returns the meshes to show (added to the
  * body's root), or null if it can't (no skin, no spine): the caller falls back.
  */
-export function clothCape(body: CharacterBody, meshes: THREE.Mesh[]): THREE.Mesh[] | null {
+export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?: ShoulderReach): THREE.Mesh[] | null {
   const skin = BodySkin.of(body);
   if (!skin || !meshes.length) return null;
   const spineIdx = skin.boneIndex('Spine2');
   if (spineIdx < 0) return null;
   const spine = skin.target.skeleton.bones[spineIdx];
   const restSpine = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[spineIdx].clone().invert()).divideScalar(skin.f);
-  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE);
+  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE, shoulders);
   for (const m of cloth.meshes) body.root.add(m);
   let set = sims.get(body);
   if (!set) {
