@@ -2,7 +2,8 @@
  * The workbench in the forge (AF-021, the Crafting branch): rings, necklaces, capes and lashed tools. Laid out as the anvil is:
  * the recipes on the left, one kind at a time (RecipeList); the piece and its parts in the middle, which can be changed as at
  * the anvil (SlotPicker, docs/forge-rules.md); and on the right what it would be, against what you wear, with the buttons
- * that make it.
+ * that make it. It has the anvil's look (station-look.css), and its piece stands live in 3D on the same pedestal
+ * (ForgeStage), in a gold light, then the made piece's rarity.
  *
  * Each recipe is a Quick craft, or a careful cut (the Masterwork step, frontier stage 6b: CutPuzzle). The authority (the
  * server for accounts, this browser for guests) makes the item, at the character's Crafting level, with their perks.
@@ -16,16 +17,18 @@ import { branchGate, branchLabel, cutBoardFor, type Session } from '../state/Ses
 import { CutPuzzle } from './CutPuzzle';
 import { detailCard } from './DetailCard';
 import { clear, h } from './dom';
+import { ForgeStage, type StageQuality } from './ForgeStage';
+import { stageLight, type StageMood } from './forgeStageLook';
 import { gearEffects, gearMakings, gearStats, itemArt, ratingBadge, typeName, wornFor } from './GearDetails';
 import { icon } from './icons';
 import { pieceText } from './ItemPath';
 import { provenanceText, sourceLabel, tierText } from './ItemView';
-import { drawShowcase, thumb } from './ItemThumbs';
+import { thumb, type Pictured } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { patternText } from './PatternInfo';
 import { canMake, recipeNeeds, recipeRow, stocked, type Recipe } from './RecipeList';
 import { partCard, partsRow, slotTray, type SlotPickerOptions } from './SlotPicker';
-import { levelChip, once, stationFrame } from './Station';
+import { heading, levelChip, once, stationFrame } from './Station';
 import { Well, kindBar } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -55,6 +58,14 @@ export class WorkbenchPanel {
   /** The part whose materials are showing. */
   private picking: string | null = null;
   private readonly well = new Well();
+  /** The piece in 3D over the pedestal, as at the anvil: made the first time it's shown, kept across redraws. */
+  private pedestal: ForgeStage | null = null;
+  /** The made piece the stage last revealed (its reveal plays once, not on every redraw after). */
+  private revealed: string | null = null;
+  /** When the screen opened: its looping light carries on from here through redraws (--t0, station-look.css). */
+  private readonly born = performance.now();
+  /** Closed (Game.setModal): a late redraw, after a craft's reply, does nothing. */
+  private disposed = false;
 
   constructor(
     private session: Session,
@@ -62,8 +73,23 @@ export class WorkbenchPanel {
     private onEquip: (itemId: string) => void,
     /** Asks the authority to craft (the same transaction as the forge). */
     private onCraft: (req: Omit<ForgeRequest, 'maker' | 'createdAt'>) => Promise<{ ok: boolean; item?: ItemInstance; message?: string }>,
+    /** The graphics preset: the stage's piece holds still on 'low'. */
+    private quality: () => StageQuality = () => 'medium',
   ) {
     this.render();
+  }
+
+  /** The screen is closed (Game.setModal): let the stage's renderer go. */
+  dispose(): void {
+    this.disposed = true;
+    this.pedestal?.dispose();
+    this.pedestal = null;
+  }
+
+  /** The stage's light: gold to choose, the made piece's rarity once it's made. */
+  private mood(): StageMood {
+    const made = this.made;
+    return { step: made ? 'done' : 'quick', heat: 'cherry', temper: 'oil', rarity: made ? RARITY_COLORS[made.result.rarity] : null };
   }
 
   /** Crafting recipes: the standard ones, then found ones learned or carried as scrolls (being learned). */
@@ -160,8 +186,12 @@ export class WorkbenchPanel {
   }
 
   render(): void {
+    if (this.disposed) return;
     clear(this.el);
     hideTip();
+    // The screen's own light, on its root (never redrawn): the stage's colour, and how long it's been open (station-look.css).
+    this.el.style.setProperty('--fs-glow', stageLight(this.mood()).glow);
+    this.el.style.setProperty('--t0', `${(-(performance.now() - this.born) / 1000).toFixed(2)}s`);
     const inv = this.session.inventory;
     const c = this.session.data.progression.professions.crafting ?? { level: 1, xp: 0 };
     const next = proficiencyXpToNext(c.level);
@@ -203,25 +233,37 @@ export class WorkbenchPanel {
     return h('section', { class: 'cs-panel bag' }, bar, this.well.el({ class: 'rc-list', 'data-testid': 'workbench-recipes' }, ...rows));
   }
 
-  /** The piece over the bench, as it would be made or was, and its parts. */
+  /** The piece over the bench, as it would be made or was (the stage goes in first, drawPiece), and its parts. */
   private bench(r: Recipe | null): HTMLElement {
     const it = this.made;
+    // The piece is revealed once, when it's first shown made (the screen is drawn again when it's equipped).
+    const fresh = !!it && it.itemId !== this.revealed;
+    if (it) this.revealed = it.itemId;
     return h(
       'section',
       { class: 'cs-panel anvil' },
-      h('div', { class: `anvil-show ${it ? 'made' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' }, h('canvas', { class: 'sword', 'aria-label': `${(it ? itemDisplayName(it) : r?.bp.name) ?? 'Item'} preview` }), it ? h('div', { class: 'anvil-made' }, h('span', null, 'Made'), h('b', null, itemDisplayName(it))) : null),
-      it || !r ? null : h('div', { class: 'anvil-work' }, ...this.parts(r)),
+      h('div', { class: `anvil-show ${it ? 'made' : ''} ${fresh ? 'reveal' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' }, it ? h('div', { class: 'anvil-made' }, h('span', null, 'Made'), h('b', null, itemDisplayName(it))) : null),
+      it || !r ? null : h('div', { class: 'anvil-work' }, heading('Materials', true), ...this.parts(r)),
     );
   }
 
+  /** The piece over the bench, live in 3D on the pedestal (the flat picture without WebGL). */
   private drawPiece(r: Recipe | null): void {
-    const canvas = this.el.querySelector<HTMLCanvasElement>('canvas.sword');
-    if (!canvas || !r) return;
-    requestAnimationFrame(() => {
-      const item = this.made ?? this.preview(r, null, stocked(this.session.inventory, recipeNeeds(this.asChosen(r))));
-      if (item) drawShowcase(canvas, { item });
-      else if (r.bp.look) drawShowcase(canvas, { blueprint: r.bp.id, rarity: r.found?.rarity, def: r.bp });
-    });
+    const show = this.el.querySelector<HTMLElement>('.anvil-show');
+    // The careful cut takes the middle: the stage rests off the page until the bench is back.
+    if (!show) return;
+    this.pedestal ??= new ForgeStage(this.quality());
+    this.pedestal.mount(show);
+    this.pedestal.show(this.subject(r), this.mood(), `${(this.made ? itemDisplayName(this.made) : r?.bp.name) ?? 'Item'} preview`);
+  }
+
+  /** What the stage shows: the piece made, or the piece as it would be made now (as if what's missing were there). */
+  private subject(r: Recipe | null): Pictured | null {
+    if (this.made) return { item: this.made };
+    if (!r) return null;
+    const item = this.preview(r, null, stocked(this.session.inventory, recipeNeeds(this.asChosen(r))));
+    if (item) return { item };
+    return r.bp.look ? { blueprint: r.bp.id, rarity: r.found?.rarity, def: r.bp } : null;
   }
 
   /** The parts, and the materials for the one being changed. Tools are made as written. */
@@ -281,7 +323,7 @@ export class WorkbenchPanel {
       it?.result.rarity ?? found?.rarity ?? 'common',
       it ? itemArt(it) : bp.look ? thumb({ blueprint: bp.id, rarity: found?.rarity ?? 'common', def: bp }, 'bag-art', bp.name) : icon(iconOf(bp)),
       it?.displayName ?? bp.name,
-      it ? `likely · ${typeName(it)}` : bp.tier,
+      it ? `Likely · ${typeName(it)}` : bp.tier,
       it ? ratingBadge(it, worn) : null,
       [
         it ? gearStats(it, worn) : h('div', { class: 'cs-note' }, pieceText(bp)),

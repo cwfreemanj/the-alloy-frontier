@@ -86,3 +86,6 @@ export const once = (run: () => void) => (e: MouseEvent): void => {
 
 /** A price, on a tile or a button. */
 export const price = (n: number): HTMLElement => h('span', { class: 'price' }, icon('coin'), n.toLocaleString('en-US'));
+
+/** A heading over part of a station, in carved capitals on a gold rule (station-look.css): centred, or with its rule after it. */
+export const heading = (text: string, centred = false): HTMLElement => h('h3', { class: `fs-h ${centred ? 'centred' : ''}` }, text);

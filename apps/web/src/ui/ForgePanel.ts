@@ -1,6 +1,6 @@
 /**
  * Orla's anvil (GDD 7.3, 7.5; AF-006), laid out again on 4 Dec 2026 by the rules in docs/menus.md, and given Neal's
- * picture of the Masterwork's first step on 6 Dec (forge.css).
+ * picture of the Masterwork's first step on 6 Dec (station-look.css).
  * - Left: what can be made, one kind at a time (a row each: RecipeList), or everything carried.
  * - Middle: the piece, live in 3D over a pedestal (ForgeStage), lit in the colour of the step; under it its parts and
  *   flux, and in a Masterwork the step being done.
@@ -69,7 +69,7 @@ import type { Pictured } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { canMake, recipeRow, stocked, type Recipe } from './RecipeList';
 import { partCard, partsRow, slotTray, trayHead, type SlotPickerOptions } from './SlotPicker';
-import { levelChip, once, price, stationFrame } from './Station';
+import { heading, levelChip, once, price, stationFrame } from './Station';
 import { Well, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -87,9 +87,6 @@ const TIPS_KEY = 'alloy-frontier.forge-tips';
 const STEP_ICON = ['forge', 'flame', 'hammer', 'quench'] as const;
 const SPEC_ICON: Record<Specialization, string> = { balanced: 'scales', keen: 'slash', heavy: 'guard', agile: 'feather' };
 const TEMPER_ICON: Record<string, string> = { oil: 'quench', water: 'flask', air: 'feather' };
-
-/** A heading over part of the anvil, in carved capitals on a gold rule (forge.css): centred, or with its rule after it. */
-const heading = (text: string, centred = false): HTMLElement => h('h3', { class: `fs-h ${centred ? 'centred' : ''}` }, text);
 
 /** Which blueprint families each button over the list shows. */
 const CATEGORIES = [
@@ -158,7 +155,7 @@ export class ForgePanel {
   private locked: Pictured | null = null;
   /** The made piece the stage last revealed (its reveal plays once, not on every redraw after). */
   private revealed: string | null = null;
-  /** When the screen opened: its looping light carries on from here through redraws (--t0, forge.css). */
+  /** When the screen opened: its looping light carries on from here through redraws (--t0, station-look.css). */
   private readonly born = performance.now();
   /** Moving on after the last strike. */
   private advance = 0;
@@ -418,8 +415,8 @@ export class ForgePanel {
   }
 
   /**
-   * The screen's own light, set on its root, which is never redrawn (forge.css): the step's colour, which fades from one
-   * step to the next, and how long the screen has been open, so its looping light carries on through every redraw.
+   * The screen's own light, set on its root, which is never redrawn (station-look.css): the step's colour, which fades from
+   * one step to the next, and how long the screen has been open, so its looping light carries on through every redraw.
    */
   private light(): void {
     this.el.style.setProperty('--fs-glow', stageLight(this.mood()).glow);

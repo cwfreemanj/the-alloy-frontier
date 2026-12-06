@@ -1,0 +1,428 @@
+/*
+ * The stations in Neal's picture of the Masterwork's first step (6 Dec 2026): Orla's anvil, the workbench, Bram's shop
+ * with the trading post and the guild chest. Dark panels in thin gold with carved corners, carved capitals over each
+ * part, ember light on what's chosen, and at the anvil and the bench the piece live in 3D over a stone pedestal in the
+ * middle (ForgeStage.ts), lit in the colour of the step.
+ *
+ * Everything here is under .station (the stations' root), on top of their layout in stations.css; what only the forge
+ * has (its steps, the heat, the hammering) is under .forge-screen. The ornaments are drawn here, in code
+ * (ASSET_PROVENANCE.md).
+ *
+ * A station is drawn again on every click, which starts CSS animations over: looping light is delayed by --t0 (minus the
+ * time the screen has been open, set on its root), and the step's colour (--fs-glow) is set on the root and fades there,
+ * so neither jumps.
+ */
+@property --fs-glow { syntax: '<color>'; inherits: true; initial-value: #ffb45a; }
+
+.station {
+  --fs-gold: #c8a063;
+  --fs-gold-hi: #f3d49b;
+  --fs-gold-lo: #6b5030;
+  --fs-line: rgba(200, 160, 99, 0.42);
+  --fs-line-dim: rgba(200, 160, 99, 0.2);
+  --fs-plate: linear-gradient(180deg, rgba(20, 15, 11, 0.97), rgba(11, 9, 7, 0.97));
+  --fs-card: linear-gradient(180deg, #201912, #120e0b);
+  --fs-chosen: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(255, 150, 60, 0.32), transparent 70%), linear-gradient(180deg, #46290f, #22140a);
+  --fs-chosen-glow: 0 0 0 1px #ffb45a, 0 0 18px rgba(255, 140, 50, 0.5), inset 0 0 22px rgba(255, 140, 50, 0.16);
+  /* Sizes that fit the screen from 1100 × 680 to 2560 × 1440 (docs/menus.md). */
+  --fs-band: clamp(58px, 8vh, 110px);
+  --fs-ring: clamp(28px, 3.8vh, 52px);
+  --fs-pic: clamp(36px, 5vh, 72px);
+  --fs-choice: clamp(76px, 10vh, 130px);
+  --stage-min: clamp(84px, 13vh, 190px);
+  /* A carved corner (original), turned for each corner of a panel. */
+  --fs-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cpath d='M1.5 31V9.5C1.5 5 5 1.5 9.5 1.5H31' stroke='rgb(200,160,99)' stroke-width='1.3'/%3E%3Cpath d='M5 31V12C5 8 8 5 12 5H31' stroke='rgb(200,160,99)' stroke-opacity='.45' stroke-width='.8'/%3E%3Cpath d='M8.5 5.8l2.7 2.7-2.7 2.7-2.7-2.7z' fill='rgb(243,212,155)'/%3E%3Cpath d='M18 5v2.4M5 18h2.4' stroke='rgb(200,160,99)' stroke-opacity='.6' stroke-width='.8'/%3E%3C/svg%3E");
+  --fs-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg transform='matrix(-1 0 0 1 32 0)'%3E%3Cpath d='M1.5 31V9.5C1.5 5 5 1.5 9.5 1.5H31' stroke='rgb(200,160,99)' stroke-width='1.3'/%3E%3Cpath d='M5 31V12C5 8 8 5 12 5H31' stroke='rgb(200,160,99)' stroke-opacity='.45' stroke-width='.8'/%3E%3Cpath d='M8.5 5.8l2.7 2.7-2.7 2.7-2.7-2.7z' fill='rgb(243,212,155)'/%3E%3Cpath d='M18 5v2.4M5 18h2.4' stroke='rgb(200,160,99)' stroke-opacity='.6' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E");
+  --fs-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg transform='matrix(1 0 0 -1 0 32)'%3E%3Cpath d='M1.5 31V9.5C1.5 5 5 1.5 9.5 1.5H31' stroke='rgb(200,160,99)' stroke-width='1.3'/%3E%3Cpath d='M5 31V12C5 8 8 5 12 5H31' stroke='rgb(200,160,99)' stroke-opacity='.45' stroke-width='.8'/%3E%3Cpath d='M8.5 5.8l2.7 2.7-2.7 2.7-2.7-2.7z' fill='rgb(243,212,155)'/%3E%3Cpath d='M18 5v2.4M5 18h2.4' stroke='rgb(200,160,99)' stroke-opacity='.6' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E");
+  --fs-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg transform='matrix(-1 0 0 -1 32 32)'%3E%3Cpath d='M1.5 31V9.5C1.5 5 5 1.5 9.5 1.5H31' stroke='rgb(200,160,99)' stroke-width='1.3'/%3E%3Cpath d='M5 31V12C5 8 8 5 12 5H31' stroke='rgb(200,160,99)' stroke-opacity='.45' stroke-width='.8'/%3E%3Cpath d='M8.5 5.8l2.7 2.7-2.7 2.7-2.7-2.7z' fill='rgb(243,212,155)'/%3E%3Cpath d='M18 5v2.4M5 18h2.4' stroke='rgb(200,160,99)' stroke-opacity='.6' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E");
+  /* A lozenge on a rule (headings), and an arrow between steps. */
+  --fs-lozenge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 .9L9.1 5 5 9.1.9 5z' fill='rgb(22,17,13)' stroke='rgb(214,170,110)' stroke-width='1.1'/%3E%3C/svg%3E");
+  --fs-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10' fill='none'%3E%3Cpath d='M1 5h14M11.5 1.5L15.5 5l-4 3.5' stroke='rgb(200,160,99)' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transition: --fs-glow 0.9s ease;
+}
+
+/* ---------- Panels: thin gold, a second line inside, carved corners ---------- */
+.station .cs-panel {
+  background: var(--fs-plate);
+  border: 1px solid var(--fs-gold-lo);
+  border-radius: 3px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), inset 0 0 0 3px rgba(11, 9, 7, 0.92), inset 0 0 0 4px var(--fs-line-dim);
+}
+.station .cs-panel::before {
+  display: block;
+  content: '';
+  position: absolute;
+  inset: 2px;
+  width: auto;
+  height: auto;
+  border: 0;
+  opacity: 1;
+  z-index: 3;
+  pointer-events: none;
+  background: var(--fs-corner-tl) left top / 22px 22px no-repeat, var(--fs-corner-tr) right top / 22px 22px no-repeat, var(--fs-corner-bl) left bottom / 22px 22px no-repeat, var(--fs-corner-br) right bottom / 22px 22px no-repeat;
+}
+
+/* ---------- The bar ---------- */
+.station .cs-top { background: linear-gradient(180deg, rgba(9, 7, 6, 0.98), rgba(14, 11, 8, 0.94)); border-bottom: 1px solid rgba(200, 160, 99, 0.45); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 8px 24px rgba(0, 0, 0, 0.55); }
+.station .st-name { font-weight: 600; letter-spacing: 0.16em; background: linear-gradient(180deg, #fff0d0 15%, #e2b26e 55%, #a87436); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cs.station .st-top .cs-brand-ico { color: #e8b56c; filter: drop-shadow(0 0 6px rgba(255, 150, 60, 0.45)); }
+.station .cs-tab { color: #b09c80; }
+.station .cs-tab.active {
+  color: #fff0d2;
+  background: radial-gradient(ellipse 70% 95% at 50% 110%, rgba(255, 150, 60, 0.55), transparent 75%), linear-gradient(180deg, rgba(60, 32, 14, 0.35), rgba(120, 60, 22, 0.6));
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 110, 0.5), inset 0 0 18px rgba(255, 140, 50, 0.22);
+}
+.cs.station .cs-tab.active .ico { color: #ffc878; filter: drop-shadow(0 0 5px rgba(255, 160, 70, 0.8)); }
+/* The notch under the open tab. */
+.station .cs-tab.active::before { content: ''; position: absolute; left: 50%; bottom: -5px; z-index: 1; width: 9px; height: 9px; margin-left: -4.5px; rotate: 45deg; background: #ffd08f; box-shadow: 0 0 10px rgba(255, 160, 70, 0.9); }
+.station .st-level b { color: #ffe1ad; }
+.cs.station .st-level .ico { color: #e8b56c; }
+.station .st-level .thin-bar { height: 5px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.35); }
+.station .cs-coins { border-color: #8a6a3a; background: linear-gradient(180deg, #1c1510, #0f0b08); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 150, 60, 0.14); }
+
+/* ---------- Headings: carved capitals on a gold rule with a lozenge ---------- */
+.station .fs-h { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 600 clamp(11px, 1.3vh, 16px) / 1.2 var(--caps); letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: #ebc68e; text-shadow: 0 0 10px rgba(255, 150, 60, 0.25); }
+.station .fs-h::after { content: ''; flex: 1 1 auto; height: 9px; background: var(--fs-lozenge) left center / 9px 9px no-repeat, linear-gradient(90deg, rgba(214, 170, 110, 0.7), rgba(214, 170, 110, 0)) 13px center / calc(100% - 13px) 1px no-repeat; }
+.station .fs-h.centred { justify-content: center; }
+.station .fs-h.centred::before { content: ''; flex: 0 1 150px; height: 9px; background: var(--fs-lozenge) right center / 9px 9px no-repeat, linear-gradient(90deg, rgba(214, 170, 110, 0), rgba(214, 170, 110, 0.7)) left center / calc(100% - 13px) 1px no-repeat; }
+.station .fs-h.centred::after { flex: 0 1 150px; }
+
+/* ---------- Lists: what can be made, listings ---------- */
+.station .bag-bar { background: linear-gradient(180deg, rgba(20, 15, 11, 0.96), rgba(13, 10, 8, 0.94)); border-bottom: 1px solid var(--fs-line); }
+.station .bag-tab { color: #a8937a; }
+.station .bag-tab[aria-pressed='true'], .station .bag-tab[aria-selected='true'] { color: #fff1da; background: linear-gradient(180deg, #4a2c14, #26160b); border-color: #d99a50; box-shadow: 0 0 10px rgba(255, 140, 50, 0.32), inset 0 0 8px rgba(255, 150, 60, 0.2); }
+.station .bag-well { background: rgba(7, 6, 5, 0.9); }
+.station .rc-list { gap: clamp(5px, 0.7vh, 9px); padding: clamp(8px, 1vh, 12px); }
+.station .rc-row {
+  background: var(--fs-card);
+  border: 1px solid #45362a;
+  border-left: 3px solid var(--rar);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.station .rc-row:hover { filter: brightness(1.12); }
+.station .rc-row.selected { outline: 0; border-color: #ffb45a; border-left-color: var(--rar); background: radial-gradient(ellipse 70% 120% at 0% 50%, rgba(255, 150, 60, 0.18), transparent 70%), linear-gradient(180deg, #3c2614, #20140b); box-shadow: var(--fs-chosen-glow); }
+.station .rc-pic { background: radial-gradient(circle at 50% 40%, #2a211a, #0b0807); border: 1px solid #3d3024; box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8); }
+.station .rc-row.selected .rc-pic { border-color: #8a6234; }
+.station .rc-name { color: #f6ead6; }
+.station .lot .rc-name { color: var(--rar); }
+.station .rc-need { background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px rgba(200, 160, 99, 0.16); }
+.station .rc-need i { color: #e3cfae; }
+
+/* ---------- Middle: the stage, and the work under it ---------- */
+/* See-through over the stage, so the hall behind the screen shows there at its own resolution. */
+.station .anvil { background: linear-gradient(180deg, rgba(10, 8, 7, 0.4), rgba(10, 8, 7, 0.3)); }
+
+/* The stage: the piece in 3D (a canvas) over a stone pedestal, in the light of the step. */
+.station .anvil-show {
+  flex: 1 1 var(--stage-min);
+  min-height: var(--stage-min);
+  container-type: size;
+  background: radial-gradient(ellipse 78% 88% at 50% 42%, rgba(8, 6, 5, 0.05), rgba(8, 6, 5, 0.5) 68%, rgba(6, 5, 4, 0.86) 100%);
+}
+.station .anvil-show.made { background: radial-gradient(ellipse 55% 60% at 50% 42%, color-mix(in srgb, var(--rar) 22%, transparent), transparent 72%), radial-gradient(ellipse 78% 88% at 50% 42%, rgba(8, 6, 5, 0.05), rgba(8, 6, 5, 0.5) 68%, rgba(6, 5, 4, 0.86) 100%); }
+.fs-stage { position: absolute; inset: 0; }
+.fs-stage > * { position: absolute; }
+.station .fs-stage canvas { inset: 0 0 auto 0; width: 100%; height: calc(100% - 22cqh); touch-action: pan-y; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--fs-glow) 30%, transparent)); }
+.station .fs-stage canvas.fs-piece { cursor: grab; }
+.station .fs-stage canvas.fs-piece:active { cursor: grabbing; }
+.fs-stage canvas[hidden] { display: none; }
+.fs-stage .fs-rays {
+  left: 16%;
+  right: 16%;
+  top: 0;
+  height: 90%;
+  background: conic-gradient(from 160deg at 50% -8%, transparent 0deg, color-mix(in srgb, var(--fs-glow) 22%, transparent) 8deg, transparent 14deg, color-mix(in srgb, var(--fs-glow) 17%, transparent) 21deg, transparent 26deg, color-mix(in srgb, var(--fs-glow) 20%, transparent) 32deg, transparent 40deg);
+  filter: blur(5px);
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 40%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 40%, transparent 100%);
+  animation: fs-rays 7s ease-in-out infinite alternate;
+  animation-delay: var(--t0, 0s);
+}
+.fs-stage .fs-fire { left: -12%; bottom: -18%; width: 56%; height: 80%; background: radial-gradient(ellipse at 32% 68%, rgba(255, 112, 40, 0.42), rgba(255, 90, 30, 0.12) 46%, transparent 70%); animation: fs-flicker 3.2s ease-in-out infinite; animation-delay: var(--t0, 0s); }
+.fs-stage .fs-ring { left: 50%; top: 39%; width: min(76cqh, 46cqw); aspect-ratio: 1; translate: -50% -50%; color: var(--fs-glow); opacity: 0.4; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fs-glow) 70%, transparent)); animation: fs-turn 150s linear infinite; animation-delay: var(--t0, 0s); }
+.fs-stage .fs-ring svg { display: block; width: 100%; height: 100%; }
+/* The pedestal: a stone drum on a wider foot, its top rimmed in gold with an inlay that takes the step's colour. */
+.fs-stage .fs-plinth { left: 50%; bottom: 3cqh; width: min(50cqw, 92cqh); height: 30cqh; translate: -50% 0; }
+.fs-plinth > i { position: absolute; display: block; }
+.fs-plinth .fs-plinth-base { left: 0; right: 0; bottom: 0; height: 26%; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, #3b3128, #1c1713 70%, #0e0b09); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.35), 0 10px 26px rgba(0, 0, 0, 0.85); }
+.fs-plinth .fs-plinth-face { left: 10%; right: 10%; top: 15%; bottom: 12%; display: grid; place-items: center; color: #b8864a; border-radius: 0 0 50% 50% / 0 0 22% 22%; background: linear-gradient(90deg, #15110e 0%, #3a3027 22%, #5b4b3c 48%, #3a3027 74%, #15110e 100%); box-shadow: inset 0 -3px 0 rgba(200, 160, 99, 0.35), inset 0 -14px 20px rgba(0, 0, 0, 0.5); }
+.fs-plinth .fs-plinth-face svg { display: block; height: 58%; margin-top: 10%; filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.8)); }
+.fs-plinth .fs-plinth-top {
+  left: 7%;
+  right: 7%;
+  top: 0;
+  height: 30%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 45%, #6b5a48, #3b3128 55%, #221c17 80%);
+  box-shadow: 0 0 0 2px rgba(214, 160, 92, 0.5), 0 0 0 6px rgba(20, 16, 13, 0.9), 0 0 0 7px color-mix(in srgb, var(--fs-glow) 45%, transparent), 0 0 34px color-mix(in srgb, var(--fs-glow) 38%, transparent);
+}
+.fs-plinth .fs-plinth-top::after { content: ''; position: absolute; inset: 22% 18%; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--fs-glow) 70%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--fs-glow) 50%, transparent), inset 0 0 10px color-mix(in srgb, var(--fs-glow) 30%, transparent); }
+.fs-stage .fs-sparks { inset: 0; pointer-events: none; }
+.fs-stage .fs-sparks i { position: absolute; left: var(--x); bottom: 6%; width: 3px; height: 3px; border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 6px 1px color-mix(in srgb, var(--fs-glow) 85%, transparent); opacity: 0; animation: fs-rise var(--s) linear infinite; animation-delay: calc(var(--t0, 0s) - var(--d)); }
+@keyframes fs-rays { from { opacity: 0.5; } to { opacity: 0.8; } }
+@keyframes fs-flicker { 0%, 100% { opacity: 0.85; } 30% { opacity: 1; } 55% { opacity: 0.75; } 80% { opacity: 0.95; } }
+@keyframes fs-turn { to { rotate: 360deg; } }
+@keyframes fs-rise { 0% { opacity: 0; translate: 0 0; } 12% { opacity: 0.9; } 70% { opacity: 0.45; } 100% { opacity: 0; translate: 16px -64cqh; } }
+/* A short stage (hammering on a small screen): the piece alone, with its ring. */
+@container (max-height: 240px) {
+  .fs-stage .fs-plinth, .fs-stage .fs-rays { display: none; }
+  .station .fs-stage canvas { height: 100%; }
+  .fs-stage .fs-ring { top: 50%; width: min(120cqh, 40cqw); }
+}
+
+/* The piece made: its name on a plate before the pedestal (the game's toasts take the top of the screen), revealed once. */
+.station .anvil-made { top: auto; bottom: clamp(8px, 2.5cqh, 28px); z-index: 2; padding: 10px 0 12px; background: linear-gradient(90deg, transparent, rgba(8, 6, 5, 0.8) 22%, rgba(8, 6, 5, 0.8) 78%, transparent); }
+.station .anvil-made span { font: 600 clamp(11px, 1.3vh, 15px) / 1 var(--caps); color: #ffdca6; }
+.station .anvil-made b { font-size: clamp(22px, 3vh, 40px); text-shadow: 0 0 18px color-mix(in srgb, var(--rar) 60%, transparent), 0 2px 10px #000; }
+.station .anvil-ask { z-index: 2; }
+.station .anvil-show.reveal .fs-stage { animation: fs-reveal 1.2s ease-out both; }
+.station .anvil-show.reveal .anvil-made { animation: fs-banner 0.9s 0.2s ease-out both; }
+@keyframes fs-reveal { from { filter: brightness(2.4) saturate(1.3); } to { filter: none; } }
+@keyframes fs-banner { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+/* What's done under the stage. A part's materials, when open, take the room the stage can give (as at the anvil). */
+.station .anvil-work { gap: clamp(6px, 1vh, 12px); padding: clamp(8px, 1.2vh, 16px) clamp(10px, 1vw, 20px); background: var(--fs-plate); border-top: 1px solid var(--fs-line); box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.4); }
+.station .anvil-work:has(.pick-tray) { flex: 3 1 0; }
+
+/* The parts, each a framed card: what goes in it, the rarity on its top edge, and how many are carried of how many. */
+.station .parts { gap: clamp(6px, 0.7vw, 12px); grid-auto-columns: minmax(0, clamp(96px, 8.4vw, 150px)); }
+.station .part {
+  gap: clamp(3px, 0.4vh, 6px);
+  padding: clamp(6px, 0.9vh, 11px) 6px clamp(7px, 1vh, 12px);
+  background: var(--fs-card);
+  border: 1px solid #4a3a28;
+  border-top: 2px solid var(--rar);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 14px 18px -14px color-mix(in srgb, var(--rar) 45%, transparent), 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+.station .part-name { font: 600 clamp(9px, 1.05vh, 12px) / 1.2 var(--caps); letter-spacing: 0.16em; color: #d8a868; }
+.station .part-pic { width: var(--fs-pic); height: var(--fs-pic); }
+.station .part b { min-height: 2.2em; font: 600 clamp(12px, 1.35vh, 16px) / 1.1 var(--display); color: #f6ead6; }
+.station .part i { font: 600 clamp(11px, 1.25vh, 14px) / 1 var(--mono); }
+.station .part i.good { color: #ebc68e; }
+.station .part.empty { background: rgba(16, 13, 10, 0.75); border: 1px dashed #5a4630; color: #9b8a72; box-shadow: none; }
+.station .part-pic.plus { width: calc(var(--fs-pic) * 0.62); height: calc(var(--fs-pic) * 0.62); margin: calc(var(--fs-pic) * 0.19) 0; font-size: calc(var(--fs-pic) * 0.36); color: #c8a063; border: 1px solid #6b5030; border-radius: 50%; }
+.station .part.swapped { background: linear-gradient(180deg, #3a2716, #1a120c); }
+.station .part.on { outline: 0; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+.station .part:not(.fixed):hover { filter: brightness(1.15); }
+.station .linkish { color: #e3b071; }
+
+/* Choosing one of a few: framed cards; the chosen one glows. */
+.station .choices { gap: clamp(6px, 0.7vw, 12px); }
+.station .choice {
+  gap: clamp(3px, 0.5vh, 7px);
+  padding: clamp(8px, 1.2vh, 16px) 10px;
+  background: var(--fs-card);
+  border: 1px solid #4a3a28;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.station .choice-block .choice, .station .choices.big .choice { min-height: var(--fs-choice); align-content: center; }
+.station .choice b, .station .choices.big .choice b { font: 600 clamp(14px, 1.75vh, 21px) / 1.1 var(--display); color: #f6ead6; }
+.station .choice small, .station .choices.big .choice small { font-size: clamp(11px, 1.25vh, 14px); line-height: 1.3; color: #c2b096; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.station .choice small.good { color: var(--good); }
+.station .choice small.bad { color: var(--bad); }
+.cs.station .choice > .ico, .cs.station .choices.big .choice > .ico { width: clamp(20px, 2.7vh, 34px); height: clamp(20px, 2.7vh, 34px); color: #d6a866; }
+.station .choice.on { background: var(--fs-chosen); border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+.cs.station .choice.on > .ico { color: #ffd59a; filter: drop-shadow(0 0 6px rgba(255, 160, 70, 0.8)); }
+.station .choice.on b { color: #fff3e0; }
+
+/* What a part can be changed to, and the flux. */
+.station .pick-list { background: rgba(7, 6, 5, 0.9); border-color: #4a3a28; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7); }
+.station .pick { background: var(--fs-card); border: 1px solid #45362a; border-left: 3px solid var(--rar); border-radius: 3px; }
+.station .pick.on { background: var(--fs-chosen); border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+.station .pick b { font-family: var(--display); font-size: 14px; }
+
+/* Orla's advice: a slim band under the work. */
+.station .orla { background: linear-gradient(90deg, rgba(70, 42, 18, 0.55), rgba(16, 12, 9, 0.95) 42%); border-top: 1px solid var(--fs-line); }
+.station .orla p b { color: #ffcb84; }
+
+/* ---------- Right: the chosen thing ---------- */
+.station .bag-card-head { grid-template-columns: clamp(72px, 9vh, 112px) minmax(0, 1fr); gap: 14px; padding: clamp(10px, 1.3vh, 16px) 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 16%, #15100c), #100c09 75%); border-bottom: 1px solid color-mix(in srgb, var(--rar) 40%, #4a3a28); }
+.station .bag-card-art { width: clamp(72px, 9vh, 112px); height: clamp(72px, 9vh, 112px); background: radial-gradient(circle at 50% 40%, #241c16, #0a0807); border: 1px solid color-mix(in srgb, var(--rar) 75%, #000); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 16px color-mix(in srgb, var(--rar) 32%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.8); }
+.station .bag-card-title h2 { font: 600 clamp(18px, 2.3vh, 27px) / 1.12 var(--display); }
+.station .bag-card-kind { font-size: clamp(12px, 1.35vh, 15px); color: #c9b79c; }
+.station .bag-rar::after { content: '·'; margin-left: 8px; font-weight: 400; color: #8c7a60; }
+.station .bag-rating { font-size: clamp(13px, 1.4vh, 16px); }
+.station .bag-rating b { font: 600 clamp(17px, 2.1vh, 25px) / 1 var(--display); font-variant-numeric: lining-nums; color: #fff1da; }
+.station .bag-card-body { gap: clamp(8px, 1.1vh, 14px); padding: clamp(10px, 1.3vh, 16px) 14px; }
+.station .bag-stats { gap: 6px; }
+.station .bag-stat { padding: clamp(6px, 0.85vh, 10px) 10px; font-size: clamp(12px, 1.3vh, 15px); background: linear-gradient(180deg, #1c1611, #110d0a); border: 1px solid #3d3024; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.04); }
+.station .bag-stat span { color: #c2b096; }
+.station .bag-stat b { font: 600 clamp(13px, 1.55vh, 17px) var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.station .bag-fxs { gap: 0; background: rgba(14, 11, 9, 0.85); border: 1px solid #2f261d; border-radius: 3px; }
+.station .bag-fx { min-height: clamp(28px, 3.4vh, 40px); padding: 4px 10px; font-size: clamp(12px, 1.3vh, 15px); background: none; border-bottom: 1px solid #261f18; }
+.station .bag-fx:last-child { border-bottom: 0; }
+.station .bag-fx span { color: #ddd0bb; }
+.station .bag-fx.total { background: linear-gradient(90deg, rgba(110, 62, 24, 0.55), rgba(40, 26, 14, 0.4)); }
+.station .bag-more { font-size: clamp(12px, 1.35vh, 15px); color: #cdbb9f; background: rgba(14, 11, 9, 0.85); border: 1px solid #2f261d; border-radius: 3px; }
+.station .bag-more summary { min-height: clamp(30px, 3.6vh, 42px); padding: 0 12px; }
+.station .bag-more summary::after { content: ''; flex: none; margin: 0 2px 0 auto; width: 7px; height: 7px; border-right: 1.5px solid #c8a063; border-bottom: 1.5px solid #c8a063; rotate: -45deg; }
+.station .bag-more[open] summary::after { rotate: 45deg; }
+.station .bag-more > .bag-fxs, .station .bag-more > .prov { margin: 0 8px 8px; }
+.station .bag-makings { gap: 6px; }
+.station .bag-flavour { color: #bfae95; }
+
+/* The button that does the work: big, ember-lit, at the card's foot. Its words stay a bare label (the forge tests check
+   that the middle of the Forge button is the button itself). Only the card's own buttons: the − and + of an amount are
+   buttons too. */
+.station .bag-card-actions { gap: 8px; padding: clamp(10px, 1.4vh, 18px) 14px; background: linear-gradient(180deg, rgba(12, 9, 7, 0.6), #0c0907); border-top: 1px solid var(--fs-line); }
+.station .bag-card-actions > .cs-btn.primary {
+  position: relative;
+  min-height: clamp(48px, 6vh, 74px);
+  padding: 0 28px;
+  font: 600 clamp(14px, 1.75vh, 22px) / 1 var(--caps);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fff3df;
+  text-shadow: 0 1px 2px rgba(60, 20, 4, 0.9);
+  background: linear-gradient(180deg, #ffad57 0%, #e0701f 42%, #a6400f 100%);
+  border: 1px solid #ffd08a;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #3a1a08, 0 0 0 3px rgba(255, 190, 110, 0.32), 0 0 22px rgba(255, 130, 40, 0.5), inset 0 1px 0 rgba(255, 240, 210, 0.7), inset 0 -10px 18px rgba(120, 40, 8, 0.45);
+}
+.station .bag-card-actions > .cs-btn.primary::before, .station .bag-card-actions > .cs-btn.primary::after { content: ''; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; rotate: 45deg; background: #fff0d0; border: 1px solid #7a3510; box-shadow: 0 0 8px rgba(255, 200, 120, 0.9); pointer-events: none; }
+.station .bag-card-actions > .cs-btn.primary::before { left: 11px; }
+.station .bag-card-actions > .cs-btn.primary::after { right: 11px; }
+.station .bag-card-actions > .cs-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #ffbb6c 0%, #ea7d29 42%, #b34a14 100%); }
+.station .bag-card-actions > .cs-btn.primary:disabled { color: #d9c7ad; text-shadow: none; background: linear-gradient(180deg, #5a3f28, #3a2817); border-color: #7a5a38; box-shadow: none; }
+.station .bag-card-actions > .cs-btn.primary:disabled::before, .station .bag-card-actions > .cs-btn.primary:disabled::after { background: #a88a66; box-shadow: none; }
+.cs.station .bag-card-actions > .cs-btn.primary .ico { width: 1.25em; height: 1.25em; }
+.station .bag-card-actions > .cs-btn > * { pointer-events: none; }
+.station .bag-card-actions > .cs-btn { white-space: nowrap; }
+.station .bag-card-actions > .cs-btn:not(.primary) { flex: none; min-height: clamp(40px, 5vh, 60px); padding: 0 14px; font: 600 clamp(12px, 1.4vh, 16px) / 1 var(--caps); letter-spacing: 0.1em; text-transform: uppercase; color: #ead8bb; background: linear-gradient(180deg, #2a2119, #16110d); border-color: #6b5030; }
+/* Beside another button (Back, Forge another, Cut carefully) or an amount, the big one gives up some of its spacing
+   rather than its line. */
+.station .bag-card-actions:has(> .cs-btn:not(.primary), > .amount) > .cs-btn.primary { padding: 0 22px; font-size: clamp(13px, 1.5vh, 19px); letter-spacing: 0.08em; }
+.station .bag-card-actions .amount .cs-btn, .station .amount-box { background: #15100c; border-color: #6b5030; }
+.station .amount input { background: #0f0b08; border-color: #6b5030; }
+
+/* ---------- Tiles (the shop, Repairs) ---------- */
+.station .bag-tile { background: var(--fs-card); border-color: #45362a; }
+.station .bag-tile:not(.common) { border-color: color-mix(in srgb, var(--rar) 72%, #000); background: linear-gradient(180deg, #201912 55%, color-mix(in srgb, var(--rar) 16%, #120e0b)); }
+.station .bag-tile.selected { outline: 0; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+.station .bag-tile.priced > .price { background: linear-gradient(180deg, rgba(14, 11, 9, 0.7), rgba(8, 6, 5, 0.92)); border-top: 1px solid rgba(200, 160, 99, 0.25); }
+.station .bag-shelf h3 { font: 600 clamp(10px, 1.15vh, 13px) / 1.2 var(--caps); letter-spacing: 0.2em; color: #d9b07a; }
+.station .bag-shelf h3::after { background: linear-gradient(90deg, rgba(214, 170, 110, 0.5), rgba(214, 170, 110, 0)); }
+
+/* ---------- The trading post and the guild chest ---------- */
+.station .post-mail, .station .chest-left { background: linear-gradient(90deg, rgba(60, 38, 18, 0.45), rgba(14, 11, 9, 0.9) 45%); border-bottom-color: var(--fs-line); }
+.station .post-mail.some { background: linear-gradient(90deg, rgba(120, 66, 24, 0.7), rgba(40, 24, 12, 0.6)); }
+.station .post-pages { border-top-color: var(--fs-line); }
+.station .post .bag-bar + .bag-bar { background: rgba(10, 8, 6, 0.6); }
+.station .cs-select, .station .post-search { background: #0f0b08; border: 1px solid #6b5030; border-radius: 3px; color: var(--words); }
+.station .cs-select:focus, .station .post-search:focus { border-color: #ffb45a; outline: 0; box-shadow: 0 0 0 1px rgba(255, 180, 90, 0.4); }
+.station .chest-log-line { border-bottom-color: rgba(200, 160, 99, 0.12); }
+
+/* ---------- The workbench's careful cut ---------- */
+.station .cut-head h3 { font: 600 clamp(18px, 2.2vh, 26px) / 1.1 var(--display); color: #fbeed6; }
+.station .cut-grid { background: linear-gradient(180deg, #2c2119, #1a130e); border: 1px solid var(--fs-gold-lo); box-shadow: inset 0 0 0 3px #120d0a, inset 0 0 0 4px rgba(200, 160, 99, 0.28), 0 0 22px rgba(255, 140, 50, 0.18); }
+.station .cut-piece { background: var(--fs-card); border-color: #45362a; }
+.station .cut-piece.next { background: var(--fs-chosen); border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+
+/* ---------- The forge's own: its four steps ---------- */
+.forge-screen .steps {
+  position: relative;
+  align-items: center;
+  min-height: var(--fs-band);
+  padding: clamp(7px, 1.1vh, 15px) clamp(10px, 1vw, 22px) clamp(6px, 0.9vh, 12px);
+  background: var(--fs-plate);
+  border-bottom: 1px solid var(--fs-line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.forge-screen .steps li { gap: clamp(4px, 0.6vh, 8px); font: 500 clamp(11px, 1.3vh, 17px) / 1.15 var(--display); color: #a8937a; }
+.forge-screen .steps i {
+  width: var(--fs-ring);
+  height: var(--fs-ring);
+  color: #a8937a;
+  background: radial-gradient(circle at 50% 35%, #2a2118, #110d0a 72%);
+  border: 1px solid #6b5030;
+  box-shadow: inset 0 0 0 2px rgba(10, 8, 7, 0.9), inset 0 0 0 3px rgba(200, 160, 99, 0.22);
+}
+.cs.forge-screen .steps .ico { width: calc(var(--fs-ring) * 0.5); height: calc(var(--fs-ring) * 0.5); }
+/* The line from ring to ring, and an arrow between the names. */
+.forge-screen .steps li + li::before { top: calc(var(--fs-ring) / 2); right: calc(50% + var(--fs-ring) / 2 + 6px); width: calc(100% - var(--fs-ring) - 12px); background: linear-gradient(90deg, rgba(200, 160, 99, 0.15), rgba(200, 160, 99, 0.5), rgba(200, 160, 99, 0.15)); }
+.forge-screen .steps li + li::after { content: ''; position: absolute; left: -9px; bottom: 0.05em; width: 18px; height: 10px; background: var(--fs-arrow) center / contain no-repeat; opacity: 0.75; }
+.forge-screen .steps .on { color: #fff1da; font-weight: 600; text-shadow: 0 0 12px rgba(255, 150, 60, 0.6); }
+.forge-screen .steps .on i {
+  color: #ffe6b8;
+  background: radial-gradient(circle at 50% 40%, #8a4417, #3a190a 70%);
+  border: 2px solid #ffc070;
+  box-shadow: 0 0 0 3px rgba(255, 170, 80, 0.2), 0 0 18px rgba(255, 140, 50, 0.75), inset 0 0 10px rgba(255, 190, 110, 0.55);
+}
+.cs.forge-screen .steps .on .ico { filter: drop-shadow(0 0 4px rgba(255, 200, 120, 0.9)); }
+.forge-screen .steps .done { color: #d9c19a; }
+.forge-screen .steps .done i { color: var(--fs-gold-hi); background: radial-gradient(circle at 50% 35%, #3a2c1c, #17110c 72%); border-color: var(--fs-gold); }
+.forge-screen .steps .done + li::before { background: linear-gradient(90deg, var(--fs-gold), #ffb45a); box-shadow: 0 0 6px rgba(255, 150, 60, 0.5); }
+
+/* In a Quick forge, a band where the steps would be. */
+.forge-screen .fs-band { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: clamp(40px, 5.5vh, 72px); padding: 6px 14px; font-size: clamp(12px, 1.3vh, 15px); color: #b9a78c; background: var(--fs-plate); border-bottom: 1px solid var(--fs-line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.forge-screen .fs-band b { font: 600 clamp(13px, 1.55vh, 19px) / 1 var(--caps); letter-spacing: 0.2em; text-transform: uppercase; color: #ffe3b4; }
+.cs.forge-screen .fs-band .ico { width: 22px; height: 22px; color: #ffc070; }
+.forge-screen .anvil.at-hammer { --stage-min: clamp(72px, 9vh, 150px); }
+
+/* Heat the billet: each heat in its own colour, over a bar from dull red to bright yellow. */
+.cs.forge-screen .choice.heat > .ico { color: var(--heat); filter: drop-shadow(0 0 10px var(--heat)); }
+.forge-screen .choice.heat.on {
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, color-mix(in srgb, var(--heat) 32%, transparent), transparent 70%), linear-gradient(180deg, #2e1a10, #150d08);
+  border-color: var(--heat);
+  box-shadow: 0 0 0 1px var(--heat), 0 0 20px color-mix(in srgb, var(--heat) 55%, transparent), inset 0 0 24px color-mix(in srgb, var(--heat) 20%, transparent);
+}
+.forge-screen .fs-heat-bar { position: relative; height: 8px; margin: 3px 8px 5px; border-radius: 4px; background: linear-gradient(90deg, #4a160c, #b0442a 17%, #ff6a2a 50%, #ffd36a 83%, #fff4c8); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.45), 0 0 14px color-mix(in srgb, var(--fs-glow) 45%, transparent); }
+.forge-screen .fs-heat-bar i { position: absolute; top: 50%; left: calc(var(--at) * 100%); width: 14px; height: 14px; margin: -7px 0 0 -7px; rotate: 45deg; background: #fff3dc; border: 2px solid #2a1a10; box-shadow: 0 0 10px var(--fs-glow), 0 0 2px #000; }
+
+/* Quench & hone: each finish in its own cool light. */
+.cs.forge-screen .finishes .choice > .ico { color: var(--cool); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cool) 70%, transparent)); }
+.forge-screen .finishes .choice.on {
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, color-mix(in srgb, var(--cool) 26%, transparent), transparent 70%), linear-gradient(180deg, #1d1b1c, #0f0d0d);
+  border-color: var(--cool);
+  box-shadow: 0 0 0 1px var(--cool), 0 0 20px color-mix(in srgb, var(--cool) 45%, transparent), inset 0 0 24px color-mix(in srgb, var(--cool) 16%, transparent);
+}
+
+/* Draw out the blade: the billet's stress as hot metal, cold steel where it's worked out. */
+.forge-screen .hammer { gap: clamp(12px, 1.6vw, 30px); }
+.forge-screen .board {
+  gap: 4px;
+  padding: 10px;
+  background: linear-gradient(180deg, #17120e, #0a0807);
+  border: 1px solid var(--fs-gold-lo);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 3px #0a0807, inset 0 0 0 4px rgba(200, 160, 99, 0.28), inset 0 0 30px rgba(0, 0, 0, 0.8), 0 0 24px color-mix(in srgb, var(--fs-glow) 22%, transparent);
+}
+.forge-screen .cell { font: 700 clamp(16px, 2.4vh, 28px) / 1 var(--display); font-variant-numeric: lining-nums; border: 1px solid rgba(0, 0, 0, 0.65); border-radius: 2px; }
+.forge-screen .cell.s0 { color: #5d636b; background: linear-gradient(180deg, #2a2c30, #17181b); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.forge-screen .cell.s1 { color: #ffd6bc; background: radial-gradient(circle at 50% 40%, #7e2c15, #3c150b); box-shadow: inset 0 0 10px rgba(255, 90, 40, 0.25); }
+.forge-screen .cell.s2 { color: #fff1dc; background: radial-gradient(circle at 50% 40%, #d8581e, #7a2a10); box-shadow: inset 0 0 14px rgba(255, 170, 80, 0.35), 0 0 8px rgba(255, 110, 40, 0.25); }
+.forge-screen .cell.s3 { color: #3a1406; background: radial-gradient(circle at 50% 40%, #ffe08a, #ff8a2a 55%, #b0441a); box-shadow: inset 0 0 16px rgba(255, 240, 200, 0.6), 0 0 14px rgba(255, 150, 60, 0.5); }
+.forge-screen .cell.hl { outline: 2px solid #ffe1b0; outline-offset: -2px; }
+.forge-screen .cell.over { outline-color: var(--bad); }
+.forge-screen .gauge { color: #bfae95; }
+.forge-screen .gauge .thin-bar { height: 6px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.3); }
+.forge-screen .gauge.quality .thin-bar { height: 8px; }
+.forge-screen .hammer-side .cs-btn.small { background: linear-gradient(180deg, #2a2119, #17120e); border-color: #6b5030; }
+
+/* ---------- Smaller and larger windows (as stations.css) ---------- */
+@media (max-height: 780px) {
+  .station .anvil-work { gap: 6px; padding: 7px 9px; }
+  .station .part { padding: 4px 3px 5px; }
+  .station .choice { padding: 6px 4px; }
+  .forge-screen .hammer-side { gap: 5px; }
+  .forge-screen .board { padding: 6px; }
+  /* A part's materials open over the stage's room. */
+  .station .anvil:has(.pick-tray) .anvil-show { flex-grow: 0; }
+}
+@media (max-width: 1250px) {
+  .station .parts { grid-auto-columns: minmax(0, 120px); gap: 5px; }
+  .forge-screen .steps li + li::after { display: none; }
+  .station .bag-card-actions > .cs-btn.primary { padding: 0 22px; letter-spacing: 0.1em; }
+}
+@media (max-width: 900px) {
+  .station .anvil-show { min-height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .station .fs-rays, .station .fs-fire, .station .fs-ring, .station .anvil-show.reveal .fs-stage, .station .anvil-show.reveal .anvil-made { animation: none; }
+  .station .fs-sparks { display: none; }
+  .station { transition: none; }
+}

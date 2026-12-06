@@ -80,11 +80,12 @@ Most important first. When an item is done, remove it here in the same pull requ
 20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
    then models and moves. They borrow bodies until then. See sections 1, 2 and 4 of [enemies.md](enemies.md). About
    15 minutes to read.
-21. **The forge's new look** (your area: art). The Masterwork forge now looks like the technical director's picture of its
-   first step, in every step: gold-framed panels with carved corners, the piece live in 3D over a stone pedestal with a
-   rune ring, lit in the colour of each step. The ornaments, the ring and the pedestal are drawn in code. Forge something
-   at the anvil (Quick and Masterwork) and say what to change: the ornaments, the pedestal, the light of each step, the
-   glow of hot metal. See "The forge's own look" in [menus.md](menus.md). About 10 minutes.
+21. **The stations' new look** (your area: art). The forge, the workbench and Bram's shop now look like the technical
+   director's picture of the Masterwork's first step: gold-framed panels with carved corners and, at the anvil and the
+   bench, the piece live in 3D over a stone pedestal with a rune ring, lit in the colour of each step. The ornaments, the
+   ring and the pedestal are drawn in code. Forge something at the anvil (Quick and Masterwork), make something at the
+   workbench, look round Bram's shop, and say what to change: the ornaments, the pedestal, the light of each step, the
+   glow of hot metal. See "The stations' look" in [menus.md](menus.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 

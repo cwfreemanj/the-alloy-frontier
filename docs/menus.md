@@ -79,20 +79,23 @@ ember light.
     3 Dec for a way to see it at every station).
   - Orla's advice shows until a smith has made two things. After that it's behind the "i" over the anvil, unless it's
     switched on there.
-- **The forge's own look** (Neal's picture of the Masterwork's first step, 6 Dec 2026; `forge.css`, `ForgeStage.ts`).
+- **The stations' look** (Neal's picture of the Masterwork's first step, 6 Dec 2026; `station-look.css`,
+  `ForgeStage.ts`). The anvil, the workbench and Bram's shop with the trading post and the guild chest share it.
   - Panels in thin gold with carved corners. Headings in carved capitals on a gold rule with a lozenge ("Forging
     materials", the step's choice: "Edge profile", "Plate layout"...). Big framed cards for the choices, the chosen one
-    lit in ember, and a big ember button at the card's foot.
-  - The piece stands in the middle, live in 3D: the game's own model of it (`gearLook`, with the materials chosen), over
-    a stone pedestal with a rune ring behind it. It sways a little and turns when dragged. The pedestal, the ring, the
-    rays and the sparks are CSS; only the piece is drawn in 3D, by a small renderer of its own (like the Character
-    screen's model) that is let go when the forge closes.
+    lit in ember, and a big ember button at the card's foot (Forge, Craft, Buy, Sell, Repair).
+  - At the anvil and the workbench, the piece stands in the middle, live in 3D: the game's own model of it (`gearLook`,
+    with the materials chosen), over a stone pedestal with a rune ring behind it. It sways a little and turns when
+    dragged. The pedestal, the ring, the rays and the sparks are CSS; only the piece is drawn in 3D, by a small renderer
+    of its own (like the Character screen's model) that is let go when the station closes.
   - The light follows the steps: gold to choose; the heat's own colour to heat and hammer, with the metal glowing (dull
     red, cherry, bright yellow); the finish's cool light to quench (oil amber, water blue, air pale); the piece's rarity
-    when it's made, with its name on a plate before the pedestal.
-  - Each step has its work under the piece. Heat: a bar from dull to bright over the three heats. Hammering: the stress
-    grid as hot metal (cold steel where it's worked out), the stage shrinking to make room. Finish: the three finishes.
-  - Quick has a band where the steps would be; Repairs has the same panels and card.
+    when it's made, with its name on a plate before the pedestal ("Forged", "Made"). The workbench has no steps: gold,
+    then the rarity.
+  - Each of the forge's steps has its work under the piece. Heat: a bar from dull to bright over the three heats.
+    Hammering: the stress grid as hot metal (cold steel where it's worked out), the stage shrinking to make room.
+    Finish: the three finishes.
+  - Quick has a band where the steps would be; Repairs, the shop and the trading post have the same panels and card.
   - From Begin forging until the piece is made, the stage keeps the piece as it was when the Masterwork began: the
     preview's rarity follows the hammering, and each rarity is a new model.
   - It holds still on the low graphics preset and with reduced motion, and draws only when something changes, and at
@@ -114,19 +117,20 @@ ember light.
 - `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,
   `Trade.ts`: the stations, one each.
 - Shared by all of them:
-  - `Station.ts`: the bar over a station.
+  - `Station.ts`: the bar over a station, and the headings on a gold rule.
   - `Tiles.ts`: the tile, the bar of kinds, the shelf, and the well that remembers how far it was scrolled.
   - `GearDetails.ts`: what an item, material or blueprint is, for the panel and for tooltips.
   - `RecipeList.ts`: the recipe rows. `MaterialsGrid.ts`: everything carried, on shelves by kind.
 - `menus.css`: the character screens, and the tiles and panels everything uses. `stations.css`: the stations. Both are
   loaded after `styles.css`.
-- `forge.css`: the forge's own look, every rule under `.forge-screen` (so the workbench and the shop keep theirs), loaded
-  after `stations.css`. `ForgeStage.ts`: the piece in 3D over the pedestal. `forgeStageLook.ts`: its light at each step.
+- `station-look.css`: the stations' look, every rule under `.station` and the forge's own parts (steps, heat, hammering)
+  under `.forge-screen`, loaded after `stations.css`. `ForgeStage.ts`: the piece in 3D over the pedestal, at the anvil
+  and the workbench. `forgeStageLook.ts`: its light at each step.
 
 ## Not done
 
 - The dialogs, the contract board, the guild and friends windows, the player box and the pause menu keep their older look.
-- The workbench and Bram's shop don't have the forge's new look yet. They could take it by sharing `forge.css`'s rules.
+- The trade window keeps the older look too: it lies over the world and isn't a station.
 - None of it has been tried on a phone or with touch.
 - Enemies on the three paths borrow the Scavenger's and the Warden's models until they have their own, so their portraits
   look alike too.

@@ -3,6 +3,18 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 18:04 — The workbench and Bram's shop in the same look
+- **PR:** 133
+- **Asked for:** Neal, from the follow-up card: give the workbench, Bram’s shop, the trading post and the guild chest the look the forge got in this PR. He chose the live 3D stage for the workbench too, both screenshot runs, and one browser test run at the end.
+- **Done:**
+  - forge.css is now station-look.css: the shared look (panels with carved corners, the bar, headings on a gold rule, lists, parts and choice cards, the item card and its big ember button, tiles, the stage and pedestal) is under .station, which the forge, the workbench and the shop all carry; the forge’s own parts (steps, heat bar, finishes, hammering) stay under .forge-screen. Added a light touch for the trading post and guild chest (mail band, search, selects) and the careful cut (its grid framed like the stress grid).
+  - The workbench shows its piece live on the same pedestal (ForgeStage), in a gold light, then the made piece’s rarity with a Made nameplate; a Materials heading over its parts. WorkbenchPanel gains dispose(); Game.ts keeps the bench panel (benchPanel) only to dispose it in setModal, and passes the graphics preset. The heading helper moved to Station.ts. The card says Likely, as at the anvil.
+- **Not done / deferred:** The guild chest wasn’t screenshotted (it needs an account in a guild); it shares the trading post’s parts. The trade window keeps its older look (it isn’t a station). Browser tests: run next, with Neal’s go.
+- **Verified:**
+  - npm run typecheck OK. npm test: one full run had apps/web/test/armour-worn.test.ts fail once (that file takes about a minute alone); alone it passed (21 tests), and a full rerun passed: 117 files, 859 tests. npm run build OK.
+  - In the in-app browser, the e2e fit checks rerun in JavaScript passed at 1100x680, 1366x768, 1920x1080 and 2560x1440 for the workbench (Craft in view), the shop (Buy, and Sell with an amount) and the forge (including the tray and hammering at 1100x680); the workbench’s material tray opens in view. The workbench’s stage rests during a careful cut and is disposed when the bench is opened again or closed (four times over). No console errors.
+  - Before and after screenshots of the workbench (list, careful cut, made), Bram’s shop (Buy, Sell, Blueprints) and the trading post (against a local world server on file storage, no database), with Neal’s go, sent to Neal.
+
 ## 2026-12-06 16:39 — The Masterwork forge in Neal's picture, every step
 - **PR:** 133 `forge-masterwork-look`
 - **Asked for:** Neal sent a picture of the Masterwork forge’s first step (Profile the edge) as the target, and asked for the whole Masterwork (Heat the billet, Draw out the blade, Quench & hone) in the same style, with Quick and Repairs consistent. Presentation only: no forge rule or protocol change.

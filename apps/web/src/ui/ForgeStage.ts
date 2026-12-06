@@ -1,13 +1,13 @@
 /**
- * The forge's stage (docs/menus.md, "The forge"): the piece being made, live in 3D, floating over a pedestal in the
- * middle of the anvil screen. It is the game's own look for the piece (entities/Gear.ts), the model the smith will hold
- * or wear, with the materials chosen.
+ * The stage at the anvil and the workbench (docs/menus.md, "The forge's own look"): the piece being made, live in 3D,
+ * floating over a pedestal in the middle of the screen. It is the game's own look for the piece (entities/Gear.ts), the
+ * model the smith will hold or wear, with the materials chosen.
  *
- * - Only the piece is drawn in 3D. The pedestal, the rune ring, the rays and the sparks around it are CSS (forge.css),
- *   lit in the step's colour (forgeStageLook.ts).
- * - It has its own small renderer, like the Character screen's model (CharacterPreview.ts). The forge screen is drawn
- *   again on every click, so the stage is one element moved into each new drawing (mount); it is disposed with the
- *   screen (ForgePanel.dispose, from Game.setModal).
+ * - Only the piece is drawn in 3D. The pedestal, the rune ring, the rays and the sparks around it are CSS
+ *   (station-look.css), lit in the step's colour (forgeStageLook.ts).
+ * - It has its own small renderer, like the Character screen's model (CharacterPreview.ts). A station is drawn again on
+ *   every click, so the stage is one element moved into each new drawing (mount); it is disposed with the screen
+ *   (ForgePanel.dispose and WorkbenchPanel.dispose, from Game.setModal).
  * - It draws when something changes (a new piece or step, a resize, a drag, a strike) and sways slowly, at 30 frames a
  *   second at most: not at all on the low graphics preset or with reduced motion.
  * - Without WebGL, or for a piece with no 3D look, the flat picture the anvil showed before stands in (drawShowcase).

@@ -1,7 +1,7 @@
 /**
- * How the forge's stage is lit at each step (ForgeStage.ts draws the piece, forge.css the pedestal and light around it).
- * Plain numbers and colours, with no page or WebGL, so they can be tested on their own. Colours are CSS hex strings:
- * the screen's glow (--fs-glow) and the 3D lights use the same ones.
+ * How the stage at the anvil and the workbench is lit at each step (ForgeStage.ts draws the piece, station-look.css the
+ * pedestal and the light around it). Plain numbers and colours, with no page or WebGL, so they can be tested on their own.
+ * Colours are CSS hex strings: the screen's glow (--fs-glow) and the 3D lights use the same ones.
  */
 import type { HeatLevel, TemperStrategy } from '@alloy/item-gen';
 
