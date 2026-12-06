@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-06 16:39 — The Masterwork forge in Neal's picture, every step
+- **PR:** 133 `forge-masterwork-look`
 - **Asked for:** Neal sent a picture of the Masterwork forge’s first step (Profile the edge) as the target, and asked for the whole Masterwork (Heat the billet, Draw out the blade, Quench & hone) in the same style, with Quick and Repairs consistent. Presentation only: no forge rule or protocol change.
 - **Done:**
   - A new forge look in apps/web/src/ui/forge.css, every rule under .forge-screen so the workbench and the shop keep theirs: gold-framed panels with carved corners drawn in code, headings on a gold rule with a lozenge, big framed cards, the open tab boxed with a notch, and a big ember button at the card’s foot.
