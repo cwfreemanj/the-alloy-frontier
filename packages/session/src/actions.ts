@@ -465,7 +465,7 @@ export function rewardKill(
       s.gather(`drop:${enemyId}`, 'binding_flux', flux, 0.5, {});
     }
     s.gainAttributes(ATTRIBUTE_XP.kill(def.kind));
-    s.recordKill(enemyType);
+    s.recordKill(enemyType, { area: where.area, depth: where.depth, spawn: enemyId });
     // Sometimes a blueprint (STAND-IN chances; elites drop them far more often).
     if (def.kind !== 'dummy' && rng() < (def.kind === 'elite' ? BLUEPRINT_DROP.elite : BLUEPRINT_DROP.enemy)) {
       const bp = foundBlueprint(`kill:${enemyId}:${Math.floor(rng() * 2 ** 31)}`, { area: where.area, source: 'enemy', sourceId: enemyType, level: def.level, ...(where.depth ? { depth: where.depth } : {}) }, where.max !== undefined ? { max: where.max } : {});

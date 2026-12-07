@@ -12,7 +12,7 @@
  */
 import type { Vec2 } from '@alloy/game-rules';
 import type { Collider } from './Colliders';
-import type { BaseZoneId } from './Layout';
+import type { BaseZoneId, FrontierZoneId } from './Layout';
 import {
   DEPTHS_ARRIVAL,
   DEPTHS_EXIT,
@@ -25,7 +25,10 @@ import {
   depthsWalls,
 } from './depths';
 
-export type PlaceId = 'depths' | 'adit' | 'fathom10' | 'fathom30' | 'fathom60' | 'fathom100';
+export type PlaceId = 'depths' | 'adit' | 'fathom10' | 'fathom30' | 'fathom60' | 'fathom100' | PocketId;
+
+/** The hidden ways (docs/pockets.md): one on each new path. */
+export type PocketId = 'pocket_ashfall' | 'pocket_rimeglass' | 'pocket_thornveil';
 
 export interface PlaceRect {
   minX: number;
@@ -57,8 +60,8 @@ export interface Place {
   /** A roof this high over the floor keeps the camera inside (null: none yet). */
   roof: number | null;
   rooms: readonly PlaceRoom[];
-  /** The first slice's area it counts as, for levels, finds and the adapting world. */
-  zone: BaseZoneId;
+  /** The area it counts as, for levels, finds and the adapting world. */
+  zone: BaseZoneId | FrontierZoneId;
   /** One copy that everyone shares (the mine), or one for each party (the Depths). */
   shared: boolean;
   /** Where players arrive coming down, and come back to after falling. */
@@ -291,7 +294,71 @@ const FATHOM30 = level('fathom30', 'Wheal Orla: the 30-Fathom Level', 1640, FATH
 const FATHOM60 = level('fathom60', 'Wheal Orla: the 60-Fathom Level', 1840, FATHOM60_ROOMS, 'fathom30', { x: 1640, z: 64 }, { toolTier: 4, mining: 30 });
 const FATHOM100 = level('fathom100', 'Wheal Orla: the 100-Fathom Level', 2040, FATHOM100_ROOMS, 'fathom60', { x: 1840, z: 88 }, { toolTier: 5, mining: 40 });
 
-export const PLACES: readonly Place[] = [DEPTHS, ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100];
+/*
+ * The hidden ways (docs/pockets.md): small caves, one for each new path, reached through a portal on the surface that only
+ * a player who has earned it sees. Each party gets its own copy, as in the Depths. Each holds a chest with a blueprint
+ * and what it takes to make it; the Deepwood's is kept by a secret boss. Their names are plain until they're given ones.
+ */
+export interface PocketPortal {
+  id: PocketId;
+  /** The path it's on. */
+  biome: 'ashfall' | 'rimeglass' | 'thornveil';
+  /** Where the portal stands on the surface, facing the way players come to it. */
+  at: PlaceSpot;
+}
+
+/** Where each portal is: off the beaten way, clear of everything the paths place (tested). */
+const portal = (id: PocketId, biome: PocketPortal['biome'], x: number, z: number, fromX: number, fromZ: number): PocketPortal => ({ id, biome, at: { x, z, yaw: Math.atan2(fromX - x, fromZ - z) } });
+export const POCKET_PORTALS: readonly PocketPortal[] = [
+  // At the back of the Vent Ridge ledge, off the Slagfall Gorge, behind the vents.
+  portal('pocket_ashfall', 'ashfall', 117.5, -47, 108, -46),
+  // At the back of the Icefall Shelf, past its seam.
+  portal('pocket_rimeglass', 'rimeglass', -134.5, 28, -127, 34),
+  // On the bank of the river's mere, east of the Sunken Grove.
+  portal('pocket_thornveil', 'thornveil', 31.3, -127, 35, -118),
+];
+export const pocketPortal = (id: PocketId): PocketPortal => POCKET_PORTALS.find((p) => p.id === id)!;
+
+/** A hidden way: a short way in, and a hollow at its end (larger for the boss's), with its chest at the back. */
+function pocket(id: PocketId, name: string, x0: number, zone: FrontierZoneId, big: boolean): Place {
+  const half = big ? 11 : 8;
+  const rooms = [rect('way_in', name, x0 - 2, x0 + 2, 0, 10), rect('hollow', name, x0 - half, x0 + half, 10, big ? 36 : 26)];
+  const at = pocketPortal(id).at;
+  return {
+    id,
+    name,
+    region: { minX: x0 - 40, maxX: x0 + 40, minZ: -20, maxZ: 60 },
+    floor: 0,
+    wallHeight: MINE_HEIGHT,
+    roof: MINE_ROOF,
+    rooms,
+    zone,
+    shared: false,
+    arrival: { x: x0, z: 3, yaw: 0 },
+    wayUp: { x: x0, z: 1 },
+    wayDown: { x: at.x, z: at.z },
+    exit: { x: at.x + Math.sin(at.yaw) * 2.4, z: at.z + Math.cos(at.yaw) * 2.4, yaw: at.yaw },
+    above: null,
+    gate: null,
+    walls: () => wallsAround(rooms, 0, MINE_HEIGHT),
+  };
+}
+
+/** Each hidden way's place, east of Wheal Orla's levels. */
+export const POCKET_PLACES: readonly Place[] = [
+  pocket('pocket_ashfall', 'Under Vent Ridge', 2240, 'slagfall_gorge', false),
+  pocket('pocket_rimeglass', 'Under the Icefall Shelf', 2340, 'rimeglass_hollow', false),
+  pocket('pocket_thornveil', 'Under the Mere', 2440, 'sunken_grove', true),
+];
+
+/** Where each hidden way's chest stands: at the back of its hollow, facing the way in. */
+export function pocketChest(id: PocketId): PlaceSpot {
+  const pl = POCKET_PLACES.find((p) => p.id === id)!;
+  const hollow = pl.rooms[1];
+  return { x: (hollow.minX + hollow.maxX) / 2, z: hollow.maxZ - 2.5, yaw: Math.PI };
+}
+
+export const PLACES: readonly Place[] = [DEPTHS, ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100, ...POCKET_PLACES];
 
 /** Wheal Orla's levels, from the top down. */
 export const MINE_LEVELS: readonly Place[] = [ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100];

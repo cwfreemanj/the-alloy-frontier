@@ -10,9 +10,11 @@ import type { Vec2 } from '@alloy/game-rules';
 import { emberholdItems, buildWorldColliders } from './Emberhold';
 import { FORGE_HALL, FORGE_PLAN, forgeToWorld } from './forge';
 import { PATH, playableSdf } from './Layout';
+import { POCKET_PLACES, pocketChest, type PocketId } from './places';
 import { terrainHeight } from './Terrain';
 
-export type ContainerKind = 'barrel' | 'chest' | 'cache';
+/** `secret`: a hidden way's chest (docs/pockets.md), opened once by each character, never refilled. */
+export type ContainerKind = 'barrel' | 'chest' | 'cache' | 'secret';
 
 export interface ContainerDef {
   id: string;
@@ -30,7 +32,7 @@ export const SEARCH_RANGE = 2.2;
 /** How far above or below the container's floor the player's feet may be. */
 export const SEARCH_HEIGHT = 1.2;
 
-export const REFILL: Record<ContainerKind, number> = { barrel: 600, chest: 1800, cache: 1200 };
+export const REFILL: Record<ContainerKind, number> = { barrel: 600, chest: 1800, cache: 1200, secret: 0 };
 
 function build(): ContainerDef[] {
   const out: ContainerDef[] = [];
@@ -70,4 +72,10 @@ function build(): ContainerDef[] {
 
 export const CONTAINERS: ContainerDef[] = build();
 
-export const containerDef = (id: string): ContainerDef | undefined => CONTAINERS.find((c) => c.id === id);
+/** Each hidden way's chest (in its place under the world; its own scene draws it, not the world's containers). */
+export const POCKET_CHESTS: readonly (ContainerDef & { pocket: PocketId })[] = POCKET_PLACES.map((pl) => {
+  const at = pocketChest(pl.id as PocketId);
+  return { id: `chest-${pl.id}`, pocket: pl.id as PocketId, kind: 'secret', pos: { x: at.x, z: at.z }, floor: 0, yaw: (at.yaw * 180) / Math.PI, refill: REFILL.secret };
+});
+
+export const containerDef = (id: string): ContainerDef | undefined => CONTAINERS.find((c) => c.id === id) ?? POCKET_CHESTS.find((c) => c.id === id);

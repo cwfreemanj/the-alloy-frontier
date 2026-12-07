@@ -24,6 +24,10 @@ export const MINE_RARITY: Record<PlaceId, readonly number[]> = {
   fathom30: [0, 0, 60, 40, 0, 0],
   fathom60: [0, 0, 0, 65, 35, 0],
   fathom100: [0, 0, 0, 0, 65, 35],
+  // The hidden ways have no seams (docs/pockets.md).
+  pocket_ashfall: [0, 0, 0, 0, 0, 0],
+  pocket_rimeglass: [0, 0, 0, 0, 0, 0],
+  pocket_thornveil: [0, 0, 0, 0, 0, 0],
 };
 
 /** The stopes that carry seams, and how many seams each. */

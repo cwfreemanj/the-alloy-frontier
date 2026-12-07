@@ -127,6 +127,33 @@ export function foundBlueprint(seed: string, ctx: BlueprintContext, cap: FindCap
   return convertDesign(seed, ctx, designFor(seed, ctx, cap));
 }
 
+/** The pieces a hidden way's chest may hold (docs/pockets.md): weapons, armour, leg pieces and accessories. */
+export const SECRET_PIECES: Readonly<Record<'weapon' | 'armour' | 'legs' | 'accessory', readonly string[]>> = {
+  weapon: ['long_sword', 'short_sword', 'greatsword', 'dagger', 'mace', 'axe', 'staff', 'bow'],
+  armour: ['plate', 'helm', 'pauldrons', 'gauntlets', 'sabatons', 'shield'],
+  legs: ['platelegs'],
+  accessory: ['ring', 'necklace', 'cape'],
+};
+
+/** Which piece a hidden way's chest holds for this seed: a kind, evenly, then one of its pieces. */
+export function secretPiece(seed: string): { kind: keyof typeof SECRET_PIECES; branch: string } {
+  const kinds = Object.keys(SECRET_PIECES) as Array<keyof typeof SECRET_PIECES>;
+  const kind = kinds[hashSeed(`${seed}|kind`) % kinds.length];
+  const list = SECRET_PIECES[kind];
+  return { kind, branch: list[hashSeed(`${seed}|piece`) % list.length] };
+}
+
+/**
+ * A hidden way's blueprint (docs/pockets.md): a piece picked from the seed (first weapon, armour, legs or an accessory,
+ * evenly, then one of those), at exactly `rarity`, made from what its path holds.
+ */
+export function secretBlueprint(seed: string, o: { area: FrontierArea; rarity: number; level: number; sourceId: string }): GeneratedBlueprint {
+  const { branch } = secretPiece(seed);
+  const ctx: BlueprintContext = { area: o.area, source: 'chest', sourceId: o.sourceId, level: o.level, depth: 3 };
+  const design = frontierDesign(seed, { biome: o.area, depth: 3, level: clampLevel(o.level), source: 'chest', sourceId: o.sourceId, branch, max: o.rarity, min: o.rarity });
+  return convertDesign(seed, ctx, design);
+}
+
 /** The source as the frontier generator knows it: a biome's elite is an 'elite'; an environment find is a cache. */
 function designSource(ctx: BlueprintContext): DesignSource {
   if (ctx.source === 'enemy') return BIOME[ctx.area]?.elite === ctx.sourceId ? 'elite' : 'enemy';

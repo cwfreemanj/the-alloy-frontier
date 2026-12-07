@@ -433,6 +433,12 @@ export class Online {
     this.client?.send({ t: 'place', op });
   }
 
+  /** Step through a hidden way's portal, or back out (docs/pockets.md): the server checks where we stand, and that we've earned it. */
+  sendPocket(op: 'enter' | 'leave'): void {
+    this.client?.send({ t: 'state', s: this.g.localAvatar() });
+    this.client?.send({ t: 'pocket', op });
+  }
+
   /** Go down into the Foundry Depths, or back up (the server checks where we stand). */
   sendDepths(op: 'enter' | 'leave'): void {
     // Where we stand now, first: positions go out a few times a second, and the server checks this one.
