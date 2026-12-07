@@ -322,7 +322,7 @@ export const pocketPortal = (id: PocketId): PocketPortal => POCKET_PORTALS.find(
 /** A hidden way: a short way in, and a hollow at its end (larger for the boss's), with its chest at the back. */
 function pocket(id: PocketId, name: string, x0: number, zone: FrontierZoneId, big: boolean): Place {
   const half = big ? 11 : 8;
-  const rooms = [rect('way_in', name, x0 - 2, x0 + 2, 0, 10), rect('hollow', name, x0 - half, x0 + half, 10, big ? 36 : 26)];
+  const rooms = [rect('way_in', 'The Way In', x0 - 2, x0 + 2, 0, 10), rect('cave', 'The Cave', x0 - half, x0 + half, 10, big ? 36 : 26)];
   const at = pocketPortal(id).at;
   return {
     id,

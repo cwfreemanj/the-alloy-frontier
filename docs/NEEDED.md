@@ -112,6 +112,11 @@ Most important first. When an item is done, remove it here in the same pull requ
    rock, stand-ins for your models. Walk it from the East gate south, and say what the falls, the water's colour, the
    bridge and the jetty should look like. Also: the river has no name yet; plain "the river" for now. See
    [rivers.md](rivers.md). About 15 minutes.
+25. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who
+   has earned them, and lead to small caves with a chest (a blueprint and what it takes to make it). The portal (a shimmer
+   in a ring between two standing stones), the caves and the chest are plain shapes, stand-ins for your models. The caves
+   are named plainly ("Under Vent Ridge", "Under the Icefall Shelf", "Under the Mere") until you name them. See
+   [pockets.md](pockets.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -161,3 +166,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    it). The browser's colliders stop a player before that point, so it only catches a changed browser. The ground is
    lower along the river (`terrainHeight` carves it), and the walkable area takes in its banks. No protocol change; saved
    positions and the frontier plan's ids are unchanged. See section 4 of [rivers.md](rivers.md). About 10 minutes.
+13. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
+   `explore` (checked by `validExplore`); a new `{t:'pocket'}` message, which older servers answer as malformed (no
+   protocol bump); copies per party like the Depths' (`PocketBook`); and the `search` action opening a `secret` chest
+   once. The server checks the sign-in, the condition and the distance, and rolls the chest. See sections 2 and 3 of
+   [pockets.md](pockets.md). About 15 minutes.

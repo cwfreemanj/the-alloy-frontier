@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 17:11 — The hidden ways, part 1
+- **Asked for:** Neal: portals in different areas that reward exploring: player-specific, not announced, earned (e.g. defeat an area's mid boss or 20-30 of its enemies), a party leader who has earned one takes the party. Chests with a powerful blueprint for weapons, armour, leg pieces or accessories, and the materials to make one. Three ways, one per path; epic from chests, legendary from a secret boss; once per character.
+- **Done:** Three portals (world places.ts): Vent Ridge's ledge, the Icefall Shelf, the river's bank by the mere; each leads to a small cave (a place under the world, a copy per party). Conditions (session pockets.ts): 25 Ashfall kills at depth 2-3; the Icefall Shelf's guard. Kills counted by path and depth, and named foes, in a new optional save field explore (validExplore). The chest: secretBlueprint (a piece picked per character: weapon, armour, legs or accessory) at epic, with its materials; once. The frontier generator takes a min rarity (finds without one keep their ids). Server: PocketBook copies, pocketMove (sign-in, condition, distance; the leader takes mates in share range), debugPocket for test servers. Browser: the portal shows only once earned; the cave, its way back, the chest. Docs: pockets.md (new), first-hour rule, roadmap, NEEDED 25 (CD) and 13 (Neal). Found and fixed separately the coordinate limit (#141); this branch carries it.
+- **Not done / deferred:** Part 2 (the Deepwood's secret boss and legendary blueprint) is next. Names for the caves are plain for now. Browser tests (including the new hidden-way test) not run yet: they need Neal's go.
+- **Verified:** npm test: 947 passed (129 files), including session/test/pockets.test.ts (6), frontier/test/pockets.test.ts (3), server/test/pockets.test.ts (5). npm run build with typecheck passed. In a local world (database off, muted, tab closed after): the portal shows on the Vent Ridge ledge once earned, its prompt, a guest refused, the cave drawn, the chest gave Slag Platelegs (Epic) and its materials.
+
 ## 2026-12-07 16:37 — Browser tests for #140
 - **PR:** 140
 - **Asked for:** Neal: yes, run #140's browser tests; if they pass, merge #140.
