@@ -38,7 +38,7 @@ const STYLES: Record<string, RigStyle> = {
 /** Enemies that carry the Scavenger's hatchet. */
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
-const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'grove_matriarch']);
+const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'grove_matriarch', 'knocker']);
 /**
  * Resting tints for enemies that borrow another's model until they get their own: raiders
  * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
@@ -54,6 +54,8 @@ const TINTS: Record<string, [THREE.Color, number]> = {
   thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.09],
   bramble_beast: [new THREE.Color('#5a8a2a'), 0.14],
   grove_matriarch: [new THREE.Color('#ffd65a'), 0.12],
+  // Wheal Orla's guardian: the pale green of the copper in its rock (docs/mine.md).
+  knocker: [new THREE.Color('#9fe8d8'), 0.2],
   // The second roster: the Woodwose borrows the Scavenger's body, so it gets the deepwood's moss.
   woodwose: [new THREE.Color('#4f7a3a'), 0.22],
   // The Depths: still glowing from the furnace, so the pigs stand out in the dark.

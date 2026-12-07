@@ -228,7 +228,8 @@ export const worthOf = (rarity: RarityId, level: number): number => Math.round((
 export function generateBlueprint(seed: string, ctx: FrontierBlueprintContext): FrontierBlueprint {
   const b = BIOME[ctx.biome] ?? BIOMES[0];
   const R = rng(`${seed}|${b.id}|${ctx.source}|${ctx.level}`);
-  const depth = clamp(ctx.depth ?? 1, 0, 3);
+  // 0-3 on the paths; 4-6 in Wheal Orla's deep levels (mine.ts), whose finds are also capped by `max`.
+  const depth = clamp(ctx.depth ?? 1, 0, 6);
   const level = clamp(Math.round(ctx.level ?? 1), 1, 60);
   const max = clamp(Math.round(ctx.max ?? SURFACE_MAX_RARITY), 0, 5);
   const setChance = DROP.set * (ctx.source === 'elite' ? 3 : ctx.source === 'chest' ? 1.6 : 1) * (ctx.boost ? 4 : 1);
