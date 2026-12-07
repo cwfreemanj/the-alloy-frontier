@@ -3,22 +3,29 @@
  * are the ones open to everyone: deposits, trees, patches, enemy drops, and what Bram sells a Stranger.
  *
  * Since 6 Dec 2026 the surface tops out at rare (docs/first-hour.md): everything up to rare is found there, and nothing
- * rarer is. Epic, legendary and mythic materials come with the mine.
+ * rarer is. Epic, legendary and mythic materials come from Wheal Orla's deep levels (docs/mine.md): their seams, their
+ * deep drops, and the Knocker.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '@alloy/game-rules';
 import { MATERIALS } from '@alloy/item-gen';
-import { ADDED_MATERIALS, FRONTIER_ADDED, FRONTIER_NODES, FRONTIER_PLAN, FRONTIER_SPAWNS, FRONTIER_TREE_NODES, RESOURCES, RIDX, SURFACE_MAX_RARITY, buildGameColliders, foundBlueprint, gameMaterial, materialInfo } from '@alloy/frontier';
-import { playableSdf, terrainHeight, zoneAt } from '@alloy/world';
+import { ADDED_MATERIALS, MINE_DROPS, FRONTIER_ADDED, FRONTIER_NODES, FRONTIER_PLAN, FRONTIER_SPAWNS, FRONTIER_TREE_NODES, RESOURCES, RIDX, SURFACE_MAX_RARITY, buildGameColliders, foundBlueprint, gameMaterial, materialInfo } from '@alloy/frontier';
+import { placeAt, playableSdf, terrainHeight, zoneAt } from '@alloy/world';
 import { bramShelves } from '../src/shop';
 import { GAME_NODES } from '../src';
 
 /** Made at the cauldron, not gathered (Bram sells both too). */
 const BREWED = ['healing_salve', 'stamina_tonic'];
 const spawned = new Set<string>(FRONTIER_SPAWNS.map((s) => s.type));
+/** What the mine gives: its seams, the deep drops of its levels, and the Knocker's (docs/mine.md). */
+const mine = new Set<string>([
+  ...GAME_NODES.filter((n) => placeAt(n.pos)).map((n) => n.material),
+  ...Object.values(MINE_DROPS).flatMap((d) => (d ?? []).map(([id]) => id)),
+  ...(ENEMIES.knocker?.drops ?? []).map(([id]) => id),
+]);
 const sources = new Set<string>([
-  ...GAME_NODES.map((n) => n.material),
+  ...GAME_NODES.filter((n) => !placeAt(n.pos)).map((n) => n.material),
   ...Object.values(ENEMIES).filter((e) => spawned.has(e.id)).flatMap((e) => (e.drops ?? []).map(([id]) => id)),
   ...bramShelves(0).flatMap((e) => (e.materialId ? [e.materialId] : [])),
   ...BREWED,
@@ -33,9 +40,12 @@ describe('every material can be found', () => {
     expect(Object.keys(MATERIALS).filter((id) => rarityOf(id) <= SURFACE_MAX_RARITY && !sources.has(id))).toEqual([]);
   });
 
-  it('gives nothing rarer than rare on the surface (the mine will)', () => {
+  it('gives nothing rarer than rare on the surface, and epic to mythic down the mine', () => {
     expect([...sources].filter((id) => rarityOf(id) > SURFACE_MAX_RARITY)).toEqual([]);
     expect(Object.keys(MATERIALS).filter((id) => rarityOf(id) > SURFACE_MAX_RARITY).length).toBeGreaterThan(20);
+    const deep = [...mine].filter((id) => rarityOf(id) > SURFACE_MAX_RARITY);
+    expect(deep.length).toBeGreaterThan(10);
+    for (const r of [3, 4, 5]) expect(deep.some((id) => rarityOf(id) === r), `rarity ${r}`).toBe(true);
   });
 
   it('can make every blueprint the paths give', () => {

@@ -138,6 +138,8 @@ export type FrontierEnemyType =
   | 'thorn_scavenger'
   | 'bramble_beast'
   | 'grove_matriarch'
+  /** Wheal Orla's guardian, in the sump of the 100-fathom level (docs/mine.md). */
+  | 'knocker'
   // The second roster (docs/enemies.md).
   | 'tuyere'
   | 'clinker'

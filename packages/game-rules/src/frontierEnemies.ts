@@ -155,6 +155,10 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   thorn_scavenger: biped('thorn_scavenger', 'Thorn Scavenger', [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]], { pierce: 1.2, blunt: 0.9 }),
   bramble_beast: hound('bramble_beast', 'Bramble Beast', [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]], { slash: 1.2, pierce: 0.85 }),
   grove_matriarch: elite('grove_matriarch', 'Grove Matriarch', [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]], { slash: 1.1, magic: 0.9 }),
+  // Wheal Orla (docs/mine.md): the Knocker keeps the sump of the 100-fathom level, at level 32, for a group. Cornish miners
+  // said the knockers knocked louder near the richest ore: it guards the mine's legendary and mythic ore, and drops them.
+  // The elites' body for now, until the creative director makes its own.
+  knocker: elite('knocker', 'The Knocker', [['aurorium_gold', 1, 2, 3], ['dusk_ruby', 0.8, 1, 2], ['memory_crystal', 0.5, 1, 1], ['abyss_amethyst', 0.35, 1, 1]], { slash: 0.85, pierce: 0.85, blunt: 1.1, magic: 1.1 }),
 
   // ---- The second roster (docs/enemies.md): two more for each path, each asking something new of the player.
 

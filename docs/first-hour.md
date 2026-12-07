@@ -23,7 +23,7 @@ Written 2026-12-06, after Neal's walk through Glasswake Caves. Stage 1 of the wo
 
 **The surface** is the village, the first area and the three paths. On it, nothing comes above rare: ore, herbs,
 enemy drops, found blueprints and the Bench Marks patterns. **Epic, legendary and mythic come from deeper in the
-mine**, which is stage 3.
+mine**, Wheal Orla's 30-, 60- and 100-fathom levels ([mine.md](mine.md)).
 
 | Where | Common | Uncommon | Rare |
 |---|---|---|---|
@@ -38,8 +38,8 @@ mine**, which is stage 3.
   - The Magma Warden: ember opal and sunstone.
   - The Frost Colossus: stalker pelt and glacial heart.
   - The Grove Matriarch: jade seed and starsteel.
-  - Their old epic hides (magma scale, colossus hide, heartbark) and the legendary ores come back with the mine's deep
-    enemies.
+  - Their old epic hides (magma scale, colossus hide, heartbark) and the legendary ores come back as the mine's deep
+    drops ([mine.md](mine.md)).
 - **The "every material can be found" table** (`ADDED_MATERIALS`, [forge-ingredients.md](forge-ingredients.md))
   now covers everything up to rare.
   - Its five epic and legendary rows are gone, and its rare rows sit in each path's last zone.

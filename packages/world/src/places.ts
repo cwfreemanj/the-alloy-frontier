@@ -25,7 +25,7 @@ import {
   depthsWalls,
 } from './depths';
 
-export type PlaceId = 'depths' | 'adit' | 'fathom10';
+export type PlaceId = 'depths' | 'adit' | 'fathom10' | 'fathom30' | 'fathom60' | 'fathom100';
 
 export interface PlaceRect {
   minX: number;
@@ -226,10 +226,75 @@ const FATHOM10: Place = {
   walls: () => wallsAround(FATHOM10_ROOMS, 0, MINE_HEIGHT),
 };
 
-export const PLACES: readonly Place[] = [DEPTHS, ADIT, FATHOM10];
+/*
+ * The deeper levels, each 200 m east of the one above, so nobody on one is ever near anybody on another. Each is reached by
+ * a winze in the middle of the level above's lode, clear of its seams; each asks for a better pickaxe and more Mining. The
+ * names of their rooms are the Cornish mines' own words: a plat is the landing at a shaft, a drift a level tunnel, a
+ * crosscut one driven across the lodes, a stope where ore is cut, a caunter lode one that crosses the others, and the sump
+ * the bottom, where the water gathers. The Knocker keeps the sump (docs/mine.md).
+ */
+const level = (id: PlaceId, name: string, x0: number, rooms: readonly PlaceRoom[], above: PlaceId, wayDown: { x: number; z: number }, gate: { toolTier: number; mining: number }): Place => ({
+  id,
+  name,
+  region: { minX: x0 - 60, maxX: x0 + 60, minZ: -20, maxZ: 120 },
+  floor: 0,
+  wallHeight: MINE_HEIGHT,
+  roof: MINE_ROOF,
+  rooms,
+  zone: 'quarry',
+  shared: true,
+  arrival: { x: x0, z: 5, yaw: 0 },
+  wayUp: { x: x0, z: 2 },
+  wayDown,
+  exit: { x: wayDown.x, z: wayDown.z - 3.5, yaw: Math.PI },
+  above,
+  gate,
+  walls: () => wallsAround(rooms, 0, MINE_HEIGHT),
+});
+
+/** The 30-fathom level: a drift north from the plat, crosscuts to two stopes, and the caunter lode. */
+const FATHOM30_ROOMS: readonly PlaceRoom[] = [
+  rect('plat', 'The Plat', 1634, 1646, 0, 12),
+  rect('main_drift', 'The Main Drift', 1638, 1642, 12, 44),
+  rect('west_crosscut', 'The West Crosscut', 1606, 1638, 26, 30),
+  rect('west_stope', 'The West Stope', 1586, 1606, 14, 42),
+  rect('east_crosscut', 'The East Crosscut', 1642, 1674, 26, 30),
+  rect('east_stope', 'The East Stope', 1674, 1694, 14, 42),
+  rect('caunter_lode', 'The Caunter Lode', 1620, 1660, 44, 76),
+];
+
+/** The 60-fathom level: an incline up to the crossing, drifts to two stopes, and north to the great lode. */
+const FATHOM60_ROOMS: readonly PlaceRoom[] = [
+  rect('plat', 'The Plat', 1834, 1846, 0, 12),
+  rect('incline', 'The Incline', 1838, 1842, 12, 30),
+  rect('crossing', 'The Crossing', 1826, 1854, 30, 46),
+  rect('west_drift', 'The West Drift', 1804, 1826, 36, 40),
+  rect('west_stope', 'The West Stope', 1784, 1804, 24, 58),
+  rect('east_drift', 'The East Drift', 1854, 1876, 36, 40),
+  rect('east_stope', 'The East Stope', 1876, 1896, 24, 58),
+  rect('north_drift', 'The North Drift', 1838, 1842, 46, 70),
+  rect('great_lode', 'The Great Lode', 1820, 1860, 70, 100),
+];
+
+/** The 100-fathom level, the bottom: crosscuts to two stopes, and the sump, where the Knocker is. */
+const FATHOM100_ROOMS: readonly PlaceRoom[] = [
+  rect('plat', 'The Plat', 2034, 2046, 0, 12),
+  rect('deep_drift', 'The Deep Drift', 2038, 2042, 12, 36),
+  rect('west_crosscut', 'The West Crosscut', 2010, 2038, 22, 26),
+  rect('west_stope', 'The West Stope', 1990, 2010, 12, 40),
+  rect('east_crosscut', 'The East Crosscut', 2042, 2070, 22, 26),
+  rect('east_stope', 'The East Stope', 2070, 2090, 12, 40),
+  rect('sump', 'The Sump', 2016, 2064, 36, 84),
+];
+
+const FATHOM30 = level('fathom30', 'Wheal Orla: the 30-Fathom Level', 1640, FATHOM30_ROOMS, 'fathom10', { x: 1440, z: 47 }, { toolTier: 3, mining: 20 });
+const FATHOM60 = level('fathom60', 'Wheal Orla: the 60-Fathom Level', 1840, FATHOM60_ROOMS, 'fathom30', { x: 1640, z: 64 }, { toolTier: 4, mining: 30 });
+const FATHOM100 = level('fathom100', 'Wheal Orla: the 100-Fathom Level', 2040, FATHOM100_ROOMS, 'fathom60', { x: 1840, z: 88 }, { toolTier: 5, mining: 40 });
+
+export const PLACES: readonly Place[] = [DEPTHS, ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100];
 
 /** Wheal Orla's levels, from the top down. */
-export const MINE_LEVELS: readonly Place[] = [ADIT, FATHOM10];
+export const MINE_LEVELS: readonly Place[] = [ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100];
 
 export const placeById = (id: PlaceId): Place => PLACES.find((p) => p.id === id)!;
 

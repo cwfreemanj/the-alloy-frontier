@@ -4,8 +4,8 @@
  * on clear ground in the Ironglass Quarry.
  */
 import { describe, expect, it } from 'vitest';
-import { ADIT_MOUTH, MINE_LEVELS, placeById, placeSdf, playableSdf, roomIn, terrainHeight, zoneAt } from '@alloy/world';
-import { FRONTIER_ALL_NODES, MINE_NODES, MINE_ORES, MINE_RARITY, MINE_SPAWNS, RIDX, buildGameColliders, materialInfo } from '../src';
+import { ADIT_MOUTH, MINE_LEVELS, PLACES, placeById, placeSdf, playableSdf, roomIn, terrainHeight, zoneAt, type PlaceId } from '@alloy/world';
+import { FRONTIER_ALL_NODES, MINE_DROPS, MINE_NODES, MINE_ORES, MINE_RARITY, MINE_SPAWNS, RIDX, buildGameColliders, foundBlueprint, materialInfo, mineReward } from '../src';
 
 const levelOf = (id: string) => MINE_LEVELS[Number(id.slice(1, id.indexOf('_')))];
 
@@ -60,15 +60,64 @@ describe("Wheal Orla's plan", () => {
     const ids = MINE_SPAWNS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const s of MINE_SPAWNS) {
-      const pl = placeById(s.id.split('-')[1] as 'adit' | 'fathom10');
+      const pl = placeById(s.id.split('-')[1] as PlaceId);
       expect(placeSdf(pl, s.pos), s.id).toBeLessThan(-1.5);
       expect(roomIn(pl, s.pos)?.id, s.id).not.toBe(roomIn(pl, pl.arrival)?.id);
-      const [lo, hi] = pl.id === 'adit' ? [2, 6] : [8, 14];
+      const [lo, hi] = ({ adit: [2, 6], fathom10: [8, 14], fathom30: [14, 20], fathom60: [20, 26], fathom100: [26, 32] } as Record<string, [number, number]>)[pl.id];
       expect(s.level, s.id).toBeGreaterThanOrEqual(lo);
       expect(s.level, s.id).toBeLessThanOrEqual(hi);
     }
     expect(MINE_SPAWNS.filter((s) => s.id.startsWith('mine-adit-')).length).toBeGreaterThanOrEqual(3);
     expect(MINE_SPAWNS.filter((s) => s.id.startsWith('mine-fathom10-')).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps every seam clear of the ways up and down, and the winzes in the middle of their lodes', () => {
+    for (const n of MINE_NODES) {
+      const pl = levelOf(n.id);
+      const ways = [pl.arrival, pl.wayUp, ...PLACES.filter((b) => b.above === pl.id).flatMap((b) => [b.wayDown, b.exit])];
+      for (const w of ways) expect(Math.hypot(w.x - n.pos.x, w.z - n.pos.z), `${n.id} by a way at ${w.x},${w.z}`).toBeGreaterThan(4);
+    }
+  });
+
+  it('puts the Knocker in the sump of the 100-fathom level, at 32, alone at the bottom', () => {
+    const k = MINE_SPAWNS.filter((s) => s.type === 'knocker');
+    expect(k.length).toBe(1);
+    expect(roomIn(placeById('fathom100'), k[0].pos)?.id).toBe('sump');
+    expect(k[0].level).toBe(32);
+    expect(PLACES.some((p) => p.above === 'fathom100')).toBe(false);
+  });
+
+  it('rewards a kill by its level: deep drops and finds rarer the deeper, and the paths\' own odds above', () => {
+    expect(mineReward({ x: 0, z: 0 })).toBeNull();
+    expect(mineReward(placeById('adit').arrival)).toMatchObject({ max: 2, drops: [] });
+    expect(mineReward(placeById('fathom10').arrival)?.area).toBeUndefined();
+    const want: Array<[PlaceId, number, number]> = [['fathom30', 3, 4], ['fathom60', 4, 5], ['fathom100', 5, 6]];
+    for (const [id, max, depth] of want) {
+      const r = mineReward(placeById(id).arrival, 'mine-x-1')!;
+      expect(r.max, id).toBe(max);
+      expect(r.depth, id).toBe(depth);
+      expect(['ashfall', 'rimeglass', 'thornveil']).toContain(r.area);
+      // The deep drops are all past the surface's rare, and never past what the level gives.
+      for (const [m] of MINE_DROPS[id] ?? []) {
+        const ri = RIDX[materialInfo(m)!.rarity];
+        expect(ri, `${id} ${m}`).toBeGreaterThan(2);
+        expect(ri, `${id} ${m}`).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it('finds blueprints on the deep levels up to their cap: epic at 30 fathoms, legendary below', () => {
+    // Mythic doesn't come as a blueprint: the paths' generator can't fit enough mythic materials to make one. It comes as
+    // ore at 100 fathoms, and from the Knocker.
+    for (const [depth, max, reach] of [[4, 3, 3], [5, 4, 4], [6, 5, 4]] as const) {
+      let best = 0;
+      for (let i = 0; i < 1500; i++) {
+        const b = foundBlueprint(`deep-${depth}-${i}`, { area: (['ashfall', 'rimeglass', 'thornveil'] as const)[i % 3], depth, source: 'enemy', sourceId: 'x', level: 30 }, { max });
+        best = Math.max(best, RIDX[b.rarity]);
+        expect(RIDX[b.rarity], `depth ${depth}`).toBeLessThanOrEqual(max);
+      }
+      expect(best, `depth ${depth}`).toBe(reach);
+    }
   });
 
   it('opens the adit on clear ground in the Ironglass Quarry', () => {

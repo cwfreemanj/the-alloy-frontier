@@ -125,6 +125,58 @@ describe('Wheal Orla on the server', () => {
     expect(Math.hypot(saved.x - adit.exit.x, saved.z - adit.exit.z)).toBeLessThan(0.05);
   });
 
+  /** A signed-in character down at the 10-fathom level, with an uncommon pickaxe and Mining 10 (the winze's gate). */
+  async function deepCharacter(ctx: ReturnType<typeof setup>, acct: string) {
+    const char = await ctx.host.open(acct);
+    const s = char.session;
+    Object.assign(s.data.player, { x: ADIT_MOUTH.x, z: ADIT_MOUTH.z });
+    const gear = (tier: number, mining: number) => {
+      (s as unknown as { tool: () => unknown }).tool = () => ({ item: null, tier, broken: false });
+      while (proficiencyLevel(s.data.progression, 'mining') < mining) addProficiencyXp(s.data.progression, 'mining', GATHER_PROFICIENCY_XP);
+    };
+    gear(2, 10);
+    const p = ctx.player(acct, ADIT_MOUTH, char);
+    p.go('down');
+    for (let z = adit.arrival.z + 2; z <= fathom10.wayDown.z; z += 2) p.at(adit.arrival.x, z);
+    p.go('down');
+    expect(p.place()?.id).toBe('fathom10');
+    return { p, gear };
+  }
+
+  it('sends players and keepers only to those on the same level, though the levels are near', async () => {
+    const ctx = setup();
+    const upper = ctx.player('Upper', ADIT_MOUTH);
+    upper.go('down');
+    // To the far end of the old workings: the nearest the adit comes to the 10-fathom level.
+    for (const [x, z] of [[1240, 20], [1240, 30], [1250, 36], [1262, 36], [1276, 36], [1290, 36]]) upper.at(x, z);
+    const { p: lower } = await deepCharacter(ctx, 'acct-lower');
+    // West along the drift to the west stope: about 110 m from the upper player, inside the range players are sent at.
+    for (const x of [1436, 1430, 1424, 1418, 1412, 1406, 1400]) lower.at(x, 6);
+    upper.inbox.length = 0;
+    lower.inbox.length = 0;
+    ctx.room.publish();
+    const players = (inbox: WorldServerMsg[]) => new Set(inbox.flatMap((m) => (m.t === 'players' ? m.list.map((p) => p.id) : m.t === 'joined' ? [m.player.id] : [])));
+    expect(players(upper.inbox).has(lower.id)).toBe(false);
+    expect(players(lower.inbox).has(upper.id)).toBe(false);
+    const keepers = (ids: Set<string>) => [...ids].filter((id) => id.startsWith('mine-')).map((id) => id.split('-')[1]);
+    expect(new Set(keepers(upper.enemyIds()))).toEqual(new Set(['adit']));
+    expect(new Set(keepers(lower.enemyIds()))).toEqual(new Set(['fathom10']));
+  });
+
+  it('asks more of each winze: a rare pickaxe and Mining 20 for the 30-fathom level', async () => {
+    const ctx = setup();
+    const { p, gear } = await deepCharacter(ctx, 'acct-deeper');
+    // North up the drift to the winze in the middle of the lode.
+    for (let z = fathom10.arrival.z + 2; z <= placeById('fathom30').wayDown.z; z += 2) p.at(fathom10.arrival.x, z);
+    p.go('down');
+    expect(p.place()?.id).toBe('fathom10');
+    expect(p.said()?.text).toMatch(/^The 30-Fathom Level needs a pickaxe that's rare \(tier 3\) or better \(yours is uncommon \(tier 2\)\) and Mining 20 \(you have 1\d\)\./);
+    gear(3, 20);
+    ctx.clock.t += 400;
+    p.go('down');
+    expect(p.place()).toMatchObject({ id: 'fathom30', at: { x: placeById('fathom30').arrival.x } });
+  });
+
   it("sends the mine's keepers only to players down there", () => {
     const { room, player } = setup();
     const top = player('Top', ADIT_MOUTH);
