@@ -1,7 +1,9 @@
 /**
- * Orla's anvil (GDD 7.3, 7.5; AF-006), laid out again on 4 Dec 2026 by the rules in docs/menus.md.
+ * Orla's anvil (GDD 7.3, 7.5; AF-006), laid out again on 4 Dec 2026 by the rules in docs/menus.md, and given Neal's
+ * picture of the Masterwork's first step on 6 Dec (station-look.css).
  * - Left: what can be made, one kind at a time (a row each: RecipeList), or everything carried.
- * - Middle: the piece, its parts and flux, and in a Masterwork the step being done.
+ * - Middle: the piece, live in 3D over a pedestal (ForgeStage), lit in the colour of the step; under it its parts and
+ *   flux, and in a Masterwork the step being done.
  * - Right: what it will be, against what you wear, with the button that makes it at its foot. How the number adds up, and
  *   what other hands would make of the same steel, are folded away under it.
  * Repairs are a screen of their own.
@@ -58,14 +60,16 @@ import { RARITY_COLORS } from '../entities/Weapons';
 import { branchGate, branchLabel, durabilityOf, type Session } from '../state/Session';
 import { detailCard, effectRow } from './DetailCard';
 import { clear, h } from './dom';
+import { stationStage, type ForgeStage, type StageQuality } from './ForgeStage';
+import { FINISH_COLOR, HEAT_COLOR, REVEAL_MS, stageLight, type StageMood } from './forgeStageLook';
 import { gearEffects, gearMakings, gearStats, gearTip, itemArt, numbersIn, pct, ratingBadge, typeName, wearLine, wearMeter } from './GearDetails';
 import { icon } from './icons';
-import { drawSword, provenanceText, sourceLabel, tierText } from './ItemView';
-import { drawShowcase } from './ItemThumbs';
+import { provenanceText, sourceLabel, tierText } from './ItemView';
+import type { Pictured } from './ItemThumbs';
 import { materialShelves } from './MaterialsGrid';
 import { canMake, recipeRow, stocked, type Recipe } from './RecipeList';
 import { partCard, partsRow, slotTray, trayHead, type SlotPickerOptions } from './SlotPicker';
-import { levelChip, once, price, stationFrame } from './Station';
+import { heading, levelChip, once, price, stationFrame } from './Station';
 import { Well, kindBar, mark, shelf, tile } from './Tiles';
 import { hideTip, tip, tipBox } from './Tip';
 
@@ -80,9 +84,8 @@ const armorChoiceFactor = (spec: Specialization, temper: TemperStrategy): number
 const STEP_OF: Partial<Record<string, number>> = { heating: 1, hammering: 2, tempering: 3 };
 
 const TIPS_KEY = 'alloy-frontier.forge-tips';
-const STEP_ICON = ['ingot', 'flame', 'hammer', 'quench'] as const;
+const STEP_ICON = ['forge', 'flame', 'hammer', 'quench'] as const;
 const SPEC_ICON: Record<Specialization, string> = { balanced: 'scales', keen: 'slash', heavy: 'guard', agile: 'feather' };
-const HEAT_COLOR: Record<string, string> = { dull: '#b0442a', cherry: '#ff6a2a', bright: '#ffd36a' };
 const TEMPER_ICON: Record<string, string> = { oil: 'quench', water: 'flask', air: 'feather' };
 
 /** Which blueprint families each button over the list shows. */
@@ -143,6 +146,22 @@ export class ForgePanel {
   private cardEl: HTMLElement | null = null;
   /** What's unfolded under the result (the panel is redrawn with every choice and strike). */
   private readonly unfolded = new Set<string>();
+  /** The stations' stage (the piece in 3D over the pedestal), borrowed while the anvil is open (ForgeStage). */
+  private pedestal: ForgeStage | null = null;
+  /**
+   * The piece as it was when the Masterwork began: the stage keeps showing it through the heat, the hammering and the
+   * finish (the preview's rarity follows the hammering, and a new rarity is a new model), until the real one is made.
+   */
+  private locked: Pictured | null = null;
+  /** The made piece the stage last revealed, and when: its reveal plays once, carried on through redraws (--rv). */
+  private revealed: string | null = null;
+  private revealAt = -Infinity;
+  /** When the screen opened: its looping light carries on from here through redraws (--t0, station-look.css). */
+  private readonly born = performance.now();
+  /** Moving on after the last strike. */
+  private advance = 0;
+  /** Closed (Game.setModal): late redraws, from a timer or a reply, do nothing. */
+  private disposed = false;
 
   constructor(
     private session: Session,
@@ -153,6 +172,8 @@ export class ForgePanel {
     private fx: (f: ForgeFx) => void = () => {},
     /** Repair a worn piece (stage 3; the authority charges the coins). */
     private onRepair: (itemId: string) => Promise<unknown> = async () => undefined,
+    /** The graphics preset: the stage's piece holds still on 'low'. */
+    private quality: () => StageQuality = () => 'medium',
   ) {
     this.el = h('div', { class: 'cs station forge-screen', role: 'dialog', 'aria-label': 'Forge' });
     this.txId = session.nextTxId('forge');
@@ -275,6 +296,7 @@ export class ForgePanel {
     this.result = null;
     this.before = null;
     this.flash = null;
+    this.locked = null;
   }
 
   private go(stage: Stage): void {
@@ -341,8 +363,10 @@ export class ForgePanel {
   // ---------------------------------------------------------------- the screen
 
   render(): void {
+    if (this.disposed) return;
     clear(this.el);
     hideTip();
+    this.light();
     const b = this.session.data.progression.professions.blacksmithing;
     const need = smithXpToNext(b.mastery);
     const worn = this.wornPieces();
@@ -383,18 +407,47 @@ export class ForgePanel {
     this.drawPiece();
   }
 
-  /** The piece over the anvil as it will be made (or was), from the forge's own model; the flat drawing until it's ready. */
+  /** The screen is closed (Game.setModal): stop, and give the stations' stage back. */
+  dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.advance);
+    this.pedestal?.release(this);
+    this.pedestal = null;
+  }
+
+  /**
+   * The screen's own light, set on its root, which is never redrawn (station-look.css): the step's colour, which fades from
+   * one step to the next, and how long the screen has been open, so its looping light carries on through every redraw.
+   */
+  private light(): void {
+    this.el.style.setProperty('--fs-glow', stageLight(this.mood()).glow);
+    this.el.style.setProperty('--t0', `${(-(performance.now() - this.born) / 1000).toFixed(2)}s`);
+  }
+
+  /** What the stage is lit for: a Quick forge, a Masterwork's step, or the piece made. */
+  private mood(): StageMood {
+    const step = this.result ? 'done' : this.mode === 'quick' ? 'quick' : this.stage;
+    return { step, heat: this.heat, temper: this.temper, rarity: this.result ? RARITY_COLORS[this.result.result.rarity] : null };
+  }
+
+  /** The piece over the anvil as it will be made (or was), live in 3D over the pedestal (the flat drawing without WebGL). */
   private drawPiece(): void {
-    const canvas = this.el.querySelector<HTMLCanvasElement>('canvas.sword');
-    if (!canvas) return;
-    requestAnimationFrame(() => {
-      const r = this.result ? null : this.preview({ inv: this.supplied() });
-      const item = this.result ?? (r?.ok ? r.plan.item : null);
-      const bp = this.bp(this.blueprintId);
-      if (item) drawShowcase(canvas, { item });
-      else if (bp?.look) drawShowcase(canvas, { blueprint: this.blueprintId, rarity: knownBlueprint(this.session.inventory, this.blueprintId)?.rarity, def: bp });
-      else drawSword(canvas, null, this.blueprintId, bp);
-    });
+    const show = this.el.querySelector<HTMLElement>('.anvil-show');
+    // Repairs, or Orla's first words: no anvil, and the stage rests off the page until it's back.
+    if (!show) return;
+    this.pedestal ??= stationStage(this.quality());
+    this.pedestal.mount(show, this);
+    this.pedestal.show(this.subject(), this.mood(), `${this.bp(this.blueprintId)?.name ?? 'Item'} preview`);
+  }
+
+  /** What the stage shows: the piece made, the piece as the Masterwork began, or the piece as it would be made now. */
+  private subject(): Pictured | null {
+    if (this.result) return { item: this.result };
+    if (this.locked && this.mode === 'masterwork' && this.stage !== 'setup') return this.locked;
+    const r = this.preview({ inv: this.supplied() });
+    if (r.ok) return { item: r.plan.item };
+    const bp = this.bp(this.blueprintId);
+    return bp ? { blueprint: this.blueprintId, rarity: knownBlueprint(this.session.inventory, this.blueprintId)?.rarity, def: bp } : null;
   }
 
   // ---------------------------------------------------------------- left: what can be made
@@ -449,10 +502,18 @@ export class ForgePanel {
   private renderAnvil(): HTMLElement {
     const it = this.result;
     const advice = this.adviceNow();
+    // The piece is revealed once, when it's first shown made. The screen is drawn again at once (the server sends the
+    // character just after the piece) and when it's equipped: the reveal carries on from where it was (--rv).
+    if (it && it.itemId !== this.revealed) {
+      this.revealed = it.itemId;
+      this.revealAt = performance.now();
+    }
+    const since = performance.now() - this.revealAt;
+    const reveal = !!it && since < REVEAL_MS;
+    // The stage (drawPiece) goes in first, under these.
     const show = h(
       'div',
-      { class: `anvil-show ${it ? 'made' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' },
-      h('canvas', { class: 'sword', 'aria-label': `${this.bp(this.blueprintId)?.name ?? 'Item'} preview` }),
+      { class: `anvil-show ${it ? 'made' : ''} ${reveal ? 'reveal' : ''}`, style: `${it ? `--rar:${RARITY_COLORS[it.result.rarity]};` : ''}${reveal ? `--rv:${(-since / 1000).toFixed(2)}s` : ''}` },
       it ? h('div', { class: 'anvil-made' }, h('span', null, 'Forged'), h('b', null, itemDisplayName(it))) : null,
       advice && !this.advice
         ? tip(h('button', { class: 'cs-btn bag-icon anvil-ask', 'aria-label': 'Orla’s advice', onclick: () => this.setTips(true) }, icon('info')), () => tipBox('Orla', advice, h('div', { class: 'tip-key' }, 'Click to keep her advice on the screen')))
@@ -460,20 +521,25 @@ export class ForgePanel {
     );
     return h(
       'section',
-      { class: `cs-panel anvil at-${this.stage}` },
-      this.mode === 'masterwork' && !it ? this.stepTrack() : null,
+      { class: `cs-panel anvil at-${this.stage} mode-${this.mode}` },
+      it ? null : this.mode === 'masterwork' ? this.stepTrack() : this.quickBand(),
       show,
       it ? null : h('div', { class: 'anvil-work' }, ...this.work()),
       advice && this.advice ? this.orla(advice) : null,
     );
   }
 
-  /** What's done at this step. */
+  /** In a Quick forge, where a Masterwork's steps would be: what it makes. */
+  private quickBand(): HTMLElement {
+    return h('div', { class: 'fs-band' }, icon('hammer'), h('b', null, 'Quick forge'), h('span', null, 'A sound piece in the plain pattern, up to Uncommon'));
+  }
+
+  /** What's done at this step, under its heading. */
   private work(): Array<HTMLElement | null> {
-    if (this.stage === 'heat') return [this.heatChoices()];
-    if (this.stage === 'hammer' && this.board && this.hammer) return [this.renderHammer()];
-    if (this.stage === 'temper') return [this.finishChoices()];
-    return [this.parts(), this.picking ? this.tray() : this.mode === 'masterwork' ? this.patternChoices() : null];
+    if (this.stage === 'heat') return [heading('Forge heat'), this.heatBar(), this.heatChoices()];
+    if (this.stage === 'hammer' && this.board && this.hammer) return [heading('Stress in the metal'), this.renderHammer()];
+    if (this.stage === 'temper') return [heading('Finish'), this.finishChoices()];
+    return [heading('Forging materials', true), this.parts(), this.picking ? this.tray() : this.mode === 'masterwork' ? this.patternChoices() : null];
   }
 
   /** What Orla would tell you right now, in plain words. */
@@ -629,9 +695,16 @@ export class ForgePanel {
     return h(
       'div',
       { class: 'choice-block' },
-      h('h3', { class: 'prof-h' }, p.patternLabel),
+      heading(p.patternLabel),
       h('div', { class: 'choices' }, ...this.bp(this.blueprintId)!.allowedSpecializations.map((s) => this.choiceCard(this.spec === s, SPEC_ICON[s] ?? 'weapon', p.patterns[s].name, p.patterns[s].description, { 'data-spec': s }, () => ((this.spec = s), this.render())))),
     );
+  }
+
+  /** The three heats as one bar, from dull red to bright yellow, with the chosen one marked. */
+  private heatBar(): HTMLElement {
+    const order = Object.keys(HEAT_LEVELS) as HeatLevel[];
+    const at = (order.indexOf(this.heat) + 0.5) / order.length;
+    return h('div', { class: 'fs-heat-bar', 'aria-hidden': 'true', style: `--at:${at.toFixed(3)}` }, h('i'));
   }
 
   private heatChoices(): HTMLElement {
@@ -643,7 +716,7 @@ export class ForgePanel {
         return tip(
           h(
             'button',
-            { class: `choice heat ${this.heat === k ? 'on' : ''}`, 'data-heat': k, 'aria-pressed': String(this.heat === k), style: `--heat:${HEAT_COLOR[k] ?? '#ff6a2a'}`, onclick: () => ((this.heat = k), this.render()) },
+            { class: `choice heat ${this.heat === k ? 'on' : ''}`, 'data-heat': k, 'aria-pressed': String(this.heat === k), style: `--heat:${HEAT_COLOR[k] ?? HEAT_COLOR.cherry}`, onclick: () => ((this.heat = k), this.render()) },
             icon('flame'),
             h('b', null, lv.name),
             h('small', null, `${lv.strikes} strikes`),
@@ -657,7 +730,11 @@ export class ForgePanel {
 
   private finishChoices(): HTMLElement {
     const p = this.process;
-    return h('div', { class: 'choices big' }, ...(['oil', 'water', 'air'] as const).map((t) => this.choiceCard(this.temper === t, TEMPER_ICON[t], p.finishes[t].name, p.finishes[t].description, { 'data-temper': t }, () => ((this.temper = t), this.render()))));
+    return h(
+      'div',
+      { class: 'choices big finishes' },
+      ...(['oil', 'water', 'air'] as const).map((t) => this.choiceCard(this.temper === t, TEMPER_ICON[t], p.finishes[t].name, p.finishes[t].description, { 'data-temper': t, style: `--cool:${FINISH_COLOR[t]}` }, () => ((this.temper = t), this.render()))),
+    );
   }
 
   /** The quality of the shards and crystals the recipe asks for, as the forge will take them (generate.ts). */
@@ -776,12 +853,15 @@ export class ForgePanel {
     this.flash = { cells: strikeTargets(this.board.size, { x, y, kind: this.strikeKind }).map(([tx, ty]) => ty * this.board!.size + tx), over };
     this.fx(over ? 'overwork' : 'strike');
     this.render();
+    // The blow on the stage: after the redraw, which would otherwise start it over.
+    this.pedestal?.strike(over);
     const c = this.cells[y * this.board.size + x];
     c?.focus();
     if (r.state.strikesUsed >= r.state.strikesAllowed) {
-      // Out of strikes: move on automatically after a beat.
-      setTimeout(() => {
-        if (this.stage === 'hammer') this.go('temper');
+      // Out of strikes: move on automatically after a beat, unless the board was started over in the meantime.
+      clearTimeout(this.advance);
+      this.advance = window.setTimeout(() => {
+        if (this.stage === 'hammer' && this.hammer && this.hammer.strikesUsed >= this.hammer.strikesAllowed) this.go('temper');
       }, 500);
     }
   }
@@ -833,7 +913,7 @@ export class ForgePanel {
       item.result.rarity,
       itemArt(item),
       item.displayName,
-      `likely · ${typeName(item)}`,
+      `Likely · ${typeName(item)}`,
       ratingBadge(item, eq),
       [
         h('div', { 'data-testid': 'forge-stats' }, gearStats(item, eq)),
@@ -865,7 +945,7 @@ export class ForgePanel {
     switch (this.stage) {
       case 'heat':
         return [
-          h('button', { class: 'cs-btn', onclick: () => this.go('setup') }, 'Back'),
+          h('button', { class: 'cs-btn', onclick: () => ((this.locked = null), this.go('setup')) }, 'Back'),
           go('mw-heat-confirm', 'flame', this.process.steps[1], false, () => {
             this.board = boardFor(this.session.inventory, this.blueprintId);
             this.hammer = startHammering(this.board, this.heat, this.mastery);
@@ -877,7 +957,8 @@ export class ForgePanel {
       case 'temper':
         return [note, go('mw-finish', 'quench', this.busy ? 'Forging…' : this.process.finishVerb, off, () => this.commit())];
       default:
-        return [note, go('mw-begin', 'smithing', 'Begin forging', off, () => this.go('heat'), 'Nothing is used up until you finish')];
+        // The stage keeps the piece as it is now until it's made (subject).
+        return [note, go('mw-begin', 'smithing', 'Begin forging', off, () => ((this.locked = this.subject()), this.go('heat')), 'Nothing is used up until you finish')];
     }
   }
 

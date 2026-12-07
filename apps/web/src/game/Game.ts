@@ -212,6 +212,8 @@ export class Game {
   private modal: Modal = 'title';
   private modalEl: HTMLElement | null = null;
   private forgePanel: ForgePanel | null = null;
+  /** The workbench, kept only to let go of its 3D stage when it closes. */
+  private benchPanel: WorkbenchPanel | null = null;
   private lockTarget: Enemy | null = null;
   private hitstop = 0;
   private zone: Zone = ZONES[0];
@@ -1007,7 +1009,15 @@ export class Game {
     if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
     // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
     this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
-    if (m !== 'forge') this.forgePanel = null;
+    // The forge and the workbench hold a 3D stage: release it when they close or open anew (before the new one is kept).
+    if (this.forgePanel && this.forgePanel.el !== el) {
+      this.forgePanel.dispose();
+      this.forgePanel = null;
+    }
+    if (this.benchPanel && this.benchPanel.el !== el) {
+      this.benchPanel.dispose();
+      this.benchPanel = null;
+    }
     // The character screens hold a 3D view and a key handler: release them.
     if (this.panel instanceof CharacterWindow) this.panel.dispose();
     this.panel = null;
@@ -1220,6 +1230,7 @@ export class Game {
           if (r.ok) this.audio.sfx('anvil');
           return r;
         }),
+      () => this.settings.quality,
     );
     this.setModal('forge', p.el);
     this.forgePanel = p;
@@ -1232,8 +1243,9 @@ export class Game {
       return;
     }
     if (!this.atStation('bench')) return;
-    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }));
+    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }), () => this.settings.quality);
     this.setModal('workbench', p.el);
+    this.benchPanel = p;
   }
 
   /** The contract board on the square (docs/contracts.md). */
