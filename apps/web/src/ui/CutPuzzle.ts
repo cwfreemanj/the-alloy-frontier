@@ -67,7 +67,7 @@ export class CutPuzzle {
         'div',
         { class: 'cut-head' },
         h('h3', null, this.o.name),
-        tip(h('span', { class: 'trade-how', tabindex: '0', 'aria-label': 'How it works' }, icon('info')), () => tipBox('A careful cut', 'Lay every piece of the pattern on the hide. Click a square to put the next piece there.', 'Keep off the flaws (✕). The more fine grain (gold) the pieces cover, the better what you make.')),
+        tip(h('span', { class: 'over-how', tabindex: '0', 'aria-label': 'How it works' }, icon('info')), () => tipBox('A careful cut', 'Lay every piece of the pattern on the hide. Click a square to put the next piece there.', 'Keep off the flaws (✕). The more fine grain (gold) the pieces cover, the better what you make.')),
         h('span', { class: 'spacer' }),
         h('button', { class: 'cs-btn small', 'data-testid': 'cut-cancel', onclick: () => this.o.onCancel() }, icon('back'), 'Back'),
       ),

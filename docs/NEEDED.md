@@ -86,12 +86,14 @@ Most important first. When an item is done, remove it here in the same pull requ
    say what to change: models, sizes, leaf colours (`FRONTIER_SWAPS` in `apps/web/src/world/AuthoredScenery.ts`). Say too
    whether the first slice should swap its Meshy trees for these (open the game with `?trees=megakit` to see it). About
    15 minutes.
-22. **The stations' new look** (your area: art). The forge, the workbench and Bram's shop now look like the technical
+22. **The stations' new look** (your area: art). The forge, the workbench and Bram's shop (and, since 6 Dec, the contract
+   board and the guild, friends and trade windows) now look like the technical
    director's picture of the Masterwork's first step: gold-framed panels with carved corners and, at the anvil and the
    bench, the piece live in 3D over a stone pedestal with a rune ring, lit in the colour of each step. The ornaments, the
    ring and the pedestal are drawn in code. Forge something at the anvil (Quick and Masterwork), make something at the
-   workbench, look round Bram's shop, and say what to change: the ornaments, the pedestal, the light of each step, the
-   glow of hot metal. See "The stations' look" in [menus.md](menus.md). About 15 minutes.
+   workbench, look round Bram's shop, open the contract board, `/guild` and `/friends`, and say what to change: the
+   ornaments, the pedestal, the light of each step, the glow of hot metal. See "The stations' look" and "Windows over the
+   world" in [menus.md](menus.md). About 20 minutes.
 
 ## Technical director (git name `Neal`)
 

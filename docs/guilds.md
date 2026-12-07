@@ -10,7 +10,9 @@ message of the day survive logging out, reconnects, deploys and restarts.
 
 - `/guild` opens the guild window:
   - **Not in a guild:** a box to found one.
-  - **In a guild:** the members (online first), their ranks, and the controls your rank allows.
+  - **In a guild:** the message of the day and the members (online first) on the left; choose one to see their rank,
+    what it can do, and the controls your rank allows over them (the layout: [menus.md](menus.md), "Windows over the
+    world").
 - **Commands:**
   - `/gcreate Name`: found a guild. You become its leader.
   - `/ginvite Name`: invite a player in the world (leader and officers). They press **Y** to join or **N** to

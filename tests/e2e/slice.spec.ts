@@ -1265,16 +1265,17 @@ test('the contract board: take a delivery, turn it in for coins (docs/contracts.
   await expect(page.getByTestId('prompt')).toContainText('Read the contract board');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).modal).toBe('contracts');
-  await expect(page.getByTestId('contracts-held')).toContainText('Holding 0 of 3');
+  // The bar shows diamonds and 0/3; the sentence is its name for screen readers.
+  await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 0 of 3');
   const take = page.locator('[data-testid^="contract-take-d"][data-testid$=".deliver"]');
   const id = (await take.getAttribute('data-testid'))!.replace('contract-take-', '');
   await take.click();
-  await expect(page.getByTestId('contracts-held')).toContainText('Holding 1 of 3');
+  await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 1 of 3');
   const before = await coins();
   await page.getByTestId(`contract-turnin-${id}`).click();
   await expect(page.getByTestId(`contract-${id}`)).toContainText('Turned in');
   expect(await coins()).toBeGreaterThan(before);
-  await expect(page.getByTestId('contracts-held')).toContainText('Holding 0 of 3');
+  await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 0 of 3');
   expect(errors).toEqual([]);
 });
 

@@ -1,6 +1,7 @@
 /*
  * The stations in Neal's picture of the Masterwork's first step (6 Dec 2026): Orla's anvil, the workbench, Bram's shop
- * with the trading post and the guild chest. Dark panels in thin gold with carved corners, carved capitals over each
+ * with the trading post and the guild chest, and the windows over the world (the contract board, the guild, friends and a
+ * trade). Dark panels in thin gold with carved corners, carved capitals over each
  * part, ember light on what's chosen, and at the anvil and the bench the piece live in 3D over a stone pedestal in the
  * middle (ForgeStage.ts), lit in the colour of the step.
  *
@@ -341,6 +342,55 @@
 .station .cs-select, .station .post-search { background: #0f0b08; border: 1px solid #6b5030; border-radius: 3px; color: var(--words); }
 .station .cs-select:focus, .station .post-search:focus { border-color: #ffb45a; outline: 2px solid transparent; box-shadow: 0 0 0 1px rgba(255, 180, 90, 0.4); }
 .station .chest-log-line { border-bottom-color: rgba(200, 160, 99, 0.12); }
+
+/* ---------- Windows over the world: the contract board, the guild, friends and a trade (overWindow, Station.ts) ---------- */
+/* A panel's frame round the whole window, its corners carved over everything in it. */
+.station .over-win { position: relative; border: 1px solid var(--fs-gold-lo); border-radius: 3px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.station .over-win::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--fs-corner-tl) left top / 22px 22px no-repeat, var(--fs-corner-tr) right top / 22px 22px no-repeat, var(--fs-corner-bl) left bottom / 22px 22px no-repeat, var(--fs-corner-br) right bottom / 22px 22px no-repeat;
+}
+/* Its bar is a station's: dark, a gold line under it, the name in gold. */
+.station .over-head { padding-left: 20px; background: linear-gradient(180deg, rgba(9, 7, 6, 0.98), rgba(14, 11, 8, 0.94)); border-bottom: 1px solid rgba(200, 160, 99, 0.45); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 8px 24px rgba(0, 0, 0, 0.55); }
+.cs.station .over-head > .ico { color: #e8b56c; filter: drop-shadow(0 0 6px rgba(255, 150, 60, 0.45)); }
+.station .over-how { color: #b09c80; }
+.station .held b { color: #ffe1ad; }
+.station .held i { border-color: var(--fs-gold-lo); }
+.station .held i.on { background: #ffd08f; border-color: #fff0d0; box-shadow: 0 0 8px rgba(255, 160, 70, 0.8); }
+
+/* The contract board: each notice a framed card, the week's in ember light. A panel's frame takes the place of the states'
+   own outlines (stations.css), so they're set again here. */
+.station .notice > header { color: #d8a868; background: linear-gradient(180deg, rgba(20, 15, 11, 0.96), rgba(13, 10, 8, 0.94)); border-bottom-color: var(--fs-line); }
+.station .notice-art { background: radial-gradient(circle at 50% 40%, rgba(255, 205, 140, 0.12), transparent 70%), radial-gradient(circle at 50% 40%, #2a211a, #0b0807); box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7); }
+.station .notice-kind { color: #e8b56c; border-color: var(--fs-gold-lo); }
+.station .notice h3 { color: #f6ead6; }
+.station .notice-pays { color: #ffe1ad; }
+.station .notice.taken { border-color: #8a6238; }
+.station .notice.ready { border-color: var(--good); box-shadow: 0 0 0 1px rgba(127, 210, 138, 0.3), 0 0 18px rgba(127, 210, 138, 0.18), 0 18px 48px rgba(0, 0, 0, 0.62); }
+.station .notice.weekly { border-color: #ffb45a; box-shadow: var(--fs-chosen-glow), 0 18px 48px rgba(0, 0, 0, 0.62); }
+.station .notice.weekly > header { color: #ffd59a; background: radial-gradient(ellipse 90% 160% at 50% 0%, rgba(255, 150, 60, 0.32), transparent 70%), linear-gradient(180deg, #46290f, #22140a); }
+
+/* People (the guild and friends): rows like the anvil's list; the chosen one glows, a row asking "Remove?" is red. */
+.station .person { background: var(--fs-card); border: 1px solid #45362a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35); }
+.station button.person:hover { border-color: #8a6234; filter: brightness(1.1); }
+.station .person.selected { outline: 2px solid transparent; outline-offset: -1px; border-color: #ffb45a; background: radial-gradient(ellipse 70% 120% at 0% 50%, rgba(255, 150, 60, 0.18), transparent 70%), linear-gradient(180deg, #3a2716, #1f150d); box-shadow: var(--fs-chosen-glow); }
+.station .person.on > b { color: #f6ead6; }
+.station .person.asked { background: linear-gradient(180deg, #3a1a14, #1f0f0b); border-color: rgba(255, 107, 90, 0.55); }
+.station .person:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.station .disc { background: radial-gradient(circle at 50% 40%, #2a211a, #0b0807); border-color: #3d3024; }
+.station .disc.on { color: #fff0d2; background: radial-gradient(circle at 35% 30%, #8a5a2c, #2e1c0e); border-color: var(--fs-gold); box-shadow: 0 0 10px rgba(255, 150, 60, 0.35); }
+/* The guild's message of the day: a band like Orla's advice. */
+.station .motd { background: linear-gradient(90deg, rgba(70, 42, 18, 0.55), rgba(16, 12, 9, 0.95) 42%); border-bottom-color: var(--fs-line); }
+.cs.station .motd > .ico { color: #e8b56c; }
+.station .found { background: var(--fs-plate); }
+.cs.station .found .ico { color: #e8b56c; filter: drop-shadow(0 0 8px rgba(255, 150, 60, 0.45)); }
+
+/* A trade: an offer both can see is accepted keeps its green. */
+.station .offer.accepted { border-color: #4a7a52; box-shadow: inset 0 0 0 1px rgba(127, 210, 138, 0.35), 0 18px 48px rgba(0, 0, 0, 0.62); }
 
 /* ---------- The workbench's careful cut ---------- */
 .station .cut-head h3 { font: 600 clamp(18px, 2.2vh, 26px) / 1.1 var(--display); color: #fbeed6; }

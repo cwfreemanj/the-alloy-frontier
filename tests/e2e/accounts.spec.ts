@@ -413,6 +413,8 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await a.getByTestId('guild-motd-input').fill('Meet at the forge');
   await a.getByTestId('guild-motd-save').click();
   await expect(b.getByTestId('chat-log')).toContainText('Message of the day: Meet at the forge');
+  // What can be done about a member is on their card: choose them first.
+  await a.getByTestId(`guild-member-${bName}`).click();
   await a.getByTestId(`guild-promote-${bName}`).click();
   await expect(a.getByTestId(`guild-member-${bName}`)).toContainText('Officer');
 
@@ -420,6 +422,7 @@ test('guilds: found one, invite with Y to join, guild chat, the guild window, ra
   await chat(b, '/guild');
   await expect(b.getByTestId('guild-motd-input')).toHaveValue('Meet at the forge');
   await b.getByTestId('guild-leave').click();
+  await b.getByTestId('guild-leave-yes').click(); // leaving asks first
   await expect(a.getByTestId('chat-log')).toContainText(`${bName} left the guild.`);
   await expect(a.getByTestId(`guild-member-${bName}`)).toHaveCount(0);
   await a.context().close();
@@ -489,6 +492,7 @@ test('click a player: the player menu, add a friend, Y to accept, and the friend
   await a.evaluate(() => (window as unknown as { __alloy: { chat: (t: string) => void } }).__alloy.chat('/friends'));
   await expect(a.getByTestId(`friend-${bName}`)).toContainText('offline', { timeout: 15_000 });
   await a.getByTestId(`friend-remove-${bName}`).click();
+  await a.getByTestId('friend-remove-yes').click(); // removing asks first
   await expect(a.getByTestId('friends-empty')).toBeVisible();
   await a.context().close();
 });
