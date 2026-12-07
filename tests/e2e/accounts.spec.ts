@@ -828,4 +828,7 @@ test('a hidden way: nothing shows until it is earned; then its portal does, the 
   await expect(p.getByTestId('prompt')).toContainText('Step back through', { timeout: 10_000 });
   await p.keyboard.press('KeyE');
   await expect.poll(here, { timeout: 10_000 }).toBeNull();
+  // Gone from the world, like every other test's players: left on the ledge, its guard would send them back to the
+  // village, where they'd count as a defender in the raid test.
+  await p.context().close();
 });
