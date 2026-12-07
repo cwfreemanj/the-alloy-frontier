@@ -4,9 +4,9 @@
  * only to players down there.
  */
 import { describe, expect, it } from 'vitest';
-import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
+import { parseWorldClientMsg, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { GATHER_PROFICIENCY_XP, addProficiencyXp, proficiencyLevel } from '@alloy/game-rules';
-import { ADIT_MOUTH, placeById, terrainHeight } from '@alloy/world';
+import { ADIT_MOUTH, PLACES, placeById, terrainHeight } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore, type LiveCharacter } from '../src/characters';
 import { WorldRoom } from '../src/worldRoom';
 
@@ -60,6 +60,14 @@ describe('Wheal Orla on the server', () => {
     p.at(adit.wayUp.x, adit.wayUp.z);
     p.go('up');
     expect(p.place()).toMatchObject({ id: null, at: { x: adit.exit.x, z: adit.exit.z } });
+  });
+
+  it('accepts a position anywhere in every place (the 100-fathom level is past x 2000)', () => {
+    for (const pl of PLACES)
+      for (const r of pl.rooms) {
+        const s = avatar(r.maxX - 0.5, r.maxZ - 0.5);
+        expect(parseWorldClientMsg(JSON.stringify({ t: 'state', s })), `${pl.id} ${r.id}`).not.toBeNull();
+      }
   });
 
   it('lets nobody reach a level or leave it but by its ways', () => {
