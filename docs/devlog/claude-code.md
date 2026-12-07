@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 13:37 — Browser tests for #139
+- **PR:** 139
+- **Asked for:** Neal: yes, run #139's browser tests.
+- **Done:** Ran the full browser suite on #139's head (40de691), with the new test 'weapon choices' (take Thwart on the Skills screen at longsword 6, use it from key 2, change back for 20 coins) and the updated 'weapon skills' test (five skill cards; habits as choices). A first attempt never reached its tests: the command piped Playwright through tail, which hid its output and exit code, and it left the test preview server running on 4198; that server was stopped and the suite run again, logging to a file.
+- **Not done / deferred:** No code changes. Nothing merged (Neal's call). Builds hasn't been scored again.
+- **Verified:** npx playwright test (PW_WEB_PORT=4198, PW_WORLD_PORT=2589): 61 passed in 20.9 min, no retries, Playwright exit code 0, including the three Skills tests. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored; no test server left running.
+
 ## 2026-12-07 12:37 — Weapon builds: a choice of two at mastery 6, 9, 12 and 18
 - **PR:** 139 `weapon-skill-choices`
 - **Asked for:** From the main session, for Neal: give weapon builds a real choice so two players with the same weapon can play differently (Builds missed its 5 on 7 Dec because every weapon's skills came in a fixed line). Design it in docs/weapon-skills.md first, simplest that makes builds differ; the server refuses a skill not chosen and unlocked; rules shared in packages/; old saves keep today's line; protocol additive; a respec, free or a few coins, at a trainer or the Skills screen; new skills reuse clips; unit tests, a browser test, docs and this log.
