@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 17:06 — Fix: the 100-fathom level refused every move
+- **Asked for:** Found while building the hidden ways (Neal asked for them on 7 Dec).
+- **Done:** The protocol refused any position more than 2000 m from the middle (WORLD_LIMITS.worldBound), and Wheal Orla's 100-fathom level (x 1990 to 2090, from #138) is past that: every move there came back 'malformed', so the server kept the player at the arrival and nothing could be hit or mined. Raised the limit to 4000 and added a test that every place's rooms accept a position.
+- **Not done / deferred:** Browser tests not run (they need Neal's go). Older browsers still check the old limit on what they're sent, so they won't show other players past 2000 m until they reload: harmless.
+- **Verified:** The new test fails at 2000 (fathom100 plat) and passes at 4000. npm test: 933 passed. npm run build (with typecheck) passed.
+
 ## 2026-12-07 16:37 — Browser tests for #140
 - **PR:** 140
 - **Asked for:** Neal: yes, run #140's browser tests; if they pass, merge #140.
