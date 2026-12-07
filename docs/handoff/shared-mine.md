@@ -70,7 +70,7 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
       floors, instanced timber, lanterns, ladder, windlass), `MineClient` (prompts, offline moves with the gate, banners,
       minimap rooms), underground light and the Depths' music, the roof for the camera. Looked at in the browser.
 - [x] Docs (`docs/mine.md`, roadmap, first-hour, foundry-depths, NEEDED item 23 for the creative director), dev log; an
-      e2e test (slice.spec.ts, "Wheal Orla"). The full browser suite still to run, with Neal's go.
+      e2e test (slice.spec.ts, "Wheal Orla"). The full browser suite: 60 passed.
 
 ## Names (Neal chose, 7 Dec: Wheal Orla, levels by fathoms; roots checked 6 Dec)
 
@@ -83,5 +83,5 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 
 ## Current state
 
-PR 1 is built: the table, the server, the plan, the browser and the docs. Left: the full browser suite (with Neal's go),
-then PR 2 (levels 2-4, their keepers, the guardian, the legendary drops). Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.
+PR 1 (#136) is built and tested: npm test 895 passed; the browser suite 60 passed (7 Dec). Left: Neal's merge, then PR 2
+(levels 2-4, their keepers, the guardian, the legendary drops). Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.

@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 07:33 — Browser tests for #136
+- **PR:** 136
+- **Asked for:** Neal: yes, run #136's browser tests.
+- **Done:** Ran the full browser suite on #136's head (8b97190), with the new Wheal Orla test: down the adit at the quarry's east cliff, gather a seam in the Old Stope, turned away at the winze with what's missing, and back up.
+- **Not done / deferred:** No code changes. Nothing merged (Neal's call).
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 60 passed in 14.2 min, no retries, including the Wheal Orla test and the Foundry Depths and shared-world tests. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-07 06:28 — Wheal Orla, the shared mine: the adit and the 10-fathom level (world plan stage 3, part 1)
 - **PR:** 136 `shared-mine`
 - **Asked for:** Stage 3 of Neal's world plan (6 Dec): a mine everyone shares, its ore rarer the deeper it goes. On 7 Dec Neal asked for everything outstanding to be merged first (it was: #135 merged at 4b6ce7c after its browser tests and required check), then chose the names: Wheal Orla, its levels named by fathoms.
