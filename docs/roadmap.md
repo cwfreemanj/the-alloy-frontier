@@ -28,6 +28,127 @@ Owners:
 **Timing:** New World: Aeternum's servers close on 2027-01-31. Its players valued crafting, gathering and a
 player-run economy. The "next" column is what we'd want ready for them.
 
+## Where we are (7 Dec 2026)
+
+Scored again a week later, the same way: what each game offers players today, out of 10, by Claude's judgement. The three
+games' scores haven't changed (WoW is in Midnight, Guild Wars 2 in Visions of Eternity, and New World still closes on 31
+Jan 2027). Since 30 Nov, 65 pull requests have merged (#72 to #136).
+
+| Area | WoW | GW2 | New World | Alloy, 30 Nov | **Alloy, 7 Dec** | Next target |
+|---|---|---|---|---|---|---|
+| Content | 10 | 9 | 7 | 1 | **3** | 3, reached |
+| World size and art | 9 | 9 | 10 | 3 | **4** | 4, reached |
+| Combat feel | 8 | 8 | 8 | 5 | **6** | 6, reached |
+| Builds and classes | 9 | 9 | 7 | 3 | **4** | 5, not yet |
+| Crafting | 6 | 7 | 9 | 7 | **8** | 8, reached |
+| Economy and trading | 9 | 9 | 8 | 3 | **6** | 6, reached |
+| Social and guilds | 9 | 9 | 6 | 4 | **6** | 6, reached |
+| Group endgame | 10 | 8 | 6 | 1 | **3** | 3, reached |
+| Getting in | 6 | 8 | 2 | 9 | **9** | 9, reached |
+| Servers and scale | 10 | 9 | 6 | 3 | **4** | 5, not yet |
+| Future | 9 | 7 | 0 | 6 | **7** | 7, reached |
+| **Total (of 110)** | **95** | **92** | **69** | **45** | **60** | |
+
+Nine of the eleven "next" targets are reached. The ranking is unchanged (WoW, Guild Wars 2, New World, Alloy), but the gap
+to New World has gone from 24 points to 9.
+
+### What moved
+
+- **Content (1 to 3):**
+  - a second quest chain (Bench Marks);
+  - the contract board (three daily contracts and a weekly elite);
+  - the first dungeon (the Foundry Depths and the Sow);
+  - six new enemies, two for each path (21 kinds in all);
+  - a first hour planned and checked against the game's own rules;
+  - Wheal Orla's adit and 10-fathom level.
+
+  About 5 to 10 hours of play before anything repeats, up from 1 to 3.
+- **World and art (3 to 4):**
+  - armour shown on the characters in every slot, on two playable base bodies;
+  - the MegaKit trees on the three paths;
+  - the forge, workbench, shop and windows in Neal's picture;
+  - the title, character and Proficiencies screens;
+  - area and battle music;
+  - ore in sites, with quieter markers.
+- **Combat (5 to 6):**
+  - the dodge roll and shields;
+  - hits weighted by the weapon, and heavy attacks marked red;
+  - eight weapons with three skills each;
+  - duels;
+  - a boss with group mechanics;
+  - enemies that each ask for something new.
+- **Builds (3 to 4):** weapon skills and habits levelled by use, perks on the proficiency tree, set bonuses, and potions
+  with herb effects.
+- **Crafting (7 to 8):**
+  - choosing the materials at the anvil and the workbench;
+  - every material findable and forgeable;
+  - sets and durability;
+  - the Brew and Cut puzzles checked by the server;
+  - the Masterwork forge's new look;
+  - makers' marks and crafting orders.
+
+  Ahead of WoW and Guild Wars 2 here, and close to New World.
+- **Economy (3 to 6):**
+  - the trading post (held in escrow, sold while you're away);
+  - crafting orders;
+  - trading materials;
+  - standing with Bram and Orla;
+  - Bram's shared stock;
+  - the guild chest.
+- **Social (4 to 6):**
+  - friends with who's online;
+  - clicking a player;
+  - ignoring a player;
+  - guild names over heads;
+  - chat kept across reconnects;
+  - looking for a group;
+  - the party frame.
+- **Group endgame (1 to 3):** the Foundry Depths for a party of up to five, looking for a group, duels, and the weekly elite.
+- **Servers (3 to 4):** players and enemies are sent only when they're near (a third of the network traffic), and no
+  freezes between areas.
+- **Getting in (9, held):** the title screen's cinematic opening, the "waking the world" screen for returning players, and
+  the first hour.
+- **Future (6 to 7):** steady delivery, the world plan in stages, the creative director's asset pipeline, and 895 unit and
+  60 browser tests.
+
+### Where we're still behind
+
+- **Content (3, against 7 to 10)** is still the biggest gap.
+  - Above ground the map is the same size: the village, the trail, the quarry, the foundry and three paths.
+  - There are two quest chains and one dungeon. The others have hundreds of hours.
+- **Builds (4, against 7 to 9)** miss their target.
+  - Every weapon's skills come in a line, so two players with the same weapon play the same.
+  - There are no choices, specialisations or classes.
+- **Group endgame (3, against 6 to 10):** one dungeon, no raids, no PvP beyond duels, and no seasons or gear to chase after.
+- **World and art (4, against 9 to 10):**
+  - Enemies on the paths borrow the Scavenger's and the Warden's models.
+  - Most animations are borrowed.
+  - The Depths and the mine are stand-in shapes.
+  - There are no rivers yet and no second hub.
+  - Most of this is the creative director's area.
+- **Servers (4, against 6 to 10)** miss their target.
+  - It's still one process with a 64-player cap, on Render's free plan.
+  - A first visit waits about a minute while the server wakes. The always-on server (about $7 a month) is waiting on the
+    owner.
+  - 64 players have never been tried on Render.
+- **Economy (6)** has no buy orders and no price history, and regional prices are only a design (#88).
+  - It also has no players yet: a market needs people.
+
+### What would move the scores most next
+
+1. **Content:**
+   - Wheal Orla's deeper levels and their guardian (world plan stage 3, part 2);
+   - the rivers (stage 4);
+   - a second hub town;
+   - a third quest chain.
+2. **Builds:** make the weapon skills a choice (a tree, or a few slots to fill from more skills).
+3. **Servers and getting in:** the always-on server, the owner's decision (about $7 a month).
+4. **Group endgame:** a second dungeon, or the mine's guardian as a group fight, and PvP beyond duels.
+5. **Art:** the creative director's own models for the paths' enemies and the mine, and animations.
+
+New World closes in eight weeks. Its players valued crafting, gathering and a market: those three are now the game's
+strongest areas, and content is what still stands in the way.
+
 ## Order of work
 
 These are ordered by how much each item moves the scores for the work. One PR per item.
