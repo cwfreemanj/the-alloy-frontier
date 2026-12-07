@@ -16,7 +16,7 @@ import { createBody, loadCharacters, type CharacterBody } from '../src/entities/
 import { playerAnims } from '../src/entities/models/animSets';
 import { ARMOUR_TYPES, girthOf, mannequinBone, restMetres, wearPiece, type ArmourType, type LookSpec } from '../src/entities/WornArmour';
 import { BodySkin } from '../src/entities/ArmourSkin';
-import { ClothCape } from '../src/entities/ClothCape';
+import { BACK_OF_SPINE, ClothCape, frontPieces, pieceIds } from '../src/entities/ClothCape';
 import { ARM_RADIUS, forearmTop, gearLook, guardArm, helmetFit, skullOf, wearShield } from '../src/entities/Gear';
 import { buildModel } from '../src/world/workshop/core.js';
 import { workshopBank } from '../src/world/WorkshopModels';
@@ -514,6 +514,139 @@ describe('worn on a base body', () => {
         expect(Math.max(...low.map((p) => p.z)), `${b.id} ${f.id}: hangs behind the body`).toBeLessThan(spine.z);
         for (const p of after) expect(Number.isFinite(p.x + p.y + p.z), `${b.id} ${f.id}`).toBe(true);
         for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 60_000);
+
+  it("keeps a cape's collar and clasps in shape on the upper spine (6 Dec: they folded into flaps at the shoulders)", () => {
+    for (const b of [body, slim]) {
+      for (const f of CAPES) {
+        const pieces = wearPiece(b, f.type, f.spec) as THREE.Mesh[];
+        const cloth = pieces[0].userData.cloth as ClothCape;
+        const skin = BodySkin.of(b)!;
+        const i2 = skin.boneIndex('Spine2');
+        const restSpine2 = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i2].clone().invert()).divideScalar(skin.f);
+        // The collar and clasps: the pieces reaching in front of the back.
+        const front = pieces.map((m) => frontPieces(m.geometry, () => false, restSpine2.z - BACK_OF_SPINE));
+        const before = pieces.map((m) => capeMetres(b, m));
+        b.update(1 / 30, { kind: 'loco', speed: 0 });
+        cloth.settle(1);
+        const after = pieces.map((m) => capeMetres(b, m));
+        // They ride the spine rigidly: the distances between their points are as built.
+        let pairs = 0;
+        let worst = 0;
+        pieces.forEach((_, k) => {
+          const idx = [...front[k].keys()].filter((i) => front[k][i]);
+          for (let a = 0; a < idx.length; a += 5)
+            for (let c = a + 1; c < idx.length; c += 13) {
+              pairs++;
+              worst = Math.max(worst, Math.abs(before[k][idx[a]].distanceTo(before[k][idx[c]]) - after[k][idx[a]].distanceTo(after[k][idx[c]])));
+            }
+        });
+        expect(pairs, `${b.id} ${f.id}: a collar`).toBeGreaterThan(100);
+        expect(worst, `${b.id} ${f.id}: the collar keeps its shape (m)`).toBeLessThan(0.002);
+        for (const p of pieces) p.removeFromParent();
+      }
+    }
+  }, 60_000);
+
+  /** Where a mesh's vertices are now (skinned ones too), in the upper spine's rest frame (m): what a cape's top rides. */
+  const onSpine = (b: CharacterBody, m: THREE.Mesh): THREE.Vector3[] => {
+    const skin = BodySkin.of(b)!;
+    const i2 = skin.boneIndex('Spine2');
+    b.root.updateMatrixWorld(true);
+    const toRest = skin.target.skeleton.boneInverses[i2].clone().invert().multiply(skin.target.skeleton.bones[i2].matrixWorld.clone().invert());
+    const P = m.geometry.getAttribute('position');
+    return Array.from({ length: P.count }, (_, k) => {
+      const v = new THREE.Vector3();
+      if ((m as THREE.SkinnedMesh).isSkinnedMesh) (m as THREE.SkinnedMesh).getVertexPosition(k, v);
+      else v.fromBufferAttribute(P, k);
+      return m.localToWorld(v).applyMatrix4(toRest).divideScalar(skin.f);
+    });
+  };
+
+  it('keeps pauldrons from showing through a cape, standing and running, at its edges too (6 Dec)', () => {
+    const pauldrons = FORGE.filter((x) => x.type === 'pauldrons');
+    // Bodies of its own: it walks and runs them, and the tests after it expect the shared ones as they were.
+    for (const b of [createBody('ybot', 1.8, playerAnims('maria').loco)!, createBody('xbot', 1.72, playerAnims('maria').loco)!]) {
+      const joint = restMetres(b, 'LeftArm')!;
+      for (const f of CAPES) {
+        for (const p of pauldrons) {
+          for (const speed of [0, 4.6]) {
+            const worn = wearPiece(b, p.type, p.spec) as THREE.Mesh[];
+            const capes = wearPiece(b, f.type, f.spec, { under: worn }) as THREE.Mesh[];
+            for (let i = 0; i < 20; i++) b.update(1 / 30, { kind: 'loco', speed });
+            (capes[0].userData.cloth as ClothCape).settle(1);
+            // The cape and the back half of the pauldrons, in the upper spine's frame. A pauldron point that the cape
+            // covers (below its top edge there: a pauldron may rise over the edge it hangs from), further back than the
+            // cape right there, shows through it. At its side edges too.
+            const pts = capes.flatMap((m) => {
+              // Only what's drawn (a left-out collar's points are still in the buffer).
+              const drawn = new Set(m.geometry.index ? Array.from(m.geometry.index.array) : []);
+              return onSpine(b, m).filter((_, i) => !m.geometry.index || drawn.has(i));
+            }).filter((v) => v.z < joint.z);
+            const pv = worn.flatMap((m) => onSpine(b, m)).filter((q) => q.z < joint.z - 0.01 && q.y > joint.y - 0.12);
+            let through = 0;
+            let worst = 0;
+            for (const q of pv) {
+              const column = pts.filter((v) => Math.abs(v.x - q.x) < 0.015);
+              if (!column.length || q.y > Math.max(...column.map((v) => v.y)) - 0.03) continue;
+              const near = column.filter((v) => Math.abs(v.y - q.y) < 0.015);
+              if (!near.length) continue;
+              const gap = Math.min(...near.map((v) => v.z)) - q.z;
+              if (gap > 0.002) {
+                through++;
+                worst = Math.max(worst, gap);
+              }
+            }
+            const what = `${b.id} ${f.id} over ${p.id}, ${speed ? 'running' : 'standing'}`;
+            expect(through, `${what}: pauldron points through the cape (deepest ${worst.toFixed(3)} m of ${pv.length})`).toBeLessThanOrEqual(6);
+            expect(worst, `${what}: the deepest (m)`).toBeLessThan(0.02);
+            for (const x of [...worn, ...capes]) x.removeFromParent();
+          }
+        }
+      }
+    }
+  }, 120_000);
+
+  it("leaves a cape's collar out while pauldrons are worn, and keeps its clasps (6 Dec)", () => {
+    const pauldrons = FORGE.find((x) => x.type === 'pauldrons')!;
+    /** The widest piece in front of the back that's drawn (m across), and how many such pieces. */
+    const front = (b: CharacterBody, capes: THREE.Mesh[]) => {
+      const skin = BodySkin.of(b)!;
+      const i2 = skin.boneIndex('Spine2');
+      const backZ = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[i2].clone().invert()).divideScalar(skin.f).z - BACK_OF_SPINE;
+      let widest = 0;
+      let pieces = 0;
+      for (const m of capes) {
+        const g = m.geometry;
+        const P = g.getAttribute('position');
+        const drawn = new Set(Array.from(g.index ? g.index.array : P.array.map((_, i) => i).slice(0, P.count)));
+        const mask = frontPieces(g, () => false, backZ);
+        const id = pieceIds(g);
+        const span = new Map<number, [number, number]>();
+        for (const i of drawn) {
+          if (!mask[i]) continue;
+          const sp = span.get(id[i]) ?? [Infinity, -Infinity];
+          span.set(id[i], [Math.min(sp[0], P.getX(i)), Math.max(sp[1], P.getX(i))]);
+        }
+        pieces += span.size;
+        for (const [lo, hi] of span.values()) widest = Math.max(widest, hi - lo);
+      }
+      return { widest, pieces };
+    };
+    for (const b of [body, slim]) {
+      for (const f of CAPES) {
+        const alone = wearPiece(b, f.type, f.spec) as THREE.Mesh[];
+        const without = front(b, alone);
+        expect(without.widest, `${b.id} ${f.id}: the collar, round the neck (m)`).toBeGreaterThan(0.25);
+        for (const x of alone) x.removeFromParent();
+        const worn = wearPiece(b, pauldrons.type, pauldrons.spec);
+        const capes = wearPiece(b, f.type, f.spec, { under: worn }) as THREE.Mesh[];
+        const over = front(b, capes);
+        expect(over.widest, `${b.id} ${f.id} over pauldrons: no collar (m)`).toBeLessThan(0.15);
+        expect(over.pieces, `${b.id} ${f.id} over pauldrons: the clasps`).toBeGreaterThan(0);
+        for (const x of [...worn, ...capes]) x.removeFromParent();
       }
     }
   }, 60_000);

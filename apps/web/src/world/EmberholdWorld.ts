@@ -5,8 +5,9 @@
  * is untouched: positions come from @alloy/world's Layout, colliders from the same baked scene.
  */
 import { ContainerProps } from './ContainerProps';
-import { authoredModels } from './AuthoredModels';
-import { AUTHORED_SCENERY_IDS, SWAPS, cliffSpots, hiddenScenery, variantFor } from './AuthoredScenery';
+import { FOLIAGE, authoredModels, type AuthoredModel } from './AuthoredModels';
+import { AUTHORED_SCENERY_IDS, FIRST_SLICE_MEGAKIT, FRONTIER_SWAPS, LOG, MEGAKIT_IDS, SWAPS, cliffSpots, hash01, hiddenScenery, treeVariant, variantFor, type TreeVariant } from './AuthoredScenery';
+import { addWind, foliageMaterial, windTime, type FoliageLook } from './Foliage';
 import type { InstanceHandle } from '../entities/WorldObjects';
 import { ForgeBuilding } from './ForgeBuilding';
 import { buildContractBoard } from './ContractBoardProp';
@@ -32,7 +33,7 @@ import { TIMES, ParticleField, createGrass, createPost, createSky, sunDirection,
 import { rng } from './workshop/core.js';
 import { gameModel, setModelGlow, themeMaterial } from './WorkshopModels';
 import { buildEmberholdTerrain, groundColor } from './EmberholdTerrain';
-import { BIOMES, FRONTIER_SCENERY, biomeAt, buildGameColliders } from '@alloy/frontier';
+import { BIOMES, FRONTIER_SCENERY, FRONTIER_TREE_NODES, biomeAt, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 
@@ -95,6 +96,28 @@ const PATH_LENGTH = PATH.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - PATH[
 const UP = new THREE.Vector3(0, 1, 0);
 /** Scenery models that gatherable nodes animate (falling trees). */
 const ANIMATED = new Set(['ironwood_tree']);
+
+/**
+ * For comparing: `?trees=megakit` shows the first slice with the MegaKit's trees instead of Meshy's (a
+ * preview for choosing), and `?trees=workshop` keeps the new paths' workshop trees.
+ */
+const TREES = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('trees') : null;
+const MEGAKIT_FIRST_SLICE = TREES === 'megakit';
+
+/** A material made to sway once (Meshy's foliage materials are shared by every tree of a kind). */
+const windy = (m: THREE.MeshStandardMaterial) => (m.userData.wind ? m : addWind(m));
+
+/**
+ * How far to lower a tree so its trunk stands in the ground: to the lowest ground under the trunk (a tree
+ * on a slope otherwise shows daylight under its roots on the downhill side), and a little more.
+ */
+function sinkAt(x: number, z: number, scale: number): number {
+  const r = 0.45 * scale;
+  const h = terrainHeight(x, z);
+  let low = h;
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) low = Math.min(low, terrainHeight(x + dx, z + dz));
+  return h - low + 0.05 * scale;
+}
 
 /** A workshop model's bounding size (metres at scale 1). */
 const sizeCache = new Map<string, THREE.Vector3 | null>();
@@ -179,6 +202,10 @@ export class EmberholdWorld {
   private frontierProps: THREE.Group | null = null;
   /** The new paths' scenery, per 96 m chunk: drawn only within reach of the player. */
   private frontierChunks: Array<{ mesh: THREE.InstancedMesh; x: number; z: number }> = [];
+  /** The same scenery by model, look and chunk (its trees are swapped for the MegaKit's once it loads). */
+  private frontierGroups: Array<{ id: string; biome: string; items: WorldItem[]; meshes: THREE.InstancedMesh[]; x: number; z: number }> = [];
+  /** The workshop logs' bark from the kit, per look. */
+  private logBark = new Map<string, THREE.MeshStandardMaterial>();
   private post: Post | null = null;
   private quality: Quality;
   private sunDir: THREE.Vector3;
@@ -265,12 +292,23 @@ export class EmberholdWorld {
    * model's height or width, and line the steep valley edges with cliff faces.
    */
   private async upgradeScenery(): Promise<void> {
-    const models = await authoredModels(AUTHORED_SCENERY_IDS);
+    const models = await authoredModels([...AUTHORED_SCENERY_IDS, ...MEGAKIT_IDS]);
     if (models.size === 0) return;
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
     const shadowsOn = this.quality !== 'low';
     for (const g of this.instGroups) {
+      // The preview of the MegaKit's trees here (every ironwood tree of the first slice is choppable).
+      const tree = MEGAKIT_FIRST_SLICE ? FIRST_SLICE_MEGAKIT[g.id] : undefined;
+      if (tree) {
+        const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(tree, it, basePlayableSdf({ x: it.x, z: it.z }), false), () => ANIMATED.has(g.id), models, g.id, []);
+        if (meshes) {
+          for (const m of g.meshes) this.group.remove(m);
+          g.meshes = meshes;
+          for (const m of meshes) this.group.add(m);
+        }
+        continue;
+      }
       const swap = SWAPS[g.id];
       const orig = workshopSize(g.id);
       if (!swap || !orig) continue;
@@ -295,7 +333,7 @@ export class EmberholdWorld {
         const s = orig[swap.fit] / Math.max(1e-6, am.size[swap.fit]);
         const local = new THREE.Matrix4().makeScale(s, s, s);
         for (const p of am.parts) {
-          const im = new THREE.InstancedMesh(p.geometry, p.material, items.length);
+          const im = new THREE.InstancedMesh(p.geometry, FOLIAGE.has(v) ? windy(p.material) : p.material, items.length);
           items.forEach((it, i) => {
             im.setMatrixAt(i, m4.multiplyMatrices(itemMatrix(it, base), local));
             if (animated) {
@@ -336,8 +374,131 @@ export class EmberholdWorld {
         this.group.add(im);
       }
     }
+    if (TREES !== 'workshop') this.upgradeFrontier(models);
     this.warmUp(models.values());
     this.freezeStatic();
+  }
+
+  /**
+   * The new paths' trees, logs and shrubs as the MegaKit's (FRONTIER_SWAPS): burnt snags in the Rift, snowy
+   * pines on the pass, broad and great twisted trees in the Thornveil. The choppable ironwoods keep the
+   * ironwood's look, and their nodes still animate their own instances.
+   */
+  private upgradeFrontier(models: Map<string, AuthoredModel>): void {
+    const chop = new Set(FRONTIER_TREE_NODES.map((n) => `${n.pos.x},${n.pos.z}`));
+    const choppable = (it: WorldItem) => chop.has(`${it.x},${it.z}`);
+    for (const g of this.frontierGroups) {
+      const swap = FRONTIER_SWAPS[g.biome]?.[g.id];
+      if (!swap) continue;
+      const old = g.meshes.map((m) => m.material as THREE.MeshStandardMaterial);
+      const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(swap, it, playableSdfX(it), choppable(it)), choppable, models, `frontier:${g.id}`, old);
+      if (!meshes) continue;
+      const gone = new Set(g.meshes);
+      for (const m of g.meshes) this.group.remove(m);
+      this.frontierChunks = this.frontierChunks.filter((c) => !gone.has(c.mesh));
+      g.meshes = meshes;
+      for (const m of meshes) {
+        this.group.add(m);
+        this.frontierChunks.push({ mesh: m, x: g.x, z: g.z });
+      }
+    }
+  }
+
+  /**
+   * Instanced meshes drawing workshop scenery as the MegaKit's trees: per instance a variant (model, size,
+   * look), standing at the lowest ground under its trunk, a shade lighter or darker than its neighbours.
+   * Choppable trees stand where their node puts them and keep their instance handles (the node moves its
+   * own instance); their handles get the new meshes. `old` are the replaced meshes' materials (a log keeps
+   * its moss). Null if a model failed to load.
+   */
+  private treeMeshes(
+    id: string,
+    items: WorldItem[],
+    pick: (it: WorldItem) => TreeVariant,
+    choppable: (it: WorldItem) => boolean,
+    models: Map<string, AuthoredModel>,
+    name: string,
+    old: THREE.MeshStandardMaterial[],
+  ): THREE.InstancedMesh[] | null {
+    const orig = workshopSize(id);
+    if (!orig) return null;
+    const byVariant = new Map<TreeVariant, WorldItem[]>();
+    for (const it of items) {
+      const v = pick(it);
+      let list = byVariant.get(v);
+      if (!list) byVariant.set(v, (list = []));
+      list.push(it);
+    }
+    if ([...byVariant.keys()].some((v) => (v.id === LOG ? !models.has('mk_dead_1') : !models.has(v.id)))) return null;
+    const animated = ANIMATED.has(id);
+    if (animated)
+      for (const it of items) {
+        const h = this.handles.get(`${id}|${it.x},${it.z}`);
+        if (h) h.parts.length = 0;
+      }
+    const shadows = this.quality !== 'low' && !NO_SHADOW.has(id);
+    const m4 = new THREE.Matrix4();
+    const base = new THREE.Matrix4();
+    const shade = new THREE.Color();
+    const out: THREE.InstancedMesh[] = [];
+    const build = (v: TreeVariant, parts: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material }>, list: WorldItem[], local: THREE.Matrix4) => {
+      for (const p of parts) {
+        const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
+        list.forEach((it, i) => {
+          itemMatrix(it, base);
+          const chop = choppable(it);
+          if (!chop && v.id !== LOG) base.elements[13] -= sinkAt(it.x, it.z, it.scale);
+          im.setMatrixAt(i, m4.multiplyMatrices(base, local));
+          // A tree a shade lighter or darker than the next (the same in every pass and version).
+          if (v.id !== LOG) im.setColorAt(i, shade.setScalar(0.86 + hash01(it.x, it.z, 23) * 0.22));
+          const h = animated && chop ? this.handles.get(`${id}|${it.x},${it.z}`) : undefined;
+          if (h) {
+            h.parts.push({ mesh: im, index: i, local });
+            h.version = (h.version ?? 0) + 1;
+          }
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.castShadow = shadows;
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        im.name = `${name}:${v.id}`;
+        out.push(im);
+      }
+    };
+    for (const [v, list] of byVariant) {
+      const am = models.get(v.id);
+      const s = am ? (v.metres ?? orig.y * (v.size ?? 1)) / Math.max(1e-6, am.size.y) : 1;
+      const local = new THREE.Matrix4().makeScale(s, s, s);
+      if (v.id === LOG) {
+        // The workshop's own log under the kit's dead bark (its moss stays).
+        const parts = (gameModel(id)?.parts ?? []).map((p, i) => ({ geometry: p.geometry, material: p.material.name === 'bark' ? this.barkFor(models.get('mk_dead_1')!, v.look) : (old[i] ?? p.material) }));
+        build(v, parts, list, local);
+        continue;
+      }
+      build(v, am!.parts.map((p) => ({ geometry: p.geometry, material: foliageMaterial(p.material, !!p.leaves, v.look) })), list, local);
+    }
+    return out;
+  }
+
+  /** The kit's dead-tree bark for the workshop's logs: tiled along the log, with a look's shading. */
+  private barkFor(dead: AuthoredModel, look?: FoliageLook): THREE.MeshStandardMaterial {
+    const key = `${look?.bark ?? ''}|${look?.barkK ?? 0}`;
+    let m = this.logBark.get(key);
+    if (!m) {
+      const src = dead.parts.find((p) => !p.leaves)!.material;
+      m = src.clone();
+      for (const k of ['map', 'normalMap'] as const) {
+        const t = m[k]?.clone();
+        if (!t) continue;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(1, 2.5);
+        m[k] = t;
+      }
+      if (look?.bark) m.color.lerp(new THREE.Color(look.bark), look.barkK ?? 0.5);
+      this.logBark.set(key, m);
+    }
+    return m;
   }
 
   /**
@@ -419,7 +580,7 @@ export class EmberholdWorld {
   /**
    * The three new paths' trees, rocks, spires and shrubs: the workshop's models tinted for each path
    * (frost-pale in the Hollow, charred in the Rift, mossy in the Deepwood), as in the Model Workshop.
-   * They are not swapped for the authored models, which are painted for the first slice's valley.
+   * Their trees, logs and shrubs become the MegaKit's once it loads (upgradeFrontier); the rocks stay.
    * Logs and loose rocks on steep hillsides are left out (they would hang off the slope).
    */
   private buildFrontierScenery(): void {
@@ -427,7 +588,7 @@ export class EmberholdWorld {
     const slope = (x: number, z: number) => Math.hypot(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
     for (const it of FRONTIER_SCENERY) {
       if ((it.model === 'fallen_log' && slope(it.x, it.z) > 0.3) || (it.model === 'rock_cluster' && it.solid === 0 && slope(it.x, it.z) > 0.6)) continue;
-      const k = `${it.model}|${it.tint ?? ''}|${it.k ?? 0}|${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
+      const k = `${it.model}|${it.biome}|${it.tint ?? ''}|${it.k ?? 0}|${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
       let list = byKey.get(k);
       if (!list) byKey.set(k, (list = []));
       list.push(it);
@@ -436,9 +597,13 @@ export class EmberholdWorld {
     const shadowsOn = this.quality !== 'low';
     const tinted = new Map<string, THREE.Material>();
     for (const [key, items] of byKey) {
-      const [id, tint, kStr] = key.split('|');
+      const [id, biome, tint, kStr] = key.split('|');
       const model = gameModel(id);
       if (!model) continue;
+      const cx = (Math.floor(items[0].x / CHUNK) + 0.5) * CHUNK;
+      const cz = (Math.floor(items[0].z / CHUNK) + 0.5) * CHUNK;
+      const group = { id, biome, items, meshes: [] as THREE.InstancedMesh[], x: cx, z: cz };
+      this.frontierGroups.push(group);
       for (const p of model.parts) {
         let material: THREE.Material = p.material;
         const base = p.material as THREE.MeshStandardMaterial;
@@ -468,7 +633,8 @@ export class EmberholdWorld {
         im.computeBoundingSphere();
         im.name = `frontier:${id}`;
         this.group.add(im);
-        this.frontierChunks.push({ mesh: im, x: (Math.floor(items[0].x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(items[0].z / CHUNK) + 0.5) * CHUNK });
+        group.meshes.push(im);
+        this.frontierChunks.push({ mesh: im, x: cx, z: cz });
       }
     }
   }
@@ -709,6 +875,7 @@ export class EmberholdWorld {
   /** Per frame: animate fx and keep the sun's shadow box centred on `focus` (the player). */
   update(time: number, focus: THREE.Vector3): void {
     this.grassTime.value = time;
+    windTime.value = time;
     this.sky.material.uniforms.uTime.value = time;
     this.sky.position.copy(this.camera.position);
     for (const f of this.fields) f.update(time);

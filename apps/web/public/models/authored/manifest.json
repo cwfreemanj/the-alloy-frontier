@@ -248,5 +248,170 @@
     "tris": 9497,
     "bytes": 408652,
     "hash": "25d4a564e7"
+  },
+  "mk_common_1": {
+    "size": [
+      4.311,
+      7.265,
+      4.578
+    ],
+    "tris": 2788,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_common_3": {
+    "size": [
+      4.063,
+      9.425,
+      4.241
+    ],
+    "tris": 2140,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_common_5": {
+    "size": [
+      3.671,
+      7.006,
+      4.22
+    ],
+    "tris": 1675,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_twisted_1": {
+    "size": [
+      13.516,
+      16.725,
+      11.549
+    ],
+    "tris": 3794,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_twisted_3": {
+    "size": [
+      11.357,
+      16.073,
+      11.506
+    ],
+    "tris": 4176,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_pine_2": {
+    "size": [
+      5.728,
+      7.376,
+      5.221
+    ],
+    "tris": 1488,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_pine_4": {
+    "size": [
+      5.802,
+      10.236,
+      5.371
+    ],
+    "tris": 1750,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_pine_5": {
+    "size": [
+      6.42,
+      8.724,
+      6.222
+    ],
+    "tris": 1280,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_dead_1": {
+    "size": [
+      6.149,
+      9.495,
+      5.749
+    ],
+    "tris": 2159,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_dead_2": {
+    "size": [
+      6.73,
+      11.488,
+      6.379
+    ],
+    "tris": 2292,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_dead_4": {
+    "size": [
+      7.961,
+      12.771,
+      7.732
+    ],
+    "tris": 1981,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_dead_5": {
+    "size": [
+      8.356,
+      16.437,
+      8.413
+    ],
+    "tris": 1969,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_bush": {
+    "size": [
+      1.915,
+      1.582,
+      1.965
+    ],
+    "tris": 900,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_bush_flowers": {
+    "size": [
+      1.915,
+      1.582,
+      1.965
+    ],
+    "tris": 1368,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
+  },
+  "mk_fern": {
+    "size": [
+      2.827,
+      0.84,
+      2.652
+    ],
+    "tris": 288,
+    "kit": "megakit",
+    "bytes": 1045996,
+    "hash": "d8e37cb214"
   }
 }

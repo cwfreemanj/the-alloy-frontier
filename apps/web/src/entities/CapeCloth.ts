@@ -194,12 +194,13 @@ export interface CapeSpec {
 /**
  * Lift the top of a cape a little away from the neck (in place, rest-pose metres), so it sits on the shoulders rather
  * than in them. `axis` is the spine (x, z); `top` the cape's highest point; `k` the body's height against the
- * mannequin's.
+ * mannequin's. `keep`: vertices left where they are (the collar and clasps, which are built clear of the body already).
  */
-export function liftCapeShoulders(geo: THREE.BufferGeometry, axis: { x: number; z: number }, top: number, k = 1): void {
+export function liftCapeShoulders(geo: THREE.BufferGeometry, axis: { x: number; z: number }, top: number, k = 1, keep?: Uint8Array): void {
   const P = geo.getAttribute('position');
   const v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) {
+    if (keep?.[i]) continue;
     v.fromBufferAttribute(P, i);
     const f = Math.max(0, Math.min(1, 1 - (top - v.y) / (LIFT_FADE * k)));
     if (f <= 0) continue;
@@ -224,7 +225,7 @@ const LAYER_SPREAD = 0.06;
  * Everything is in rest-pose metres; `behind` is the depth (z) in front of which the cape is not changed (its collar
  * and clasps).
  */
-export function layerOver(geos: THREE.BufferGeometry[], under: THREE.Vector3[], behind: number): void {
+export function layerOver(geos: THREE.BufferGeometry[], under: THREE.Vector3[], behind: number, keep?: Array<Uint8Array | undefined>): void {
   if (!under.length) return;
   const key = (x: number, y: number) => `${Math.floor(x / LAYER_CELL)},${Math.floor(y / LAYER_CELL)}`;
   // The furthest-back point of what's under, per cell.
@@ -237,9 +238,10 @@ export function layerOver(geos: THREE.BufferGeometry[], under: THREE.Vector3[], 
   // Each cape vertex's push (negative: back), per cell: the deepest needed.
   const need = new Map<string, number>();
   const v = new THREE.Vector3();
-  for (const g of geos) {
+  for (const [gi, g] of geos.entries()) {
     const P = g.getAttribute('position');
     for (let i = 0; i < P.count; i++) {
+      if (keep?.[gi]?.[i]) continue;
       v.fromBufferAttribute(P, i);
       if (v.z > behind) continue;
       const cx = Math.floor(v.x / LAYER_CELL);
@@ -254,9 +256,10 @@ export function layerOver(geos: THREE.BufferGeometry[], under: THREE.Vector3[], 
   if (!need.size) return;
   // Spread: each vertex takes the strongest nearby push, fading with distance.
   const reach = Math.ceil(LAYER_SPREAD / LAYER_CELL);
-  for (const g of geos) {
+  for (const [gi, g] of geos.entries()) {
     const P = g.getAttribute('position');
     for (let i = 0; i < P.count; i++) {
+      if (keep?.[gi]?.[i]) continue;
       v.fromBufferAttribute(P, i);
       if (v.z > behind) continue;
       const cx = Math.floor(v.x / LAYER_CELL);
@@ -274,6 +277,159 @@ export function layerOver(geos: THREE.BufferGeometry[], under: THREE.Vector3[], 
     }
     P.needsUpdate = true;
     g.computeVertexNormals();
+  }
+}
+
+/** Direction bins (radians) for how far a pauldron reaches from its shoulder joint: round the vertical, and up/down. */
+const DRAPE_BIN = (10 * Math.PI) / 180;
+const AZ = Math.round(Math.PI / DRAPE_BIN);
+const EL = Math.round(Math.PI / 2 / DRAPE_BIN);
+/**
+ * How far the arm swings from the T-pose (rad), in steps: down to hanging, and forward and back (walking, guarding). A
+ * pauldron turns with it about the joint.
+ */
+const DRAPE_DOWN = [0, 15, 30, 45, 60, 75].map((d) => (d * Math.PI) / 180);
+const DRAPE_SWING = [-30, -15, 0, 15, 30].map((d) => (d * Math.PI) / 180);
+/** How far (m) the cape stays outside a pauldron, and how far (m) a push spreads over the cloth round it. */
+const DRAPE_GAP = 0.02;
+const DRAPE_SPREAD = 0.05;
+/** Cloth further (m) than this from a shoulder joint isn't looked at. */
+const DRAPE_REACH = 0.3;
+
+/**
+ * How far the pauldrons reach from each shoulder joint, in each direction (rest-pose metres), with each pauldron turned
+ * with its arm from the T-pose down to hanging and forward and back: turning about the joint, it never comes nearer than
+ * that. A cape stays outside it: laid over it when it's worn (drapeOverPauldrons), and as cloth (ClothCape).
+ */
+export class ShoulderReach {
+  private readonly joints: THREE.Vector3[];
+  /** Per side, the reach (m) in each direction bin, already the largest of it and its neighbours. */
+  private readonly reach: Float32Array[];
+
+  constructor(under: THREE.Vector3[], joints: { left: THREE.Vector3; right: THREE.Vector3 }) {
+    this.joints = [joints.left, joints.right];
+    const raw = this.joints.map(() => new Float32Array((2 * AZ + 1) * (2 * EL + 1)));
+    const p = new THREE.Vector3();
+    for (const q of under) {
+      const k = q.x >= 0 ? 0 : 1;
+      const r = this.local(q, k, p);
+      if (r < 1e-4 || r > DRAPE_REACH) continue;
+      for (const a of DRAPE_DOWN) {
+        // The arm turned down by a (about the forward axis through the joint), then swung by b (about the vertical).
+        const x1 = p.x * Math.cos(a) + p.y * Math.sin(a);
+        const y1 = -p.x * Math.sin(a) + p.y * Math.cos(a);
+        for (const b of DRAPE_SWING) {
+          const i = ShoulderReach.bin(x1 * Math.cos(b) - p.z * Math.sin(b), y1, x1 * Math.sin(b) + p.z * Math.cos(b), r);
+          raw[k][i] = Math.max(raw[k][i], r);
+        }
+      }
+    }
+    // Each bin takes its neighbours' reach too (round the vertical, it wraps), so a direction between bins is covered.
+    this.reach = raw.map((m) => {
+      const out = new Float32Array(m.length);
+      for (let u = -AZ; u <= AZ; u++)
+        for (let w = -EL; w <= EL; w++) {
+          let best = 0;
+          for (let du = -1; du <= 1; du++)
+            for (let dw = -1; dw <= 1; dw++) {
+              const uu = ((u + du + AZ + 2 * AZ + 1) % (2 * AZ + 1)) - AZ;
+              const ww = w + dw;
+              if (ww >= -EL && ww <= EL) best = Math.max(best, m[(uu + AZ) * (2 * EL + 1) + ww + EL]);
+            }
+          out[(u + AZ) * (2 * EL + 1) + w + EL] = best;
+        }
+      return out;
+    });
+  }
+
+  /** Whether any pauldron was given. */
+  get empty(): boolean {
+    return this.reach.every((m) => m.every((r) => r === 0));
+  }
+
+  joint(side: number): THREE.Vector3 {
+    return this.joints[side];
+  }
+
+  /** The side whose joint a rest point belongs to (0 left, 1 right). */
+  static side(p: THREE.Vector3): number {
+    return p.x >= 0 ? 0 : 1;
+  }
+
+  /**
+   * How far (m) a rest point has to move out along its line from its shoulder joint to be clear of the pauldron. `joint`:
+   * where that joint is now, if it has moved (a shrug, a reach), in the same frame.
+   */
+  need(q: THREE.Vector3, side = ShoulderReach.side(q), tmp = new THREE.Vector3(), joint = this.joints[side]): number {
+    const r = this.local(q, side, tmp, joint);
+    if (r < 1e-4 || r > DRAPE_REACH + DRAPE_GAP) return 0;
+    const R = this.reach[side][ShoulderReach.bin(tmp.x, tmp.y, tmp.z, r)];
+    return R > 0 ? Math.max(0, R + DRAPE_GAP - r) : 0;
+  }
+
+  /** A rest point from its side's joint, mirrored so that out along the arm is +x on both sides; returns its distance. */
+  private local(q: THREE.Vector3, side: number, out: THREE.Vector3, j = this.joints[side]): number {
+    out.set((q.x - j.x) * (side === 0 ? 1 : -1), q.y - j.y, q.z - j.z);
+    return out.length();
+  }
+
+  private static bin(x: number, y: number, z: number, r: number): number {
+    const u = Math.max(-AZ, Math.min(AZ, Math.round(Math.atan2(z, x) / DRAPE_BIN)));
+    const w = Math.max(-EL, Math.min(EL, Math.round(Math.asin(Math.max(-1, Math.min(1, y / r))) / DRAPE_BIN)));
+    return (u + AZ) * (2 * EL + 1) + w + EL;
+  }
+}
+
+/**
+ * Drape a cape's top over the pauldrons (6 Dec: they showed through the cape's top corners; its collar is left out while
+ * they're worn, dropCollar in ClothCape). Any cloth inside their reach (ShoulderReach) is pushed out
+ * along its line from the joint, and the push spreads over the cloth round it so it drapes rather than dents. In
+ * rest-pose metres; the cape's top rides the upper spine, and the joints barely move against it, so it holds as the
+ * arms swing. The cloth below the top is kept out of their reach as it moves (ClothCape).
+ */
+export function drapeOverPauldrons(geos: THREE.BufferGeometry[], reach: ShoulderReach): void {
+  if (reach.empty) return;
+  // Each vertex's push (m, along its line from the joint): the deepest it needs.
+  const verts: Array<{ g: number; i: number; k: number; need: number; p: THREE.Vector3 }> = [];
+  const tmp = new THREE.Vector3();
+  for (const [g, geo] of geos.entries()) {
+    const P = geo.getAttribute('position');
+    for (let i = 0; i < P.count; i++) {
+      const p = new THREE.Vector3().fromBufferAttribute(P, i);
+      const k = ShoulderReach.side(p);
+      if (p.distanceTo(reach.joint(k)) > DRAPE_REACH + DRAPE_GAP + DRAPE_SPREAD) continue;
+      verts.push({ g, i, k, need: reach.need(p, k, tmp), p });
+    }
+  }
+  const pushed = verts.filter((v) => v.need > 0);
+  if (!pushed.length) return;
+  // Spread: each vertex takes the strongest push near it, fading with distance (a grid of DRAPE_SPREAD cells).
+  const cell = (p: THREE.Vector3) => [Math.floor(p.x / DRAPE_SPREAD), Math.floor(p.y / DRAPE_SPREAD), Math.floor(p.z / DRAPE_SPREAD)];
+  const grid = new Map<string, typeof pushed>();
+  for (const v of pushed) {
+    const key = cell(v.p).join(',');
+    const list = grid.get(key);
+    if (list) list.push(v);
+    else grid.set(key, [v]);
+  }
+  for (const v of verts) {
+    const [cx, cy, cz] = cell(v.p);
+    let d = v.need;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++)
+          for (const o of grid.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+            if (o.k !== v.k) continue;
+            const t = 1 - v.p.distanceTo(o.p) / DRAPE_SPREAD;
+            if (t > 0) d = Math.max(d, o.need * t * t * (3 - 2 * t));
+          }
+    if (d <= 0) continue;
+    const dir = v.p.clone().sub(reach.joint(v.k)).normalize();
+    geos[v.g].getAttribute('position').setXYZ(v.i, v.p.x + dir.x * d, v.p.y + dir.y * d, v.p.z + dir.z * d);
+  }
+  for (const geo of geos) {
+    geo.getAttribute('position').needsUpdate = true;
+    geo.computeVertexNormals();
   }
 }
 
