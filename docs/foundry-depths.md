@@ -52,6 +52,9 @@ the moulds looked like piglets feeding. Sources: [Wikipedia, Pig iron](https://e
 
 ### Where it is
 
+Since 7 Dec 2026 the Depths are the first entry in the table of places under the world (`packages/world/src/places.ts`,
+[mine.md](mine.md)), which Wheal Orla's levels share; nothing about them changed.
+
 - **A region of its own, far east of the world:** x 1000, about 120 m long, with a flat floor at height 0. `terrainHeight` gives
   that floor there and `playableSdf` the rooms' walls, so the browser, the server's height check and the enemies all treat it
   like any other ground. No terrain is drawn there, and the world is past the camera's reach.

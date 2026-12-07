@@ -94,6 +94,11 @@ Most important first. When an item is done, remove it here in the same pull requ
    workbench, look round Bram's shop, open the contract board, `/guild` and `/friends`, and say what to change: the
    ornaments, the pedestal, the light of each step, the glow of hot metal. See "The stations' look" and "Windows over the
    world" in [menus.md](menus.md). About 20 minutes.
+23. **Wheal Orla, the shared mine** (your area: world art). Its adit opens in the Ironglass Quarry's east cliff (a
+   timbered portal by the steam pumphouse); inside are rock-walled stopes and tunnels with timber sets, hanging lanterns, a
+   ladder at each way up and a windlass over the winze. All of it is plain shapes in the workshop's materials, stand-ins for
+   your models. Walk the adit (E at the portal), and say what the mouth, the stopes, the timbering and the lanterns should
+   be. See [mine.md](mine.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 

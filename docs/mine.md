@@ -1,0 +1,102 @@
+# Wheal Orla: the mine everyone shares
+
+World plan stage 3 ([roadmap.md](roadmap.md), section 8): a mine under the Ironglass Quarry, shared by every player, where
+ore gets rarer the deeper you go. The surface tops out at rare ([first-hour.md](first-hour.md)); epic, legendary and
+mythic ore will come from the mine's deeper levels.
+
+**The name** (Neal, 7 Dec 2026). *Wheal* is Cornish *hwel*, "mine, workings": Cornish mines paired it with a person's
+name (Wheal James) or a word for the place (Wheal Owles, "cliff"). This one is named for Orla, the smith its ore goes to.
+Its entrance is an **adit** (Latin *aditus*, "an approach, an entrance"; in English since about 1600 for a mine's level
+entrance). Its levels are named as Cornish mines named theirs, by depth below the adit in fathoms.
+
+## Getting there
+
+- **The adit's mouth** is a timbered portal in the Ironglass Quarry's east cliff, beside the steam pumphouse. Press E there
+  to go down.
+- **The adit** is a shallow cave of common ore, part of the first hour:
+  - the entrance tunnel;
+  - the Old Stope and the Old Workings, with seams on their walls;
+  - the Crosscut between them;
+  - the Winze Head at the back, where a windlass stands over the winze.
+- **The 10-fathom level** is down the winze. It has:
+  - the Plat, where you arrive;
+  - drifts west and east to two stopes;
+  - the North Drift to the Lode.
+- **The winze's gate:** going down it takes an **uncommon pickaxe (tier 2) or better and Mining 10**. The tier alone isn't
+  enough: a lucky masterwork can roll a high-tier pickaxe from iron. A refusal says what's missing ("The 10-Fathom Level
+  needs a pickaxe that's uncommon (tier 2) or better (yours is common (tier 1)) and Mining 10 (you have 8).").
+- E at the ladder where you came down takes you back up: from the adit to the quarry, from the 10-fathom level to the Winze Head.
+
+| Level | Ore | Keepers | To go down |
+|---|---|---|---|
+| The adit | common (iron, copper, bronze, flux) | scavengers and a wisp, levels 3–5 | nothing |
+| The 10-fathom level | uncommon and rare | slaghounds, a cinder scavenger, a wisp, sentinels, levels 9–13 | tier-2 pickaxe, Mining 10 |
+| 30-, 60- and 100-fathom levels | rare to mythic | levels 14–32, and a guardian at the bottom | next stage |
+
+## How it works
+
+- **Places under the world** (`packages/world/src/places.ts`).
+  - Each place is a region of its own far east of the world, like the Foundry Depths. The Depths are now the table's
+    first entry, unchanged.
+  - Each place has its floor, rooms and tunnels, walls, roof, ways down and up, the area it counts as (the quarry, for
+    levels and finds), its gate, and whether everyone shares it.
+  - The ground (`terrainHeight`), the walkable area (`playableSdf`), zones and the world's colliders all ask the table.
+  - Levels sit side by side, not one under another: the ground is a heightfield, and gathering and hits are measured on
+    the ground plane.
+- **Walls and roof.**
+  - Walls are generated round the rooms on a metre grid (`wallsAround`).
+  - The roof is a slab that players walk under and the camera meets (`roofOf`): a collider with `bottom` set.
+  - The rock round the adit's mouth has colliders too.
+- **The server** (`apps/server/src/worldRoom.ts`, `placeMove`).
+  - It moves a player down at a way down, after checking the gate for signed-in characters (`placeGate`,
+    `packages/session/src/places.ts`), and up at a way up.
+  - Its movement check keeps every player in the place they went down into: nobody reaches a level or leaves it but by
+    its ways.
+  - Characters down the mine are saved at the adit above, so a restart or a dropped connection puts them there.
+  - Players down the mine stay in the world's own space. The publish ranges show them each other and the mine's keepers;
+    the surface is too far away to be sent.
+  - The keepers are world enemies, and respawn as the world's do.
+- **Protocol.** The browser sends `{ t: 'place', op: 'down' | 'up' }`; the server answers `{ t: 'place', id, at }`. Both
+  are additive (`WORLD_PROTOCOL` unchanged).
+- **Offline.** A guest's character is the browser's, so the browser moves them and checks the gate itself.
+- **The ore** (`packages/frontier/src/mine.ts`).
+  - Seams run along each stope's walls, 3 m apart, graded along their length, clear of doorways.
+  - The material is anything on the three paths that's dug with a pickaxe and isn't alive (metals, shards, crystals,
+    salts, copper), at the level's rarities.
+  - Ids are `m<level>_<n>` (46 of them now). Node state is per character, as everywhere.
+- **The look** (`apps/web/src/world/MineWorld.ts`, `apps/web/src/game/Mine.ts`).
+  - Rock walls and roof, dirt floors, timber sets along the tunnels, hanging lanterns, a ladder at each way up, and a
+    windlass over the winze.
+  - Walls and floors are merged and the timber instanced, so a level is a few draw calls.
+  - Only the level you're in is drawn, under the Depths' underground light and music.
+  - Rooms are named as you walk in, and the minimap shows the level's rooms.
+  - The shapes are stand-ins for the creative director.
+
+## Tests
+
+- `packages/world/test/places.test.ts`:
+  - regions apart;
+  - ways in and out where a player stands;
+  - walls round the rooms and not across them;
+  - the roof;
+  - the Depths unchanged.
+- `packages/frontier/test/mine.test.ts`:
+  - seams on stope walls, clear of doorways and of each other;
+  - rarities per level;
+  - only pickaxe materials;
+  - keepers' rooms and levels;
+  - the mouth on clear ground in the quarry.
+- `apps/server/test/mine.test.ts`:
+  - down and up, and only at the ways;
+  - the winze's gate;
+  - the guard;
+  - saves above;
+  - keepers sent only to players down there.
+- `tests/e2e/slice.spec.ts`, "Wheal Orla": down the adit, gather a seam, turned away at the winze, and back up.
+
+## Not done yet
+
+- The 30-, 60- and 100-fathom levels, their keepers and the guardian at the bottom, and the legendary drops stage 1 took
+  off the surface's elites: the next pull request.
+- The mine's own music (it borrows the Depths'), sounds, and the creative director's models.
+- Guests can't go down the winze online: the server keeps only signed-in characters' tools and skills.

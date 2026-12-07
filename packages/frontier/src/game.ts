@@ -5,13 +5,14 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, basePlayableSdf, buildWorldColliders, depthsWalls, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, basePlayableSdf, buildWorldColliders, placeColliders, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
 import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
 import { planRoster } from './roster';
 import { RIDX } from './rarity';
 import { rng } from './rng';
+import { MINE_NODES } from './mine';
 
 /** The plan the game uses (the workshop's default seed, so the preview and the game match). */
 export const FRONTIER_SEED = 'FRONTIER-1';
@@ -216,13 +217,14 @@ export function addFrontierColliders(world: ColliderWorld): ColliderWorld {
 /** The whole world's colliders: the first slice's and the new paths'. Server and browser build the same. */
 export function buildGameColliders(): ColliderWorld {
   const world = addFrontierColliders(buildWorldColliders());
-  // The Foundry Depths' walls (their doors are each copy's own).
-  for (const w of depthsWalls()) world.add(w);
+  // The places under the world (places.ts): the Foundry Depths' walls (their doors are each copy's own), and Wheal
+  // Orla's walls and roof.
+  for (const w of placeColliders()) world.add(w);
   return world;
 }
 
-/** Every gatherable node in the game: the first slice's and the new paths'. */
-export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TREE_NODES];
+/** Every gatherable node in the game: the first slice's, the new paths', and Wheal Orla's (mine.ts). */
+export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TREE_NODES, ...MINE_NODES];
 
 /**
  * Every frontier enemy, as a game spawn with its own level. They hold their ground until they see

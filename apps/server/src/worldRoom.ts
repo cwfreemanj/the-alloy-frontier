@@ -10,7 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { Ground, ShopStock, inspectView } from '@alloy/session';
+import { Ground, ShopStock, inspectView, placeGate } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import { makerOf, type CharacterHost, type LiveCharacter } from './characters';
@@ -26,8 +26,8 @@ import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDepths, terrainHeight, type ColliderWorld } from '@alloy/world';
-import { FRONTIER_SPAWNS, buildGameColliders } from '@alloy/frontier';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
 const CREDIT_WINDOW_MS = 30_000;
@@ -77,6 +77,11 @@ interface Member {
   chat: ChatBucket;
   /** The Foundry Depths copy they're in (docs/foundry-depths.md); null: the world. */
   space: string | null;
+  /**
+   * The place under the world they're in (places.ts): the Depths (with `space` their copy), or a level of Wheal Orla, which
+   * everyone shares (docs/mine.md); null: the world above. Moves are only allowed within it.
+   */
+  place: PlaceId | null;
   /** The other players this one is sent (in range, or in their party): changes are announced quietly. */
   seen: Set<string>;
   /** The world's enemies this one has been sent and is in range of (only their changes are sent). */
@@ -216,7 +221,7 @@ export class WorldRoom {
     });
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
-    this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
+    this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
     this.raids = new RaidDirector(
       {
         now: () => this.now(),
@@ -324,6 +329,7 @@ export class WorldRoom {
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
+    else if (msg.t === 'place') this.placeMove(me, msg.op);
     else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
     else if (msg.t === 'ignore') this.ignore(me, msg, t);
     else if (msg.t === 'guildChest') this.guildChest(me, msg);
@@ -356,9 +362,11 @@ export class WorldRoom {
     const g = me.move;
     if (!g) {
       const saved = me.char?.session.data.player;
-      // Nobody starts in the Depths: a copy is only reached by going down (a browser saved there comes up at the way down).
-      if (inDepths(s)) {
-        me.move = newMoveGuard(DEPTHS_EXIT.x, DEPTHS_EXIT.z, t);
+      // Nobody starts under the world: a place is only reached by its way down (a browser saved there comes up above).
+      const under = placeAt(s);
+      if (under) {
+        const up = surfaceExit(under);
+        me.move = newMoveGuard(up.x, up.z, t);
         return this.refuseMove(me, s, t);
       }
       if (saved && !isNear(s, saved) && !isNear(s, RESPAWN_POINT)) {
@@ -368,14 +376,15 @@ export class WorldRoom {
       me.move = newMoveGuard(s.x, s.z, t);
       return s;
     }
-    // After falling: back at the respawn point, or in the Depths at the foot of the stairs.
-    if (wasDead && s.ph !== 'dead' && isNear(s, me.space ? DEPTHS_ARRIVAL : RESPAWN_POINT)) {
+    // After falling: back at the respawn point, or under the world where they arrived (the foot of the Depths' stairs).
+    if (wasDead && s.ph !== 'dead' && isNear(s, me.place ? placeById(me.place).arrival : RESPAWN_POINT)) {
       resetMoveGuard(g, s.x, s.z, t);
       return s;
     }
-    // A copy's players stay in the Depths and everyone else out of them, and a shut door can't be walked through.
+    // Players stay in the place they went down into (the world above, a copy of the Depths, a level of Wheal Orla), and a
+    // shut door in the Depths can't be walked through.
     const copy = this.depths.byId(me.space);
-    if (inDepths(s) !== !!copy || (copy && crossesClosedDoor({ x: g.x, z: g.z }, s, copy.open))) return this.refuseMove(me, s, t);
+    if ((placeAt(s)?.id ?? null) !== me.place || (copy && crossesClosedDoor({ x: g.x, z: g.z }, s, copy.open))) return this.refuseMove(me, s, t);
     // Flying or sinking: the height must be one a player can reach from the terrain, or from a
     // floor close by (the forge loft and its stairs; 4 m covers dropping off the edge).
     const ground = terrainHeight(s.x, s.z);
@@ -400,15 +409,17 @@ export class WorldRoom {
   /** The character follows the avatar: position for the save, and deaths for the stats. */
   private trackAvatar(c: LiveCharacter, s: AvatarState, wasDead: boolean): void {
     const p = c.session.data.player;
-    // In the Depths, the character is kept at the way down: a copy doesn't outlast a restart.
-    const at = inDepths(s) ? DEPTHS_EXIT : s;
+    // Under the world, the character is kept at the way down above: a copy doesn't outlast a restart, and nobody starts
+    // below (guardMove).
+    const under = placeAt(s);
+    const at = under ? surfaceExit(under) : s;
     p.x = Math.round(at.x * 100) / 100;
     p.z = Math.round(at.z * 100) / 100;
     p.yaw = Math.round(s.yaw * 1000) / 1000;
     p.health = Math.max(1, Math.round(s.hp));
     if (s.ph === 'dead' && !wasDead) {
       c.session.data.stats.deaths++;
-      if (!inDepths(s)) this.observer.death({ x: s.x, z: s.z });
+      if (!under) this.observer.death({ x: s.x, z: s.z });
     }
     this.host?.changed(c);
   }
@@ -563,7 +574,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, place: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // Their ignore list (signed-in players keep theirs).
@@ -1103,6 +1114,7 @@ export class WorldRoom {
       // The world sees them go; their party below sees them arrive.
       this.toSpace(null, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
       me.space = copy.id;
+      me.place = 'depths';
       this.place(me, DEPTHS_ARRIVAL);
       me.send({ t: 'depths', view: copy.view(), at: { ...DEPTHS_ARRIVAL } });
       me.send({ t: 'spawn', list: copy.enemies.map(spawnInfo) });
@@ -1117,6 +1129,7 @@ export class WorldRoom {
     this.depths.leave(me.id);
     this.toSpace(copy.id, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
     me.space = null;
+    me.place = null;
     this.place(me, DEPTHS_EXIT);
     me.send({ t: 'depths', view: null, at: { ...DEPTHS_EXIT } });
     me.send({ t: 'despawn', ids: copy.enemies.map((e) => e.id) });
@@ -1125,6 +1138,40 @@ export class WorldRoom {
     me.enemiesSeen = new Set(this.enemies.map((e) => e.id));
     this.meet(me);
     this.sendDepths(copy);
+  }
+
+  /**
+   * Go down into Wheal Orla (or a level deeper), or back up, at the way the player stands at (docs/mine.md). Everyone
+   * shares the mine: going down only moves them there, and who they see changes with where they are (publish).
+   */
+  private placeMove(me: Member, op: 'down' | 'up'): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    const s = me.state;
+    if (!s || s.hp <= 0 || s.ph === 'dead') return system('You are down.');
+    // The Depths have their own stairs (depthsMove).
+    if (me.space) return;
+    const near = (p: Vec2) => Math.hypot(s.x - p.x, s.z - p.z) <= PLACE_REACH + RANGE_SLACK;
+    if (op === 'down') {
+      const to = PLACES.find((p) => p.shared && p.above === me.place && near(p.wayDown));
+      if (!to) return system('There is no way down here.');
+      if (to.gate) {
+        if (!me.char) return system(`${to.name} is for signed-in characters: the server keeps their tools and skills.`);
+        const gate = placeGate(me.char.session, to);
+        if (!gate.ok) return system(gate.message);
+      }
+      return this.moveTo(me, to.id, to.arrival);
+    }
+    const from = me.place ? placeById(me.place) : null;
+    if (!from?.shared) return;
+    if (!near(from.wayUp)) return system('The way up is where you came down.');
+    this.moveTo(me, from.above, from.exit);
+  }
+
+  /** Move a player into a shared place (or back up), and tell their browser where they now stand. */
+  private moveTo(me: Member, id: PlaceId | null, at: PlaceSpot): void {
+    me.place = id;
+    this.place(me, at);
+    me.send({ t: 'place', id, at: { ...at } });
   }
 
   /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */

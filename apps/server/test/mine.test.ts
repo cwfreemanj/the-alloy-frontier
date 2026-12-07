@@ -1,0 +1,142 @@
+/**
+ * Wheal Orla on the server (docs/mine.md): going down at the adit and up again, the gate at the winze (a pickaxe's tier and
+ * a mining level), nobody reaching or leaving a level but by its ways, characters saved above, and the mine's keepers sent
+ * only to players down there.
+ */
+import { describe, expect, it } from 'vitest';
+import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
+import { GATHER_PROFICIENCY_XP, addProficiencyXp, proficiencyLevel } from '@alloy/game-rules';
+import { ADIT_MOUTH, placeById, terrainHeight } from '@alloy/world';
+import { CharacterHost, MemoryCharacterStore, type LiveCharacter } from '../src/characters';
+import { WorldRoom } from '../src/worldRoom';
+
+const avatar = (x: number, z: number): AvatarState => ({ x, y: terrainHeight(x, z), z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null });
+
+function setup() {
+  const clock = { t: 1_000_000 };
+  const host = new CharacterHost(new MemoryCharacterStore(), () => clock.t);
+  // The position check is on: these tests are about where players may be.
+  const room = new WorldRoom(() => clock.t, host, () => 0.99, false);
+  const player = (name: string, at: { x: number; z: number }, char: LiveCharacter | null = null) => {
+    const inbox: WorldServerMsg[] = [];
+    const id = room.join(name, (m) => inbox.push(m), char ? name : null, () => {}, char ?? undefined)!;
+    const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
+    send({ t: 'state', s: avatar(at.x, at.z) });
+    return {
+      id,
+      inbox,
+      at: (x: number, z: number) => {
+        clock.t += 400;
+        send({ t: 'state', s: avatar(x, z) });
+      },
+      go: (op: 'down' | 'up') => send({ t: 'place', op }),
+      place: () => [...inbox].reverse().find((m) => m.t === 'place') as Extract<WorldServerMsg, { t: 'place' }> | undefined,
+      said: () => [...inbox].reverse().find((m) => m.t === 'chat') as Extract<WorldServerMsg, { t: 'chat' }> | undefined,
+      corrected: () => inbox.some((m) => m.t === 'correct'),
+      enemyIds: () => new Set(inbox.flatMap((m) => (m.t === 'enemies' ? m.list.map((e) => e.id) : []))),
+    };
+  };
+  return { clock, room, host, player };
+}
+
+const adit = placeById('adit');
+const fathom10 = placeById('fathom10');
+
+describe('Wheal Orla on the server', () => {
+  it('takes a player down at the adit and back up, and only there', () => {
+    const { player } = setup();
+    const far = player('Far', { x: ADIT_MOUTH.x - 20, z: ADIT_MOUTH.z - 20 });
+    far.go('down');
+    expect(far.place()).toBeUndefined();
+    expect(far.said()?.text).toMatch(/no way down/i);
+
+    const p = player('Delver', ADIT_MOUTH);
+    p.go('down');
+    expect(p.place()).toMatchObject({ id: 'adit', at: { x: adit.arrival.x, z: adit.arrival.z } });
+    // Walking about inside is fine.
+    p.at(adit.arrival.x, adit.arrival.z + 1.5);
+    expect(p.corrected()).toBe(false);
+    // Up again at the foot of the adit.
+    p.at(adit.wayUp.x, adit.wayUp.z);
+    p.go('up');
+    expect(p.place()).toMatchObject({ id: null, at: { x: adit.exit.x, z: adit.exit.z } });
+  });
+
+  it('lets nobody reach a level or leave it but by its ways', () => {
+    const { player } = setup();
+    // On the surface: a position in the adit is refused.
+    const a = player('Jumper', ADIT_MOUTH);
+    a.at(adit.arrival.x, adit.arrival.z);
+    expect(a.corrected()).toBe(true);
+    // In the adit: the surface, or the level below, is refused.
+    const b = player('Climber', ADIT_MOUTH);
+    b.go('down');
+    b.at(ADIT_MOUTH.x, ADIT_MOUTH.z);
+    expect(b.corrected()).toBe(true);
+    const c = player('Faller', ADIT_MOUTH);
+    c.go('down');
+    c.at(fathom10.arrival.x, fathom10.arrival.z);
+    expect(c.corrected()).toBe(true);
+  });
+
+  it('keeps the winze for those with the pickaxe and the skill', async () => {
+    const { player, host, clock } = setup();
+    // A guest: the server doesn't keep their tools.
+    const g = player('Guest', ADIT_MOUTH);
+    g.go('down');
+    g.at(adit.arrival.x, adit.arrival.z + 2);
+    for (let z = adit.arrival.z + 2; z <= fathom10.wayDown.z; z += 2) g.at(adit.arrival.x, z);
+    g.go('down');
+    expect(g.place()?.id).toBe('adit');
+    expect(g.said()?.text).toMatch(/signed-in/);
+
+    // A new character: the worn pickaxe and Mining 1.
+    const char = await host.open('acct-mine');
+    const s = char.session;
+    // Saved at the quarry (a signed-in character starts where it was saved).
+    Object.assign(s.data.player, { x: ADIT_MOUTH.x, z: ADIT_MOUTH.z });
+    const p = player('acct-mine', ADIT_MOUTH, char);
+    p.go('down');
+    for (let z = adit.arrival.z + 2; z <= fathom10.wayDown.z; z += 2) p.at(adit.arrival.x, z);
+    p.go('down');
+    expect(p.place()?.id).toBe('adit');
+    expect(p.said()?.text).toMatch(/needs a pickaxe that's uncommon \(tier 2\) or better .* and Mining 10/);
+
+    // An uncommon pickaxe and Mining 10: down to the 10-fathom level.
+    (s as unknown as { tool: () => unknown }).tool = () => ({ item: null, tier: 2, broken: false });
+    while (proficiencyLevel(s.data.progression, 'mining') < 10) addProficiencyXp(s.data.progression, 'mining', GATHER_PROFICIENCY_XP);
+    clock.t += 400;
+    p.go('down');
+    expect(p.place()).toMatchObject({ id: 'fathom10', at: { x: fathom10.arrival.x, z: fathom10.arrival.z } });
+    // And up again into the adit, at the winze.
+    p.at(fathom10.wayUp.x, fathom10.wayUp.z);
+    p.go('up');
+    expect(p.place()).toMatchObject({ id: 'adit', at: { x: fathom10.exit.x, z: fathom10.exit.z } });
+  });
+
+  it('saves a character down the mine at the adit above, where they start again', async () => {
+    const { player, host } = setup();
+    const char = await host.open('acct-save');
+    Object.assign(char.session.data.player, { x: ADIT_MOUTH.x, z: ADIT_MOUTH.z });
+    const p = player('acct-save', ADIT_MOUTH, char);
+    p.go('down');
+    p.at(adit.arrival.x, adit.arrival.z + 2);
+    const saved = char.session.data.player;
+    expect(Math.hypot(saved.x - adit.exit.x, saved.z - adit.exit.z)).toBeLessThan(0.05);
+  });
+
+  it("sends the mine's keepers only to players down there", () => {
+    const { room, player } = setup();
+    const top = player('Top', ADIT_MOUTH);
+    const down = player('Down', ADIT_MOUTH);
+    down.go('down');
+    // Into the old workings, where the adit's keepers are.
+    for (const [x, z] of [[1240, 20], [1240, 30], [1250, 36], [1262, 36], [1276, 36], [1286, 36]]) down.at(x, z);
+    top.inbox.length = 0;
+    down.inbox.length = 0;
+    room.publish();
+    const mine = (ids: Set<string>) => [...ids].filter((id) => id.startsWith('mine-'));
+    expect(mine(down.enemyIds()).length).toBeGreaterThan(0);
+    expect(mine(top.enemyIds())).toEqual([]);
+  });
+});

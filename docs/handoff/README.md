@@ -2,7 +2,7 @@
 
 Tasks that are partly done, so another agent can continue them. See "Handoffs between agents" in `AGENTS.md`.
 
-Nothing is in progress.
+- **The shared mine** (world plan stage 3, roadmap section 8): branch `shared-mine`, handoff [shared-mine.md](shared-mine.md).
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).

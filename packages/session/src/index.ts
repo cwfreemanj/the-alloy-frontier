@@ -17,3 +17,4 @@ export * from './durability';
 export * from './shop';
 export * from './inspect';
 export * from './drops';
+export * from './places';

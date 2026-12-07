@@ -9,5 +9,6 @@ export * from './puzzles';
 export * from './added';
 export * from './roster';
 export * from './game';
+export * from './mine';
 export * from './found';
 export * from './marks';

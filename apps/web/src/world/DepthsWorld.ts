@@ -8,7 +8,7 @@ import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULD
 import { gameModel, themeMaterial } from './WorkshopModels';
 
 /** A box whose texture repeats every `tile` metres on each face (the workshop's materials are detail maps). */
-function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeometry {
+export function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   const uv = g.attributes.uv as THREE.BufferAttribute;
   // Faces in order: +x, -x (d by h), +y, -y (w by d), +z, -z (w by h); four corners each.
