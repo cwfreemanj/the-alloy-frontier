@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ATTACKS,
+  CHOICE_FEE,
+  CHOICE_LEVELS,
   HABITS,
   HABIT_LEVELS,
   PlayerCombat,
@@ -10,16 +12,24 @@ import {
   STAMINA_CONFIG,
   WEAPON_FAMILIES,
   WEAPON_MASTERY_MAX,
+  checkChoice,
+  chosenOption,
+  cooldownAt,
   fillSkillBar,
   habitText,
   habitsAt,
   learnedSkills,
+  leastCooldown,
+  lessonsOf,
   nextLesson,
   normalizeSkillBar,
   skillsOf,
   targetMultiplier,
   validSkillBars,
+  validWeaponChoices,
   type CombatContext,
+  type SkillDef,
+  type WeaponChoices,
 } from '../src';
 import type { WeaponFamily } from '@alloy/item-gen';
 
@@ -35,10 +45,11 @@ describe('skills', () => {
     expect(learnedSkills({ mace: { level: 30 } }).map((s) => s.id)).toEqual(['stave_in', 'knell', 'pestle']);
   });
 
-  it('every weapon teaches three, at the same levels, and every one is in the attacks with a cost and a cooldown', () => {
-    expect(SKILL_IDS).toHaveLength(FAMILIES.length * 3);
+  it('every weapon teaches three of its five, at the same levels, and every one is in the attacks with a cost and a cooldown', () => {
+    expect(SKILL_IDS).toHaveLength(FAMILIES.length * 5);
     expect(Object.keys(SKILLS).sort()).toEqual([...SKILL_IDS].sort());
-    for (const f of FAMILIES) expect(skillsOf(f).map((s) => s.unlockLevel)).toEqual([...SKILL_LEVELS]);
+    for (const f of FAMILIES) expect(skillsOf(f).map((s) => s.unlockLevel)).toEqual([3, 6, 6, 12, 12]);
+    for (const f of FAMILIES) expect(learnedSkills({ [f]: { level: 30 } }).map((s) => s.unlockLevel)).toEqual([...SKILL_LEVELS]);
     for (const s of Object.values(SKILLS)) {
       const a = ATTACKS[s.id];
       expect(a.id).toBe(s.id);
@@ -51,10 +62,19 @@ describe('skills', () => {
     }
   });
 
-  it('every weapon can do more than one thing: something for a guard, armor, a crowd, distance or a finish', () => {
+  it('every weapon can do more than one thing, however its skills are chosen: something for a guard, armor, a crowd, distance or a finish', () => {
+    const way = (s: SkillDef) => [s.attack.guardBreak, !!s.finisher, !!s.opening, !!s.ignoreDefense, s.attack.arcDeg >= 180, Math.abs(s.attack.lunge) > 2, !!s.attack.projectile && s.attack.range > 30, s.attack.damageMult >= 3].map(Number).join('') + (s.damageType ?? '');
     for (const f of FAMILIES) {
-      const ways = skillsOf(f).map((s) => [s.attack.guardBreak, !!s.finisher, !!s.opening, !!s.ignoreDefense, s.attack.arcDeg >= 180, Math.abs(s.attack.lunge) > 2, !!s.attack.projectile && s.attack.range > 30, s.attack.damageMult >= 3].map(Number).join('') + (s.damageType ?? ''));
-      expect(new Set(ways).size, f).toBe(3);
+      const [, at6, at12] = lessonsOf(f).filter((l) => l.kind === 'skill');
+      // The two of a choice do different jobs...
+      for (const l of [at6, at12]) expect(way(l.options[0].skill!), `${f} ${l.level}`).not.toBe(way(l.options[1].skill!));
+      // ...and each of the four sets a character can have does three.
+      for (const a of at6.options)
+        for (const b of at12.options) {
+          const set = learnedSkills({ [f]: { level: 12 } }, { [f]: { 6: a.id, 12: b.id } });
+          expect(set.map((s) => s.id)).toEqual([lessonsOf(f)[0].options[0].id, a.id, b.id]);
+          expect(new Set(set.map(way)).size, `${f}: ${a.id} and ${b.id}`).toBe(3);
+        }
     }
   });
 
@@ -115,14 +135,103 @@ describe('habits', () => {
     expect(habitsAt('greatsword', 8)).toEqual(habitsAt(null, 30));
     expect(habitsAt('greatsword', 9)).toMatchObject({ stagger: 0.2, damage: 0 });
     expect(habitsAt('greatsword', 18)).toMatchObject({ stagger: 0.2, damage: 0.05 });
-    for (const f of FAMILIES) for (const e of HABITS[f]) expect(habitText(e)).toMatch(/\d+%/);
+    for (const f of FAMILIES) for (const pair of HABITS[f]) for (const e of pair) expect(habitText(e)).toMatch(/\d+%/);
     expect(Math.max(...HABIT_LEVELS, ...SKILL_LEVELS)).toBeLessThanOrEqual(WEAPON_MASTERY_MAX);
   });
 
-  it('says what a weapon teaches next', () => {
+  it('are one of two at each level, the weapon’s own first, and never the same thing twice for one weapon', () => {
+    for (const f of FAMILIES) {
+      const ids = HABITS[f].flat().map((e) => Object.keys(e).join());
+      expect(new Set(ids).size, f).toBe(4);
+      // Taking the other at 9 swaps one effect for the other.
+      const [own, other] = HABITS[f][0];
+      const took = habitsAt(f, 9, { [f]: { 9: lessonsOf(f).find((l) => l.level === 9)!.options[1].id } });
+      for (const [k, v] of Object.entries(other)) expect(took[k as keyof typeof took], `${f} ${k}`).toBe(v);
+      for (const k of Object.keys(own)) expect(took[k as keyof typeof took], `${f} ${k}`).toBe(0);
+    }
+  });
+
+  it('says what a weapon teaches next, both halves of a choice', () => {
     expect(nextLesson('bow', 1)).toEqual({ level: 3, name: 'Parting Shot' });
-    expect(nextLesson('bow', 6)).toEqual({ level: 9, name: '+4% chance of a critical hit' });
+    expect(nextLesson('bow', 3)).toEqual({ level: 6, name: 'Bodkin or Blunt' });
+    expect(nextLesson('bow', 6)).toEqual({ level: 9, name: '+4% chance of a critical hit or Attacks cost 10% less stamina' });
     expect(nextLesson('bow', 18)).toBeNull();
+  });
+});
+
+describe('choices', () => {
+  const longsword12: WeaponChoices = { longsword: { 6: 'thwart', 12: 'half_sword' } };
+
+  it('every lesson after the first is one of two, at the same levels for every weapon', () => {
+    for (const f of FAMILIES) {
+      const ls = lessonsOf(f);
+      expect(ls.map((l) => l.level)).toEqual([3, 6, 9, 12, 18]);
+      expect(ls.map((l) => l.kind)).toEqual(['skill', 'skill', 'habit', 'skill', 'habit']);
+      expect(ls.filter((l) => l.options.length === 2).map((l) => l.level)).toEqual([...CHOICE_LEVELS]);
+      expect(new Set(ls.flatMap((l) => l.options.map((o) => o.id))).size).toBe(9);
+    }
+  });
+
+  it('until a character chooses, they have the first of each two: the line everyone had before choices', () => {
+    expect(learnedSkills({ longsword: { level: 12 } }).map((s) => s.id)).toEqual(['lunging_thrust', 'final_slash', 'moulinet']);
+    expect(learnedSkills({ longsword: { level: 12 } }, {})).toEqual(learnedSkills({ longsword: { level: 12 } }));
+    expect(habitsAt('longsword', 18, {})).toEqual(habitsAt('longsword', 18));
+    // An id the game doesn't know (a renamed skill, an edited save) counts as no choice.
+    expect(learnedSkills({ longsword: { level: 12 } }, { longsword: { 6: 'nope', 12: 'pestle' } }).map((s) => s.id)).toEqual(['lunging_thrust', 'final_slash', 'moulinet']);
+  });
+
+  it('a choice changes what is learned, and only once the mastery has reached it', () => {
+    expect(learnedSkills({ longsword: { level: 12 } }, longsword12).map((s) => s.id)).toEqual(['lunging_thrust', 'thwart', 'half_sword']);
+    expect(learnedSkills({ longsword: { level: 6 } }, longsword12).map((s) => s.id)).toEqual(['lunging_thrust', 'thwart']);
+    expect(learnedSkills({ longsword: { level: 5 } }, longsword12).map((s) => s.id)).toEqual(['lunging_thrust']);
+    // The longsword's own 18 is skills sooner; its other is harder.
+    expect(cooldownAt('final_slash', 15, 'longsword', 18)).toBe(13.2);
+    expect(cooldownAt('final_slash', 15, 'longsword', 18, { longsword: { 18: 'longsword.damage' } })).toBe(15);
+    expect(habitsAt('longsword', 18, { longsword: { 18: 'longsword.damage' } }).damage).toBe(0.05);
+  });
+
+  it('is checked: a weapon, a level with two, mastery that has reached it, one of the two, and not the one taken', () => {
+    const m = { longsword: { level: 6 } };
+    expect(checkChoice(m, undefined, 'spoon', 6, 'thwart')).toMatchObject({ ok: false, error: 'unknown_weapon' });
+    expect(checkChoice(m, undefined, 'constructor', 6, 'thwart')).toMatchObject({ ok: false, error: 'unknown_weapon' });
+    expect(checkChoice(m, undefined, 'longsword', 3, 'lunging_thrust')).toMatchObject({ ok: false, error: 'no_choice' });
+    expect(checkChoice(m, undefined, 'longsword', 7, 'thwart')).toMatchObject({ ok: false, error: 'no_choice' });
+    expect(checkChoice(m, undefined, 'longsword', 6, 'pestle')).toMatchObject({ ok: false, error: 'unknown_choice' });
+    expect(checkChoice(m, undefined, 'longsword', 12, 'half_sword')).toMatchObject({ ok: false, error: 'level_too_low' });
+    // The first choice is free, whichever is taken; a change after costs the fee.
+    expect(checkChoice(m, undefined, 'longsword', 6, 'thwart')).toMatchObject({ ok: true, fee: 0, from: { id: 'final_slash' }, to: { id: 'thwart' } });
+    expect(checkChoice(m, undefined, 'longsword', 6, 'final_slash')).toMatchObject({ ok: true, fee: 0, from: { id: 'final_slash' }, to: { id: 'final_slash' } });
+    expect(checkChoice(m, { longsword: { 6: 'thwart' } }, 'longsword', 6, 'thwart')).toMatchObject({ ok: false, error: 'already_chosen' });
+    expect(checkChoice(m, { longsword: { 6: 'thwart' } }, 'longsword', 6, 'final_slash')).toMatchObject({ ok: true, fee: CHOICE_FEE, from: { id: 'thwart' } });
+    expect(CHOICE_FEE).toBeGreaterThan(0);
+  });
+
+  it('a guest may have chosen any habits: their skills wait the least any choice could give', () => {
+    for (const f of FAMILIES) {
+      const best = Math.min(...[0, 1].flatMap((a) => [0, 1].map((b) => {
+        const [h9, h18] = lessonsOf(f).filter((l) => l.kind === 'habit');
+        return cooldownAt(skillsOf(f)[0].id, 10, f, 30, { [f]: { 9: h9.options[a].id, 18: h18.options[b].id } });
+      })));
+      expect(leastCooldown(skillsOf(f)[0].id, 10, f), f).toBe(best);
+      expect(best, f).toBe(8.8); // every weapon has "skills ready 12% sooner" at 9 or 18
+    }
+    expect(leastCooldown('guardbreaker', 8, 'longsword')).toBe(8);
+  });
+
+  it('the one in effect is the first until a choice is made', () => {
+    const l = lessonsOf('mace').find((x) => x.level === 12)!;
+    expect(chosenOption(l, undefined).id).toBe('pestle');
+    expect(chosenOption(l, { mace: { 12: 'mortar' } }).id).toBe('mortar');
+    expect(l.options.map((o) => o.name)).toEqual(['Pestle', 'Mortar']);
+  });
+
+  it('are saved by weapon and level', () => {
+    expect(validWeaponChoices(undefined)).toBe(true);
+    expect(validWeaponChoices({})).toBe(true);
+    expect(validWeaponChoices({ mace: { 12: 'mortar', 9: 'mace.staminaCost' }, spear: { 6: 'x' } })).toBe(true);
+    const many = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [String(i + 1), 'x']));
+    for (const bad of [null, [], 'x', { mace: 'mortar' }, { mace: [] }, { mace: { twelve: 'mortar' } }, { mace: { 12: 5 } }, { mace: { 12: '' } }, { mace: { 12: 'x'.repeat(41) } }, { mace: many }, { ['x'.repeat(17)]: {} }])
+      expect(validWeaponChoices(bad), JSON.stringify(bad)).toBe(false);
   });
 });
 

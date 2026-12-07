@@ -454,8 +454,18 @@ button.prof-option:hover { background: linear-gradient(180deg, rgba(104, 60, 28,
 .cs .skill-key .ico { width: 34px; height: 34px; color: #ffcf8a; }
 .skill-cards { display: grid; gap: 6px; margin-top: 12px; }
 .skill-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 10px; background: #292420; border-radius: 4px; }
-.skill-habit { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding-block: 6px; background: none; border: 1px solid #332b24; }
+.skill-habit { gap: 10px; padding-block: 6px; background: none; border: 1px solid #332b24; }
+.skill-habit-top { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; align-items: center; }
 .skill-card.locked, .skill-row.locked { opacity: 0.55; }
+/* A choice of two (docs/weapon-skills.md, section 2): the one in effect lit, the other dimmed with its button. */
+.skill-choice { display: grid; gap: 6px; padding: 6px; border: 1px solid #4a3b2b; border-radius: 4px; background: rgba(23, 20, 17, 0.55); }
+.skill-choice-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 0 4px; font-size: 13px; }
+.skill-choice-head small { font-size: 12px; }
+.skill-choice-pair { display: grid; gap: 6px; }
+.skill-choice .skill-card.taken { box-shadow: inset 0 0 0 1px #c9803f; }
+.skill-card.other .skill-card-top, .skill-card.other .skill-habit-top { opacity: 0.6; }
+.skill-take { white-space: nowrap; }
+.skill-habit-top:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .skill-card-top { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .skill-card-name { display: grid; gap: 2px; }
 .skill-card-name small { font-size: 12px; }

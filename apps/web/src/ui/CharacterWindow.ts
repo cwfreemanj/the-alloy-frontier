@@ -81,6 +81,8 @@ export class CharacterWindow {
    * hides the buttons.
    */
   drop: ((what: { item: string } | { mat: string; qty: number }) => Promise<boolean>) | null = null;
+  /** Take one of the two a weapon offers at a mastery level (docs/weapon-skills.md, section 2). Set by the game. */
+  choose: ((family: WeaponFamily, level: number, pick: string) => Promise<unknown>) | null = null;
   private previewWeapon: string | null | undefined = undefined;
   private onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -119,7 +121,7 @@ export class CharacterWindow {
     this.bag = new InventoryScreen({ session, redraw, equip: onEquip, unequip: onUnequip, discard: onDiscard, brew: onBrew, consume: onConsume, scrap: onScrap, giving, drop: () => this.drop });
     this.proficiencies = new ProficiencyScreen({ session, redraw, perk: onPerk, repick: onPerkRespec, title: onTitle });
     this.codex = new CodexScreen(session, redraw);
-    this.skills = new SkillsScreen({ session, redraw, setKey: onSkillBar });
+    this.skills = new SkillsScreen({ session, redraw, setKey: onSkillBar, choose: async (f, level, pick) => this.choose?.(f, level, pick) });
     window.addEventListener('keydown', this.onKey);
     this.render();
   }

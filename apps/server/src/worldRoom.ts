@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, WEAPON_MASTERY_MAX, cooldownAt, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, ShopStock, inspectView, placeGate } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -665,8 +665,8 @@ export class WorldRoom {
     // within a short window, once on each mark (a shot on one); a new use before the cooldown is refused.
     if (!atk.cooldown) return () => {};
     const t = this.now();
-    // A guest's mastery isn't known here: the shortest wait it could be.
-    const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : cooldownAt(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null, WEAPON_MASTERY_MAX);
+    // A guest's mastery and choices aren't known here: the shortest wait any could give.
+    const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : leastCooldown(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null);
     // A shot counts from when it lands: the next may be at something closer.
     const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
     const last = me.lastUse.get(atk.id);

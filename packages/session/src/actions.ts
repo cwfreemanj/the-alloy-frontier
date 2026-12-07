@@ -61,6 +61,8 @@ export type CharAction =
   | { k: 'perkRespec'; branch: 'smithing' | 'crafting' | 'alchemy' }
   /** family: whose bar to empty a key of, when skill is null (a skill's own family is known). */
   | { k: 'skillbar'; slot: number; skill: string | null; family?: string }
+  /** Take one of the two a weapon offers at a mastery level (docs/weapon-skills.md, section 2). Older servers reject it. */
+  | { k: 'weaponChoice'; family: string; level: number; pick: string }
   | { k: 'brew'; recipe: string; qty: number; evidence?: BrewEvidence; herbs?: string[] }
   /** mix: which of them (the herbs in it, mixKey in @alloy/crafting; "" for plain). Without it, the best. */
   | { k: 'consume'; item: string; mix?: string }
@@ -392,6 +394,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
     }
     case 'skillbar': {
       const { value: r, events } = captureEvents(s, () => s.setSkillBar(a.slot, a.skill, a.family));
+      return r.ok ? { ok: true, events } : no(r.error, r.message, events);
+    }
+    case 'weaponChoice': {
+      // Anywhere: the Skills screen, not a trainer (docs/weapon-skills.md, section 2).
+      const { value: r, events } = captureEvents(s, () => s.chooseWeaponLesson(a.family, a.level, a.pick));
       return r.ok ? { ok: true, events } : no(r.error, r.message, events);
     }
     case 'perk': {

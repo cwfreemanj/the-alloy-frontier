@@ -64,12 +64,17 @@ import {
   addAttributeXp,
   ATTACKS,
   SKILL_BAR_SIZE,
+  WEAPON_FAMILIES,
+  checkChoice,
+  chosenOption,
   cooldownAt,
   fillSkillBar,
   habitsAt,
   learnedSkills,
+  lessonsOf,
   normalizeSkillBar,
   type HabitEffects,
+  type LessonOption,
   type SkillBar,
   type SkillDef,
   addProficiencyXp,
@@ -140,6 +145,9 @@ export type SessionEvent =
   | { type: 'equip'; item: ItemInstance | null }
   /** A line for the player's activity log only (no toast): what was made or bought (playtest 3 Dec). */
   | { type: 'log'; text: string };
+
+/** "Attacks cost 10% less stamina" in the middle of a sentence. */
+const lowerFirst = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 
 export function newSessionData(now: number): SessionData {
   let inventory = createInventory(PLAYER_ID, 40);
@@ -939,6 +947,7 @@ export class Session {
     if (!(xp > 0) || !family) return;
     const before = this.learnedSkills().map((x) => x.id);
     const bar = this.skillBarOf(family);
+    const was = this.masteryOf(family);
     const g = addWeaponXp(this.data.progression, family, xp);
     this.data.progression = g.state;
     if (g.levelsGained > 0) this.emit({ type: 'progress', kind: 'weapon', levels: g.levelsGained, family });
@@ -946,21 +955,31 @@ export class Session {
     const learned = this.learnedSkills().filter((x) => !before.includes(x.id));
     if (learned.length) this.saveSkillBar(family, fillSkillBar(bar, learned.map((x) => x.id)));
     for (const sk of learned) this.emit({ type: 'skill_learned', skill: sk.id });
+    // A habit learned, and a choice that could be made (docs/weapon-skills.md, section 2).
+    const name = WEAPON_FAMILIES[family].name;
+    for (const l of lessonsOf(family)) {
+      if (l.level <= was || l.level > this.masteryOf(family)) continue;
+      const have = chosenOption(l, this.data.progression.weaponChoices);
+      const other = l.options.find((o) => o.id !== have.id);
+      const instead = other ? ` Or ${l.kind === 'habit' ? lowerFirst(other.name) : other.name} instead: choose on the Skills screen (I → Skills), free the first time.` : '';
+      if (l.kind === 'habit') this.emit({ type: 'toast', text: `${name} ${l.level}: ${lowerFirst(have.name)}.${instead}`, tone: 'good' });
+      else if (other) this.emit({ type: 'toast', text: `${name} ${l.level}: ${have.name}.${instead}`, tone: 'info' });
+    }
   }
 
   /** What the weapon in hand's habits give at its mastery (skills.ts). */
   habits(): HabitEffects {
-    return habitsAt(this.weaponFamily, this.weaponLevel);
+    return habitsAt(this.weaponFamily, this.weaponLevel, this.data.progression.weaponChoices);
   }
   /** Seconds before an attack can be made again: a skill's, less the weapon's habits (0 for attacks without one). */
   cooldownOf(attackId: string): number {
     const cd = (ATTACKS as Record<string, { cooldown?: number } | undefined>)[attackId]?.cooldown ?? 0;
-    return cooldownAt(attackId, cd, this.weaponFamily, this.weaponLevel);
+    return cooldownAt(attackId, cd, this.weaponFamily, this.weaponLevel, this.data.progression.weaponChoices);
   }
 
-  /** Skills learned at weapon mastery milestones. */
+  /** Skills learned at weapon mastery milestones: where there's a choice, the one chosen (the first until then). */
   learnedSkills(): SkillDef[] {
-    return learnedSkills(this.data.progression.weaponMastery);
+    return learnedSkills(this.data.progression.weaponMastery, this.data.progression.weaponChoices);
   }
   /** Learned skills usable now (they need their weapon family in hand). */
   usableSkills(): string[] {
@@ -1004,6 +1023,38 @@ export class Session {
     bar[slot] = skill;
     this.saveSkillBar(of, bar);
     this.emit({ type: 'skillbar' });
+    return { ok: true };
+  }
+
+  /**
+   * Take one of the two a weapon offers at a mastery level (docs/weapon-skills.md, section 2), once the mastery has reached
+   * it: free the first time at that level, CHOICE_FEE coins to change it after. A skill taken has the key the other had.
+   */
+  chooseWeaponLesson(family: string, level: number, pick: string): { ok: true } | { ok: false; error: string; message: string } {
+    const p = this.data.progression;
+    const r = checkChoice(p.weaponMastery, p.weaponChoices, family, level, pick);
+    if (!r.ok) return r;
+    const coins = this.data.inventory.coins;
+    if (coins < r.fee) return { ok: false, error: 'coins', message: `Changing it costs ${r.fee} coins (you have ${coins}).` };
+    const f = r.lesson.family;
+    const bar = this.skillBarOf(f);
+    if (r.fee) this.data.inventory = { ...this.data.inventory, coins: coins - r.fee };
+    this.data.progression = { ...p, weaponChoices: { ...p.weaponChoices, [f]: { ...p.weaponChoices?.[f], [String(level)]: r.to.id } } };
+    let key = -1;
+    if (r.lesson.kind === 'skill' && r.from.id !== r.to.id) {
+      key = bar.indexOf(r.from.id);
+      const next = bar.map((x) => (x === r.from.id ? null : x));
+      if (key >= 0) next[key] = r.to.id;
+      const saved = key >= 0 ? next : fillSkillBar(next, [r.to.id]);
+      key = saved.indexOf(r.to.id);
+      this.saveSkillBar(f, saved);
+      this.emit({ type: 'skillbar' });
+    }
+    if (r.fee) this.emit({ type: 'inventory' });
+    this.emit({ type: 'stats' });
+    const what = (o: LessonOption) => (r.lesson.kind === 'habit' ? lowerFirst(o.name) : o.name);
+    const said = r.from.id === r.to.id ? `you keep ${what(r.to)}` : `${what(r.to)}, in place of ${what(r.from)}`;
+    this.emit({ type: 'toast', text: `${WEAPON_FAMILIES[f].name} ${level}: ${said}${key >= 0 ? ` (key ${key + 1})` : ''}${r.fee ? ` · ${r.fee} coins` : ''}.`, tone: 'good' });
     return { ok: true };
   }
 

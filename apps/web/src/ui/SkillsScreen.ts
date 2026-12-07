@@ -1,24 +1,27 @@
 /**
  * Skills: what each kind of weapon teaches, and the attacks of the one in hand (docs/weapon-skills.md).
  * - the eight weapons, to look at any of them whatever is in hand;
- * - the chosen one's skill bar (keys 1-4), and its lessons in the order they're learned: three skills and two habits;
+ * - the chosen one's skill bar (keys 1-4), and its lessons in the order they're learned: three skills and two habits, the
+ *   last four each a choice of two (section 2 of the doc), with the one in effect marked and the other to take instead;
  * - on the right, the attacks every weapon has.
  * The numbers come from the rules and, for the weapon in hand, the character's own stats.
  */
 import {
   ATTACKS,
+  CHOICE_FEE,
   DAMAGE_TYPE_NAMES,
-  HABITS,
-  HABIT_LEVELS,
   SKILLS,
   SKILL_BAR_SIZE,
   WEAPON_FAMILIES,
   WEAPON_MASTERY_MAX,
-  habitText,
+  choiceAt,
+  chosenOption,
   isSkill,
+  lessonsOf,
   rangedOf,
-  skillsOf,
   weaponXpToNext,
+  type Lesson,
+  type LessonOption,
   type SkillDef,
 } from '@alloy/game-rules';
 import type { WeaponFamily } from '@alloy/item-gen';
@@ -36,6 +39,8 @@ export interface SkillsDeps {
   redraw: () => void;
   /** Put a skill on a key of its weapon's bar, or empty the key. */
   setKey: (slot: number, skill: string | null, family: WeaponFamily) => Promise<unknown>;
+  /** Take one of the two a weapon offers at a mastery level (the authority checks it and takes any fee). */
+  choose: (family: WeaponFamily, level: number, pick: string) => Promise<unknown>;
 }
 
 const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
@@ -53,6 +58,8 @@ const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
 };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
+/** A lesson's option on the screen: learned, not reached yet, or the other of a choice already made. */
+const STANDING_CLASS = { has: 'taken', later: 'locked', other: 'other' } as const;
 
 /** What sets a skill apart, a few words each. */
 export function skillFacts(sk: SkillDef): string[] {
@@ -76,9 +83,9 @@ export function skillFacts(sk: SkillDef): string[] {
 export function noSkillText(s: Session, key: number): string {
   const f = s.weaponFamily;
   if (!f) return 'Skills belong to weapons: take one in hand.';
-  const next = skillsOf(f).find((k) => k.unlockLevel > s.masteryOf(f));
+  const next = lessonsOf(f).find((l) => l.kind === 'skill' && l.level > s.masteryOf(f));
   const name = titled(WEAPON_FAMILIES[f].name);
-  return next ? `Nothing on key ${key + 1} yet. ${name} mastery ${next.unlockLevel} teaches ${next.name}.` : `Nothing on key ${key + 1}. Put a skill on it on the Skills screen (I → Skills).`;
+  return next ? `Nothing on key ${key + 1} yet. ${name} mastery ${next.level} teaches ${next.options.map((o) => o.name).join(' or ')}.` : `Nothing on key ${key + 1}. Put a skill on it on the Skills screen (I → Skills).`;
 }
 
 export class SkillsScreen {
@@ -149,35 +156,77 @@ export class SkillsScreen {
     );
   }
 
-  /** The weapon's skills and habits, in the order its mastery teaches them. */
+  /** The weapon's lessons, in the order its mastery teaches them: a choice shows both of its two. */
   private lessons(family: WeaponFamily): HTMLElement {
-    const rows = [
-      ...skillsOf(family).map((sk) => ({ level: sk.unlockLevel, el: () => this.skill(sk) })),
-      ...HABITS[family].map((e, i) => ({ level: HABIT_LEVELS[i] as number, el: () => this.habit(family, HABIT_LEVELS[i], habitText(e)) })),
-    ].sort((a, b) => a.level - b.level);
-    return h('div', { class: 'skill-cards', 'data-testid': 'lessons', 'data-family': family }, ...rows.map((r) => r.el()));
+    return h('div', { class: 'skill-cards', 'data-testid': 'lessons', 'data-family': family }, ...lessonsOf(family).map((l) => (l.options.length > 1 ? this.choice(l) : this.option(l, l.options[0]))));
   }
 
-  private habit(family: WeaponFamily, level: number, text: string): HTMLElement {
-    const has = this.d.session.masteryOf(family) >= level;
-    const name = titled(WEAPON_FAMILIES[family].name);
-    return tip(
-      h(
-        'div',
-        { class: `skill-card skill-habit ${has ? '' : 'locked'}`, 'data-habit': String(level), tabindex: '0' },
-        h('span', { class: 'skill-pic' }, icon(has ? 'check' : 'lock')),
-        h('span', { class: 'skill-card-name' }, h('b', null, text), h('small', { class: has ? 'good' : 'muted' }, has ? 'Always, with one in hand' : `${name} ${level}`)),
-      ),
-      () => tipBox('Habit', `${text}. It works by itself, with a ${name.toLowerCase()} in hand.`, has ? null : h('div', { class: 'ember' }, `Learned at ${name} mastery ${level}`)),
+  /** A lesson that is one of two: both, the one in effect marked, and what taking the other would cost. */
+  private choice(l: Lesson): HTMLElement {
+    const s = this.d.session;
+    const name = titled(WEAPON_FAMILIES[l.family].name);
+    const reached = s.masteryOf(l.family) >= l.level;
+    const chosen = choiceAt(l, s.data.progression.weaponChoices);
+    const what = l.kind === 'skill' ? 'skills' : 'habits';
+    const note = !reached ? `One of two ${what}, at mastery ${l.level}` : chosen ? `Chosen. Changing it costs ${CHOICE_FEE} coins.` : 'You have the first until you choose. The first choice is free.';
+    return h(
+      'div',
+      { class: `skill-choice ${reached ? '' : 'locked'}`, 'data-choice': String(l.level), role: 'group', 'aria-label': `${name} ${l.level}: one of two ${what}` },
+      h('div', { class: 'skill-choice-head' }, h('b', null, `${name} ${l.level}`), h('small', { class: 'muted', 'data-testid': `choice-note-${l.level}` }, note)),
+      h('div', { class: 'skill-choice-pair' }, ...l.options.map((o) => this.option(l, o))),
     );
   }
 
-  private skill(sk: SkillDef): HTMLElement {
+  private option(l: Lesson, o: LessonOption): HTMLElement {
+    return o.skill ? this.skill(o.skill, l) : this.habit(l, o);
+  }
+
+  /** Where a lesson's option stands: learned (reached and in effect), not reached, or reached but the other was taken. */
+  private standing(l: Lesson, o: LessonOption): 'has' | 'later' | 'other' {
+    const s = this.d.session;
+    if (s.masteryOf(l.family) < l.level) return 'later';
+    return chosenOption(l, s.data.progression.weaponChoices).id === o.id ? 'has' : 'other';
+  }
+
+  /** The button that takes the other of a choice: free the first time at a level, CHOICE_FEE coins after. */
+  private take(l: Lesson, o: LessonOption): HTMLElement {
+    const s = this.d.session;
+    const fee = choiceAt(l, s.data.progression.weaponChoices) ? CHOICE_FEE : 0;
+    const coins = s.data.inventory.coins;
+    return tip(
+      h('button', { class: 'cs-btn small skill-take', 'data-testid': `choose-${o.id}`, disabled: coins < fee, onclick: () => void this.d.choose(l.family, l.level, o.id) }, fee ? `Take it instead · ${fee} coins` : 'Take it instead · free'),
+      fee ? `Changing a choice costs ${fee} coins${coins < fee ? ` (you have ${coins})` : ''}.` : `Your first choice here is free. Changing it after that costs ${CHOICE_FEE} coins.`,
+    );
+  }
+
+  private habit(l: Lesson, o: LessonOption): HTMLElement {
+    const where = this.standing(l, o);
+    const name = titled(WEAPON_FAMILIES[l.family].name);
+    const status = where === 'has' ? 'Always, with one in hand' : where === 'later' ? `${name} ${l.level}` : 'Not taken';
+    return h(
+      'div',
+      { class: `skill-card skill-habit ${STANDING_CLASS[where]}`, 'data-habit': o.id },
+      tip(
+        h(
+          'div',
+          { class: 'skill-habit-top', tabindex: '0' },
+          // A lock only for what mastery hasn't reached: the other half of a choice made can still be taken.
+          h('span', { class: 'skill-pic' }, icon(where === 'has' ? 'check' : where === 'other' ? 'repick' : 'lock')),
+          h('span', { class: 'skill-card-name' }, h('b', null, o.name), h('small', { class: where === 'has' ? 'good' : 'muted', 'data-testid': `habit-status-${o.id}` }, status)),
+        ),
+        () => tipBox('Habit', `${o.name}. It works by itself, with a ${name.toLowerCase()} in hand.`, where === 'later' ? h('div', { class: 'ember' }, `Learned at ${name} mastery ${l.level}${l.options.length > 1 ? ', or the other' : ''}`) : null),
+      ),
+      where === 'other' ? this.take(l, o) : null,
+    );
+  }
+
+  private skill(sk: SkillDef, l: Lesson): HTMLElement {
     const s = this.d.session;
     const st = characterStats(s);
     const held = s.weaponFamily === sk.family;
     const level = s.masteryOf(sk.family);
-    const has = level >= sk.unlockLevel;
+    const where = this.standing(l, { id: sk.id, name: sk.name, skill: sk });
+    const has = where === 'has';
     const name = titled(WEAPON_FAMILIES[sk.family].name);
     const bar = s.skillBarOf(sk.family);
     const onKey = bar.indexOf(sk.id);
@@ -187,18 +236,18 @@ export class SkillsScreen {
     const cooldown = held ? s.cooldownOf(sk.id) : sk.attack.cooldown;
     return h(
       'div',
-      { class: `skill-card ${has ? '' : 'locked'}`, 'data-skill': sk.id },
+      { class: `skill-card ${STANDING_CLASS[where]}`, 'data-skill': sk.id },
       tip(
         h(
           'div',
           { class: 'skill-card-top', tabindex: '0' },
-          h('span', { class: 'skill-pic' }, icon(has ? skillIcon(sk.id) : 'lock')),
+          h('span', { class: 'skill-pic' }, icon(where === 'later' ? 'lock' : skillIcon(sk.id))),
           h(
             'span',
             { class: 'skill-card-name' },
             h('b', null, sk.name),
             h('small', { class: 'skill-facts' }, skillFacts(sk).join(' · ') || sk.description),
-            h('small', { 'data-testid': `skill-status-${sk.id}`, class: has ? 'good' : 'muted' }, has ? 'Learned' : `${name} ${sk.unlockLevel}`),
+            h('small', { 'data-testid': `skill-status-${sk.id}`, class: has ? 'good' : 'muted' }, has ? 'Learned' : where === 'later' ? `${name} ${sk.unlockLevel}` : 'Not taken'),
           ),
           h('span', { class: 'skill-nums' }, h('span', { class: 'skill-num' }, icon('damage'), damage), h('span', { class: 'skill-num' }, icon('stamina'), stamina.toFixed(1)), h('span', { class: 'skill-num' }, icon('time'), `${cooldown}s`)),
         ),
@@ -208,9 +257,11 @@ export class SkillsScreen {
             sk.description,
             ...skillFacts(sk).map((f) => h('div', null, f)),
             h('div', { class: 'muted' }, `${DAMAGE_TYPE_NAMES[sk.damageType ?? WEAPON_FAMILIES[sk.family].damageType]} damage${held ? ', before defense and critical hits' : ''}`),
-            has ? null : h('div', { class: 'ember' }, `Learned at ${name} mastery ${sk.unlockLevel} (yours: ${level})`),
+            where === 'later' ? h('div', { class: 'ember' }, `Learned at ${name} mastery ${sk.unlockLevel} (yours: ${level})${l.options.length > 1 ? ', or the other' : ''}`) : null,
+            where === 'other' ? h('div', { class: 'ember' }, 'The other of this choice is yours. Take this one instead with the button.') : null,
           ),
       ),
+      where === 'other' ? this.take(l, { id: sk.id, name: sk.name, skill: sk }) : null,
       has
         ? h(
             'div',

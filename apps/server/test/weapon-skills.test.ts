@@ -1,7 +1,7 @@
 /** Weapon skills in the shared world (docs/weapon-skills.md): the server works them out from its own copy of the character. */
 import { describe, expect, it } from 'vitest';
-import { AIM_HEIGHT, ATTACKS, SHOT_HEIGHT, SKILLS, mitigate, resistanceMultiplier, skillsOf } from '@alloy/game-rules';
-import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
+import { AIM_HEIGHT, ATTACKS, CHOICE_FEE, SHOT_HEIGHT, SKILLS, lessonsOf, mitigate, resistanceMultiplier } from '@alloy/game-rules';
+import { parseWorldClientMsg, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { equipItem, grantItem } from '@alloy/crafting';
 import { playerHit } from '@alloy/session';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
@@ -26,10 +26,17 @@ async function player(blueprint: string, mastery: number) {
   s.data.progression.weaponMastery[s.weaponFamily!] = { level: mastery, xp: 0 };
   const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
   const enemy = room.enemies.find((x) => x.spawn.type === 'scavenger')!;
+  let acts = 0;
   return {
     room,
     s,
     enemy,
+    /** Take one of a choice through the network, as the Skills screen does: the server's answer. */
+    choose: (level: number, pick: string) => {
+      const id = ++acts;
+      send({ t: 'act', id, a: { k: 'weaponChoice', family: s.weaponFamily, level, pick } });
+      return inbox.find((m): m is Extract<WorldServerMsg, { t: 'actResult' }> => m.t === 'actResult' && m.id === id);
+    },
     pass: (ms: number) => (t += ms),
     /** Stand this far from the enemy, with a clear line to it. */
     stand: (d: number) => {
@@ -137,18 +144,55 @@ describe('weapon skills on the server', () => {
     expect(refused()).toBe(false);
   });
 
-  it('every skill can be used, learned and in range, with a weapon of its family', async () => {
+  it('every skill can be used, learned, chosen and in range, with a weapon of its family', async () => {
     const weapons = { longsword: 'iron_longsword', shortsword: 'iron_shortsword', greatsword: 'iron_greatsword', axe: 'iron_axe', mace: 'iron_mace', dagger: 'iron_dagger', staff: 'ironwood_staff', bow: 'ironwood_bow' } as const;
     for (const [family, blueprint] of Object.entries(weapons)) {
       const p = await player(blueprint, 12);
       expect(p.s.weaponFamily).toBe(family);
       p.stand(1.5);
-      for (const sk of skillsOf(p.s.weaponFamily!)) {
-        p.enemy.brain.health = p.enemy.def.maxHealth;
-        p.pass(3000);
-        expect(p.hit(sk.id), sk.id).toBeGreaterThan(0);
-        if (!p.enemy.brain.alive) p.enemy.brain.reset();
+      p.s.data.inventory = { ...p.s.data.inventory, coins: 10 * CHOICE_FEE };
+      // The first of each choice (as nobody has chosen), then the other half of both.
+      for (const pick of [0, 1]) {
+        const lessons = lessonsOf(p.s.weaponFamily!).filter((l) => l.kind === 'skill');
+        for (const l of lessons.filter((x) => x.options.length > 1)) if (pick) expect(p.choose(l.level, l.options[1].id)?.ok, l.options[1].id).toBe(true);
+        for (const l of lessons) {
+          const sk = l.options[l.options.length > 1 ? pick : 0];
+          p.enemy.brain.health = p.enemy.def.maxHealth;
+          p.pass(3000);
+          expect(p.hit(sk.id), sk.id).toBeGreaterThan(0);
+          if (!p.enemy.brain.alive) p.enemy.brain.reset();
+        }
       }
     }
+  });
+
+  it('refuses a skill the character hasn’t chosen, and takes the choice only as the rules allow', async () => {
+    const p = await player('iron_longsword', 5);
+    p.stand(1.5);
+    expect(p.choose(6, 'thwart')).toMatchObject({ ok: false, error: 'level_too_low' });
+    p.s.data.progression.weaponMastery.longsword = { level: 6, xp: 0 };
+    // Until a choice, the first of the two is the character's: the other is refused.
+    expect(p.hit('thwart')).toBeNull();
+    expect(p.hit('final_slash')).toBeGreaterThan(0);
+    expect(p.choose(6, 'thwart')).toMatchObject({ ok: true });
+    p.enemy.brain.health = p.enemy.def.maxHealth;
+    p.pass(16_000);
+    expect(p.hit('final_slash')).toBeNull();
+    expect(p.hit('thwart')).toBeGreaterThan(0);
+    // Changing it costs coins the server counts; a malformed choice never reaches the rules.
+    p.s.data.inventory = { ...p.s.data.inventory, coins: CHOICE_FEE - 1 };
+    expect(p.choose(6, 'final_slash')).toMatchObject({ ok: false, error: 'coins' });
+    expect(p.choose(6, 'pestle')).toMatchObject({ ok: false, error: 'unknown_choice' });
+    p.s.data.inventory = { ...p.s.data.inventory, coins: CHOICE_FEE };
+    expect(p.choose(6, 'final_slash')).toMatchObject({ ok: true });
+    expect(p.s.data.inventory.coins).toBe(0);
+    expect(p.s.data.progression.weaponChoices).toEqual({ longsword: { 6: 'final_slash' } });
+  });
+
+  it('a choice is shaped before the rules see it', () => {
+    const act = (a: unknown) => parseWorldClientMsg({ t: 'act', id: 1, a });
+    expect(act({ k: 'weaponChoice', family: 'mace', level: 12, pick: 'mortar' })).toEqual({ t: 'act', id: 1, a: { k: 'weaponChoice', family: 'mace', level: 12, pick: 'mortar' } });
+    for (const bad of [{ k: 'weaponChoice', family: 'mace', level: 12 }, { k: 'weaponChoice', family: 'mace', level: 99, pick: 'mortar' }, { k: 'weaponChoice', family: 'mace', level: 1.5, pick: 'mortar' }, { k: 'weaponChoice', family: 'mace', level: 12, pick: 'x'.repeat(41) }, { k: 'weaponChoice', family: '', level: 12, pick: 'mortar' }])
+      expect(act(bad), JSON.stringify(bad)).toBeNull();
   });
 });

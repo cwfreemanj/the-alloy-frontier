@@ -379,6 +379,9 @@ function charAction(v: unknown): CharAction | null {
       return str(v.item, 32) && (v.mix === undefined || v.mix === '' || str(v.mix, 80)) ? { k: 'consume', item: v.item, ...(v.mix === undefined ? {} : { mix: v.mix as string }) } : null;
     case 'skillbar':
       return int(v.slot, 0, 3) && (v.skill === null || str(v.skill, 32)) && (v.family === undefined || str(v.family, 16)) ? { k: 'skillbar', slot: v.slot, skill: v.skill as string | null, ...(v.family === undefined ? {} : { family: v.family as string }) } : null;
+    // A weapon lesson chosen (docs/weapon-skills.md, section 2): which weapon, level and option are the rules' to check.
+    case 'weaponChoice':
+      return str(v.family, 16) && int(v.level, 1, 30) && str(v.pick, 40) ? { k: 'weaponChoice', family: v.family, level: v.level, pick: v.pick } : null;
     case 'forge': {
       const r = v.req;
       if (!obj(r) || !str(r.txId, 128) || !str(r.blueprintId) || (r.mode !== 'quick' && r.mode !== 'masterwork') || !int(r.bufferQuantity, 0, 1000)) return null;
