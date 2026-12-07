@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 18:01 — Browser tests for #141 and #142
+- **PR:** 142
+- **Asked for:** Neal: yes, run the browser tests for #141 and #142 one after the other; if they pass, merge both.
+- **Done:** #141 passed and is merged. #142's run had 2 failures caused by its own new test: its level-1 character, left on the Vent Ridge ledge, was killed by the ledge's guard, came back in the village and counted as a second raid defender (4 raiders, not 3); the leftover raiders then hurt the parties test's leader. The test now closes its browser, as every other test does. Brought main (with #141) into the branch.
+- **Not done / deferred:** #142 not merged: its browser tests need running again after the fix (Neal's go).
+- **Verified:** #141 at 987d664: npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579) 61 passed in 16.9 min, exit 0; its required check passed; merged. #142 at 807eeea: 60 passed, 2 failed (world.spec raid: expected 3 raiders, got 4; parties: leader health 76.5%, expected 100%); the new hidden-way test passed.
+
 ## 2026-12-07 17:11 — The hidden ways, part 1
 - **PR:** 142
 - **Asked for:** Neal: portals in different areas that reward exploring: player-specific, not announced, earned (e.g. defeat an area's mid boss or 20-30 of its enemies), a party leader who has earned one takes the party. Chests with a powerful blueprint for weapons, armour, leg pieces or accessories, and the materials to make one. Three ways, one per path; epic from chests, legendary from a secret boss; once per character.
