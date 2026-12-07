@@ -354,6 +354,17 @@ export function inDeepWater(p: Vec2, y?: number): boolean {
 }
 
 /**
+ * A point out of the deep water, on the nearer bank (or the point itself if it isn't in deep water): where someone saved
+ * where the river now runs starts.
+ */
+export function outOfRiver(p: Vec2): Vec2 {
+  const h = riverAt(p);
+  if (!h || !inDeepWater(p)) return { x: p.x, z: p.z };
+  const d = h.w + SHORE + 0.8;
+  return { x: h.x - h.tz * h.side * d, z: h.z + h.tx * h.side * d };
+}
+
+/**
  * Signed distance from the river's valley below the falls (negative inside): its water and walkable banks. The hills
  * rise from its edge as they do from a path's (Terrain.ts), and it is part of the playable area. It fades out, without
  * a step, towards the falls and at the edge of the river's reach; Infinity beyond.

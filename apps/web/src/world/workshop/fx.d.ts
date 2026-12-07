@@ -26,7 +26,7 @@ export type SkyUniforms = Record<'uZenith' | 'uHorizon' | 'uSunColor', { value: 
   Record<'uNight' | 'uTime', { value: number }>;
 export function createSky(radius?: number): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial & { uniforms: SkyUniforms }>;
 
-export type ParticlePreset = 'embers' | 'sparks' | 'smoke' | 'dust' | 'wisps' | 'motes' | 'snow' | 'pollen';
+export type ParticlePreset = 'embers' | 'sparks' | 'smoke' | 'dust' | 'wisps' | 'motes' | 'snow' | 'pollen' | 'mist';
 export interface Emitter {
   x: number;
   y: number;

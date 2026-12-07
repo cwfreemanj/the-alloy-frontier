@@ -1,6 +1,6 @@
 /** The painted Emberhold ground (Model Workshop terrain.js): game heights, ground colours, tiling detail. */
 import * as THREE from 'three';
-import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, fbm, smoothstep, terrainHeight } from '@alloy/world';
+import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, fbm, riverAt, smoothstep, terrainHeight } from '@alloy/world';
 import { BIOMES, biomeAt } from '@alloy/frontier';
 
 const village = ZONES[0];
@@ -43,12 +43,23 @@ function baseGroundColor(x: number, z: number, slope = 0, out = new THREE.Color(
 const BIOME_COLS = Object.fromEntries(BIOMES.map((b) => [b.id, b.ground.map((h) => new THREE.Color(h))]));
 const tmp = new THREE.Color();
 
+const WET = new THREE.Color('#3a3626');
+const BED = new THREE.Color('#2f3a2c');
+
 /**
  * Ground colour at a point: the first slice's, shading into each new path's own ground (ash and
  * slag with glowing seams, snow and blue ice, moss and leaf litter) and its trodden trail (Model
- * Workshop frontier.js `groundColorX`).
+ * Workshop frontier.js `groundColorX`); dark and wet along the river's banks, mossy stone under its water.
  */
 export function groundColor(x: number, z: number, slope = 0, out = new THREE.Color()): THREE.Color {
+  dryGroundColor(x, z, slope, out);
+  const h = riverAt({ x, z });
+  if (!h) return out;
+  out.lerp(WET, (1 - smoothstep(h.w, h.w + 2.4, h.d)) * 0.55);
+  return out.lerp(BED, (1 - smoothstep(h.w * 0.6, h.w + 0.2, h.d)) * 0.7);
+}
+
+function dryGroundColor(x: number, z: number, slope: number, out: THREE.Color): THREE.Color {
   baseGroundColor(x, z, slope, out);
   // Cheap early-outs: inside the village, or nowhere near a new path (biomeAt would say no too).
   const inside = basePlayableSdf({ x, z });

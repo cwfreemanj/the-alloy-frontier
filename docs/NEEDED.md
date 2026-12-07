@@ -105,6 +105,13 @@ Most important first. When an item is done, remove it here in the same pull requ
    your models. Walk the adit (E at the portal), and say what the mouth, the stopes, the timbering and the lanterns should
    be. The Knocker, the guardian in the 100-fathom level's sump, borrows the elites' body: it needs its own (a spirit of
    the mine, said to knock near rich ore). See [mine.md](mine.md). About 15 minutes.
+24. **The river** (your area: world art). It comes down falls out of the ridge north of the East gate, passes under a
+   bridge on the Ashfall road, runs below the palisade past a jetty, crosses the trail to the Canopy Ruin at a ford with
+   stepping stones, and ends in a mere just east of the Sunken Grove. The water is drawn in a shader (ripples, white water
+   on the falls, a sheen of the sky); the bridge, the jetty and the stones are plain shapes in the workshop's timber and
+   rock, stand-ins for your models. Walk it from the East gate south, and say what the falls, the water's colour, the
+   bridge and the jetty should look like. Also: the river has no name yet; plain "the river" for now. See
+   [rivers.md](rivers.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -149,3 +156,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
    ([music.md](music.md) has each track's prompt). Also check the licence: the downloads say "made with suno", so what we may
    do with them may depend on Suno's terms as well as Aitubo's ([music.md](music.md), section 4). About 20 minutes.
+12. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
+   river's deep middle (`inDeepWater`: deep water, with the feet under its surface; on a bridge or a jetty they're above
+   it). The browser's colliders stop a player before that point, so it only catches a changed browser. The ground is
+   lower along the river (`terrainHeight` carves it), and the walkable area takes in its banks. No protocol change; saved
+   positions and the frontier plan's ids are unchanged. See section 4 of [rivers.md](rivers.md). About 10 minutes.

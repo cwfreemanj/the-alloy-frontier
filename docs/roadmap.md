@@ -137,8 +137,9 @@ to New World has gone from 24 points to 9.
 ### What would move the scores most next
 
 1. **Content:**
-   - Wheal Orla's deeper levels and their guardian (world plan stage 3, part 2);
-   - the rivers (stage 4);
+   - Wheal Orla's deeper levels and their guardian (world plan stage 3, part 2). **Built 7 Dec** (#138).
+   - the rivers (stage 4). **Built 7 Dec:** one river, from falls by the East gate to a mere by the Sunken Grove
+     ([rivers.md](rivers.md));
    - a second hub town;
    - a third quest chain.
 2. **Builds:** make the weapon skills a choice (a tree, or a few slots to fill from more skills). **Built 7 Dec:** from mastery 6,
@@ -248,7 +249,10 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
   3. **A mine everyone shares:** a cave mouth in the quarry, a shallow surface cave, then levels of rooms going down.
      Epic, legendary and mythic ore come from there, deeper being rarer. Built (7 Dec): Wheal Orla, from its adit down
      to the 100-fathom level and the Knocker, [mine.md](mine.md).
-  4. **Rivers:** one flowing past the village (a riverfront) into the Sunken Grove, with fords and bridges.
+  4. **Rivers:** one flowing past the village (a riverfront) into the Sunken Grove, with fords and bridges. Built
+     (7 Dec): falls out of the ridge by the East gate, a bridge on the Ashfall road, a jetty below the palisade, a ford
+     on the way to the Canopy Ruin, and a mere just east of the Sunken Grove, [rivers.md](rivers.md). It ends beside the
+     grove, not in its pool: the grove's middle is full of what the plan placed there, which saves refer to.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.
 

@@ -6,7 +6,7 @@ import { ATTACKS, QUEST_LINE, STAMINA_CONFIG, describeProgress, weaponXpToNext, 
 import { IMBUEMENTS, itemDisplayName, materialName, type ItemInstance, type MaterialId } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
-import { PATH, ZONES, type Zone } from '@alloy/world';
+import { PATH, RIVERS, ZONES, riverSamples, type Zone } from '@alloy/world';
 import { h } from './dom';
 import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -456,6 +456,27 @@ export class Hud {
       c.beginPath();
       c.arc(tx(z.center.x), tz(z.center.z), z.radius * scale, 0, Math.PI * 2);
       c.fill();
+    }
+    // The river (below the falls: they're in the ridge), as wide as its water.
+    if (!rooms) {
+      c.strokeStyle = 'rgba(70,130,160,0.85)';
+      c.fillStyle = 'rgba(70,130,160,0.85)';
+      c.lineCap = 'round';
+      for (const r of RIVERS) {
+        const S = riverSamples(r).filter((q) => q.s >= r.walkFrom - 2);
+        for (let i = 1; i < S.length; i++) {
+          c.lineWidth = Math.max(2, (S[i].w + S[i - 1].w) * scale);
+          c.beginPath();
+          c.moveTo(tx(S[i - 1].x), tz(S[i - 1].z));
+          c.lineTo(tx(S[i].x), tz(S[i].z));
+          c.stroke();
+        }
+        const end = S[S.length - 1];
+        c.beginPath();
+        c.arc(tx(end.x), tz(end.z), end.w * scale, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.lineCap = 'butt';
     }
     c.strokeStyle = 'rgba(160,130,90,0.7)';
     c.lineWidth = 3;

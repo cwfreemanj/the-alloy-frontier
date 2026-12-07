@@ -26,6 +26,7 @@ import {
   CONTAINERS,
   insideForge,
   terrainHeight,
+  waterSdf,
   type ColliderWorld,
   type WorldItem,
 } from '@alloy/world';
@@ -36,6 +37,7 @@ import { buildEmberholdTerrain, groundColor } from './EmberholdTerrain';
 import { BIOMES, FRONTIER_SCENERY, FRONTIER_TREE_NODES, biomeAt, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
+import { buildRivers } from './RiverWorld';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -200,6 +202,8 @@ export class EmberholdWorld {
   private readonly fogNow = new THREE.Color();
   /** Relic ruins and pools: drawn only near the player. */
   private frontierProps: THREE.Group | null = null;
+  /** Spray at the river's falls and rapids (RiverWorld). */
+  private riverMist: Emitter[] = [];
   /** The new paths' scenery, per 96 m chunk: drawn only within reach of the player. */
   private frontierChunks: Array<{ mesh: THREE.InstancedMesh; x: number; z: number }> = [];
   /** The same scenery by model, look and chunk (its trees are swapped for the MegaKit's once it loads). */
@@ -261,6 +265,10 @@ export class EmberholdWorld {
     // Ground + models.
     const detail = themeMaterial('grass').map ?? null;
     this.group.add(buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2));
+    // The river (stage 4): its water, bridge, jetty and stepping stones; its mist joins the particles below.
+    const rivers = buildRivers(quality, new THREE.Color(t.horizon));
+    this.group.add(rivers.group);
+    this.riverMist = rivers.mist;
     this.buildInstances();
     this.buildFrontierScenery();
     setModelGlow(t.glow);
@@ -640,8 +648,9 @@ export class EmberholdWorld {
   }
 
   private buildFx(): void {
-    const em: Record<ParticlePreset, Emitter[]> = { embers: [], sparks: [], smoke: [], dust: [], wisps: [], motes: [], snow: [], pollen: [] };
+    const em: Record<ParticlePreset, Emitter[]> = { embers: [], sparks: [], smoke: [], dust: [], wisps: [], motes: [], snow: [], pollen: [], mist: [] };
     for (const [preset, list] of Object.entries(frontierEmitters()) as [ParticlePreset, Emitter[]][]) em[preset].push(...list);
+    em.mist.push(...this.riverMist);
     const m4 = new THREE.Matrix4();
     const v = new THREE.Vector3();
     const seen = new Map<string, number>();
@@ -741,7 +750,7 @@ export class EmberholdWorld {
       if (Math.hypot(x - V.center.x, z - V.center.z) < 16 + R() * 4) continue;
       if (Math.hypot(x - Q.center.x, z - Q.center.z) < Q.radius - 3 || Math.hypot(x - F.center.x, z - F.center.z) < F.radius - 2) continue;
       if (fbm(x / 11, z / 11, 2, 55) < -0.45 + R() * 0.35) continue;
-      if (!free(x, z) || slopeAt(x, z) > 0.55) continue;
+      if (!free(x, z) || slopeAt(x, z) > 0.55 || waterSdf(p) < 0.6) continue;
       groundColor(x, z, 0, col).lerp(tip, 0.15 + R() * 0.2);
       spots.push({ x, y: terrainHeight(x, z) - 0.03, z, yaw: R() * Math.PI * 2, s: rand(0.5, 0.95), h: R() * 0.5, color: `#${col.getHexString()}` });
     }
@@ -761,7 +770,7 @@ export class EmberholdWorld {
         if (biomeSdf(b, x, z) > 4 || playableSdf({ x, z }) > 6) continue;
         let dp = Infinity;
         for (let k = 0; k < b.path.length - 1; k++) dp = Math.min(dp, distToSeg(x, z, b.path[k], b.path[k + 1]));
-        if (dp < 2.4 || slopeAt(x, z) > 0.55) continue;
+        if (dp < 2.4 || slopeAt(x, z) > 0.55 || waterSdf({ x, z }) < 0.6) continue;
         groundColor(x, z, 0, col).lerp(tip, 0.2 + R() * 0.3);
         deep.push({ x, y: terrainHeight(x, z) - 0.03, z, yaw: R() * Math.PI * 2, s: rand(0.8, 1.5), h: R() * 0.5, color: `#${col.getHexString()}` });
         made++;
