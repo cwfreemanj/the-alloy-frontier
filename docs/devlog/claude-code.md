@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 16:02 — Browser tests muted
+- **PR:** 140
+- **Asked for:** Neal: make sure all playbacks are on silent.
+- **Done:** The game page left open in the hidden browser pane after the river check was still playing its music: closed its audio context and the tab. playwright.config.ts now launches the test Chrome with --mute-audio, so the browser tests make no sound (the game still plays its music and sounds, so the music tests still see them playing).
+- **Not done / deferred:** Browser tests not run (they need Neal's go).
+- **Verified:** The pane's tab is closed (tabs_context: none). Typecheck passes. The muted run itself is unverified until the browser tests run.
+
 ## 2026-12-07 16:00 — The river (world plan stage 4)
 - **PR:** 140
 - **Asked for:** Neal: yes, start rivers (stage 4 of the world plan: a river past the village into the Sunken Grove, with fords and bridges).
