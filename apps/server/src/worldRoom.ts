@@ -26,7 +26,7 @@ import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDeepWater, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -395,6 +395,8 @@ export class WorldRoom {
       this.stats.heightRejected++;
       return this.refuseMove(me, s, t);
     }
+    // Nobody wades the river's deep water (on a bridge or a jetty over it, the feet are above the surface).
+    if (inDeepWater(s, s.y)) return this.refuseMove(me, s, t);
     return checkMove(g, s.x, s.z, t) ? s : this.refuseMove(me, s, t);
   }
 

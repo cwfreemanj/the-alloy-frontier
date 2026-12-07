@@ -27,11 +27,12 @@ import {
   cutScore,
   gatherRules,
   generateBlueprint,
+  landSdfX,
+  layFrontier,
   materialInfo,
   maxDurability,
   newProfile,
   planFrontier,
-  playableSdfX,
   repair,
   rollLoot,
   setsOf,
@@ -40,7 +41,7 @@ import {
   type FrontierBlueprintContext,
   type Placed,
 } from '@alloy/frontier';
-import { distToSegment } from '@alloy/world';
+import { RIVER_CLEAR, distToSegment, waterSdf } from '@alloy/world';
 import golden from './golden.json';
 
 describe('resource rarity', () => {
@@ -106,9 +107,19 @@ describe('the three paths', () => {
     for (const b of BIOMES)
       for (const path of [b.path, ...b.trails.map((t) => t.full)])
         for (let i = 0; i < path.length - 1; i++)
-          for (let s = 0; s <= 1; s += 0.1) expect(playableSdfX({ x: path[i].x + (path[i + 1].x - path[i].x) * s, z: path[i].z + (path[i + 1].z - path[i].z) * s })).toBeLessThan(-1);
-    const plan = planFrontier('ANOTHER');
-    for (const n of [...plan.nodes, ...plan.patches]) expect(playableSdfX(n)).toBeLessThan(-1);
+          for (let s = 0; s <= 1; s += 0.1) expect(landSdfX({ x: path[i].x + (path[i + 1].x - path[i].x) * s, z: path[i].z + (path[i + 1].z - path[i].z) * s })).toBeLessThan(-1);
+    for (const seed of ['FRONTIER-1', 'ANOTHER']) {
+      const plan = planFrontier(seed);
+      // Inside the paths, and out of the river (stage 4: what another seed would put in it is left out).
+      for (const n of [...plan.nodes, ...plan.patches]) {
+        expect(landSdfX(n)).toBeLessThan(-1);
+        expect(waterSdf(n)).toBeGreaterThanOrEqual(RIVER_CLEAR);
+      }
+    }
+    // The river is routed round the game's own plan: it takes nothing from it.
+    const laid = layFrontier('FRONTIER-1');
+    const plan = planFrontier('FRONTIER-1');
+    for (const k of ['nodes', 'patches', 'enemies', 'chests', 'camps', 'relics'] as const) expect(plan[k], k).toHaveLength(laid[k].length);
     expect(TRAILS_X).toHaveLength(9);
   });
   it('gets rarer with depth, up to rare: a rare seam per path by its elite, and nothing rarer anywhere', () => {

@@ -3,7 +3,7 @@
  * trails to ledges and hollows, the walkable area, depth, and the seeded placement of veins, patches, chests,
  * enemies, camps and relic ruins. Rarity rises with depth (docs/frontier-systems.md).
  */
-import { FRONTIER_BIOMES, branchSdf, distToPoly, distToSegment, playableSdf, trailAt as trailAtGeom, type FrontierTrailGeom, type FrontierZoneGeom } from '@alloy/world';
+import { FRONTIER_BIOMES, RIVER_CLEAR, basePlayableSdf, branchSdf, distToPoly, distToSegment, trailAt as trailAtGeom, waterSdf, type FrontierTrailGeom, type FrontierZoneGeom } from '@alloy/world';
 import { GATHERABLES, RESOURCES, RESOURCE_RARITY } from './data';
 import { RIDX, WOODS, materialInfo } from './rarity';
 import { clamp, lerp, pick, pickW, rng, smoothstep, type Rand } from './rng';
@@ -108,8 +108,19 @@ export const BIOME: Record<string, BiomeDef> = Object.fromEntries(BIOMES.map((b)
 // ---------------------------------------------------------------- the walkable area and where a point is
 
 export { branchSdf, distToPoly };
-/** The game's playable area plus the new paths. */
-export const playableSdfX = (p: Vec2): number => Math.min(playableSdf(p), branchSdf(p));
+/** How far from the river's edge the planners' things keep: a point this close counts as just outside. */
+export const RIVER_KEEP = 2;
+/**
+ * The first slice's playable area plus the new paths, for placing things. The river's water, and RIVER_KEEP beyond its
+ * edge, counts as outside, so nothing placed (deposits, herbs, enemies, chests, relics) stands in or right by it; its
+ * valley doesn't count as inside (nothing is placed there that wasn't before).
+ */
+export const playableSdfX = (p: Vec2): number => Math.max(landSdfX(p), RIVER_KEEP - waterSdf(p));
+/**
+ * The first slice's playable area plus the new paths, as they were before the river: the plan (planFrontier) and the
+ * paths' scatter are laid with it, so what they place, and its ids, stay as they were.
+ */
+export const landSdfX = (p: Vec2): number => Math.min(basePlayableSdf(p), branchSdf(p));
 
 export const trailAt = (x: number, z: number): { trail: TrailDef; d: number; s: number } | null => trailAtGeom(x, z);
 export interface Where {
@@ -340,8 +351,27 @@ function rimArc(zone: ZoneDef, a: number, rr: number, n: number): Vec2[] {
  * Everything placed in the three paths. `seed` reshuffles the biome; the layout (paths, zones, trails) stays fixed.
  * Deposits come in seams of related ores whose grades cascade along the resource's palette: a few ore sites on each
  * zone's rim, one at each trail's end, and single outcrops at the path's bends. Pure and deterministic.
+ *
+ * The plan is laid as it was before the river (stage 4), so ids and places stay what saves know; then anything that
+ * would stand in its water, or right by it, is left out. The river is routed round the game's own plan, so for
+ * FRONTIER-1 that is nothing (tested); another seed may lose a little.
  */
 export function planFrontier(seed = 'FRONTIER-1'): FrontierPlan {
+  const p = layFrontier(seed);
+  const dry = (q: Vec2, r = 0) => waterSdf(q) >= RIVER_CLEAR + r;
+  return {
+    ...p,
+    nodes: p.nodes.filter((n) => dry(n)),
+    patches: p.patches.filter((n) => dry(n)),
+    enemies: p.enemies.filter((n) => dry(n)),
+    chests: p.chests.filter((n) => dry(n, 0.5)),
+    camps: p.camps.filter((n) => dry(n, 3)),
+    relics: p.relics.filter((n) => dry(n, 1)),
+  };
+}
+
+/** The plan as laid, before anything makes way for the river. */
+export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
   const nodes: PlannedNode[] = [];
   const patches: PlannedNode[] = [];
   const enemies: PlannedEnemy[] = [];
@@ -349,7 +379,7 @@ export function planFrontier(seed = 'FRONTIER-1'): FrontierPlan {
   const camps: FrontierPlan['camps'] = [];
   const relics: FrontierPlan['relics'] = [];
   const taken: [number, number, number][] = [];
-  const free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > Math.max(r, c)) && playableSdfX({ x, z }) < -1.5;
+  const free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > Math.max(r, c)) && landSdfX({ x, z }) < -1.5;
   const take = (x: number, z: number, r: number) => taken.push([x, z, r]);
   const addVein = (R: Rand, b: BiomeDef, cx: number, cz: number, spread: number, depth: number, zone: string | null, ri: number, o: { material?: string; count?: number; vein?: string } = {}): PlannedNode[] => {
     const anchor = o.material ?? materialOfRarity(R, b, ri, 'node');
@@ -474,7 +504,7 @@ export function planFrontier(seed = 'FRONTIER-1'): FrontierPlan {
         const rr = Math.sqrt(R()) * 0.75;
         const x = zone.center.x + Math.cos(a) * rr * zone.radius;
         const z = zone.center.z + Math.sin(a) * rr * zone.radius;
-        if (playableSdfX({ x, z }) > -3) continue;
+        if (landSdfX({ x, z }) > -3) continue;
         const type = b.enemies[(i + zone.depth) % b.enemies.length];
         enemies.push({ id: `e_${b.id}_${enemies.length}`, type, biome: b.id, zone: zone.id, depth: zone.depth, level: zone.level[0] + Math.floor(R() * (zone.level[1] - zone.level[0] + 1)), x, z });
         i++;

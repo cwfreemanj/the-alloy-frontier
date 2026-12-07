@@ -3,6 +3,7 @@ import { fbm, smoothstep } from './noise';
 import { ZONES, basePlayableSdf, distToPath, playableSdf } from './Layout';
 import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToPoly } from './frontierGeometry';
 import { placeAt } from './places';
+import { carveRivers, riverWalkSdf } from './rivers';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
@@ -57,13 +58,18 @@ function liftAt(p: { x: number; z: number }): number {
  * frontier.js `heightX`, unchanged): valleys along each path, a caldera bowl, ice hollows and a
  * sunken grove, terraces and mounds off the path, and side trails that ramp up (or down) to their
  * ledges. Inside the old playable area, and well away from the new valleys, it is exactly the old
- * ground (so nothing already placed moves).
+ * ground (so nothing already placed moves). The river (rivers.ts) is cut into all of that.
  */
 export function terrainHeight(x: number, z: number): number {
-  const p = { x, z };
   // A place under the world (places.ts: the Foundry Depths, Wheal Orla's levels): a flat floor, in a region of its own.
-  const place = placeAt(p);
+  const place = placeAt({ x, z });
   if (place) return place.floor;
+  return carveRivers(x, z, surfaceHeight(x, z));
+}
+
+/** The surface before the rivers are cut into it. */
+export function surfaceHeight(x: number, z: number): number {
+  const p = { x, z };
   const main = basePlayableSdf(p);
   if (main < -4) return baseTerrainHeight(x, z);
   const br = branchSdfNear(p, 60);
@@ -116,7 +122,8 @@ export function terrainHeight(x: number, z: number): number {
     const w = Math.max((1 - smoothstep(3.5, 9, q.d)) * ramp, 1 - smoothstep(t.r - 1, t.r + 5, de));
     h += w * t.rise;
   }
-  const sd = Math.min(main, br);
+  // Hills rise from the playable ground: the first slice's, the new paths', and the river's valley (rivers.ts).
+  const sd = Math.min(main, br, riverWalkSdf(p));
   if (sd > 0) {
     const s = Math.min(sd, 45);
     h += Math.pow(s, 1.35) * 0.55 + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;

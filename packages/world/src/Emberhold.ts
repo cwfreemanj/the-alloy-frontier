@@ -8,6 +8,7 @@ import { FORGE_ANVIL, PATH, RESOURCE_NODES, basePlayableSdf, type NodeDef } from
 import { FRONTIER_BIOMES, branchSdf } from './frontierGeometry';
 import { FORGE_HALL, FORGE_SHAPES } from './forge';
 import { terrainHeight } from './Terrain';
+import { addRiverColliders, waterSdf } from './rivers';
 import { EMBERHOLD_MODELS, EMBERHOLD_SEAMS, EMBERHOLD_STATIC, type EmberholdModel } from './emberholdData';
 
 export { EMBERHOLD_MODELS, EMBERHOLD_TIME, type EmberholdModel } from './emberholdData';
@@ -31,12 +32,17 @@ const GATES = FRONTIER_BIOMES.flatMap((b) => (b.gateBearing === null ? [] : [b.g
 /**
  * Whether a baked item makes way for the three new paths (stage 2): the palisade where the east
  * and west gates open, and the hills' scatter (trees, rocks, ridges) that stood where the new
- * valleys are now. Nothing inside the first slice's own playable area goes.
+ * valleys are now. Nothing inside the first slice's own playable area goes, except what would stand
+ * in or right by the river (stage 4).
  */
 function makesWay(it: WorldItem): boolean {
+  if (waterSdf(it) < RIVER_CLEAR) return true;
   if (it.model === 'palisade') return GATES.some((g) => Math.abs(((bearing(it.x, it.z) - g + 540) % 360) - 180) < GATE_HALF_WIDTH);
   return basePlayableSdf(it) > 0 && branchSdf(it) < 6;
 }
+
+/** How far from the water's edge anything placed keeps (a tree's roots, a rock). */
+export const RIVER_CLEAR = 1.5;
 
 let baked: WorldItem[] | null = null;
 /** The baked scene as it was made, in bake order (ids below are counted in it, so they stay stable). */
@@ -191,6 +197,8 @@ export function buildWorldColliders(): ColliderWorld {
   // Ironwood nodes are standing trees: their trunks block like any other tree.
   // Hand-placed quest trees (the grove's trees are already in the scenery above).
   for (const n of RESOURCE_NODES) if (n.material === 'ironwood') addItem(world, { model: 'ironwood_tree', x: n.pos.x, z: n.pos.z, y: 0, yaw: 0, scale: 1.15 });
+  // The river's deep water, its bridge, jetty and stepping stones.
+  addRiverColliders(world);
   return world;
 }
 
