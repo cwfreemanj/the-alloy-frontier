@@ -412,7 +412,7 @@ test('skills: learned at a mastery milestone, used from the skill bar, rearrange
   expect(errors).toEqual([]);
 });
 
-test('weapon skills: each weapon has its own bar, three skills and two habits, and a bow leaps back as it shoots', async ({ page }) => {
+test('weapon skills: each weapon has its own bar, five lessons (four of them choices), and a bow leaps back as it shoots', async ({ page }) => {
   const errors = await newGame(page);
   const hold = (bp: string, family: string, level: number) =>
     page.evaluate(
@@ -449,9 +449,9 @@ test('weapon skills: each weapon has its own bar, three skills and two habits, a
   await page.keyboard.press('KeyI');
   await page.getByTestId('tab-skills').click();
   await expect(page.getByTestId('lessons')).toHaveAttribute('data-family', 'bow');
-  await expect(page.locator('[data-skill]')).toHaveCount(3);
-  await expect(page.locator('[data-habit="9"]')).toContainText('Always');
-  await expect(page.locator('[data-habit="18"]')).toContainText('Bow 18');
+  await expect(page.locator('[data-skill]')).toHaveCount(5); // three, two of them one of two
+  await expect(page.locator('[data-choice="9"] .taken')).toContainText('Always');
+  await expect(page.locator('[data-choice="18"]')).toContainText('Bow 18');
   await page.getByTestId('skills-of-mace').click();
   await expect(page.getByTestId('skill-status-pestle')).toContainText('Mace 12');
   await page.getByTestId('assign-knell-4').click();
@@ -461,6 +461,53 @@ test('weapon skills: each weapon has its own bar, three skills and two habits, a
   await expect(page.getByTestId('skill-slot-4')).toHaveText(/—/); // the bow's bar is as it was
   await hold('iron_mace', 'mace', 6);
   await expect(page.getByTestId('skill-slot-4')).toContainText('Knell');
+  expect(errors).toEqual([]);
+});
+
+test('weapon choices: take the other skill on the Skills screen, use it from its key, and change back for coins', async ({ page }) => {
+  const errors = await newGame(page);
+  type S = { talk: (n: string) => void; gainWeaponXp: (x: number) => void; weaponLevel: number; data: { inventory: { coins: number }; progression: { weaponChoices?: object } } };
+  const session = () => page.evaluate(() => {
+    const s = (window as unknown as { __alloy: { session: () => S } }).__alloy.session();
+    return { coins: s.data.inventory.coins, choices: s.data.progression.weaponChoices ?? null };
+  });
+  // Orla's longsword, to mastery 6: Final Slash is learned (the first of the two) and goes on key 2.
+  await page.evaluate(() => {
+    const s = (window as unknown as { __alloy: { session: () => S } }).__alloy.session();
+    s.talk('orla');
+    while (s.weaponLevel < 6) s.gainWeaponXp(50);
+  });
+  await expect(page.getByTestId('skill-slot-2')).toContainText('Final');
+  const purse = (await session()).coins;
+  await page.waitForTimeout(600);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await expect(page.getByTestId('choice-note-6')).toContainText('first choice is free');
+  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Learned');
+  await expect(page.getByTestId('skill-status-thwart')).toContainText('Not taken');
+  await expect(page.getByTestId('skill-status-half_sword')).toContainText('Longsword 12');
+  // Take Thwart instead: free, and on the same key.
+  await page.getByTestId('choose-thwart').click();
+  await expect(page.getByTestId('skill-status-thwart')).toContainText('Learned');
+  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Not taken');
+  await expect(page.getByTestId('skill-key-2')).toContainText('Thwart');
+  await expect(page.getByTestId('choose-final_slash')).toContainText('20 coins');
+  expect(await session()).toEqual({ coins: purse, choices: { longsword: { 6: 'thwart' } } });
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await expect(page.getByTestId('skill-slot-2')).toContainText('Thwart');
+  await page.keyboard.press('Digit2');
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __alloy: { state: () => { attack: string | null } } }).__alloy.state().attack))).toBe('thwart');
+  // Changing it back costs coins.
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-skills').click();
+  await page.getByTestId('choose-final_slash').click();
+  await expect(page.getByTestId('skill-status-final_slash')).toContainText('Learned');
+  await expect(page.getByTestId('choice-note-6')).toContainText('Changing it costs 20 coins');
+  expect(await session()).toEqual({ coins: purse - 20, choices: { longsword: { 6: 'final_slash' } } });
+  await page.keyboard.press('KeyI');
+  await expect(page.getByTestId('skill-slot-2')).toContainText('Final');
   expect(errors).toEqual([]);
 });
 

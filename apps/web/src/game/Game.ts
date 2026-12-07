@@ -12,9 +12,6 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   SKILLS,
   targetMultiplier,
   isSkill,
-  HABITS,
-  HABIT_LEVELS,
-  habitText,
   type ActionKind,
   STAT_POINTS_PER_RANK,
   incomingContest,
@@ -933,7 +930,6 @@ export class Game {
             const f = e.family ?? 'longsword';
             const now = this.session.masteryOf(f);
             this.hud.toast(`${WEAPON_FAMILIES[f].name} mastery ${now} (+${e.levels})`, 'good');
-            HABIT_LEVELS.forEach((l, i) => l <= now && l > now - e.levels && this.hud.toast(`${WEAPON_FAMILIES[f].name}: ${habitText(HABITS[f][i])}`, 'good'));
           }
           if (e.kind === 'smith') this.hud.toast(`Blacksmithing mastery ${this.session.smithMastery}`, 'good');
           if (e.kind === 'proficiency' && e.proficiency) this.hud.toast(`${PROFICIENCY_NAMES[e.proficiency]} ${this.session.data.progression.professions[e.proficiency]?.level ?? 1}`, 'good');
@@ -1197,6 +1193,7 @@ export class Game {
     );
     p.wornGear = () => wornFromNet(this.wornGear(), this.wornArmour());
     p.drop = async (w) => (await this.act('item' in w ? { k: 'drop', item: w.item } : { k: 'dropMat', mat: w.mat, qty: w.qty })).ok;
+    p.choose = (family, level, pick) => this.act({ k: 'weaponChoice', family, level, pick });
     p.render(); // the first draw (in the constructor) came before the model could be dressed
     this.setModal('inventory', p.el);
     this.panel = p;

@@ -33,6 +33,23 @@ export const SKILL_MOVES: Record<SkillAttackId, SkillMove> = {
   parting_shot: 'leap',
   bodkin: 'shoot',
   clout: 'shoot',
+  // The other half of each choice (docs/weapon-skills.md, section 2): borrowed moves too, until they have their own.
+  thwart: 'knock',
+  half_sword: 'thrust',
+  wide_berth: 'sweep',
+  home_thrust: 'thrust',
+  forlorn_hope: 'thrust',
+  forestall: 'overhead',
+  kerf: 'overhead',
+  springboard: 'slam',
+  bowl_over: 'thrust',
+  mortar: 'overhead',
+  quillon: 'cut',
+  rondel: 'spin',
+  rammer: 'thrust',
+  petard: 'cast',
+  blunt: 'shoot',
+  broadhead: 'shoot',
 };
 
 /** The clip of each move, and how much of it plays in each phase (see animSets.ts). */

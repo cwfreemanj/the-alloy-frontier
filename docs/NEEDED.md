@@ -73,8 +73,13 @@ Most important first. When an item is done, remove it here in the same pull requ
    strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
 17. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
    See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
-18. **Weapon skills** (22 new ones, three for each weapon): their names, words and numbers, and which need their own animation
-   first. See sections 2, 3 and 5 of [weapon-skills.md](weapon-skills.md). About 20 minutes.
+18. **Weapon skills** (38 new ones, five for each weapon, and since 7 Dec a choice of two at mastery 6, 9, 12 and 18): their
+   names, words and numbers, the second habit of each pair, and the 20-coin fee for changing a choice. See sections 2 to 5 of
+   [weapon-skills.md](weapon-skills.md); section 5 says what the name check found. About 25 minutes.
+   - **Animations to make** (section 7): every skill borrows a clip for now. Of the 16 added on 7 Dec, these would gain most
+     from their own: Springboard (a leap with the axe overhead), Forlorn Hope and Bowl Over (running charges), Half-Sword
+     (a hand on the blade) and Quillon (a parry, then the stab). Of the first 22: the bow's and the staff's, then Murder
+     Stroke, Beard Hook and Riposte.
 19. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
    are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.
 20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
@@ -134,7 +139,11 @@ Most important first. When an item is done, remove it here in the same pull requ
 9. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
    one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
    [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.
-10. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
+10. **Review the weapon choices** (your area: saves, protocol and authority). There's an optional `progression.weaponChoices`
+   (checked by `validWeaponChoices`), and a new `weaponChoice` action, refused as malformed by older servers (no protocol bump).
+   `playerHit` now refuses a skill that isn't chosen (`Session.usableSkills`). Guests' cooldowns are allowed the least any
+   choice could give. See section 2 of [weapon-skills.md](weapon-skills.md). About 10 minutes.
+11. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
    Foundry, the Depths and the three new paths) and start a fight in each. Fourteen new tracks, made on your Aitubo
    account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
    ([music.md](music.md) has each track's prompt). Also check the licence: the downloads say "made with suno", so what we may

@@ -141,7 +141,9 @@ to New World has gone from 24 points to 9.
    - the rivers (stage 4);
    - a second hub town;
    - a third quest chain.
-2. **Builds:** make the weapon skills a choice (a tree, or a few slots to fill from more skills).
+2. **Builds:** make the weapon skills a choice (a tree, or a few slots to fill from more skills). **Built 7 Dec:** from mastery 6,
+   each weapon lesson is one of two, so each weapon can be played 16 ways ([weapon-skills.md](weapon-skills.md), section 2).
+   Specialisations and classes are still to come.
 3. **Servers and getting in:** the always-on server, the owner's decision (about $7 a month).
 4. **Group endgame:** a second dungeon, or the mine's guardian as a group fight, and PvP beyond duels.
 5. **Art:** the creative director's own models for the paths' enemies and the mine, and animations.
@@ -179,8 +181,11 @@ still to do.**
 
 ### 3. Builds: weapon disciplines (Builds 3 → 5, Combat +1). Agents; CD for new animations.
 
-**Status (2026-12-04): built for the eight weapons the game has, three skills and two passives each, see
-[weapon-skills.md](weapon-skills.md). They come in a line, not a tree: there's no choice between them yet.**
+**Status (2026-12-07): built for the eight weapons the game has, with choices. Each weapon teaches five lessons (three
+skills and two passives). Everyone learns the first; at mastery 6, 9, 12 and 18 each lesson is one of two (16 new skills, 16
+new passives). The first choice is free and changing one costs 20 coins, on the Skills screen. The server refuses a skill
+that isn't chosen. See [weapon-skills.md](weapon-skills.md), section 2. This is what Builds missed its 5 for on 7 Dec; it
+hasn't been scored again.**
 - Each weapon family (sword, mace, spear, axe, shield) gets a discipline tree, levelled by using it. Each tree has
   2-3 active skills on the skill bar and passives.
 - Weapon XP and the skill bar already exist, so this builds on them.

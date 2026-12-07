@@ -4,7 +4,7 @@
  */
 import { MATERIALS, isMaterialId, type WeaponFamily } from '@alloy/item-gen';
 import { createAllocated, createAttributes, type AttributeLevels, type AttributeState } from './attributes';
-import type { SkillBars } from './skills';
+import type { SkillBars, WeaponChoices } from './skills';
 
 export interface ProgressionState {
   version: 1;
@@ -21,6 +21,11 @@ export interface ProgressionState {
   skillBar?: Array<string | null>;
   /** Skill bars (keys 1-4) by weapon family: learned skill ids or null. A family without one has its skills in order. */
   skillBars?: SkillBars;
+  /**
+   * The weapon lessons chosen (skills.ts, docs/weapon-skills.md section 2): by family, the option taken at each level that
+   * offers two. Optional: a level without one has the first of its two, which older saves had.
+   */
+  weaponChoices?: WeaponChoices;
   /** Perk chosen at each branch milestone, keyed "branch:level" (perks.ts). Optional in older saves. */
   perks?: Record<string, string>;
   /** Times each branch's perks were re-picked (the fee doubles). */
