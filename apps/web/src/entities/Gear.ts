@@ -20,6 +20,7 @@ import { getBlueprint, lookCode, lookFromCode, type PieceLook } from '@alloy/ite
 import type { EquipmentIngredients, EquipmentMeta } from '../world/workshop/equipment.js';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
+import { toneArmour } from './ArmourTone';
 import { CharacterBody } from './models/Characters';
 import type { Rig } from './Rig';
 
@@ -92,7 +93,7 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
           })
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
-            const recipe = generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) });
+            const recipe = toneArmour(generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) }));
             const group = optimizeForGame(buildModel(recipe, gearBank()));
             group.traverse((o) => {
               if ((o as THREE.Mesh).isMesh) o.castShadow = true;
