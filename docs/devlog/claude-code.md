@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 16:37 — Browser tests for #140
+- **PR:** 140
+- **Asked for:** Neal: yes, run #140's browser tests; if they pass, merge #140.
+- **Done:** Ran the full browser suite on #140's head (46a2ab6), with the test Chrome muted (--mute-audio, new in this PR).
+- **Not done / deferred:** No code changes. Merging waits on the required check for this commit.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 61 passed in 16.4 min, no retries, exit 0.
+
 ## 2026-12-07 16:02 — Browser tests muted
 - **PR:** 140
 - **Asked for:** Neal: make sure all playbacks are on silent.
