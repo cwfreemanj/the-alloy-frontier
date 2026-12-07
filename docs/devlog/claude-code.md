@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 23:47 — Browser tests for #135
+- **PR:** 135
+- **Asked for:** Neal: yes, run #135's browser tests, and merge it if they and CI's required check pass. The first run was paused at his request.
+- **Done:** The first run (head 112f322) was stopped at 57 of 59 when Neal asked to pause the checks: the test Chrome and both test servers were closed. It had failed three tests written for the windows' old layout (guilds: Make officer is on the chosen member's card now, and Leave asks first; friends: Remove asks first, and the row no longer said online in words; the contract board: the bar reads 0/3, with Holding 0 of 3 as its accessible name). Fixed in cd446cc: the tests choose the member and confirm, the contract test checks the accessible name, and friend and guild rows now say online or offline for screen readers (.sr-only in styles.css). Ran the full suite again on Neal's go.
+- **Not done / deferred:** No code changes since cd446cc.
+- **Verified:** On cd446cc: npm test 878 passed (120 files), npm run build OK; npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579) 59 passed in 20.2 min, no retries. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-06 20:38 — The contract board, guild, friends and trade windows in the stations' look
 - **PR:** 135 `people-windows-look`
 - **Asked for:** Neal on 4 Dec: give the contract board, guild and friends windows the same look as the forge, workbench and shop. That session was stopped partway and never committed. On 6 Dec Neal chose to redo it in #133's new look, using the old changes as a guide, test it, and merge it on his yes.
