@@ -83,4 +83,28 @@ in `packages/world/src/Layout.ts`; the generator keeps scatter clear of them.
 - **In the game:** `apps/web/src/world/AuthoredModels.ts` loads the models after the world is built.
   `ForgeBuilding.ts`, `ContainerProps.ts` and `AuthoredScenery.ts` say what each model replaces;
   until a model loads, the code-built or Model Workshop version stays.
+- `meshy.mjs` keeps the kits' entries in `manifest.json` (below) when it rewrites it.
+
+## Trees from Quaternius's Stylized Nature MegaKit
+
+`megakit.mjs` turns the free Standard pack (CC0) into one kit file the game loads, `apps/web/public/models/authored/megakit.glb`,
+with an entry per model in `manifest.json` (`"kit": "megakit"`):
+
+- **Input:** the pack, unzipped so its glTF folder is `source-assets/megakit/standard/glTF` (git-ignored; `MEGAKIT_SRC` to use
+  another folder). `ASSET_PROVENANCE.md` says where the zip came from.
+- **Run:** `cd tools/asset-pipeline && npm install && node megakit.mjs` (the set of models and how much of each one's bark is
+  kept are in `MODELS` at the top).
+- **What it does:**
+  - keeps the models in metres, with the trunk's base at the origin (a felled tree tips over around its origin);
+  - puts every model under one node named by its id, sharing the pack's materials and textures;
+  - makes the bark opaque and thins it (meshoptimizer, allowed to collapse across UV seams): most of a tree's triangles are
+    bark hidden in the canopy, so a leafy tree keeps a fifth and looks the same up close;
+  - draws the leaves from the pack's white leaf masks, with the authored colour as the material's colour, so the game can
+    colour them per area; spreads the leaf colour into the transparent texels so far-off leaves have no fringe;
+  - WebP textures (512 px, normal maps 256 px) and meshopt-compressed geometry.
+- **Choosing:** `MEGAKIT_ALL=1 MEGAKIT_OUT=<file.glb> node megakit.mjs` converts every tree, bush and fern into a separate file
+  without touching the manifest.
+- **In the game:** `AuthoredScenery.ts` says which model, size and look (`Foliage.ts`: leaf colour, charred bark, snow) each tree,
+  log and shrub of the three paths gets (`FRONTIER_SWAPS`); `EmberholdWorld.upgradeFrontier` draws them. `?trees=megakit` shows
+  the first slice with them too (a preview), and `?trees=workshop` keeps the paths' old trees, for comparing.
 

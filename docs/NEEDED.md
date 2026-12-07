@@ -80,6 +80,12 @@ Most important first. When an item is done, remove it here in the same pull requ
 20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
    then models and moves. They borrow bodies until then. See sections 1, 2 and 4 of [enemies.md](enemies.md). About
    15 minutes to read.
+21. **The new trees on the three paths** (your art area): Quaternius's Stylized Nature MegaKit (CC0) replaced the workshop's
+   cone trees, logs and shrubs there: burnt snags in the Ashfall Rift, snowy pines on the Rimeglass pass, broad and great
+   twisted trees in the Thornveil, and red-leaved twisted trees for the choppable ironwoods everywhere. Walk the paths and
+   say what to change: models, sizes, leaf colours (`FRONTIER_SWAPS` in `apps/web/src/world/AuthoredScenery.ts`). Say too
+   whether the first slice should swap its Meshy trees for these (open the game with `?trees=megakit` to see it). About
+   15 minutes.
 
 ## Technical director (git name `Neal`)
 

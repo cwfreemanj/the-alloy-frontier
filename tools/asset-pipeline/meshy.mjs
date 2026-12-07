@@ -103,7 +103,9 @@ function repairNormals(doc) {
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 mkdirSync(OUT, { recursive: true });
-const manifest = {};
+// The kits' models (megakit.mjs) stay in the manifest.
+const manifestPath = join(OUT, 'manifest.json');
+const manifest = Object.fromEntries(Object.entries(existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {}).filter(([, m]) => m.kit));
 for (const [id, size] of Object.entries(MODELS)) {
   const src = join(SRC, `${id}.glb`);
   if (!existsSync(src)) {
@@ -146,5 +148,5 @@ for (const [id, size] of Object.entries(MODELS)) {
   };
   console.log(`${id.padEnd(18)} ${(readFileSync(src).byteLength / 1e6).toFixed(1)} MB -> ${(bytes.byteLength / 1e3).toFixed(0)} KB, ${manifest[id].tris} tris, size ${manifest[id].size.join(' x ')}`);
 }
-writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`total ${(Object.values(manifest).reduce((a, m) => a + m.bytes, 0) / 1e6).toFixed(2)} MB`);
+writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+console.log(`total ${(Object.values(manifest).filter((m) => !m.kit).reduce((a, m) => a + m.bytes, 0) / 1e6).toFixed(2)} MB`);
