@@ -4,8 +4,12 @@
  */
 import { FRIEND_LIMITS, type FriendOp, type FriendsView, type WorldServerMsg } from '@alloy/protocol';
 import { clear, h } from './dom';
-import { panelHead } from './Panels';
+import { Fields } from './Fields';
+import { icon } from './icons';
 import type { Prompts } from './Prompts';
+import { overWindow } from './Station';
+import { Well } from './Tiles';
+import { hideTip, tip, tipBox } from './Tip';
 
 export interface FriendHooks {
   send(op: FriendOp): boolean;
@@ -19,10 +23,20 @@ export interface FriendHooks {
   whisper(name: string): void;
 }
 
+/** A person in a list: their initial in a ring that's lit while they're in the world. */
+export const personDisc = (name: string, online: boolean): HTMLElement => h('span', { class: `disc ${online ? 'on' : ''}`, 'aria-hidden': 'true' }, [...name][0]?.toUpperCase() ?? '?');
+
+/** People under a heading with how many there are (nothing at all if there are none). */
+export const people = (label: string, rows: HTMLElement[]): HTMLElement | null => (rows.length ? h('section', { class: 'bag-shelf' }, h('h3', null, label, h('span', { class: 'cx-of' }, String(rows.length))), h('div', { class: 'people' }, ...rows)) : null);
+
 export class FriendsUI {
-  readonly el = h('div', { class: 'overlay', role: 'dialog', 'aria-label': 'Friends', 'data-testid': 'friends' });
+  readonly el = h('div', { class: 'cs cs-over station', role: 'dialog', 'aria-label': 'Friends', 'data-testid': 'friends' });
   /** The list (null: not signed in to the world, or not sent yet). */
   friends: FriendsView['friends'] | null = null;
+  /** The friend being removed, once it's been asked for. */
+  private removing: string | null = null;
+  private readonly fields = new Fields();
+  private readonly well = new Well();
 
   constructor(private hooks: FriendHooks) {}
 
@@ -57,12 +71,15 @@ export class FriendsUI {
   }
 
   open(): void {
+    this.removing = null;
     this.render();
     this.hooks.show(this.el);
   }
 
-  private send(op: FriendOp): void {
-    if (!this.hooks.send(op)) this.hooks.system('Friends need the world server, and you are playing offline.');
+  private send(op: FriendOp): boolean {
+    const ok = this.hooks.send(op);
+    if (!ok) this.hooks.system('Friends need the world server, and you are playing offline.');
+    return ok;
   }
 
   /** Friend commands. Returns false if the command isn't one of these. */
@@ -92,34 +109,59 @@ export class FriendsUI {
   }
 
   private render(): void {
-    clear(this.el);
-    const body = h('div', { class: 'panel-body', style: 'display:grid;gap:10px' });
-    const who = h('input', { class: 'chat-input', 'data-testid': 'friend-add-name', placeholder: 'Player name' });
-    body.append(
-      h('div', { class: 'small muted' }, 'Friends see each other come online. Add a player who is in the world: they press Y to accept. You can also press Alt and click a player in the world.'),
-      h('div', { class: 'row', style: 'gap:6px' }, who, h('button', { class: 'btn', 'data-testid': 'friend-add-send', onclick: () => who.value.trim() && this.send({ op: 'add', name: who.value.trim() }) }, 'Add friend')),
-    );
-    if (this.friends === null) body.append(h('div', { class: 'small muted' }, 'Sign in and join the world to keep a friends list.'));
-    else if (!this.friends.length) body.append(h('div', { class: 'small muted', 'data-testid': 'friends-empty' }, 'No friends yet.'));
-    else {
-      const online = this.friends.filter((f) => f.online).length;
-      body.append(h('div', { class: 'small muted' }, `${this.friends.length}/${FRIEND_LIMITS.maxFriends} friends · ${online} online`));
-      const list = h('div', { class: 'guild-list', 'data-testid': 'friends-list' });
-      for (const f of this.friends)
-        list.append(
-          h(
-            'div',
-            { class: `guild-member${f.online ? ' on' : ''}`, 'data-testid': `friend-${f.name}` },
-            h('span', { class: 'dot', title: f.online ? 'Online' : 'Offline' }),
-            h('span', { class: 'nm' }, f.name),
-            h('span', { class: 'small muted' }, f.online ? 'online' : 'offline'),
-            h('span', { class: 'spacer' }),
-            f.online ? h('button', { class: 'party-btn', 'data-testid': `friend-whisper-${f.name}`, onclick: () => (this.hooks.hide(), this.hooks.whisper(f.name)) }, 'Whisper') : null,
-            h('button', { class: 'party-btn', 'data-testid': `friend-remove-${f.name}`, title: 'Remove from your friends (both lists)', onclick: () => this.send({ op: 'remove', key: f.key }) }, 'Remove'),
+    Fields.keep(this.el, () => {
+      clear(this.el);
+      hideTip();
+      const all = this.friends;
+      const add = (): void => {
+        const name = who.value.trim();
+        if (!name || !this.send({ op: 'add', name })) return;
+        this.fields.done('friend-add-name');
+        who.value = '';
+      };
+      const who = this.fields.input('friend-add-name', '', { class: 'cs-select', placeholder: 'Player name', 'aria-label': 'Player name', disabled: !all }, add);
+      const of = (online: boolean) => (all ?? []).filter((f) => f.online === online).map((f) => this.row(f));
+      this.el.append(
+        overWindow(
+          {
+            icon: 'users',
+            name: 'Friends',
+            how: () => tipBox('Friends see each other come online', 'Add a player who is in the world: they press Y to accept.', h('div', { class: 'muted' }, 'Or press Alt and click a player in the world.')),
+            right: all ? [tip(h('span', { class: 'held', tabindex: '0' }, h('b', null, `${all.length}/${FRIEND_LIMITS.maxFriends}`)), `${all.length} of at most ${FRIEND_LIMITS.maxFriends} friends`)] : [],
+            onClose: () => this.hooks.hide(),
+            cls: 'friends-win',
+          },
+          this.well.el(
+            { 'data-testid': 'friends-list' },
+            all === null ? h('div', { class: 'cs-note' }, 'Sign in and join the world to keep a friends list.') : null,
+            all && !all.length ? h('div', { class: 'cs-note', 'data-testid': 'friends-empty' }, 'No friends yet.') : null,
+            people('Online', of(true)),
+            people('Offline', of(false)),
           ),
-        );
-      body.append(list);
-    }
-    this.el.append(h('div', { class: 'panel dialog', style: 'width:min(520px,94vw);max-height:88vh;overflow:auto' }, panelHead('Friends', () => this.hooks.hide()), body));
+          h('footer', { class: 'bag-card-actions' }, who, h('button', { class: 'cs-btn', 'data-testid': 'friend-add-send', disabled: !all, onclick: add }, icon('add'), 'Add friend')),
+        ),
+      );
+    });
+  }
+
+  private row(f: FriendsView['friends'][number]): HTMLElement {
+    const asked = this.removing === f.key;
+    const ask = (key: string | null) => () => ((this.removing = key), this.render());
+    return h(
+      'div',
+      { class: `person ${f.online ? 'on' : ''} ${asked ? 'asked' : ''}`, 'data-online': String(f.online), 'data-testid': `friend-${f.name}` },
+      personDisc(f.name, f.online),
+      h('b', null, f.name),
+      ...(asked
+        ? [
+            h('small', { class: 'bad' }, 'Remove from both lists?'),
+            h('button', { class: 'cs-btn small', 'data-testid': 'friend-remove-yes', onclick: () => ((this.removing = null), this.send({ op: 'remove', key: f.key })) }, 'Remove'),
+            h('button', { class: 'cs-btn small', onclick: ask(null) }, 'Keep'),
+          ]
+        : [
+            f.online ? tip(h('button', { class: 'cs-btn bag-icon', 'aria-label': `Whisper to ${f.name}`, 'data-testid': `friend-whisper-${f.name}`, onclick: () => (this.hooks.hide(), this.hooks.whisper(f.name)) }, icon('chat')), 'Whisper') : null,
+            tip(h('button', { class: 'cs-btn bag-icon', 'aria-label': `Remove ${f.name}`, 'data-testid': `friend-remove-${f.name}`, onclick: ask(f.key) }, icon('close')), 'Remove from your friends'),
+          ]),
+    );
   }
 }

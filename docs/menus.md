@@ -1,7 +1,8 @@
 # The menus
 
 How the menus are laid out since the menu pass of 4 Dec 2026, and the rules they follow: the character screens (I), Orla's
-forge, the workbench, Bram's shop with the trading post, and the trade window. It replaces the
+forge, the workbench, Bram's shop with the trading post, and the windows over the world (a trade, the contract board, the
+guild and friends). It replaces the
 layouts described in [character-screens.md](character-screens.md) and [frontier-stage-8.md](frontier-stage-8.md). What the
 screens do hasn't changed, only how they show it.
 
@@ -80,7 +81,8 @@ ember light.
   - Orla's advice shows until a smith has made two things. After that it's behind the "i" over the anvil, unless it's
     switched on there.
 - **The stations' look** (Neal's picture of the Masterwork's first step, 6 Dec 2026; `station-look.css`,
-  `ForgeStage.ts`). The anvil, the workbench and Bram's shop with the trading post and the guild chest share it.
+  `ForgeStage.ts`). The anvil, the workbench and Bram's shop with the trading post and the guild chest share it, and so
+  do the windows over the world (below) since 6 Dec.
   - Panels in thin gold with carved corners. Headings in carved capitals on a gold rule with a lozenge ("Forging
     materials", the step's choice: "Edge profile", "Plate layout"...). Big framed cards for the choices, the chosen one
     lit in ember, and a big ember button at the card's foot (Forge, Craft, Buy, Sell, Repair).
@@ -109,6 +111,21 @@ ember light.
   - The standing with Bram is in the bar. What it does is in its tooltip.
 - **The trade window** lies over the world instead of covering it, so the chat stays in view. Offers are rows with names
   and not tiles, so what's agreed to is read and not guessed at.
+- **Windows over the world** (`overWindow` in `Station.ts`): a trade, the contract board, the guild and friends lie over
+  the world, so the chat stays in view, in the stations' look: the frame with carved corners, a bar with the name in gold
+  and how it works behind the "i", panels, cards and the big ember button. Begun on 4 Dec in the forge's earlier look,
+  finished on 6 Dec in this one.
+  - **The contract board:** today's three contracts and the week's one side by side, each a framed notice: what it asks
+    for with a picture of it, how far along it is, what it pays, and its button (Take, Turn in, and a bin to give it
+    back). The week's is lit in ember; one ready to turn in is outlined green. Diamonds in the bar: how many are held, of
+    three.
+  - **The guild:** the message of the day and the members (online first) on the left, with Invite at the foot for the
+    leader and officers; on the right the chosen member, what their rank can do, and what you can do about them. You're
+    chosen to begin with, with Leave there. The grave ones (disband, hand over, remove, leave) ask first, in place of the
+    buttons.
+  - **Friends:** online first, each with Whisper (when online) and Remove, which asks first; add one by name at the foot.
+  - What's typed in their boxes stays when they redraw on their own, when a member comes online or the other trader
+    changes their offer (`Fields.ts`).
 
 ## Code (`apps/web/src/ui`)
 
@@ -118,8 +135,10 @@ ember light.
 - `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
 - `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,
   `Trade.ts`: the stations, one each.
+- `ContractBoard.ts`, `Guild.ts`, `Friends.ts` (and `Trade.ts`): the windows over the world. `Fields.ts`: their boxes,
+  which keep what's typed through a redraw.
 - Shared by all of them:
-  - `Station.ts`: the bar over a station, and the headings on a gold rule.
+  - `Station.ts`: the bar over a station, the frame of a window over the world, and the headings on a gold rule.
   - `Tiles.ts`: the tile, the bar of kinds, the shelf, and the well that remembers how far it was scrolled.
   - `GearDetails.ts`: what an item, material or blueprint is, for the panel and for tooltips.
   - `RecipeList.ts`: the recipe rows. `MaterialsGrid.ts`: everything carried, on shelves by kind.
@@ -131,8 +150,7 @@ ember light.
 
 ## Not done
 
-- The dialogs, the contract board, the guild and friends windows, the player box and the pause menu keep their older look.
-- The trade window keeps the older look too: it lies over the world and isn't a station.
+- The dialogs, the player box and the pause menu keep their older look.
 - None of it has been tried on a phone or with touch.
 - Enemies on the three paths borrow the Scavenger's and the Warden's models until they have their own, so their portraits
   look alike too.

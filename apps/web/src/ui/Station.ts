@@ -68,6 +68,42 @@ export function stationFrame(f: StationFrame, ...body: Array<Node | null>): HTML
   );
 }
 
+export interface OverWindow {
+  icon: string;
+  name: string;
+  /** How it works, behind the "i" beside the name. */
+  how?: string | (() => Node);
+  /** Beside the way out: how many are held, who's online. */
+  right?: Array<Node | null>;
+  onClose: () => void;
+  /** What closing does, if it's more than closing. */
+  closing?: string;
+  cls?: string;
+}
+
+/**
+ * A window over the world, for what's between players and what's read in passing (a trade, the guild, friends, the contract
+ * board): the world and the chat stay in view round it. It goes in a `.cs.cs-over.station`, which gives it the stations'
+ * look: their frame, bar, lists, cards and buttons (station-look.css).
+ */
+export function overWindow(w: OverWindow, ...body: Array<Node | null>): HTMLElement {
+  return h(
+    'div',
+    { class: `over-win ${w.cls ?? ''}`, role: 'document' },
+    h(
+      'header',
+      { class: 'over-head' },
+      icon(w.icon),
+      h('h2', { class: 'st-name' }, w.name),
+      w.how ? tip(h('span', { class: 'over-how', tabindex: '0', 'aria-label': 'How it works' }, icon('info')), w.how) : null,
+      h('span', { class: 'spacer' }),
+      ...(w.right ?? []),
+      tip(h('button', { class: 'cs-close', 'aria-label': 'Close', onclick: w.onClose }, icon('close')), w.closing ?? 'Close (Esc)'),
+    ),
+    ...body,
+  );
+}
+
 /** A level and how far it is to the next, small enough for the bar. */
 export function levelChip(ic: string, level: number, frac: number, what: () => Node, testid?: string): HTMLElement {
   return tip(

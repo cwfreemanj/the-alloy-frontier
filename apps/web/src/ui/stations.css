@@ -269,12 +269,13 @@
 .chest-log-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; font-size: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
 .chest-log-line .muted { flex: none; font-size: 12px; }
 
-/* ---------- The window two players trade in: over the world, not a screen of its own ---------- */
+/* ---------- Windows over the world: the chat and the world stay in view round them ---------- */
 .cs-over { display: grid; place-items: center; z-index: auto; background: rgba(6, 6, 8, 0.6); }
-.trade { display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(max(1320px, 62vw), 98vw); height: min(max(820px, 68vh), 96vh); background: #0e0b09 url('./img/forge-hall.webp') center bottom / cover; border: 1px solid #6d5232; border-radius: 4px; box-shadow: 0 20px 70px rgba(0, 0, 0, 0.8); overflow: hidden; }
-.trade-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; background: rgba(10, 8, 7, 0.92); border-bottom: 1px solid var(--gold-line); }
-.cs .trade-head > .ico { width: 24px; height: 24px; color: #cf9a58; }
-.trade-how { display: grid; color: #8c7a60; }
+.over-win { display: grid; grid-template-rows: auto minmax(0, 1fr); max-width: 98vw; max-height: 96vh; background: #0e0b09 url('./img/forge-hall.webp') center bottom / cover; border: 1px solid #6d5232; border-radius: 4px; box-shadow: 0 20px 70px rgba(0, 0, 0, 0.8); overflow: hidden; }
+.trade { width: min(max(1320px, 62vw), 98vw); height: min(max(820px, 68vh), 96vh); }
+.over-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; background: rgba(10, 8, 7, 0.92); border-bottom: 1px solid var(--gold-line); }
+.cs .over-head > .ico { width: 24px; height: 24px; color: #cf9a58; }
+.over-how { display: grid; color: #8c7a60; }
 .trade-cols { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.5fr) clamp(250px, 24vw, 320px); gap: 10px; min-height: 0; padding: 10px; }
 .trade-offers { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
 .offer header, .offer footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
@@ -343,3 +344,73 @@
   .orla { font-size: 16px; }
   .small-tiles { --tile-size: 78px; }
 }
+
+/* The contract board: notices side by side (docs/contracts.md) */
+.held { display: flex; align-items: center; gap: 5px; margin-right: 6px; color: #cfc2ad; }
+.held b { font: 500 13px var(--mono); }
+.held i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #8c7a60; }
+.held i.on { background: var(--gold); border-color: #ffe1b0; box-shadow: 0 0 6px rgba(255, 190, 110, 0.5); }
+.held i + b { margin-left: 4px; }
+.board-win { width: min(max(1120px, 56vw), 97vw); max-height: 88vh; }
+.notices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-height: 0; padding: 12px; overflow-y: auto; }
+.notice { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto auto auto; min-width: 0; padding: 0; }
+.notice > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font: 600 11px var(--caps); letter-spacing: 0.14em; text-transform: uppercase; color: #a99878; border-bottom: 1px solid var(--plate-edge); }
+.notice-time { display: flex; align-items: center; gap: 5px; font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; color: #8c7a60; white-space: nowrap; }
+.cs .notice-time .ico { width: 13px; height: 13px; }
+.notice-art { position: relative; overflow: hidden; height: clamp(110px, 17vh, 190px); background: radial-gradient(closest-side, rgba(255, 205, 140, 0.13), transparent), var(--well); }
+.notice-art .notice-pic { position: absolute; inset: 4px 0; height: calc(100% - 8px); width: 100%; object-fit: contain; filter: brightness(1.25); }
+/* Enemies stand in the lower half of their picture. */
+.notice-art .foe { transform: scale(1.3); transform-origin: 50% 100%; }
+.notice-kind { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 28px; height: 28px; color: #cf9a58; background: rgba(14, 11, 9, 0.85); border: 1px solid #55432d; border-radius: 50%; }
+.cs .notice-kind .ico { width: 16px; height: 16px; }
+.notice h3 { margin: 0; padding: 12px 12px 4px; font: normal 19px/1.15 var(--display); color: #fbeed6; overflow-wrap: anywhere; }
+.notice .bag-flavour { padding: 0 12px 10px; }
+.notice-meter { padding: 0 12px; }
+.notice-meter.full .bag-meter-bar > span { background: var(--good); }
+.notice-meter.full b { color: var(--good); }
+.notice-pays { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 12px 12px; font: 500 13px var(--mono); color: #f3dfbd; }
+.notice-pays > span { display: flex; align-items: center; gap: 5px; }
+.cs .notice-pays .ico { width: 15px; height: 15px; color: var(--gold); }
+.notice.weekly { border-color: #a87a3c; box-shadow: 0 0 0 1px rgba(232, 178, 104, 0.18), 0 0 24px rgba(232, 160, 80, 0.12); }
+.notice.weekly > header { color: #f1c886; background: linear-gradient(90deg, rgba(190, 120, 50, 0.28), transparent); }
+.notice.taken, .notice.ready { border-color: #8a6238; }
+.notice.ready { border-color: var(--good); }
+.notice.done > :not(footer, header) { opacity: 0.45; }
+.notice-done { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; font-size: 14px; }
+.cs .notice-done .ico { width: 16px; height: 16px; }
+@media (max-width: 980px) { .notices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* People: the guild and friends windows (docs/guilds.md, docs/friends.md) */
+.people { display: grid; gap: 4px; }
+.person { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 8px; font: inherit; text-align: left; color: var(--words); background: var(--tile-low); border: 1px solid transparent; border-radius: 3px; }
+button.person { cursor: pointer; }
+button.person:hover { border-color: #6d5232; }
+.person.selected { background: #3a2716; border-color: #d8904a; }
+.person > b { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; font: normal 16px/1.2 var(--display); color: #a99f90; overflow-wrap: anywhere; }
+.person.on > b { color: #fbeed6; }
+.person > b i { font: 11px var(--sans, inherit); color: #8c7a60; }
+.person > small { font-size: 12px; color: #8c7a60; white-space: nowrap; }
+.person > small.rank { display: flex; align-items: center; gap: 6px; color: #a99878; }
+.cs .person .rank .ico { width: 14px; height: 14px; }
+.person > small.rank.leader { color: #ffd98a; }
+.person > small.rank.officer { color: #d8a873; }
+.person .cs-btn { flex: none; }
+.person .bag-icon { padding: 5px 7px; }
+.person.asked { flex-wrap: wrap; background: #321a14; }
+.person.asked > small { white-space: normal; color: var(--bad); }
+.disc { flex: none; display: grid; place-items: center; width: 32px; height: 32px; font: normal 16px/1 var(--display); color: #8c7a60; background: #15110e; border: 1px solid #4a3d2e; border-radius: 50%; }
+.disc.on { color: #fbeed6; background: radial-gradient(circle at 35% 30%, #7a5430, #2e2015); border-color: #cf9a58; }
+.people + .cs-note { margin-top: 10px; }
+.guild-win { width: min(max(860px, 46vw), 96vw); height: min(max(600px, 60vh), 88vh); }
+.guild-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 360px); gap: 10px; min-height: 0; padding: 10px; }
+.motd { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-bottom: 1px solid var(--plate-edge); }
+.cs .motd > .ico { flex: none; width: 17px; height: 17px; color: #cf9a58; }
+.motd p { margin: 0; font-style: italic; line-height: 1.35; color: #e6d6bc; overflow-wrap: anywhere; }
+.motd input, .over-win .bag-card-actions input { flex: 1; min-width: 0; }
+.bag-card-art .disc { width: 100%; height: 100%; font-size: 40px; }
+.friends-win { width: min(max(440px, 24vw), 94vw); max-height: 82vh; grid-template-rows: auto minmax(0, 1fr) auto; }
+.friends-win .bag-well { min-height: 140px; }
+.found-win { width: min(480px, 94vw); }
+.found { display: grid; justify-items: center; gap: 12px; padding: 28px 30px; text-align: center; background: rgba(14, 11, 9, 0.8); }
+.cs .found .ico { width: 44px; height: 44px; color: #cf9a58; }
+.found p { margin: 0; line-height: 1.45; color: #d9cdb9; }

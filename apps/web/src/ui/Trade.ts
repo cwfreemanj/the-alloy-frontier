@@ -11,10 +11,12 @@ import type { TradeOp, TradeSide, TradeView, WorldServerMsg } from '@alloy/proto
 import { RARITY_LABEL, itemDisplayName, materialName, type Rarity } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { clear, h } from './dom';
+import { Fields } from './Fields';
 import { blueprintTip, gearTip, itemArt, materialRarity, materialTip, pct } from './GearDetails';
 import { icon } from './icons';
 import { thumb } from './ItemThumbs';
 import type { Prompts } from './Prompts';
+import { overWindow } from './Station';
 import { Well, count, kindBar, shelf, tile } from './Tiles';
 import { hideTip, tip } from './Tip';
 import { goodsCard } from './TradingPost';
@@ -36,7 +38,7 @@ type Show = 'all' | 'gear' | 'blueprints' | 'materials';
 type Thing = { id: string; goods: MarketGoods; where: 'bag' | 'mine' | 'theirs' };
 
 export class TradeUI {
-  readonly el = h('div', { class: 'cs cs-over', role: 'dialog', 'aria-label': 'Trade', 'data-testid': 'trade' });
+  readonly el = h('div', { class: 'cs cs-over station', role: 'dialog', 'aria-label': 'Trade', 'data-testid': 'trade' });
   view: TradeView | null = null;
   private show: Show = 'all';
   private chosen: string | null = null;
@@ -177,10 +179,6 @@ export class TradeUI {
   private render(): void {
     const v = this.view;
     if (!v) return;
-    // A redraw while an amount is being typed (the other player changed something) keeps the caret where it was.
-    const typing = document.activeElement instanceof HTMLInputElement && this.el.contains(document.activeElement) ? document.activeElement.dataset.testid : undefined;
-    clear(this.el);
-    hideTip();
     const bag = this.bag(v);
     const mine = this.offered(v.me, 'mine');
     const theirs = this.offered(v.them, 'theirs');
@@ -216,29 +214,22 @@ export class TradeUI {
       });
     };
     const well = this.well.el({ class: 'small-tiles', 'data-testid': 'trade-bag' }, shelf(null, of(this.show).map(inBag), 'Nothing to put in. What you wear and what’s broken stay with you.'));
-    this.el.append(
-      h(
-        'div',
-        { class: 'trade', role: 'document' },
-        h(
-          'header',
-          { class: 'trade-head' },
-          icon('users'),
-          h('h2', { class: 'st-name' }, `Trade with ${v.them.name}`),
-          tip(h('span', { class: 'trade-how', tabindex: '0', 'aria-label': 'How it works' }, icon('info')), 'You both accept to trade. Any change to either offer takes both accepts back.'),
-          h('span', { class: 'spacer' }),
-          tip(h('button', { class: 'cs-close', 'aria-label': 'Close', onclick: () => this.cancel() }, icon('close')), 'Cancel the trade'),
+    Fields.keep(this.el, () => {
+      clear(this.el);
+      hideTip();
+      this.el.append(
+        overWindow(
+          { icon: 'users', name: `Trade with ${v.them.name}`, how: 'You both accept to trade. Any change to either offer takes both accepts back.', onClose: () => this.cancel(), closing: 'Cancel the trade', cls: 'trade' },
+          h(
+            'div',
+            { class: 'trade-cols' },
+            h('section', { class: 'cs-panel bag' }, bar, well),
+            h('div', { class: 'trade-offers' }, this.side(v.them, theirs, now, false), this.side(v.me, mine, now, true)),
+            now ? this.card(v, now) : h('section', { class: 'cs-panel bag-card' }),
+          ),
         ),
-        h(
-          'div',
-          { class: 'trade-cols' },
-          h('section', { class: 'cs-panel bag' }, bar, well),
-          h('div', { class: 'trade-offers' }, this.side(v.them, theirs, now, false), this.side(v.me, mine, now, true)),
-          now ? this.card(v, now) : h('section', { class: 'cs-panel bag-card' }),
-        ),
-      ),
-    );
-    if (typing) this.el.querySelector<HTMLInputElement>(`[data-testid="${typing}"]`)?.focus();
+      );
+    });
   }
 
   /** One player's side: what they put in, their coins, and whether they've accepted. */
