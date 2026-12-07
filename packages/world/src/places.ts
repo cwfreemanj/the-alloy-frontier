@@ -229,6 +229,13 @@ export const MINE_LEVELS: readonly Place[] = [ADIT, FATHOM10];
 
 export const placeById = (id: PlaceId): Place => PLACES.find((p) => p.id === id)!;
 
+/** Where a player in a place comes out above, all the way up: characters are saved there, and restart there. */
+export function surfaceExit(pl: Place): PlaceSpot {
+  let p = pl;
+  while (p.above) p = placeById(p.above);
+  return p.exit;
+}
+
 /** The place a point is in (null: the world above). */
 export function placeAt(p: Vec2): Place | null {
   for (const pl of PLACES) if (inRect(pl.region, p.x, p.z)) return pl;

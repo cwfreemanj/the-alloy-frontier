@@ -59,10 +59,13 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
       (its tests still pass). Walls round any rooms laid on whole metres (`wallsAround`); a roof slab (`roofOf`).
 - [x] Terrain, playable area, zone, colliders (with roofs) from the table. Levels 0 (the adit, x 1180-1300) and 1 (the
       10-fathom level, x 1380-1500) laid out; the adit's mouth at (60, 188) on the quarry's north-east rim.
-- [ ] Server: entering and leaving a shared place, the gate, `guardMove`/`trackAvatar` per place, a shared space's
-      enemies (respawning), publish by place.
-- [ ] Protocol: `place` messages (additive).
-- [ ] `planMine` for levels 0 and 1; nodes in `GAME_NODES`; tests (ids, rarity caps, inside the rooms, apart).
+- [x] Server: `placeMove`/`moveTo` (worldRoom.ts), a member's `place`; `guardMove` refuses a position in another place
+      than the member's; saves at `surfaceExit`; the gate (`placeGate`, session/src/places.ts) for signed-in characters
+      only. Mine players stay in the world's space (null), so publish's ranges show them each other and the keepers.
+      Tests: apps/server/test/mine.test.ts.
+- [x] Protocol: `place` messages (additive; WORLD_PROTOCOL unchanged).
+- [x] `planLevel` (frontier/src/mine.ts) for levels 0 and 1: 46 seam nodes (`m0_*`, `m1_*`, in `GAME_NODES` through
+      `FRONTIER_ALL_NODES`) and 11 keepers (`MINE_SPAWNS`, world enemies). Tests: packages/frontier/test/mine.test.ts.
 - [ ] Browser: the cave mouth in the quarry, a mine builder (rooms, tunnels, timbering, lamps), underground light,
       music, minimap, banner, the camera's ceiling.
 - [ ] Docs (`docs/mine.md`, roadmap, first-hour, NEEDED for the creative director), dev log; e2e test.
@@ -78,4 +81,5 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 
 ## Current state
 
-Stage 1 of PR 1 (the table) is built and tested: `packages/world/test/places.test.ts`; npm test 884 passed. Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.
+The table, the server and the plan are built and tested (npm test 895 passed). Next: the browser (the cave mouth, the
+mine's look, going down and up online and offline, light, music, minimap, banner, the camera's roof), then docs and e2e. Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.

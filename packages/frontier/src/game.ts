@@ -12,6 +12,7 @@ import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type Pl
 import { planRoster } from './roster';
 import { RIDX } from './rarity';
 import { rng } from './rng';
+import { MINE_NODES } from './mine';
 
 /** The plan the game uses (the workshop's default seed, so the preview and the game match). */
 export const FRONTIER_SEED = 'FRONTIER-1';
@@ -222,8 +223,8 @@ export function buildGameColliders(): ColliderWorld {
   return world;
 }
 
-/** Every gatherable node in the game: the first slice's and the new paths'. */
-export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TREE_NODES];
+/** Every gatherable node in the game: the first slice's, the new paths', and Wheal Orla's (mine.ts). */
+export const FRONTIER_ALL_NODES: NodeDef[] = [...FRONTIER_NODES, ...FRONTIER_TREE_NODES, ...MINE_NODES];
 
 /**
  * Every frontier enemy, as a game spawn with its own level. They hold their ground until they see

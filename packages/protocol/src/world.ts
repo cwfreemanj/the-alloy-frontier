@@ -159,6 +159,11 @@ export type WorldClientMsg =
   | { t: 'inspect'; id: string }
   /** Go down into the Foundry Depths at the way down, or back up at the stairs (docs/foundry-depths.md). */
   | { t: 'depths'; op: 'enter' | 'leave' }
+  /**
+   * Go down into a place under the world, or back up (docs/mine.md: Wheal Orla): the server finds the way the player
+   * stands at, and checks its gate. Older servers answer 'malformed'.
+   */
+  | { t: 'place'; op: 'down' | 'up' }
   /** Looking for a group (docs/parties.md): list yourself (or your party), stop, or ask a listed player to take you. */
   | ({ t: 'lfg' } & LfgOp)
   /** Ignore a player, or stop ignoring them (docs/chat.md). */
@@ -270,6 +275,11 @@ export type WorldServerMsg =
    * server has put them (move there). Older clients ignore it.
    */
   | { t: 'depths'; view: DepthsView | null; at?: { x: number; z: number; yaw: number } }
+  /**
+   * The server has moved this player into a place under the world (docs/mine.md), or back up into the world (null), and
+   * where to stand. Older clients ignore it.
+   */
+  | { t: 'place'; id: string | null; at: { x: number; z: number; yaw: number } }
   /** Everyone looking for a group, whenever it changes (docs/parties.md). Older clients ignore it. */
   | { t: 'lfg'; list: LfgEntry[] }
   /** Someone asks to join this player (who is listed as looking for a group). */
@@ -689,6 +699,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return str(o.id, 32) ? { t: 'inspect', id: o.id as string } : null;
     case 'depths':
       return o.op === 'enter' || o.op === 'leave' ? { t: 'depths', op: o.op } : null;
+    case 'place':
+      return o.op === 'down' || o.op === 'up' ? { t: 'place', op: o.op } : null;
     case 'lfg':
       if (o.op === 'list') return isLfgWhat(o.what) ? { t: 'lfg', op: 'list', what: o.what } : null;
       if (o.op === 'clear') return { t: 'lfg', op: 'clear' };
