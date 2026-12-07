@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-07 11:59 — Scores again, a week on
+- **PR:** 137 `roadmap-scores-7-dec`
 - **Asked for:** Neal: analyse where the game is now on the same scale as the 30 Nov comparison with WoW, Guild Wars 2 and New World, and note where it has improved and where it's still lacking.
 - **Done:** Took the 30 Nov scores from that comparison (out of 10 per area, what each game offers players today) and scored Alloy again from what has merged since (#72 to #136, 65 pull requests); checked that nothing has changed for the three games (WoW Midnight, Guild Wars 2 Visions of Eternity, New World closing 31 Jan 2027). Wrote it into docs/roadmap.md as 'Where we are (7 Dec 2026)': the table, what moved, where we're still behind, and what would move the scores most next.
 - **Not done / deferred:** No code changes. The scores are judgement, as before.
