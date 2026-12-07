@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 13:31 — Browser tests for #138
+- **PR:** 138
+- **Asked for:** Neal: yes, run the browser tests for #138 and #139, one after the other.
+- **Done:** Ran the full browser suite on #138's head (3a5fa51). The skill choices session started #139's suite partway through, on other ports, so the two shared the machine.
+- **Not done / deferred:** No code changes. Nothing merged (Neal's call).
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 60 passed in 21.0 min, no retries, including the Wheal Orla test. docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites, were restored.
+
 ## 2026-12-07 12:16 — Wheal Orla's deep levels and the Knocker (world plan stage 3, part 2)
 - **PR:** 138 `mine-deeper`
 - **Asked for:** Neal: merge the new scores (#137, merged) and start building towards the next score increase. Stage 3's second part raises content and group endgame; the weapon skill choices (builds) are proposed as a separate session. Neal chose the guardian's name: the Knocker.
