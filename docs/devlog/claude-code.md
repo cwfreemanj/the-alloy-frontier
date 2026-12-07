@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-06 19:25 — Browser tests for #131 and #134
+- **PR:** 131
+- **Asked for:** Neal: yes, run the browser tests for #131, #133 and #134 in one batch.
+- **Done:** Merged main (up to #132) into #131 first (967fbfd; only this log conflicted), then ran the full browser suite on #131 (head 967fbfd) and on #134 (head 1fd72c3). #134's own session had run it on 808896b, before merging main, so this was #134's first run with stage 1 (#132) in it. Ran them one after the other, after #134's own run had finished, so no two runs shared the machine.
+- **Not done / deferred:** No code changes, nothing merged (Neal's call). #133 wasn't run again: its session ran the full suite with Neal's go on 404bc86, after merging main (59 passed), and its head ae54596 adds only a dev log entry.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579), no retries: #131 59 passed in 19.2 min; #134 59 passed in 15.6 min, including chat history, which failed once in #134's earlier run. docs/multiplayer-view.png and docs/perf-latest.json, which each run rewrites, were restored. Before the runs, the required check (Typecheck, unit tests, build) had passed on all three heads, and GitHub showed each mergeable.
+
 ## 2026-12-06 16:55 — Browser tests for the first hour and ore
 - **PR:** 132
 - **Asked for:** Neal: yes, run the browser tests for #132.
