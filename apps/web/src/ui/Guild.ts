@@ -200,6 +200,7 @@ export class GuildUI {
       personDisc(m.name, m.online),
       h('b', null, m.name, m.key === g.me ? h('i', null, 'you') : null),
       h('small', { class: `rank ${m.rank}` }, icon(RANK_ICON[m.rank]), RANK_LABEL[m.rank]),
+      h('span', { class: 'sr-only' }, m.online ? ', online' : ', offline'),
     );
   }
 

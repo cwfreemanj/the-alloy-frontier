@@ -152,6 +152,8 @@ export class FriendsUI {
       { class: `person ${f.online ? 'on' : ''} ${asked ? 'asked' : ''}`, 'data-online': String(f.online), 'data-testid': `friend-${f.name}` },
       personDisc(f.name, f.online),
       h('b', null, f.name),
+      // Online or not shows in the disc's glow and the list's headings: said in words for screen readers.
+      h('span', { class: 'sr-only' }, f.online ? ', online' : ', offline'),
       ...(asked
         ? [
             h('small', { class: 'bad' }, 'Remove from both lists?'),
