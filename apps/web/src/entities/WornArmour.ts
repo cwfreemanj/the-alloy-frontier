@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import type { CharacterBody } from './models/Characters';
 import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
+import { toneArmour } from './ArmourTone';
 import { GirthFit } from './ArmourFit';
-import { layerOver, liftCapeShoulders, restPoints, skinCape } from './CapeCloth';
-import { clothCape } from './ClothCape';
+import { drapeOverPauldrons, layerOver, liftCapeShoulders, restPoints, ShoulderReach, skinCape } from './CapeCloth';
+import { BACK_OF_SPINE, clothCape, dropCollar, frontPieces } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
@@ -123,7 +124,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   if (RIGID.has(type)) return wearRigid(body, type, spec);
   const skin = BodySkin.of(body);
   if (!skin) return [];
-  const recipe = generateEquipment(type, spec);
+  const recipe = toneArmour(generateEquipment(type, spec));
   const built = buildModel(recipe, gearBank());
   const groups = new Map<string, THREE.Group>();
   for (const m of [...built.children] as THREE.Mesh[]) {
@@ -144,12 +145,27 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     const spine = restMetres(body, 'Spine2');
     if (spine && parts.length) {
       const top = Math.max(...parts.map((m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox!.max.y)));
-      for (const m of parts) liftCapeShoulders(m.geometry, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT);
-      // Over what's worn under it (pauldrons): behind the shoulder joints' depth, the cape lies behind them.
+      // The collar and clasps stay as built: they're grown clear of a cuirass already, and lifting them too stood the
+      // collar out round the neck like a ring (they ride the spine rigidly in the cloth, ClothCape).
+      const fixed = parts.map((m) => frontPieces(m.geometry, () => false, spine.z - BACK_OF_SPINE));
+      parts.forEach((m, i) => liftCapeShoulders(m.geometry, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT, fixed[i]));
+      // Over what's worn under it (pauldrons): behind the shoulder joints' depth, the cape lies behind them (not its
+      // collar: pushing only the collar's back half tore it at the shoulders). Then its top drapes over them as the arms
+      // swing.
       const arm = restMetres(body, 'LeftArm');
-      if (under?.length && arm) layerOver(parts.map((m) => m.geometry), restPoints(body, under), arm.z);
-      // As cloth, the forge's way (playtest 3 Dec); the chain of bones if it can't be.
-      const capes = clothCape(body, parts) ?? skinCape(body, parts);
+      const armR = restMetres(body, 'RightArm');
+      let shoulders: ShoulderReach | undefined;
+      if (under?.length && arm && armR) {
+        const geos = parts.map((m) => m.geometry);
+        const pts = restPoints(body, under);
+        layerOver(geos, pts, arm.z, fixed);
+        // The pauldrons cover the shoulders: the collar is left out (the clasps stay), and the cape's top drapes over them.
+        geos.forEach((g, i) => dropCollar(g, fixed[i]));
+        shoulders = new ShoulderReach(pts, { left: arm, right: armR });
+        drapeOverPauldrons(geos, shoulders);
+      }
+      // As cloth, the forge's way (playtest 3 Dec), kept out of the pauldrons; the chain of bones if it can't be.
+      const capes = clothCape(body, parts, shoulders) ?? skinCape(body, parts);
       if (capes) return capes;
     }
   }
@@ -195,7 +211,7 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
 
 /** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */
 function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE.Object3D[] {
-  const recipe = generateEquipment(type, spec);
+  const recipe = toneArmour(generateEquipment(type, spec));
   const built = buildModel(recipe, gearBank());
   const byBone = new Map<string, THREE.Mesh[]>();
   for (const m of [...built.children] as THREE.Mesh[]) {
