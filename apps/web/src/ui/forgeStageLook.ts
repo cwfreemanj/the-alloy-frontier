@@ -22,6 +22,8 @@ export const HEAT_COLOR: Record<HeatLevel, string> = { dull: '#b0442a', cherry: 
 export const FINISH_COLOR: Record<'oil' | 'water' | 'air', string> = { oil: '#d99a48', water: '#5cb8ff', air: '#d6e0ea' };
 /** The forge's own gold, before anything is heated. */
 export const STAGE_GOLD = '#ffb45a';
+/** How long a made piece's reveal lasts (ms): station-look.css's flash (1.2 s) and its nameplate (0.2 s + 0.9 s). */
+export const REVEAL_MS = 1400;
 
 /** How strongly the metal glows at each heat (its emissive light, 0 to 1): enough to read as hot, not to hide its shape. */
 const HEAT_GLOW: Record<HeatLevel, number> = { dull: 0.16, cherry: 0.3, bright: 0.46 };

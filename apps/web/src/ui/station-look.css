@@ -64,7 +64,8 @@
 
 /* ---------- The bar ---------- */
 .station .cs-top { background: linear-gradient(180deg, rgba(9, 7, 6, 0.98), rgba(14, 11, 8, 0.94)); border-bottom: 1px solid rgba(200, 160, 99, 0.45); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 8px 24px rgba(0, 0, 0, 0.55); }
-.station .st-name { font-weight: 600; letter-spacing: 0.16em; background: linear-gradient(180deg, #fff0d0 15%, #e2b26e 55%, #a87436); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Gold, at the name's own size and spacing (stations.css): Bram's bar is full with five tabs. */
+.station .st-name { background: linear-gradient(180deg, #fff0d0 15%, #e2b26e 55%, #a87436); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .cs.station .st-top .cs-brand-ico { color: #e8b56c; filter: drop-shadow(0 0 6px rgba(255, 150, 60, 0.45)); }
 .station .cs-tab { color: #b09c80; }
 .station .cs-tab.active {
@@ -79,6 +80,9 @@
 .cs.station .st-level .ico { color: #e8b56c; }
 .station .st-level .thin-bar { height: 5px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.35); }
 .station .cs-coins { border-color: #8a6a3a; background: linear-gradient(180deg, #1c1510, #0f0b08); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 150, 60, 0.14); }
+/* Bram's bar with five tabs (the trading post, and a guild's chest): only the open one named, as stations.css does below
+   1250px, so the bar keeps its close button. The others say their names in a tooltip (Station.ts). */
+@media (max-width: 1700px) { .shop-screen .cs-tabs:has(> .cs-tab:nth-child(5)) .cs-tab:not(.active) span { display: none; } }
 
 /* ---------- Headings: carved capitals on a gold rule with a lozenge ---------- */
 .station .fs-h { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 600 clamp(11px, 1.3vh, 16px) / 1.2 var(--caps); letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: #ebc68e; text-shadow: 0 0 10px rgba(255, 150, 60, 0.25); }
@@ -101,13 +105,17 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35);
 }
 .station .rc-row:hover { filter: brightness(1.12); }
-.station .rc-row.selected { outline: 0; border-color: #ffb45a; border-left-color: var(--rar); background: radial-gradient(ellipse 70% 120% at 0% 50%, rgba(255, 150, 60, 0.18), transparent 70%), linear-gradient(180deg, #3c2614, #20140b); box-shadow: var(--fs-chosen-glow); }
+/* What's chosen glows (box-shadow); its outline is transparent, which Windows' contrast themes draw in a system colour. */
+.station .rc-row.selected { outline: 2px solid transparent; outline-offset: -1px; border-color: #ffb45a; border-left-color: var(--rar); background: radial-gradient(ellipse 70% 120% at 0% 50%, rgba(255, 150, 60, 0.18), transparent 70%), linear-gradient(180deg, #3c2614, #20140b); box-shadow: var(--fs-chosen-glow); }
 .station .rc-pic { background: radial-gradient(circle at 50% 40%, #2a211a, #0b0807); border: 1px solid #3d3024; box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8); }
 .station .rc-row.selected .rc-pic { border-color: #8a6234; }
 .station .rc-name { color: #f6ead6; }
 .station .lot .rc-name { color: var(--rar); }
 .station .rc-need { background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px rgba(200, 160, 99, 0.16); }
 .station .rc-need i { color: #e3cfae; }
+/* A material you're short of stays outlined in red, its count red (stations.css). */
+.station .rc-need.short { box-shadow: inset 0 0 0 1px rgba(255, 107, 90, 0.55); }
+.station .rc-need.short i { color: var(--bad); }
 
 /* ---------- Middle: the stage, and the work under it ---------- */
 /* See-through over the stage, so the hall behind the screen shows there at its own resolution. */
@@ -177,8 +185,9 @@
 .station .anvil-made span { font: 600 clamp(11px, 1.3vh, 15px) / 1 var(--caps); color: #ffdca6; }
 .station .anvil-made b { font-size: clamp(22px, 3vh, 40px); text-shadow: 0 0 18px color-mix(in srgb, var(--rar) 60%, transparent), 0 2px 10px #000; }
 .station .anvil-ask { z-index: 2; }
-.station .anvil-show.reveal .fs-stage { animation: fs-reveal 1.2s ease-out both; }
-.station .anvil-show.reveal .anvil-made { animation: fs-banner 0.9s 0.2s ease-out both; }
+/* --rv: minus the time since the reveal began, so a redraw during it carries on rather than starting over (REVEAL_MS). */
+.station .anvil-show.reveal .fs-stage { animation: fs-reveal 1.2s ease-out both; animation-delay: var(--rv, 0s); }
+.station .anvil-show.reveal .anvil-made { animation: fs-banner 0.9s ease-out both; animation-delay: calc(0.2s + var(--rv, 0s)); }
 @keyframes fs-reveal { from { filter: brightness(2.4) saturate(1.3); } to { filter: none; } }
 @keyframes fs-banner { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
 
@@ -205,7 +214,7 @@
 .station .part.empty { background: rgba(16, 13, 10, 0.75); border: 1px dashed #5a4630; color: #9b8a72; box-shadow: none; }
 .station .part-pic.plus { width: calc(var(--fs-pic) * 0.62); height: calc(var(--fs-pic) * 0.62); margin: calc(var(--fs-pic) * 0.19) 0; font-size: calc(var(--fs-pic) * 0.36); color: #c8a063; border: 1px solid #6b5030; border-radius: 50%; }
 .station .part.swapped { background: linear-gradient(180deg, #3a2716, #1a120c); }
-.station .part.on { outline: 0; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+.station .part.on { outline: 2px solid transparent; outline-offset: -1px; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
 .station .part:not(.fixed):hover { filter: brightness(1.15); }
 .station .linkish { color: #e3b071; }
 
@@ -224,7 +233,9 @@
 .station .choice small, .station .choices.big .choice small { font-size: clamp(11px, 1.25vh, 14px); line-height: 1.3; color: #c2b096; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .station .choice small.good { color: var(--good); }
 .station .choice small.bad { color: var(--bad); }
-.cs.station .choice > .ico, .cs.station .choices.big .choice > .ico { width: clamp(20px, 2.7vh, 34px); height: clamp(20px, 2.7vh, 34px); color: #d6a866; }
+.cs.station .choice > .ico { width: clamp(20px, 2.7vh, 34px); height: clamp(20px, 2.7vh, 34px); color: #d6a866; }
+/* The big cards' icons: only their size here, so each heat's and each finish's own colour still applies (below). */
+.cs.station .choices.big .choice > .ico { width: clamp(20px, 2.7vh, 34px); height: clamp(20px, 2.7vh, 34px); }
 .station .choice.on { background: var(--fs-chosen); border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
 .cs.station .choice.on > .ico { color: #ffd59a; filter: drop-shadow(0 0 6px rgba(255, 160, 70, 0.8)); }
 .station .choice.on b { color: #fff3e0; }
@@ -245,6 +256,8 @@
 .station .bag-card-title h2 { font: 600 clamp(18px, 2.3vh, 27px) / 1.12 var(--display); }
 .station .bag-card-kind { font-size: clamp(12px, 1.35vh, 15px); color: #c9b79c; }
 .station .bag-rar::after { content: '·'; margin-left: 8px; font-weight: 400; color: #8c7a60; }
+/* An order reads on from its rarity ("Rare or better"). */
+.station [data-testid='post-order-card'] .bag-rar::after { content: none; }
 .station .bag-rating { font-size: clamp(13px, 1.4vh, 16px); }
 .station .bag-rating b { font: 600 clamp(17px, 2.1vh, 25px) / 1 var(--display); font-variant-numeric: lining-nums; color: #fff1da; }
 .station .bag-card-body { gap: clamp(8px, 1.1vh, 14px); padding: clamp(10px, 1.3vh, 16px) 14px; }
@@ -267,42 +280,55 @@
 
 /* The button that does the work: big, ember-lit, at the card's foot. Its words stay a bare label (the forge tests check
    that the middle of the Forge button is the button itself). Only the card's own buttons: the − and + of an amount are
-   buttons too. */
+   buttons too.
+   - Its size follows the card's width (the card is a size container, menus.css) as well as the window's height, and a
+     long label ("Harden & buckle") may take two lines, so a tall, narrow window never clips it.
+   - Its face is dark enough behind the words (from 30% to 70% of its height) for light text at small sizes (4.5:1). */
 .station .bag-card-actions { gap: 8px; padding: clamp(10px, 1.4vh, 18px) 14px; background: linear-gradient(180deg, rgba(12, 9, 7, 0.6), #0c0907); border-top: 1px solid var(--fs-line); }
 .station .bag-card-actions > .cs-btn.primary {
   position: relative;
   min-height: clamp(48px, 6vh, 74px);
-  padding: 0 28px;
-  font: 600 clamp(14px, 1.75vh, 22px) / 1 var(--caps);
+  padding: 4px 28px;
+  font: 600 clamp(14px, min(1.75vh, 4.8cqi), 22px) / 1.15 var(--caps);
   letter-spacing: 0.16em;
   text-transform: uppercase;
+  text-wrap: balance;
   color: #fff3df;
   text-shadow: 0 1px 2px rgba(60, 20, 4, 0.9);
-  background: linear-gradient(180deg, #ffad57 0%, #e0701f 42%, #a6400f 100%);
+  background: linear-gradient(180deg, #e8893a 0%, #a84a18 30%, #943f12 70%, #74290a 100%);
   border: 1px solid #ffd08a;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px #3a1a08, 0 0 0 3px rgba(255, 190, 110, 0.32), 0 0 22px rgba(255, 130, 40, 0.5), inset 0 1px 0 rgba(255, 240, 210, 0.7), inset 0 -10px 18px rgba(120, 40, 8, 0.45);
+  box-shadow: 0 0 0 1px #3a1a08, 0 0 0 3px rgba(255, 190, 110, 0.32), 0 0 22px rgba(255, 130, 40, 0.5), inset 0 1px 0 rgba(255, 240, 210, 0.6), inset 0 -10px 18px rgba(90, 30, 6, 0.4);
 }
 .station .bag-card-actions > .cs-btn.primary::before, .station .bag-card-actions > .cs-btn.primary::after { content: ''; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; rotate: 45deg; background: #fff0d0; border: 1px solid #7a3510; box-shadow: 0 0 8px rgba(255, 200, 120, 0.9); pointer-events: none; }
 .station .bag-card-actions > .cs-btn.primary::before { left: 11px; }
 .station .bag-card-actions > .cs-btn.primary::after { right: 11px; }
-.station .bag-card-actions > .cs-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #ffbb6c 0%, #ea7d29 42%, #b34a14 100%); }
+.station .bag-card-actions > .cs-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #f0964a 0%, #b4521a 30%, #a04616 70%, #80320e 100%); }
 .station .bag-card-actions > .cs-btn.primary:disabled { color: #d9c7ad; text-shadow: none; background: linear-gradient(180deg, #5a3f28, #3a2817); border-color: #7a5a38; box-shadow: none; }
 .station .bag-card-actions > .cs-btn.primary:disabled::before, .station .bag-card-actions > .cs-btn.primary:disabled::after { background: #a88a66; box-shadow: none; }
 .cs.station .bag-card-actions > .cs-btn.primary .ico { width: 1.25em; height: 1.25em; }
+/* The price on Buy, Sell and Repair: the label's own colour (its small size needs the contrast). */
+.station .bag-card-actions > .cs-btn.primary .price, .station .bag-card-actions > .cs-btn.primary .price .ico { color: #fff3df; }
 .station .bag-card-actions > .cs-btn > * { pointer-events: none; }
-.station .bag-card-actions > .cs-btn { white-space: nowrap; }
-.station .bag-card-actions > .cs-btn:not(.primary) { flex: none; min-height: clamp(40px, 5vh, 60px); padding: 0 14px; font: 600 clamp(12px, 1.4vh, 16px) / 1 var(--caps); letter-spacing: 0.1em; text-transform: uppercase; color: #ead8bb; background: linear-gradient(180deg, #2a2119, #16110d); border-color: #6b5030; }
+.station .bag-card-actions > .cs-btn:not(.primary) { flex: none; min-height: clamp(40px, 5vh, 60px); padding: 0 14px; white-space: nowrap; font: 600 clamp(12px, 1.4vh, 16px) / 1 var(--caps); letter-spacing: 0.1em; text-transform: uppercase; color: #ead8bb; background: linear-gradient(180deg, #2a2119, #16110d); border-color: #6b5030; }
+/* A card's only button (the trading post's Take down) still fills its foot. */
+.station .bag-card-actions > .cs-btn.bag-main:not(.primary) { flex: 1; }
 /* Beside another button (Back, Forge another, Cut carefully) or an amount, the big one gives up some of its spacing
    rather than its line. */
-.station .bag-card-actions:has(> .cs-btn:not(.primary), > .amount) > .cs-btn.primary { padding: 0 22px; font-size: clamp(13px, 1.5vh, 19px); letter-spacing: 0.08em; }
+.station .bag-card-actions:has(> .cs-btn:not(.primary), > .amount) > .cs-btn.primary { padding: 4px 22px; font-size: clamp(13px, min(1.5vh, 4.4cqi), 19px); letter-spacing: 0.08em; }
 .station .bag-card-actions .amount .cs-btn, .station .amount-box { background: #15100c; border-color: #6b5030; }
 .station .amount input { background: #0f0b08; border-color: #6b5030; }
+.station .amount-box:focus-within, .station .amount:focus-within input { border-color: #ffb45a; }
 
 /* ---------- Tiles (the shop, Repairs) ---------- */
 .station .bag-tile { background: var(--fs-card); border-color: #45362a; }
 .station .bag-tile:not(.common) { border-color: color-mix(in srgb, var(--rar) 72%, #000); background: linear-gradient(180deg, #201912 55%, color-mix(in srgb, var(--rar) 16%, #120e0b)); }
-.station .bag-tile.selected { outline: 0; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+/* What the chosen recipe uses, among your materials (stations.css). */
+.station .bag-tile.needed { border-color: var(--ember); box-shadow: inset 0 0 0 1px rgba(255, 138, 61, 0.45); }
+.station .bag-tile.selected { outline: 2px solid transparent; outline-offset: 1px; border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
+
+/* Keyboard focus shows on what's chosen too, over its transparent outline (the selected rules above). */
+.station :is(.rc-row, .part, .pick, .choice, .bag-tile):focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .station .bag-tile.priced > .price { background: linear-gradient(180deg, rgba(14, 11, 9, 0.7), rgba(8, 6, 5, 0.92)); border-top: 1px solid rgba(200, 160, 99, 0.25); }
 .station .bag-shelf h3 { font: 600 clamp(10px, 1.15vh, 13px) / 1.2 var(--caps); letter-spacing: 0.2em; color: #d9b07a; }
 .station .bag-shelf h3::after { background: linear-gradient(90deg, rgba(214, 170, 110, 0.5), rgba(214, 170, 110, 0)); }
@@ -313,7 +339,7 @@
 .station .post-pages { border-top-color: var(--fs-line); }
 .station .post .bag-bar + .bag-bar { background: rgba(10, 8, 6, 0.6); }
 .station .cs-select, .station .post-search { background: #0f0b08; border: 1px solid #6b5030; border-radius: 3px; color: var(--words); }
-.station .cs-select:focus, .station .post-search:focus { border-color: #ffb45a; outline: 0; box-shadow: 0 0 0 1px rgba(255, 180, 90, 0.4); }
+.station .cs-select:focus, .station .post-search:focus { border-color: #ffb45a; outline: 2px solid transparent; box-shadow: 0 0 0 1px rgba(255, 180, 90, 0.4); }
 .station .chest-log-line { border-bottom-color: rgba(200, 160, 99, 0.12); }
 
 /* ---------- The workbench's careful cut ---------- */
@@ -394,7 +420,8 @@
 .forge-screen .cell { font: 700 clamp(16px, 2.4vh, 28px) / 1 var(--display); font-variant-numeric: lining-nums; border: 1px solid rgba(0, 0, 0, 0.65); border-radius: 2px; }
 .forge-screen .cell.s0 { color: #5d636b; background: linear-gradient(180deg, #2a2c30, #17181b); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
 .forge-screen .cell.s1 { color: #ffd6bc; background: radial-gradient(circle at 50% 40%, #7e2c15, #3c150b); box-shadow: inset 0 0 10px rgba(255, 90, 40, 0.25); }
-.forge-screen .cell.s2 { color: #fff1dc; background: radial-gradient(circle at 50% 40%, #d8581e, #7a2a10); box-shadow: inset 0 0 14px rgba(255, 170, 80, 0.35), 0 0 8px rgba(255, 110, 40, 0.25); }
+/* Middling stress: a deeper orange behind light digits (4.5:1 where they're small). */
+.forge-screen .cell.s2 { color: #fff1dc; background: radial-gradient(circle at 50% 40%, #b04a18, #6a240c); box-shadow: inset 0 0 14px rgba(255, 170, 80, 0.3), 0 0 8px rgba(255, 110, 40, 0.25); }
 .forge-screen .cell.s3 { color: #3a1406; background: radial-gradient(circle at 50% 40%, #ffe08a, #ff8a2a 55%, #b0441a); box-shadow: inset 0 0 16px rgba(255, 240, 200, 0.6), 0 0 14px rgba(255, 150, 60, 0.5); }
 .forge-screen .cell.hl { outline: 2px solid #ffe1b0; outline-offset: -2px; }
 .forge-screen .cell.over { outline-color: var(--bad); }
@@ -416,7 +443,7 @@
 @media (max-width: 1250px) {
   .station .parts { grid-auto-columns: minmax(0, 120px); gap: 5px; }
   .forge-screen .steps li + li::after { display: none; }
-  .station .bag-card-actions > .cs-btn.primary { padding: 0 22px; letter-spacing: 0.1em; }
+  .station .bag-card-actions > .cs-btn.primary { padding: 4px 22px; letter-spacing: 0.1em; }
 }
 @media (max-width: 900px) {
   .station .anvil-show { min-height: 180px; }

@@ -5,9 +5,11 @@
  *
  * - Only the piece is drawn in 3D. The pedestal, the rune ring, the rays and the sparks around it are CSS
  *   (station-look.css), lit in the step's colour (forgeStageLook.ts).
- * - It has its own small renderer, like the Character screen's model (CharacterPreview.ts). A station is drawn again on
- *   every click, so the stage is one element moved into each new drawing (mount); it is disposed with the screen
- *   (ForgePanel.dispose and WorkbenchPanel.dispose, from Game.setModal).
+ * - The stations share one stage for the page's lifetime (stationStage), with its own small renderer, as the item
+ *   pictures share one (ItemThumbs). A renderer made and dropped with each screen would never be freed: three.js leaves
+ *   listeners on the gear's shared materials and textures that hold on to it. A station is drawn again on every click,
+ *   so the stage is one element moved into each new drawing (mount); a closed station gives it back (release, from
+ *   ForgePanel.dispose and WorkbenchPanel.dispose, called by Game.setModal), and it rests off the page.
  * - It draws when something changes (a new piece or step, a resize, a drag, a strike) and sways slowly, at 30 frames a
  *   second at most: not at all on the low graphics preset or with reduced motion.
  * - Without WebGL, or for a piece with no 3D look, the flat picture the anvil showed before stands in (drawShowcase).
@@ -96,12 +98,25 @@ function laid(model: THREE.Object3D, held: boolean): { holder: THREE.Group; dims
   return { holder, dims: { w: across * unit, h: size.y * unit, d: (flat ? size.z : across) * unit, flat } };
 }
 
+let shared: ForgeStage | null = null;
+
+/** The stations' stage: made the first time a station shows a piece, then lent to each station that opens. */
+export function stationStage(quality: StageQuality): ForgeStage {
+  shared ??= new ForgeStage(quality);
+  shared.setQuality(quality);
+  return shared;
+}
+
 export class ForgeStage {
-  /** The stage: the pedestal and its light (CSS) and the canvas the piece is drawn in. Moved into each drawing of the anvil. */
+  /** The stage: the pedestal and its light (CSS) and the canvas the piece is drawn in. Moved into each drawing of a station. */
   readonly el: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  /** The flat picture: without WebGL, or for a piece that has no 3D look. */
+  /** The flat picture: without WebGL, for a piece that has no 3D look, or one whose look failed to build. */
   private flat: HTMLCanvasElement | null = null;
+  /** The station using the stage now: only it can give it back. */
+  private owner: object | null = null;
+  /** Looks that failed to build (their flat picture stands in until the stage is given back, then they're tried again). */
+  private readonly failed = new Set<string>();
   private renderer: THREE.WebGLRenderer | null = null;
   private env: THREE.WebGLRenderTarget | null = null;
   private readonly scene = new THREE.Scene();
@@ -140,7 +155,7 @@ export class ForgeStage {
   private readonly watch: ResizeObserver | null;
   private disposed = false;
 
-  constructor(private readonly quality: StageQuality = 'medium') {
+  constructor(private quality: StageQuality = 'medium') {
     this.canvas = h('canvas', { class: 'sword fs-piece', role: 'img' });
     this.el = h(
       'div',
@@ -188,11 +203,40 @@ export class ForgeStage {
     this.watch?.observe(this.canvas);
   }
 
-  /** Put the stage into a new drawing of the anvil, under whatever the anvil shows over it. */
-  mount(into: HTMLElement): void {
+  /** Put the stage into a new drawing of a station (`owner`), under whatever the station shows over it. */
+  mount(into: HTMLElement, owner: object): void {
     if (this.disposed) return;
+    this.owner = owner;
     into.prepend(this.el);
     this.wake();
+  }
+
+  /**
+   * The station closed: take the stage off the page, let its piece go and shrink its drawing buffer. Only the station
+   * using it can (a station opened anew has already taken it).
+   */
+  release(owner: object): void {
+    if (this.owner !== owner) return;
+    this.owner = null;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.loading++;
+    this.clearPiece();
+    this.shown = '';
+    this.failed.clear();
+    this.drag = null;
+    this.yaw = 0;
+    this.drawn = 0;
+    this.el.remove();
+    if (this.flat) this.flat.hidden = true;
+    delete this.canvas.dataset.picture;
+    this.renderer?.setSize(1, 1, false);
+  }
+
+  /** The graphics preset, read again each time a station opens (antialiasing stays as the stage was made). */
+  setQuality(quality: StageQuality): void {
+    this.quality = quality;
+    this.calm = quality === 'low' || !!this.motion?.matches;
   }
 
   /** Show this piece in this step's light: cheap when nothing changed. `label` names the picture for screen readers. */
@@ -201,7 +245,8 @@ export class ForgeStage {
     this.want = stageLight(mood);
     this.canvas.setAttribute('aria-label', label);
     const g = subject ? gearOf(subject) : null;
-    if (!this.renderer || !subject || !g || !g.look) {
+    const key = g?.look ? `${g.id}|${g.rarity}|${lookToNet(g.look) ?? ''}` : '';
+    if (!this.renderer || !subject || !g || !g.look || this.failed.has(key)) {
       this.canvas.hidden = true;
       this.shown = '';
       this.loading++;
@@ -209,13 +254,13 @@ export class ForgeStage {
       this.drawFlat(subject, label);
       return;
     }
-    this.canvas.hidden = false;
-    if (this.flat) this.flat.hidden = true;
-    const key = `${g.id}|${g.rarity}|${lookToNet(g.look) ?? ''}`;
+    // A new piece: the live canvas again (the old piece stays until the new one is in). The same piece: as it is.
     if (key !== this.shown) {
       this.shown = key;
+      this.canvas.hidden = false;
+      if (this.flat) this.flat.hidden = true;
       delete this.canvas.dataset.picture;
-      void this.load(g.id, g.rarity, g.look, subject, label);
+      void this.load(g.id, g.rarity, g.look, subject, label, key);
     }
     this.wake();
   }
@@ -228,9 +273,14 @@ export class ForgeStage {
     this.wake(450);
   }
 
+  /**
+   * Let the renderer go for good. The game doesn't: the stations' stage lasts as long as the page (release is what a
+   * closing station calls). A later stationStage() makes a new one.
+   */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (shared === this) shared = null;
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.loading++;
@@ -247,12 +297,15 @@ export class ForgeStage {
 
   // ---------------------------------------------------------------- the piece
 
-  private async load(id: string, rarity: string, look: PieceLook, subject: Pictured, label: string): Promise<void> {
+  private async load(id: string, rarity: string, look: PieceLook, subject: Pictured, label: string, key: string): Promise<void> {
     const ticket = ++this.loading;
     const g = await gearLook(id, rarity, look);
     if (ticket !== this.loading || this.disposed || !this.renderer) return;
     if (!g) {
-      // No model after all (it failed to build): the flat picture, as the anvil had.
+      // No model after all (it failed to build): the flat picture, as the anvil had, and it stays on every redraw after
+      // (show) rather than asking again each time.
+      this.failed.add(key);
+      this.shown = '';
       this.canvas.hidden = true;
       this.clearPiece();
       this.drawFlat(subject, label);
@@ -372,7 +425,8 @@ export class ForgeStage {
     this.fit(w, hgt);
     const s = t / 1000;
     const since = t - this.struck.at;
-    const jolt = since < 450 ? Math.exp(-since / 70) : 0;
+    // The blow's jolt is motion (none when calm); its flash is light, kept.
+    const jolt = !this.calm && since < 450 ? Math.exp(-since / 70) : 0;
     this.pivot.rotation.y = this.baseYaw + this.yaw + (this.calm ? 0 : Math.sin(s * 0.42) * 0.17);
     this.pivot.position.y = (this.calm ? 0 : Math.sin(s * 1.3) * 0.012) - jolt * 0.025;
     this.flash.intensity = since < 450 ? (this.struck.over ? 2.2 : 3.4) * Math.exp(-since / 110) : 0;

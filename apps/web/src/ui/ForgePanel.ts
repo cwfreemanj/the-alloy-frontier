@@ -60,8 +60,8 @@ import { RARITY_COLORS } from '../entities/Weapons';
 import { branchGate, branchLabel, durabilityOf, type Session } from '../state/Session';
 import { detailCard, effectRow } from './DetailCard';
 import { clear, h } from './dom';
-import { ForgeStage, type StageQuality } from './ForgeStage';
-import { FINISH_COLOR, HEAT_COLOR, stageLight, type StageMood } from './forgeStageLook';
+import { stationStage, type ForgeStage, type StageQuality } from './ForgeStage';
+import { FINISH_COLOR, HEAT_COLOR, REVEAL_MS, stageLight, type StageMood } from './forgeStageLook';
 import { gearEffects, gearMakings, gearStats, gearTip, itemArt, numbersIn, pct, ratingBadge, typeName, wearLine, wearMeter } from './GearDetails';
 import { icon } from './icons';
 import { provenanceText, sourceLabel, tierText } from './ItemView';
@@ -146,15 +146,16 @@ export class ForgePanel {
   private cardEl: HTMLElement | null = null;
   /** What's unfolded under the result (the panel is redrawn with every choice and strike). */
   private readonly unfolded = new Set<string>();
-  /** The piece in 3D over the pedestal: made the first time the anvil is shown, kept across redraws (ForgeStage). */
+  /** The stations' stage (the piece in 3D over the pedestal), borrowed while the anvil is open (ForgeStage). */
   private pedestal: ForgeStage | null = null;
   /**
    * The piece as it was when the Masterwork began: the stage keeps showing it through the heat, the hammering and the
    * finish (the preview's rarity follows the hammering, and a new rarity is a new model), until the real one is made.
    */
   private locked: Pictured | null = null;
-  /** The made piece the stage last revealed (its reveal plays once, not on every redraw after). */
+  /** The made piece the stage last revealed, and when: its reveal plays once, carried on through redraws (--rv). */
   private revealed: string | null = null;
+  private revealAt = -Infinity;
   /** When the screen opened: its looping light carries on from here through redraws (--t0, station-look.css). */
   private readonly born = performance.now();
   /** Moving on after the last strike. */
@@ -406,11 +407,11 @@ export class ForgePanel {
     this.drawPiece();
   }
 
-  /** The screen is closed (Game.setModal): stop, and let the stage's renderer go. */
+  /** The screen is closed (Game.setModal): stop, and give the stations' stage back. */
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.advance);
-    this.pedestal?.dispose();
+    this.pedestal?.release(this);
     this.pedestal = null;
   }
 
@@ -434,8 +435,8 @@ export class ForgePanel {
     const show = this.el.querySelector<HTMLElement>('.anvil-show');
     // Repairs, or Orla's first words: no anvil, and the stage rests off the page until it's back.
     if (!show) return;
-    this.pedestal ??= new ForgeStage(this.quality());
-    this.pedestal.mount(show);
+    this.pedestal ??= stationStage(this.quality());
+    this.pedestal.mount(show, this);
     this.pedestal.show(this.subject(), this.mood(), `${this.bp(this.blueprintId)?.name ?? 'Item'} preview`);
   }
 
@@ -501,13 +502,18 @@ export class ForgePanel {
   private renderAnvil(): HTMLElement {
     const it = this.result;
     const advice = this.adviceNow();
-    // The piece is revealed once, when it's first shown made (the screen is drawn again when it's equipped, and after).
-    const fresh = !!it && it.itemId !== this.revealed;
-    if (it) this.revealed = it.itemId;
+    // The piece is revealed once, when it's first shown made. The screen is drawn again at once (the server sends the
+    // character just after the piece) and when it's equipped: the reveal carries on from where it was (--rv).
+    if (it && it.itemId !== this.revealed) {
+      this.revealed = it.itemId;
+      this.revealAt = performance.now();
+    }
+    const since = performance.now() - this.revealAt;
+    const reveal = !!it && since < REVEAL_MS;
     // The stage (drawPiece) goes in first, under these.
     const show = h(
       'div',
-      { class: `anvil-show ${it ? 'made' : ''} ${fresh ? 'reveal' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' },
+      { class: `anvil-show ${it ? 'made' : ''} ${reveal ? 'reveal' : ''}`, style: `${it ? `--rar:${RARITY_COLORS[it.result.rarity]};` : ''}${reveal ? `--rv:${(-since / 1000).toFixed(2)}s` : ''}` },
       it ? h('div', { class: 'anvil-made' }, h('span', null, 'Forged'), h('b', null, itemDisplayName(it))) : null,
       advice && !this.advice
         ? tip(h('button', { class: 'cs-btn bag-icon anvil-ask', 'aria-label': 'Orla’s advice', onclick: () => this.setTips(true) }, icon('info')), () => tipBox('Orla', advice, h('div', { class: 'tip-key' }, 'Click to keep her advice on the screen')))
@@ -852,10 +858,10 @@ export class ForgePanel {
     const c = this.cells[y * this.board.size + x];
     c?.focus();
     if (r.state.strikesUsed >= r.state.strikesAllowed) {
-      // Out of strikes: move on automatically after a beat.
+      // Out of strikes: move on automatically after a beat, unless the board was started over in the meantime.
       clearTimeout(this.advance);
       this.advance = window.setTimeout(() => {
-        if (this.stage === 'hammer') this.go('temper');
+        if (this.stage === 'hammer' && this.hammer && this.hammer.strikesUsed >= this.hammer.strikesAllowed) this.go('temper');
       }, 500);
     }
   }

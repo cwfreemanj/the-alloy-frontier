@@ -17,8 +17,8 @@ import { branchGate, branchLabel, cutBoardFor, type Session } from '../state/Ses
 import { CutPuzzle } from './CutPuzzle';
 import { detailCard } from './DetailCard';
 import { clear, h } from './dom';
-import { ForgeStage, type StageQuality } from './ForgeStage';
-import { stageLight, type StageMood } from './forgeStageLook';
+import { stationStage, type ForgeStage, type StageQuality } from './ForgeStage';
+import { REVEAL_MS, stageLight, type StageMood } from './forgeStageLook';
 import { gearEffects, gearMakings, gearStats, itemArt, ratingBadge, typeName, wornFor } from './GearDetails';
 import { icon } from './icons';
 import { pieceText } from './ItemPath';
@@ -58,10 +58,11 @@ export class WorkbenchPanel {
   /** The part whose materials are showing. */
   private picking: string | null = null;
   private readonly well = new Well();
-  /** The piece in 3D over the pedestal, as at the anvil: made the first time it's shown, kept across redraws. */
+  /** The stations' stage (the piece in 3D over the pedestal), borrowed while the bench is open (ForgeStage). */
   private pedestal: ForgeStage | null = null;
-  /** The made piece the stage last revealed (its reveal plays once, not on every redraw after). */
+  /** The made piece the stage last revealed, and when: its reveal plays once, carried on through redraws (--rv). */
   private revealed: string | null = null;
+  private revealAt = -Infinity;
   /** When the screen opened: its looping light carries on from here through redraws (--t0, station-look.css). */
   private readonly born = performance.now();
   /** Closed (Game.setModal): a late redraw, after a craft's reply, does nothing. */
@@ -79,10 +80,10 @@ export class WorkbenchPanel {
     this.render();
   }
 
-  /** The screen is closed (Game.setModal): let the stage's renderer go. */
+  /** The screen is closed (Game.setModal): give the stations' stage back. */
   dispose(): void {
     this.disposed = true;
-    this.pedestal?.dispose();
+    this.pedestal?.release(this);
     this.pedestal = null;
   }
 
@@ -236,13 +237,18 @@ export class WorkbenchPanel {
   /** The piece over the bench, as it would be made or was (the stage goes in first, drawPiece), and its parts. */
   private bench(r: Recipe | null): HTMLElement {
     const it = this.made;
-    // The piece is revealed once, when it's first shown made (the screen is drawn again when it's equipped).
-    const fresh = !!it && it.itemId !== this.revealed;
-    if (it) this.revealed = it.itemId;
+    // The piece is revealed once, when it's first shown made. The screen is drawn again when it's equipped: the reveal
+    // carries on through that from where it was (--rv), rather than stopping or starting over.
+    if (it && it.itemId !== this.revealed) {
+      this.revealed = it.itemId;
+      this.revealAt = performance.now();
+    }
+    const since = performance.now() - this.revealAt;
+    const reveal = !!it && since < REVEAL_MS;
     return h(
       'section',
       { class: 'cs-panel anvil' },
-      h('div', { class: `anvil-show ${it ? 'made' : ''} ${fresh ? 'reveal' : ''}`, style: it ? `--rar:${RARITY_COLORS[it.result.rarity]}` : '' }, it ? h('div', { class: 'anvil-made' }, h('span', null, 'Made'), h('b', null, itemDisplayName(it))) : null),
+      h('div', { class: `anvil-show ${it ? 'made' : ''} ${reveal ? 'reveal' : ''}`, style: `${it ? `--rar:${RARITY_COLORS[it.result.rarity]};` : ''}${reveal ? `--rv:${(-since / 1000).toFixed(2)}s` : ''}` }, it ? h('div', { class: 'anvil-made' }, h('span', null, 'Made'), h('b', null, itemDisplayName(it))) : null),
       it || !r ? null : h('div', { class: 'anvil-work' }, heading('Materials', true), ...this.parts(r)),
     );
   }
@@ -252,8 +258,8 @@ export class WorkbenchPanel {
     const show = this.el.querySelector<HTMLElement>('.anvil-show');
     // The careful cut takes the middle: the stage rests off the page until the bench is back.
     if (!show) return;
-    this.pedestal ??= new ForgeStage(this.quality());
-    this.pedestal.mount(show);
+    this.pedestal ??= stationStage(this.quality());
+    this.pedestal.mount(show, this);
     this.pedestal.show(this.subject(r), this.mood(), `${(this.made ? itemDisplayName(this.made) : r?.bp.name) ?? 'Item'} preview`);
   }
 

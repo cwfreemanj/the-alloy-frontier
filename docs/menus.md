@@ -86,8 +86,10 @@ ember light.
     lit in ember, and a big ember button at the card's foot (Forge, Craft, Buy, Sell, Repair).
   - At the anvil and the workbench, the piece stands in the middle, live in 3D: the game's own model of it (`gearLook`,
     with the materials chosen), over a stone pedestal with a rune ring behind it. It sways a little and turns when
-    dragged. The pedestal, the ring, the rays and the sparks are CSS; only the piece is drawn in 3D, by a small renderer
-    of its own (like the Character screen's model) that is let go when the station closes.
+    dragged. The pedestal, the ring, the rays and the sparks are CSS; only the piece is drawn in 3D, by one small
+    renderer the stations share for the page's lifetime (as the item pictures share one), lent to each station that
+    opens and put away when it closes. A renderer made and dropped with each screen would never be freed: three.js
+    leaves listeners on the gear's shared materials and textures that hold on to it.
   - The light follows the steps: gold to choose; the heat's own colour to heat and hammer, with the metal glowing (dull
     red, cherry, bright yellow); the finish's cool light to quench (oil amber, water blue, air pale); the piece's rarity
     when it's made, with its name on a plate before the pedestal ("Forged", "Made"). The workbench has no steps: gold,
