@@ -429,8 +429,11 @@ export function rewardKill(
   enemyId: string,
   rng: () => number,
   level?: number,
-  /** Where it fell (found blueprints are made from the area). */
-  where: { area: BlueprintArea; depth?: number } = { area: 'trail' },
+  /**
+   * Where it fell (found blueprints are made from the area). Down Wheal Orla (mineReward): the best a find can be, and the
+   * level's deep drops, added to the enemy's own.
+   */
+  where: { area: BlueprintArea; depth?: number; max?: number; drops?: ReadonlyArray<readonly [string, number, number, number]> } = { area: 'trail' },
 ): { coins: number; flux: number; events: SessionEvent[]; blueprint?: GeneratedBlueprint } {
   const base = ENEMIES[enemyType];
   if (!base) return { coins: 0, flux: 0, events: [] };
@@ -452,7 +455,12 @@ export function rewardKill(
         s.gather(`drop:${enemyId}`, material, qty, 0.55, {});
         if (material === 'binding_flux') flux += qty;
       }
-    } else if (def.kind === 'melee' && rng() < 0.5) {
+    }
+    for (const [material, chance, lo, hi] of where.drops ?? []) {
+      if (rng() >= chance || !isMaterialId(material)) continue;
+      s.gather(`drop:${enemyId}`, material, lo + Math.floor(rng() * (hi - lo + 1)), 0.55, {});
+    }
+    if (!def.drops && def.kind === 'melee' && rng() < 0.5) {
       flux = 1 + Math.floor(rng() * 2);
       s.gather(`drop:${enemyId}`, 'binding_flux', flux, 0.5, {});
     }
@@ -460,7 +468,7 @@ export function rewardKill(
     s.recordKill(enemyType);
     // Sometimes a blueprint (STAND-IN chances; elites drop them far more often).
     if (def.kind !== 'dummy' && rng() < (def.kind === 'elite' ? BLUEPRINT_DROP.elite : BLUEPRINT_DROP.enemy)) {
-      const bp = foundBlueprint(`kill:${enemyId}:${Math.floor(rng() * 2 ** 31)}`, { area: where.area, source: 'enemy', sourceId: enemyType, level: def.level, ...(where.depth ? { depth: where.depth } : {}) });
+      const bp = foundBlueprint(`kill:${enemyId}:${Math.floor(rng() * 2 ** 31)}`, { area: where.area, source: 'enemy', sourceId: enemyType, level: def.level, ...(where.depth ? { depth: where.depth } : {}) }, where.max !== undefined ? { max: where.max } : {});
       if (s.addBlueprint(bp)) blueprint = bp;
     }
   });

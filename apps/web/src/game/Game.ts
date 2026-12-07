@@ -80,7 +80,7 @@ import { DEPTHS_ROOMS, placeAt, surfaceExit, terrainHeight, type PlaceId, type P
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
 import { MineClient } from './Mine';
-import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY } from '@alloy/frontier';
+import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontier';
 
 /**
  * The new paths' enemies, deposits and patches further than this (m) aren't drawn (enemies aren't
@@ -1835,7 +1835,7 @@ export class Game {
     window.setTimeout(() => this.audio.sfx('coin', 0.8), 250);
     // Signed in, the server rolls the rewards and sends them with the character.
     if (this.mode !== 'account') {
-      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, blueprintWhereOf(zoneAt(e.home).id));
+      const r = rewardKill(this.session, e.spawn.type, e.id, Math.random, undefined, { ...blueprintWhereOf(zoneAt(e.home).id), ...(mineReward(e.home, e.id) ?? {}) });
       if (r.flux) this.hud.toast('Scavenger dropped Binding Flux', 'info');
       this.hud.toast(`${d.name} defeated · +${r.coins} coins`, 'good');
     }

@@ -164,11 +164,16 @@ export const DEPTH_RARITY: Record<number, number[]> = {
   1: [80, 20, 0, 0, 0, 0],
   2: [50, 42, 8, 0, 0, 0],
   3: [25, 50, 25, 0, 0, 0],
+  // Wheal Orla's deep levels (mine.ts): only their kills' found blueprints use these, each capped by its level.
+  4: [0, 5, 45, 50, 0, 0],
+  5: [0, 0, 20, 50, 30, 0],
+  6: [0, 0, 0, 35, 45, 20],
 };
 export function rarityOdds(depth: number): number[] {
-  const a = Math.floor(clamp(depth, 0, 3));
-  const b = Math.min(3, a + 1);
-  const t = clamp(depth, 0, 3) - a;
+  // The paths' zones are depths 0-3; 4-6 are the mine's deep levels.
+  const a = Math.floor(clamp(depth, 0, 6));
+  const b = Math.min(6, a + 1);
+  const t = clamp(depth, 0, 6) - a;
   return DEPTH_RARITY[a].map((v, i) => lerp(v, DEPTH_RARITY[b][i], t));
 }
 /** A rarity for this depth; `bonus` is a chance of one step up, never past `max`. */
@@ -254,6 +259,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   thorn_scavenger: E('Thorn scavenger', 'thornveil', 'biped', { hp: 58, dmg: 7, speed: 2.7, reach: 1.7, color: '#3c4a2c', accent: '#b4e884', drops: [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]] }),
   bramble_beast: E('Bramble beast', 'thornveil', 'hound', { hp: 85, dmg: 9, speed: 3.1, reach: 1.8, color: '#4a3a24', accent: '#7fdd8e', drops: [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]] }),
   grove_matriarch: E('Grove Matriarch', 'thornveil', 'colossus', { hp: 540, dmg: 21, speed: 2, reach: 2.9, color: '#5a4a2a', accent: '#ffd65a', elite: true, drops: [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]] }),
+  // Wheal Orla's guardian (mine.ts): under all three paths, so of none of them.
+  knocker: E('The Knocker', 'deep', 'colossus', { hp: 900, dmg: 30, speed: 2, reach: 3, color: '#3a3f44', accent: '#9fe8d8', elite: true, drops: [['aurorium_gold', 1, 2, 3], ['dusk_ruby', 0.8, 1, 2], ['memory_crystal', 0.5, 1, 1], ['abyss_amethyst', 0.35, 1, 1]] }),
   // The second roster (roster.ts, docs/enemies.md).
   tuyere: E('Tuyère', 'ashfall', 'wisp', { hp: 40, dmg: 11, speed: 2.2, reach: 7, color: '#3a2a24', accent: '#ff7a2e', drops: [['foundry_cinder', 0.45, 1, 2], ['arc_oil', 0.25, 1, 1], ['saffron_sulfur', 0.25, 1, 1]] }),
   clinker: E('Clinker', 'ashfall', 'biped', { hp: 100, dmg: 10, speed: 1.9, reach: 1.9, color: '#2e2a28', accent: '#ff5a1a', drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['umbral_salts', 0.12, 1, 1]] }),

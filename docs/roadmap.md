@@ -246,8 +246,8 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
      on the zone rims, and the rarity ring shows only under the node you aim at.
   2. **Trees** from Quaternius's Stylized Nature MegaKit (CC0), on the three paths first.
   3. **A mine everyone shares:** a cave mouth in the quarry, a shallow surface cave, then levels of rooms going down.
-     Epic, legendary and mythic ore come from there, deeper being rarer. First part built (7 Dec): Wheal Orla's adit and
-     its 10-fathom level, [mine.md](mine.md). The deeper levels and their guardian are next.
+     Epic, legendary and mythic ore come from there, deeper being rarer. Built (7 Dec): Wheal Orla, from its adit down
+     to the 100-fathom level and the Knocker, [mine.md](mine.md).
   4. **Rivers:** one flowing past the village (a riverfront) into the Sunken Grove, with fords and bridges.
 
 ### 9. Crafting (Crafting 7 → 9). Agents.

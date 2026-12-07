@@ -27,7 +27,7 @@ import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { IgnoreBook } from './ignores';
 import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
-import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders } from '@alloy/frontier';
+import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
 const CREDIT_WINDOW_MS = 30_000;
@@ -150,6 +150,8 @@ export function worldColliders(): ColliderWorld {
 export class WorldRoom {
   private members = new Map<string, Member>();
   readonly enemies: EnemySim[];
+  /** The place each of the world's enemies keeps (null: the world above); Wheal Orla's keepers are sent only to players on their level. */
+  private enemyPlace = new Map<string, PlaceId | null>();
   private contributors = new Map<string, Map<string, number>>();
   private lastSent = new Map<string, string>();
   /** What players are doing, area by area (adaptive world). */
@@ -222,6 +224,7 @@ export class WorldRoom {
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
     this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
+    this.enemyPlace = new Map(this.enemies.map((e) => [e.id, placeAt(e.spawn.pos)?.id ?? null]));
     this.raids = new RaidDirector(
       {
         now: () => this.now(),
@@ -760,7 +763,8 @@ export class WorldRoom {
     for (const id of rewarded) {
       const m = this.members.get(id);
       if (!m?.char) continue;
-      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, blueprintWhereOf(this.areaOf(e)));
+      // Down Wheal Orla, the level's deep drops and finds (mine.ts).
+      const r = rewardKill(m.char.session, e.spawn.type, e.id, this.rng, e.level, { ...blueprintWhereOf(this.areaOf(e)), ...(mineReward(e, e.id) ?? {}) });
       this.host?.changed(m.char);
       // The Raider Captain always drops Binding Flux for everyone who helped.
       const extra = captain ? rewardRaid(m.char.session, { flux: CAPTAIN_FLUX, dropId: e.id }) : [];
@@ -917,7 +921,9 @@ export class WorldRoom {
         const list: Array<{ id: string; s: AvatarState }> = [];
         const now = new Set<string>();
         for (const o of inWorld) {
-          if (o === m || o.space !== m.space) continue;
+          // Only those in the same place: the world, a copy of the Depths, or the same level of Wheal Orla (whose levels
+          // are near enough each other for the range alone to let players see through the rock).
+          if (o === m || o.space !== m.space || o.place !== m.place) continue;
           const d = Math.hypot(o.state!.x - me.x, o.state!.z - me.z);
           const mate = mates.has(o.id);
           if (!mate && d > INTEREST_RANGE) continue;
@@ -939,7 +945,7 @@ export class WorldRoom {
       if (m.space) continue;
       const list: EnemyNetState[] = [];
       for (const e of this.enemies) {
-        const near = !m.state || Math.hypot(e.x - m.state.x, e.z - m.state.z) <= ENEMY_RANGE;
+        const near = !m.state || (this.enemyPlace.get(e.id) === m.place && Math.hypot(e.x - m.state.x, e.z - m.state.z) <= ENEMY_RANGE);
         if (!near) {
           m.enemiesSeen.delete(e.id);
           continue;

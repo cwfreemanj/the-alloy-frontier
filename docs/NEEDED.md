@@ -103,7 +103,8 @@ Most important first. When an item is done, remove it here in the same pull requ
    timbered portal by the steam pumphouse); inside are rock-walled stopes and tunnels with timber sets, hanging lanterns, a
    ladder at each way up and a windlass over the winze. All of it is plain shapes in the workshop's materials, stand-ins for
    your models. Walk the adit (E at the portal), and say what the mouth, the stopes, the timbering and the lanterns should
-   be. See [mine.md](mine.md). About 15 minutes.
+   be. The Knocker, the guardian in the 100-fathom level's sump, borrows the elites' body: it needs its own (a spirit of
+   the mine, said to knock near rich ore). See [mine.md](mine.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
