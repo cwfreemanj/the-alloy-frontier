@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { fbm, smoothstep } from './noise';
 import { ZONES, basePlayableSdf, distToPath, playableSdf } from './Layout';
 import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToPoly } from './frontierGeometry';
-import { DEPTHS_FLOOR, inDepths } from './depths';
+import { placeAt } from './places';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
@@ -61,8 +61,9 @@ function liftAt(p: { x: number; z: number }): number {
  */
 export function terrainHeight(x: number, z: number): number {
   const p = { x, z };
-  // The Foundry Depths (depths.ts): a flat floor, in a region of their own.
-  if (inDepths(p)) return DEPTHS_FLOOR;
+  // A place under the world (places.ts: the Foundry Depths, Wheal Orla's levels): a flat floor, in a region of its own.
+  const place = placeAt(p);
+  if (place) return place.floor;
   const main = basePlayableSdf(p);
   if (main < -4) return baseTerrainHeight(x, z);
   const br = branchSdfNear(p, 60);

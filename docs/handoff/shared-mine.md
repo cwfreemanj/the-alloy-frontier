@@ -31,7 +31,8 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
    with the level's cap; they join `GAME_NODES`. Node state stays per character (charges aren't shared).
 5. **Saves** keep the player at the mine's surface exit (as the Depths keeps them at its way down).
 6. **Protocol additive** (`place` messages next to `depths`), so `WORLD_PROTOCOL` stays unless that proves impossible.
-7. **Names:** proposed to Neal, his call (see below). Code ids stay plain (`mine0`..`mine4`).
+7. **Names:** Wheal Orla, its adit (level 0) and the 10-, 30-, 60- and 100-fathom levels (Neal, 7 Dec). Code ids stay
+   plain (`mine0`..`mine4`).
 8. **Two pull requests:** (1) the places table, the cave mouth, level 0 and level 1; (2) levels 2–4, their enemies and the
    guardian, and the legendary drops that stage 1 took off the elites.
 
@@ -54,8 +55,10 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 
 ## Stages (PR 1)
 
-- [ ] `PLACES` table and lookups; the Depths moved onto it with no change in behaviour (its tests still pass).
-- [ ] Terrain, playable area, zone, colliders (with ceilings) from the table.
+- [x] `PLACES` table and lookups (`packages/world/src/places.ts`); the Depths moved onto it with no change in behaviour
+      (its tests still pass). Walls round any rooms laid on whole metres (`wallsAround`); a roof slab (`roofOf`).
+- [x] Terrain, playable area, zone, colliders (with roofs) from the table. Levels 0 (the adit, x 1180-1300) and 1 (the
+      10-fathom level, x 1380-1500) laid out; the adit's mouth at (60, 188) on the quarry's north-east rim.
 - [ ] Server: entering and leaving a shared place, the gate, `guardMove`/`trackAvatar` per place, a shared space's
       enemies (respawning), publish by place.
 - [ ] Protocol: `place` messages (additive).
@@ -64,7 +67,7 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
       music, minimap, banner, the camera's ceiling.
 - [ ] Docs (`docs/mine.md`, roadmap, first-hour, NEEDED for the creative director), dev log; e2e test.
 
-## Names to put to Neal (his call; roots checked 6 Dec)
+## Names (Neal chose, 7 Dec: Wheal Orla, levels by fathoms; roots checked 6 Dec)
 
 - **Wheal Orla** (the mine): Cornish *hwel*, "mine, workings"; Cornish mines paired it with a person (Wheal James) or a
   descriptor (Wheal Owles, "cliff"). The village's mine, named for its smith.
@@ -75,4 +78,4 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 
 ## Current state
 
-Nothing built yet. Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.
+Stage 1 of PR 1 (the table) is built and tested: `packages/world/test/places.test.ts`; npm test 884 passed. Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.
