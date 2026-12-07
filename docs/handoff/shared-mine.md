@@ -1,6 +1,6 @@
 # Handoff: the shared mine (world plan stage 3)
 
-**Branch:** `shared-mine` (from `main` after #135). **Owner:** Claude (lead dev). **Plan:** roadmap.md section 8, stage 3;
+**Branch:** `shared-mine` (from `main` after #135). **PR 1:** #136. **Owner:** Claude (lead dev). **Plan:** roadmap.md section 8, stage 3;
 the approved plan's "Stage 3: the mine".
 
 ## Goal
