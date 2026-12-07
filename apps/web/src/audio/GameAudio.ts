@@ -139,6 +139,51 @@ export class GameAudio {
     p.gain.gain.linearRampToValueAtTime(1, now + secs);
   }
 
+  private riverGain: GainNode | null = null;
+  private riverLevel = 0;
+
+  /**
+   * The river's sound (docs/rivers.md), 0 silent .. 1 at the falls: a low rush and a brighter babble, both shaped noise
+   * that never stops once started. Call every frame with how near the river is; it eases to that.
+   */
+  river(volume: number): void {
+    const c = this.ctx;
+    const v = clamp01(volume);
+    if (!c || !this.sfxBus || !this.noise || (v < 0.005 && !this.riverGain)) return;
+    if (!this.riverGain) {
+      const out = c.createGain();
+      out.gain.value = 0;
+      out.connect(this.sfxBus);
+      const layer = (type: BiquadFilterType, freq: number, q: number, level: number, wobble: number) => {
+        const src = c.createBufferSource();
+        src.buffer = this.noise;
+        src.loop = true;
+        const f = c.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = freq;
+        f.Q.value = q;
+        const g = c.createGain();
+        g.gain.value = level;
+        // A slow wobble in loudness, so it murmurs rather than hisses.
+        const lfo = c.createOscillator();
+        lfo.frequency.value = wobble;
+        const depth = c.createGain();
+        depth.gain.value = level * 0.35;
+        lfo.connect(depth).connect(g.gain);
+        src.connect(f).connect(g).connect(out);
+        src.start(c.currentTime, Math.random());
+        lfo.start();
+      };
+      layer('lowpass', 420, 0.7, 0.55, 0.23);
+      layer('bandpass', 1700, 0.8, 0.22, 0.61);
+      layer('highpass', 4200, 0.5, 0.05, 1.3);
+      this.riverGain = out;
+    }
+    if (Math.abs(v - this.riverLevel) < 0.01) return;
+    this.riverLevel = v;
+    this.riverGain.gain.setTargetAtTime(v * 0.5, c.currentTime, 0.35);
+  }
+
   /** State for automated tests: which track should play, and whether it is actually playing. */
   debug(): { unlocked: boolean; track: MusicTrack | null; playing: boolean; time: number; sfxPlayed: number } {
     const p = this.current ? this.players.get(this.current) : undefined;

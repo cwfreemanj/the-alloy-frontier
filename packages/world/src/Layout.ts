@@ -8,6 +8,7 @@ import type { Vec2 } from '@alloy/game-rules';
 import { FRONTIER_ZONES, branchSdf } from './frontierGeometry';
 import { distToSegment } from './geometry2d';
 import { placeAt, placeSdf } from './places';
+import { riverWalkSdf } from './rivers';
 
 export { distToSegment } from './geometry2d';
 export * from './frontierGeometry';
@@ -203,11 +204,11 @@ export function basePlayableSdf(p: Vec2): number {
   return d;
 }
 
-/** Signed distance from the playable area, the three new paths included (negative inside). */
+/** Signed distance from the playable area, the three new paths and the river's banks included (negative inside). */
 export function playableSdf(p: Vec2): number {
   const place = placeAt(p);
   if (place) return placeSdf(place, p);
-  return Math.min(basePlayableSdf(p), branchSdf(p));
+  return Math.min(basePlayableSdf(p), branchSdf(p), riverWalkSdf(p));
 }
 
 export function zoneAt(p: Vec2): Zone {

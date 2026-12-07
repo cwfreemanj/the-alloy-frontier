@@ -76,7 +76,7 @@ import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
 import { CONTAINERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
-import { DEPTHS_ROOMS, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { DEPTHS_ROOMS, outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
 import { MineClient } from './Mine';
@@ -90,6 +90,7 @@ const FRONTIER_DRAW_DISTANCE = 50;
 const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES } from '@alloy/session';
 import { EmberholdWorld } from '../world/EmberholdWorld';
+import { riverVolume } from '../world/RiverWorld';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
@@ -960,7 +961,8 @@ export class Game {
     // Nobody starts under the world (the Depths' copies and the mine's levels are reached by their ways down): a save made
     // there starts at the way down above.
     const under = placeAt(p);
-    const start = under ? surfaceExit(under) : p;
+    // Nor in the river's deep middle (a save from before the river ran there): on its bank.
+    const start = under ? surfaceExit(under) : { ...p, ...outOfRiver(p) };
     this.player.spawn(start.x, start.z, start.yaw);
     this.applyCharacterStats();
     this.player.combat.revive();
@@ -1604,6 +1606,7 @@ export class Game {
     if (stope) this.hud.zoneBanner({ ...this.mine.zone()!, name: stope.name, subtitle: this.mine.place!.name });
     const music = this.pickMusic(rawDt);
     this.audio.music(music.track, music.fade);
+    this.audio.river(riverVolume(this.player.pos2));
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
     this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone), c.alive && c.health < c.maxHealth * 0.25);

@@ -15,7 +15,10 @@ import {
   basePlayableSdf,
   buildWorldColliders,
   emberholdItems,
+  inDeepWater,
   playableSdf,
+  riverAt,
+  surfaceHeight,
   terrainHeight,
   zoneAt,
 } from '@alloy/world';
@@ -39,7 +42,11 @@ const golden = JSON.parse(readFileSync(new URL('../../world/test/frontier-terrai
 describe('the three new paths in the game world (stage 2)', () => {
   it('has the Model Workshop ground, and the first slice’s ground where it was', () => {
     for (const [x, z, h, base] of golden.points) {
-      expect(terrainHeight(x, z), `${x},${z}`).toBeCloseTo(h, 6);
+      // The workshop's ground, with the river's valley and channel in it (stage 4): lower near the river (the hills
+      // fall away from its banks), the same everywhere else.
+      if (riverAt({ x, z })) expect(terrainHeight(x, z), `${x},${z}`).toBeLessThan(h + 0.1);
+      else expect(terrainHeight(x, z), `${x},${z}`).toBeCloseTo(h, 6);
+      expect(terrainHeight(x, z)).toBeLessThanOrEqual(surfaceHeight(x, z));
       expect(baseTerrainHeight(x, z), `${x},${z}`).toBeCloseTo(base, 6);
     }
     // Everything inside the first slice's own playable area stands exactly where it did.
@@ -71,12 +78,14 @@ describe('the three new paths in the game world (stage 2)', () => {
         for (let k = 0; k <= n; k++) {
           const x = a.x + ((b.x - a.x) * k) / n;
           const z = a.z + ((b.z - a.z) * k) / n;
-          // The deepest zones have a pool in the middle: the path ends at its shore.
-          if (FRONTIER_POOLS.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1)) continue;
-          // A way through within a few metres of the line (a deposit or ruin may sit on it).
+          // The deepest zones have a pool in the middle (the Sunken Grove's is the river's mere): the path ends at its shore.
+          if (FRONTIER_POOLS.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1) || inDeepWater({ x, z })) continue;
+          // A way through within a few metres of the line (a deposit or ruin may sit on it), on the ground or on a floor
+          // over it (the bridge).
           const free = [0, 1, -1, 2, -2, 3, -3].some((o) => {
             const [qx, qz] = [x + px * o, z + pz * o];
-            return !world.blocksPoint(qx, terrainHeight(qx, qz) + 0.3, qz, 0.35) && playableSdf({ x: qx, z: qz }) < 0;
+            const floor = world.highestFloorNear(qx, qz, 0.1, terrainHeight(qx, qz));
+            return !world.blocksPoint(qx, floor + 0.3, qz, 0.35) && playableSdf({ x: qx, z: qz }) < 0;
           });
           expect(free, `${label} blocked at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
         }

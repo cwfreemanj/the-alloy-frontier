@@ -37,7 +37,9 @@ export default defineConfig({
     // Half device scale makes the game render a quarter of the pixels (CSS layout unchanged).
     deviceScaleFactor: isCI ? 0.5 : undefined,
     headless: process.env.PW_HEADED ? false : true,
-    launchOptions: { args: gpuArgs },
+    // Silent (Neal, 7 Dec 2026): the game's music and sounds still play (the music tests check they do), but nothing
+    // comes out of the speakers.
+    launchOptions: { args: [...gpuArgs, '--mute-audio'] },
     trace: isCI ? 'retain-on-failure' : 'off',
   },
   webServer: [

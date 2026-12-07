@@ -5,10 +5,10 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, basePlayableSdf, buildWorldColliders, placeColliders, distToSegment, terrainHeight, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, RIVER_CLEAR, basePlayableSdf, buildWorldColliders, placeColliders, distToSegment, terrainHeight, waterSdf, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
-import { BIOMES, biomeAt, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
+import { BIOMES, biomeAt, landSdfX, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
 import { planRoster } from './roster';
 import { RIDX } from './rarity';
 import { rng } from './rng';
@@ -34,9 +34,9 @@ export interface FrontierScenery extends WorldItem {
 /**
  * The paths' trees, rocks, ice spires and slag vents and the Deepwood's shrubs (Model Workshop
  * expedition.js `biomeScatter`, the same rules and counts). Kept off the paths, away from anything
- * placed, and out of the first slice's own playable area.
+ * placed, and out of the first slice's own playable area. As made, before the river: ids count in it.
  */
-export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
+const SCATTER: FrontierScenery[] = (() => {
   const items: FrontierScenery[] = [];
   const plan = FRONTIER_PLAN;
   for (const b of BIOMES) {
@@ -60,7 +60,7 @@ export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
       const z = rand(minZ, maxZ);
       const here = biomeAt(x, z);
       if (!here || here.biome !== b) continue;
-      const sd = playableSdfX({ x, z });
+      const sd = landSdfX({ x, z });
       if (sd > 22 || basePlayableSdf({ x, z }) < 4) continue;
       const inner = sd < -2;
       let dp = Infinity;
@@ -77,7 +77,7 @@ export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
       const z = rand(minZ, maxZ);
       const here = biomeAt(x, z);
       if (!here || here.biome !== b) continue;
-      const sd = playableSdfX({ x, z });
+      const sd = landSdfX({ x, z });
       if (sd > 26 || basePlayableSdf({ x, z }) < 4 || nearGame(x, z)) continue;
       if (sd < -1 && R() > 0.25) continue;
       const s = rand(0.5, 1.8);
@@ -101,7 +101,7 @@ export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
         const x = rand(minX, maxX);
         const z = rand(minZ, maxZ);
         const here = biomeAt(x, z);
-        if (!here || here.biome !== b || playableSdfX({ x, z }) > 8 || basePlayableSdf({ x, z }) < 4 || nearGame(x, z)) continue;
+        if (!here || here.biome !== b || landSdfX({ x, z }) > 8 || basePlayableSdf({ x, z }) < 4 || nearGame(x, z)) continue;
         items.push({ model: 'shrub', x, z, yaw: rand(0, 360), scale: rand(0.7, 1.5), y: -0.08, biome: b.id, tint: '#3c6a2c', k: 0.35, solid: 0 });
         count++;
       }
@@ -111,12 +111,18 @@ export const FRONTIER_SCENERY: FrontierScenery[] = (() => {
   return items;
 })();
 
+/** Out of the river's water and clear of its edge (stage 4: what stood there made way, nothing else moved). */
+const dry = (it: { x: number; z: number }): boolean => waterSdf(it) >= RIVER_CLEAR;
+
+/** The paths' scenery, less what made way for the river. */
+export const FRONTIER_SCENERY: FrontierScenery[] = SCATTER.filter(dry);
+
 /**
  * Ironwood trees on the new paths that stand on walkable ground are choppable, like every
- * ironwood tree in the first slice (drawn with the scenery).
+ * ironwood tree in the first slice (drawn with the scenery). Ids count in the scatter as made.
  */
-export const FRONTIER_TREE_NODES: NodeDef[] = FRONTIER_SCENERY.map((it, i) => ({ it, i }))
-  .filter(({ it }) => it.model === 'ironwood_tree' && playableSdfX(it) < -0.5)
+export const FRONTIER_TREE_NODES: NodeDef[] = SCATTER.map((it, i) => ({ it, i }))
+  .filter(({ it }) => it.model === 'ironwood_tree' && landSdfX(it) < -0.5 && dry(it))
   .map(({ it, i }) => ({ id: `wood-f${i}`, material: 'ironwood', pos: { x: it.x, z: it.z }, scale: it.scale / 1.15, yaw: it.yaw, instanced: true }));
 
 /** Lava in the caldera and the gorge, a frozen pool in the Glacier Heart, dark water in the Sunken Grove. */
@@ -156,7 +162,8 @@ const PLAN_KEEP: Keep[] = [
   ...FRONTIER_PLAN.camps.map((n): Keep => ({ x: n.x, z: n.z, r: 7 })),
   ...FRONTIER_PLAN.relics.map((n): Keep => ({ x: n.x, z: n.z, r: 4.5 })),
   ...FRONTIER_PLAN.enemies.map((n): Keep => ({ x: n.x, z: n.z, r: 2.5 })),
-  ...FRONTIER_SCENERY.map((it): Keep => ({ x: it.x, z: it.z, r: it.solid + 2 })),
+  // As made (before the river), so what was placed beside it stays where it was.
+  ...SCATTER.map((it): Keep => ({ x: it.x, z: it.z, r: it.solid + 2 })),
   ...FRONTIER_POOLS.map((p): Keep => ({ x: p.x, z: p.z, r: p.r + 2 })),
 ];
 

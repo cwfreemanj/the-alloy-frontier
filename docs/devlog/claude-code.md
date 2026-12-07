@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 16:37 — Browser tests for #140
+- **PR:** 140
+- **Asked for:** Neal: yes, run #140's browser tests; if they pass, merge #140.
+- **Done:** Ran the full browser suite on #140's head (46a2ab6), with the test Chrome muted (--mute-audio, new in this PR).
+- **Not done / deferred:** No code changes. Merging waits on the required check for this commit.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579): 61 passed in 16.4 min, no retries, exit 0.
+
+## 2026-12-07 16:02 — Browser tests muted
+- **PR:** 140
+- **Asked for:** Neal: make sure all playbacks are on silent.
+- **Done:** The game page left open in the hidden browser pane after the river check was still playing its music: closed its audio context and the tab. playwright.config.ts now launches the test Chrome with --mute-audio, so the browser tests make no sound (the game still plays its music and sounds, so the music tests still see them playing).
+- **Not done / deferred:** Browser tests not run (they need Neal's go).
+- **Verified:** The pane's tab is closed (tabs_context: none). Typecheck passes. The muted run itself is unverified until the browser tests run.
+
+## 2026-12-07 16:00 — The river (world plan stage 4)
+- **PR:** 140
+- **Asked for:** Neal: yes, start rivers (stage 4 of the world plan: a river past the village into the Sunken Grove, with fords and bridges).
+- **Done:** One river (packages/world/src/rivers.ts): falls out of the ridge north of the East gate, a bridge on the Ashfall road, a jetty below the palisade, round the village's south-east, east of Briar Gate and Thornveil Deep in its own valley, a ford with stepping stones where the trail to the Canopy Ruin crosses, rapids and a mere just east of the Sunken Grove. The channel is carved into terrainHeight; the hills fall away from its valley as from a path; its banks are walkable; the deep middle is blocked by low colliders (decks and stones walkable), and the server refuses a position there (guardMove, inDeepWater). A character saved where the deep water now runs starts on the bank (outOfRiver, browser and server). The frontier plan is laid as before and then drops anything in the water; the river is routed round it, so ids and places match main exactly (checked against a clean main worktree). In the browser (RiverWorld.ts): a flowing water ribbon (travel-time pattern, crossing waves, white water on the falls, sky sheen), timber deck and rock stand-ins, mist (new fx preset), wet banks, a synthesized river sound, the river on the minimap. Docs: rivers.md (new), roadmap, NEEDED items 24 (CD) and 12 (Neal).
+- **Not done / deferred:** It ends beside the Sunken Grove, not in its pool as planned: the grove's middle holds plan content that saves refer to. The bridge, jetty and stones are plain shapes (CD's models later); the falls are a plain white sheet. No name (plain 'the river'). No swimming or boats. Browser tests not run yet (they need Neal's go).
+- **Verified:** npm run typecheck and npm run build passed; npm test 932 passed (126 files), including new packages/world/test/rivers.test.ts (8) and apps/server/test/rivers.test.ts (4; the deep-water test fails with the server rule removed). Plan, added deposits, roster and tree ids/places identical to main (dumped from a clean main worktree, diff empty). Looked at it in a local world (DATABASE_URL forced empty, account storage: file): falls, bridge, jetty, ford stones and the mere render; no console errors but the guest sign-in 401s.
+
 ## 2026-12-07 13:37 — Browser tests for #139
 - **PR:** 139
 - **Asked for:** Neal: yes, run #139's browser tests.
