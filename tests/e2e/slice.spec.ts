@@ -1388,3 +1388,38 @@ test('the Armour Lab (?armorlab) dresses the base bodies (and Maria and Exo) in 
   for (const f of caped) expect(f.pieces).toBeLessThan(6);
   expect(errors).toEqual([]);
 });
+
+test('Wheal Orla: down the adit in the Ironglass Quarry, gather a seam in the Old Stope, the winze turns a new smith away, and back up (docs/mine.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  type G = { game: { nodes: Array<{ def: { id: string; pos: { x: number; z: number } } }>; mine: { here: string | null } } };
+  const mineAt = () => page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.mine.here);
+  // In front of the adit's mouth in the quarry's east cliff, facing it.
+  await call(page, 'teleport', 60.0, 156.4);
+  await call(page, 'face', 2.09);
+  await expect(page.getByTestId('prompt')).toContainText('Go down into Wheal Orla');
+  await page.keyboard.press('KeyE');
+  await expect.poll(mineAt).toBe('adit');
+  expect((await state(page)).pos.x).toBeGreaterThan(1200);
+  // The first seam on the Old Stope's wall: common ore, which a new smith's pickaxe works. Stand in the room, beside it.
+  const seam = await page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.nodes.find((n) => n.def.id === 'm0_1')!.def);
+  const centre = { x: 1240, z: 36 };
+  const d = Math.hypot(centre.x - seam.pos.x, centre.z - seam.pos.z);
+  const stand = { x: seam.pos.x + ((centre.x - seam.pos.x) / d) * 1.5, z: seam.pos.z + ((centre.z - seam.pos.z) / d) * 1.5 };
+  await expect(async () => {
+    await call(page, 'teleport', stand.x, stand.z);
+    expect(await call(page, 'act', { k: 'gather', node: seam.id })).toMatchObject({ ok: true });
+  }).toPass({ timeout: 15_000 });
+  // The winze at the back: a new smith hasn't the pickaxe or the skill for the 10-fathom level.
+  await call(page, 'teleport', 1240, 69.5);
+  await expect(page.getByTestId('prompt')).toContainText('Climb down the winze');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast', { hasText: 'needs a pickaxe' }).first()).toBeVisible();
+  expect(await mineAt()).toBe('adit');
+  // Back up at the foot of the adit, into the quarry.
+  await call(page, 'teleport', 1240, 2);
+  await expect(page.getByTestId('prompt')).toContainText('Climb back up to the quarry');
+  await page.keyboard.press('KeyE');
+  await expect.poll(mineAt).toBeNull();
+  expect((await state(page)).pos.x).toBeLessThan(100);
+  expect(errors).toEqual([]);
+});

@@ -154,7 +154,7 @@ const DEPTHS: Place = {
 
 /*
  * Wheal Orla (Cornish hwel, "mine, workings"), under the Ironglass Quarry, named for the smith its ore goes to. Its adit
- * (Latin aditus, "an entrance") opens in the quarry's north-east wall; its levels are named, as Cornish mines' were, by
+ * (Latin aditus, "an entrance") opens in the quarry's east cliff; its levels are named, as Cornish mines' were, by
  * their depth in fathoms below the adit.
  */
 const MINE_HEIGHT = 6;
@@ -181,8 +181,12 @@ const FATHOM10_ROOMS: readonly PlaceRoom[] = [
   rect('lode', 'The Lode', 1424, 1456, 40, 66),
 ];
 
-/** Where the adit opens: in the quarry's north-east wall, facing into the pit (quarry centre 40, 168; radius 32). */
-export const ADIT_MOUTH: PlaceSpot = { x: 60, z: 188, yaw: Math.atan2(40 - 60, 168 - 188) };
+/**
+ * Where the adit opens: in the quarry's east cliff (its cliff wall at 120 degrees round the pit), beside the steam pumphouse,
+ * facing into the pit (quarry centre 40, 168; radius 32), 25 m out, just in front of the cliff's face. Clear of
+ * the watchtower, the lamps and the ore.
+ */
+export const ADIT_MOUTH: PlaceSpot = { x: 61.65, z: 155.5, yaw: Math.atan2(40 - 61.65, 168 - 155.5) };
 
 const ADIT: Place = {
   id: 'adit',
@@ -261,9 +265,22 @@ export function placeSdf(pl: Place, p: Vec2): number {
   return d;
 }
 
-/** Every place's walls and roof, for the world's colliders (server and browser build the same). */
+/** The rock heaped round the adit's mouth (MineWorld.mouth draws it): circles either side of the opening and behind it. */
+export function mouthColliders(): Collider[] {
+  const { x, z, yaw } = ADIT_MOUTH;
+  // The mouth's own frame: +z towards the pit, +x to its right.
+  const at = (lx: number, lz: number) => ({ x: x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z: z - Math.sin(yaw) * lx + Math.cos(yaw) * lz });
+  // Tops are heights, not heights above the ground: the quarry's rim there is under 3 m.
+  return [
+    { type: 'circle', ...at(-2.6, -1.6), r: 1.4, top: 8 },
+    { type: 'circle', ...at(2.6, -1.6), r: 1.4, top: 8 },
+    { type: 'circle', ...at(0, -3.2), r: 1.8, top: 8 },
+  ];
+}
+
+/** Every place's walls and roof, and the rock round the adit's mouth, for the world's colliders (server and browser build the same). */
 export function placeColliders(): Collider[] {
-  const out: Collider[] = [];
+  const out: Collider[] = [...mouthColliders()];
   for (const pl of PLACES) {
     out.push(...pl.walls());
     const roof = roofOf(pl);

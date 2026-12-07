@@ -58,7 +58,7 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 - [x] `PLACES` table and lookups (`packages/world/src/places.ts`); the Depths moved onto it with no change in behaviour
       (its tests still pass). Walls round any rooms laid on whole metres (`wallsAround`); a roof slab (`roofOf`).
 - [x] Terrain, playable area, zone, colliders (with roofs) from the table. Levels 0 (the adit, x 1180-1300) and 1 (the
-      10-fathom level, x 1380-1500) laid out; the adit's mouth at (60, 188) on the quarry's north-east rim.
+      10-fathom level, x 1380-1500) laid out; the adit's mouth at (61.7, 155.5) in front of the quarry's east cliff, beside the steam pumphouse.
 - [x] Server: `placeMove`/`moveTo` (worldRoom.ts), a member's `place`; `guardMove` refuses a position in another place
       than the member's; saves at `surfaceExit`; the gate (`placeGate`, session/src/places.ts) for signed-in characters
       only. Mine players stay in the world's space (null), so publish's ranges show them each other and the keepers.
@@ -66,9 +66,11 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 - [x] Protocol: `place` messages (additive; WORLD_PROTOCOL unchanged).
 - [x] `planLevel` (frontier/src/mine.ts) for levels 0 and 1: 46 seam nodes (`m0_*`, `m1_*`, in `GAME_NODES` through
       `FRONTIER_ALL_NODES`) and 11 keepers (`MINE_SPAWNS`, world enemies). Tests: packages/frontier/test/mine.test.ts.
-- [ ] Browser: the cave mouth in the quarry, a mine builder (rooms, tunnels, timbering, lamps), underground light,
-      music, minimap, banner, the camera's ceiling.
-- [ ] Docs (`docs/mine.md`, roadmap, first-hour, NEEDED for the creative director), dev log; e2e test.
+- [x] Browser: the mouth (`MineWorld.mouth`, in the quarry's east cliff), the levels (`MineWorld`: merged walls and
+      floors, instanced timber, lanterns, ladder, windlass), `MineClient` (prompts, offline moves with the gate, banners,
+      minimap rooms), underground light and the Depths' music, the roof for the camera. Looked at in the browser.
+- [x] Docs (`docs/mine.md`, roadmap, first-hour, foundry-depths, NEEDED item 23 for the creative director), dev log; an
+      e2e test (slice.spec.ts, "Wheal Orla"). The full browser suite still to run, with Neal's go.
 
 ## Names (Neal chose, 7 Dec: Wheal Orla, levels by fathoms; roots checked 6 Dec)
 
@@ -81,5 +83,5 @@ and mythic ore come from here and nowhere on the surface (docs/first-hour.md).
 
 ## Current state
 
-The table, the server and the plan are built and tested (npm test 895 passed). Next: the browser (the cave mouth, the
-mine's look, going down and up online and offline, light, music, minimap, banner, the camera's roof), then docs and e2e. Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.
+PR 1 is built: the table, the server, the plan, the browser and the docs. Left: the full browser suite (with Neal's go),
+then PR 2 (levels 2-4, their keepers, the guardian, the legendary drops). Verify with `npm run typecheck`, `npm test`, `npm run build`, and (with Neal's go) `npm run test:e2e`.

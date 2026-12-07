@@ -26,5 +26,7 @@ export function placeGate(s: Session, place: Place): PlaceGate {
   if (pick.tier < g.toolTier) lacks.push(`a pickaxe that's ${tierWords(g.toolTier)} or better${pick.broken ? ' (yours is broken)' : pick.tier ? ` (yours is ${tierWords(pick.tier)})` : ''}`);
   if (mining < g.mining) lacks.push(`Mining ${g.mining} (you have ${mining})`);
   if (!lacks.length) return { ok: true };
-  return { ok: false, message: `${place.name} needs ${lacks.join(' and ')}.` };
+  // "The 10-Fathom Level needs ...": the level's own name, without the mine's.
+  const name = place.name.includes(': ') ? place.name.slice(place.name.indexOf(': ') + 2) : place.name;
+  return { ok: false, message: `${name[0].toUpperCase()}${name.slice(1)} needs ${lacks.join(' and ')}.` };
 }

@@ -79,10 +79,11 @@ import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
 import { CONTAINERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
-import { DEPTHS_EXIT, DEPTHS_ROOMS, inDepths, terrainHeight } from '@alloy/world';
+import { DEPTHS_ROOMS, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
-import { FRONTIER_SPAWNS, RARITY } from '@alloy/frontier';
+import { MineClient } from './Mine';
+import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY } from '@alloy/frontier';
 
 /**
  * The new paths' enemies, deposits and patches further than this (m) aren't drawn (enemies aren't
@@ -137,7 +138,7 @@ function levelColor(diff: number): string {
   return diff >= 3 ? '#ff5a4a' : diff >= 1 ? '#ffa040' : diff === 0 ? '#ffe27a' : diff >= -2 ? '#8fd88a' : '#a8a8a8';
 }
 
-type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths';
+type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths' | 'mine';
 type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
@@ -200,6 +201,8 @@ export class Game {
   world!: EmberholdWorld;
   /** The Foundry Depths (docs/foundry-depths.md). */
   private depths!: DepthsClient;
+  /** Wheal Orla, the mine everyone shares (docs/mine.md). */
+  private mine!: MineClient;
   session!: Session;
   player!: Player;
   enemies: Enemy[] = [];
@@ -275,6 +278,7 @@ export class Game {
     // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
     this.world = new EmberholdWorld(this.renderer, this.scene, this.camera, this.settings.quality);
     this.depths = new DepthsClient(this.scene, this.world.colliders, this.settings.quality);
+    this.mine = new MineClient(this.scene, this.settings.quality);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
@@ -294,7 +298,7 @@ export class Game {
     this.player = new Player(this.world.colliders, null, this.character);
     this.scene.add(this.player.object);
     // The first slice's enemies and the three new paths' (stage 2; the server runs the same list).
-    for (const s of [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS]) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
+    for (const s of [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS]) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
     this.npcs.push(new Npc(NPCS.orla.id, NPCS.orla.name, NPCS.orla.pos, NPCS.orla.yaw, { kind: 'organic', skin: '#b98468', body: '#5a3a2a', armor: '#3a3430', legs: '#2a2420', boots: '#1e1812', accent: '#ff8a3d', scale: 1.02 }));
     this.npcs.push(new Npc(NPCS.bram.id, NPCS.bram.name, NPCS.bram.pos, NPCS.bram.yaw, { kind: 'organic', skin: '#d0a888', body: '#3a5a4a', armor: '#5a4a3a', legs: '#3a3026', boots: '#241c16', accent: '#45e0ff', scale: 0.98, bulk: 1.15 }));
     for (const n of this.npcs) this.scene.add(n.object);
@@ -338,6 +342,7 @@ export class Game {
       },
       raid: (r) => this.hud.raid(r),
       depths: (view, at) => this.depthsChanged(view, at),
+      place: (id, at) => this.mineMoved(id as PlaceId | null, at),
       shop: (left) => {
         this.shopLeft = left;
         this.session.shopLeft = left;
@@ -956,9 +961,11 @@ export class Game {
       }
     });
     const p = data.player;
-    // Nobody starts in the Depths (a copy lives on the server): a save made there starts at the way down.
-    if (inDepths(p)) this.player.spawn(DEPTHS_EXIT.x, DEPTHS_EXIT.z, DEPTHS_EXIT.yaw);
-    else this.player.spawn(p.x, p.z, p.yaw);
+    // Nobody starts under the world (the Depths' copies and the mine's levels are reached by their ways down): a save made
+    // there starts at the way down above.
+    const under = placeAt(p);
+    const start = under ? surfaceExit(under) : p;
+    this.player.spawn(start.x, start.z, start.yaw);
     this.applyCharacterStats();
     this.player.combat.revive();
     this.player.combat.health = Math.max(1, Math.min(this.player.combat.maxHealth, p.health));
@@ -1366,6 +1373,7 @@ export class Game {
     }
     this.world.update(this.time, this.player.position);
     this.depths.update(this.time, rawDt);
+    this.mine.update(this.time);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
     this.ground.update(rawDt);
@@ -1589,16 +1597,19 @@ export class Game {
     const z = zoneAt(this.player.pos2);
     if (z.id !== this.zone.id) {
       this.zone = z;
-      if (!this.depths.inside) this.hud.zoneBanner(z);
+      if (!this.depths.inside && !this.mine.inside) this.hud.zoneBanner(z);
     }
     // In the Depths, each room is named as you walk in.
     const room = this.depths.enteredRoom(this.player.pos2);
     if (room) this.hud.zoneBanner({ ...DEPTHS_ZONE, name: room.name, subtitle: DEPTHS_ZONE.name });
+    // And in Wheal Orla.
+    const stope = this.mine.enteredRoom(this.player.pos2);
+    if (stope) this.hud.zoneBanner({ ...this.mine.zone()!, name: stope.name, subtitle: this.mine.place!.name });
     const music = this.pickMusic(rawDt);
     this.audio.music(music.track, music.fade);
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
-    this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : this.zone, c.alive && c.health < c.maxHealth * 0.25);
+    this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone), c.alive && c.health < c.maxHealth * 0.25);
     this.drawMinimap();
   }
 
@@ -1943,6 +1954,38 @@ export class Game {
     this.world.compileEverything();
   }
 
+  /** E at one of Wheal Orla's ways (docs/mine.md): online the server moves us (and checks the winze's gate); offline, we go. */
+  private goMine(op: 'down' | 'up'): void {
+    if (this.online.online) return this.online.sendPlace(op);
+    const r = this.mine.localMove(op, this.session, this.player.pos2);
+    if ('message' in r) this.hud.toast(r.message, 'info');
+    else this.mineMoved(r.id, r.at);
+  }
+
+  /**
+   * We're in another level of Wheal Orla, or back up (the server's word, or our own offline), standing at `at`. Without
+   * `at` the shared world went while we were down: back up, where we'd start again anyway.
+   */
+  private mineMoved(id: PlaceId | null, at?: PlaceSpot): void {
+    if (!at) {
+      const up = this.mine.way;
+      if (!up) return;
+      id = null;
+      at = up;
+    }
+    const changed = this.mine.moved(id);
+    this.player.spawn(at.x, at.z, at.yaw);
+    this.cam.snapBehind(at.yaw);
+    this.lockTarget = null;
+    this.gatherTarget = null;
+    this.player.gathering = 0;
+    if (changed) {
+      this.world.setUnderground(id !== null);
+      this.zone = zoneAt(this.player.pos2);
+      this.hud.zoneBanner(this.mine.zone() ?? this.zone);
+    }
+  }
+
   /** The server moved us into or out of the Foundry Depths, or our copy changed (a door opened). */
   private depthsChanged(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void {
     // Nothing to do for a player who isn't down there (e.g. any disconnect says "not in a copy").
@@ -1974,12 +2017,12 @@ export class Game {
     this.deathTimer -= rawDt;
     if (this.deathTimer <= 0) {
       // In the Depths, at the foot of the stairs (the party fights on); else by the forge.
-      const at = this.depths.respawn ?? { x: RESPAWN_POINT.x, z: RESPAWN_POINT.z, yaw: 0 };
+      const at = this.depths.respawn ?? this.mine.respawn ?? { x: RESPAWN_POINT.x, z: RESPAWN_POINT.z, yaw: 0 };
       this.player.spawn(at.x, at.z, at.yaw);
       c.revive();
       if (!this.online.online) for (const e of this.enemies) if (e.brain.alive) e.respawn();
       this.cam.snapBehind(at.yaw);
-      this.hud.toast(this.depths.inside ? 'You come round at the foot of the stairs. Nothing was lost.' : 'You wake by the forge. Nothing was lost.', 'info');
+      this.hud.toast(this.depths.inside ? 'You come round at the foot of the stairs. Nothing was lost.' : this.mine.inside ? 'You come round where you came down. Nothing was lost.' : 'You wake by the forge. Nothing was lost.', 'info');
     }
   }
 
@@ -2028,6 +2071,8 @@ export class Game {
       }
     }
     // The way down into the Foundry Depths, and back up.
+    const mp = this.mine.prompt(p);
+    if (mp) consider('mine', mp.op, mp.label, mp.d);
     const dp = this.depths.prompt(p, this.online.online);
     if (dp) consider('depths', dp.op, dp.label, dp.d);
     // The player you're looking straight at, only when nothing else is in reach: someone at Bram's stall mustn't block it.
@@ -2068,6 +2113,8 @@ export class Game {
     } else if (it.kind === 'search') {
       if (containerCooldown(this.session, it.id) > 0) this.hud.toast('Already searched. It refills over time.', 'info');
       else void this.act({ k: 'search', id: it.id });
+    } else if (it.kind === 'mine') {
+      this.goMine(it.id as 'down' | 'up');
     } else if (it.kind === 'depths') {
       if (this.online.online) this.online.sendDepths(it.id as 'enter' | 'leave');
       else this.hud.toast('The Foundry Depths are run by the shared world: they open when you’re online.', 'info');
@@ -2132,7 +2179,7 @@ export class Game {
    */
   private pickMusic(dt: number): MusicChoice {
     const near = fightAround(this.enemies, this.player.pos2);
-    return this.musicDirector.update(dt, { area: this.depths.inside ? 'depths' : this.zone.id, ...near, sinceHurt: this.sinceDamage });
+    return this.musicDirector.update(dt, { area: this.depths.inside || this.mine.inside ? 'depths' : this.zone.id, ...near, sinceHurt: this.sinceDamage });
   }
 
   /** Use a potion (keys 5 / 6, or from the Inventory screen). */
@@ -2278,7 +2325,7 @@ export class Game {
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
     // Other players in blue, party members in green.
     for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: this.party.has(r.id) ? '#8ad67a' : '#5ad1ff', r: 3 });
-    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside ? null : this.objectivePos(), this.depths.inside ? DEPTHS_ROOMS : undefined);
+    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside || this.mine.inside ? null : this.objectivePos(), this.depths.inside ? DEPTHS_ROOMS : (this.mine.rooms ?? undefined));
   }
 
   private updateLabels(): void {
