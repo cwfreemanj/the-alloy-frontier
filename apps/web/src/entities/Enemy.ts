@@ -121,7 +121,16 @@ export function enemyFigure(type: string): { object: THREE.Object3D; height: num
   return { object: body.root, height: size.y, dispose: () => body.root.removeFromParent() };
 }
 
+/** What the combat effects do when an enemy's blow lands, as it winds one up, and when it falls (fx/enemyEffects.ts). */
+export interface EnemyFxHooks {
+  attack(e: Enemy, a: EnemyAttackDef): void;
+  windup(e: Enemy, a: EnemyAttackDef, k: number, dt: number): void;
+  died(e: Enemy): void;
+}
+
 export class Enemy {
+  /** Set once by the game: every enemy's blows are drawn through it, offline or mirrored from the server alike. */
+  static fx: EnemyFxHooks | null = null;
   readonly id: string;
   readonly sim: EnemySim;
   readonly body: Rig | CharacterBody;
@@ -231,6 +240,23 @@ export class Enemy {
     this.object.rotation.y = this.yaw;
     this.updateTelegraphs();
     this.animate(dt);
+    this.watch(dt);
+  }
+
+  private lastState = '';
+  private lastBurst = false;
+  /** Tell the effects when a blow lands (or a death burst goes off), while a blow winds up, and when it falls. */
+  private watch(dt: number): void {
+    const b = this.brain;
+    const fx = Enemy.fx;
+    const burst = b.burstActive();
+    if (fx && !this.far && this.lastState) {
+      if (b.attack && ((b.state === 'attack' && this.lastState !== 'attack') || (burst && !this.lastBurst))) fx.attack(this, b.attack);
+      if (b.attack && b.state === 'telegraph') fx.windup(this, b.attack, b.telegraphProgress(), dt);
+      if (b.state === 'dead' && this.lastState !== 'dead') fx.died(this);
+    }
+    this.lastState = b.state;
+    this.lastBurst = burst;
   }
 
   // ---------------- Online (the server streams state; this mirrors it) ----------------
@@ -282,6 +308,7 @@ export class Enemy {
     this.object.rotation.y = this.yaw;
     this.updateTelegraphs();
     this.animate(dt);
+    this.watch(dt);
   }
 
   private updateTelegraphs(): void {

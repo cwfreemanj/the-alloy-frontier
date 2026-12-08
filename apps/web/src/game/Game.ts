@@ -44,6 +44,7 @@ import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { CombatFx, bladeEnds } from '../fx/combatFx';
+import { enemyHooks, enemyStrikeFx } from '../fx/enemyEffects';
 import { skillEffect, skillHit } from '../fx/skillEffects';
 import { stormDischarge, stormStruck } from '../fx/stormArc';
 import { noSkillText } from '../ui/SkillsScreen';
@@ -286,6 +287,7 @@ export class Game {
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene, { camera: this.camera, lights: this.world.lightPool });
     this.combatFx = new CombatFx(this.effects);
+    Enemy.fx = enemyHooks(this.effects);
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene, this.effects);
@@ -1924,6 +1926,7 @@ export class Game {
     const p = this.player.position.clone();
     p.y += 1.2;
     this.effects.impact(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8, heavy);
+    enemyStrikeFx(this.effects, e.spawn.type, p);
     if (sp.visible) this.hud.damageNumber(sp.x, sp.y, out.blocked ? `BLOCKED ${Math.round(out.damage)}` : out.guardBroken ? 'GUARD BROKEN' : `-${Math.round(out.damage)}`, 'player');
     if (out.killed) {
       this.deathTimer = 3.5;

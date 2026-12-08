@@ -250,7 +250,9 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
     - a "Reduce flashes" setting.
   - Part 2 is built: each of the 40 weapon skills has its own look, from its motion and its traits, grander with the
     mastery that teaches it; arrows and bolts have trails and landings, and Slow Match is a fireball that explodes.
-  - Next: part 3, enemy attacks by element.
+  - Part 3 is built: each enemy has an element (fire, ice, glass, grove, stone, the mere) and its blows land in it: swipes
+    across exactly their arc, eruptions over exactly their circle, jets, spikes, claw rakes, slag and spore clouds. Heavy
+    blows smoulder as they wind up, and enemies fall in a last burst. The ground warnings are unchanged.
 
 ### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.
 - **Player models:** more of them, with hair, armour and colour choices.
