@@ -10,8 +10,10 @@
 - **Part 2 built, 8 Dec 2026:**
   - each of the 40 weapon skills has its own look, grander with mastery;
   - arrows and bolts have trails and landings.
-- **Part 3 built, 8 Dec 2026:** enemy attacks land in each enemy's element; elites smoulder as they wind up; enemies fall
-  in a last burst of their element.
+- **Part 3 built, 8 Dec 2026:**
+  - enemy attacks land in each enemy's element;
+  - heavy blows smoulder as they wind up;
+  - enemies fall in a last burst of their element.
 
 **The looks are a first pass for the creative director.** Colours and sizes live in a few tables (named below), so
 they're easy to restyle.
