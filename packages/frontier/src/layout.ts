@@ -272,6 +272,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   grove_matriarch: E('Grove Matriarch', 'thornveil', 'colossus', { hp: 540, dmg: 21, speed: 2, reach: 2.9, color: '#5a4a2a', accent: '#ffd65a', elite: true, drops: [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]] }),
   // Wheal Orla's guardian (mine.ts): under all three paths, so of none of them.
   knocker: E('The Knocker', 'deep', 'colossus', { hp: 900, dmg: 30, speed: 2, reach: 3, color: '#3a3f44', accent: '#9fe8d8', elite: true, drops: [['aurorium_gold', 1, 2, 3], ['dusk_ruby', 0.8, 1, 2], ['memory_crystal', 0.5, 1, 1], ['abyss_amethyst', 0.35, 1, 1]] }),
+  // The Deepwood's hidden way's secret boss (docs/pockets.md), under the mere: under the world, so its drops may pass rare,
+  // as the Knocker's do. Its name is plain until it's given one.
+  mere_keeper: E('The Mere Keeper', 'thornveil', 'colossus', { hp: 860, dmg: 28, speed: 2, reach: 3, color: '#2c3a30', accent: '#7fe8c8', elite: true, drops: [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]] }),
   // The second roster (roster.ts, docs/enemies.md).
   tuyere: E('Tuyère', 'ashfall', 'wisp', { hp: 40, dmg: 11, speed: 2.2, reach: 7, color: '#3a2a24', accent: '#ff7a2e', drops: [['foundry_cinder', 0.45, 1, 2], ['arc_oil', 0.25, 1, 1], ['saffron_sulfur', 0.25, 1, 1]] }),
   clinker: E('Clinker', 'ashfall', 'biped', { hp: 100, dmg: 10, speed: 1.9, reach: 1.9, color: '#2e2a28', accent: '#ff5a1a', drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['umbral_salts', 0.12, 1, 1]] }),

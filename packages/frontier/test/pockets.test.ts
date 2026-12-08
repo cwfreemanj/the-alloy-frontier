@@ -4,7 +4,8 @@
  * place.
  */
 import { describe, expect, it } from 'vitest';
-import { PLACES, POCKET_CHESTS, POCKET_PLACES, POCKET_PORTALS, placeAt, placeSdf, playableSdf, terrainHeight, waterSdf } from '@alloy/world';
+import { ENEMIES } from '@alloy/game-rules';
+import { PLACES, POCKET_CHESTS, POCKET_KEEPERS, POCKET_PLACES, POCKET_PORTALS, placeAt, placeSdf, playableSdf, terrainHeight, waterSdf } from '@alloy/world';
 import { BENCH_MARKS, FRONTIER_NODES, FRONTIER_PLAN, FRONTIER_SPAWNS, FRONTIER_TREE_NODES, buildGameColliders } from '../src';
 
 describe('the hidden ways', () => {
@@ -48,5 +49,23 @@ describe('the hidden ways', () => {
     // The Icefall Shelf's guard: the planned enemy at that ledge, a real spawn.
     const guard = FRONTIER_PLAN.enemies.find((e) => e.trail === 'icefall_shelf' && !e.elite)!;
     expect(FRONTIER_SPAWNS.some((s) => s.id === guard.id)).toBe(true);
+    // The Grove Matriarch: the Deepwood's one elite, a real spawn.
+    const matriarch = FRONTIER_PLAN.enemies.filter((e) => e.biome === 'thornveil' && e.elite);
+    expect(matriarch.map((e) => e.type)).toEqual(['grove_matriarch']);
+    expect(FRONTIER_SPAWNS.some((s) => s.id === matriarch[0].id)).toBe(true);
+  });
+
+  it('stands the Deepwood’s keeper in its hollow, between the way in and the chest, out of sight of the arrival', () => {
+    expect(Object.keys(POCKET_KEEPERS)).toEqual(['pocket_thornveil']);
+    const k = POCKET_KEEPERS.pocket_thornveil!;
+    const pl = POCKET_PLACES.find((p) => p.id === 'pocket_thornveil')!;
+    const chest = POCKET_CHESTS.find((c) => c.pocket === 'pocket_thornveil')!.pos;
+    expect(ENEMIES[k.type].kind).toBe('elite');
+    expect(placeAt(k.at)?.id).toBe('pocket_thornveil');
+    expect(placeSdf(pl, k.at)).toBeLessThan(-ENEMIES[k.type].radius * 2);
+    expect(k.at.z).toBeGreaterThan(pl.arrival.z);
+    expect(k.at.z).toBeLessThan(chest.z);
+    // A party arriving can gather before it sees them.
+    expect(Math.hypot(k.at.x - pl.arrival.x, k.at.z - pl.arrival.z)).toBeGreaterThan(ENEMIES[k.type].detectRange);
   });
 });

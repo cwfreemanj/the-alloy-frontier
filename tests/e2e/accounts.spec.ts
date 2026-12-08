@@ -832,3 +832,48 @@ test('a hidden way: nothing shows until it is earned; then its portal does, the 
   // village, where they'd count as a defender in the raid test.
   await p.context().close();
 });
+
+test('the Deepwood’s hidden way: its keeper stands in the cave, the chest stays shut until it falls, then gives a legendary (docs/pockets.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const p = await freshBrowser(browser);
+  await signIn(p, uniq(), 'forge-and-anvil', true);
+  await createIn(p, 1);
+  await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  type W = { teleport: (x: number, z: number) => number; face: (y: number) => void; session: () => { data: { inventory: { scrolls?: Record<string, { rarity: string }> } } }; game: { enemies: Array<{ spawn: { type: string }; sim: { brain: { alive: boolean } } }>; mine: { here: string | null }; online: { client: { send: (m: unknown) => void } } } };
+  const go = (x: number, z: number, yaw: number) =>
+    p.evaluate(
+      ([a, b, c]) => {
+        const w = (window as unknown as { __alloy: W }).__alloy;
+        w.teleport(a, b);
+        w.face(c);
+      },
+      [x, z, yaw] as const,
+    );
+  const here = () => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.mine.here);
+  const keeper = () => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.enemies.filter((e) => e.spawn.type === 'mere_keeper').map((e) => e.sim.brain.alive));
+  const debug = () => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.online.client.send({ t: 'debugPocket' }));
+  // On the bank by the mere, facing the portal. Earned (a test server's shortcut for the Grove Matriarch): it shows.
+  await go(31.8, -125.8, -2.75);
+  await debug();
+  await expect(p.getByTestId('prompt')).toContainText('Step through the shimmer', { timeout: 10_000 });
+  await p.keyboard.press('KeyE');
+  await expect.poll(here, { timeout: 10_000 }).toBe('pocket_thornveil');
+  // The party's own keeper stands in the hollow.
+  await expect.poll(keeper, { timeout: 10_000 }).toEqual([true]);
+  // The chest won't open while it stands.
+  await go(2440, 31.6, 0);
+  await expect.poll(async () => (await act(p, { k: 'search', id: 'chest-pocket_thornveil' })).error, { timeout: 15_000, intervals: [300] }).toBe('sealed');
+  // Felled (the test server's shortcut, inside the way): now it opens, with a legendary, once.
+  await debug();
+  await expect.poll(keeper, { timeout: 10_000 }).toEqual([false]);
+  await actWhenThere(p, { k: 'search', id: 'chest-pocket_thornveil' });
+  const scrolls = await p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
+  expect(scrolls).toEqual(['legendary']);
+  // Out by the way back: the keeper goes from the browser.
+  await go(2440, 1.2, 0);
+  await expect(p.getByTestId('prompt')).toContainText('Step back through', { timeout: 10_000 });
+  await p.keyboard.press('KeyE');
+  await expect.poll(here, { timeout: 10_000 }).toBeNull();
+  await expect.poll(keeper, { timeout: 10_000 }).toEqual([]);
+  await p.context().close();
+});

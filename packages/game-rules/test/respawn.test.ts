@@ -5,7 +5,8 @@ import { BOSS_RESPAWN_SECONDS, ENEMIES, respawnSecondsOf } from '../src';
 describe('respawns', () => {
   it('brings every boss back, and keeps raiders, the training post and the Depths’ own to themselves', () => {
     // The Foundry Depths' boss and its pigs belong to a party's copy, which comes back whole (docs/foundry-depths.md).
-    const ownedByACopy = ['sow', 'pig'];
+    // So is a hidden way's secret boss (docs/pockets.md).
+    const ownedByACopy = ['sow', 'pig', 'mere_keeper'];
     for (const def of Object.values(ENEMIES)) {
       const r = respawnSecondsOf(def);
       if (ownedByACopy.includes(def.id)) {

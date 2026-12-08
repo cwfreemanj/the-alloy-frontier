@@ -16,6 +16,27 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Browser tests not run yet: waiting for Neal's go (the test Chrome takes his cursor). No pricing for broken gear (it sells at full price). Small sales still earn 0 standing (floor of coins/4), unchanged.
 - **Verified:** npm run typecheck clean; npm test 130 files, 956 tests passed (new: 6 in packages/session/test/shop.test.ts, 3 in apps/server/test/sell-gear.test.ts); npm run build ok. Local guest game (muted, tab closed after): bought the shop steel longsword (100 to 65 coins), sold it back for 11 (to 76); worn tools greyed with 'Take it off before selling it.'; an epic piece asked 'Sell it for good?' before selling; tab bar measured with five tabs at 1300, 1260, 860 and 780px: no overflow, Buy and Sell named.
 
+## 2026-12-08 06:05 — Browser tests for #143
+- **PR:** 143
+- **Asked for:** Neal said yes to running #143's browser tests (the Deepwood's secret boss).
+- **Done:** Ran npm run test:e2e on hidden-ways-2 at a64d60b (main unchanged at 63c66db), muted, on ports 4188 and 2579. Restored docs/multiplayer-view.png and docs/perf-latest.json afterwards.
+- **Not done / deferred:** Not merged: merging needs Neal's own yes. The boss and cave names are still Neal's or the creative director's choice.
+- **Verified:** 63 of 63 browser tests passed in 14.0 minutes, including the new one: the Deepwood's keeper stands in the cave, the chest stays shut until it falls, then gives a legendary. The part 1 hidden-way test passed too.
+
+## 2026-12-07 21:17 — The hidden ways, part 2: the Deepwood's secret boss
+- **PR:** 143
+- **Asked for:** Neal: yes, start part 2 (the Deepwood's secret boss and its legendary chest), once #142 was merged. From the plan agreed on 7 Dec: three ways, epic chests, a legendary from a secret boss, once per character.
+- **Done:** The Deepwood's way opens for a character who has defeated the Grove Matriarch. Its cave has a secret boss, the Mere Keeper (a plain name for now; id mere_keeper): a level-30 elite in both enemy tables, borrowing the elites' body tinted the mere's dark green, dropping the deep grove's materials (jade seed, starpetal, a chance of heartvine and heartbark). Each party's copy makes its own keeper (POCKET_KEEPERS, PocketCopy). The server moves it after its own copy's players only (stepPockets), sends its changes to them (publish), finds an enemy's copy for hits and kills (spaceOf), and refuses the chest ('sealed') while it stands. The chest gives a legendary blueprint and its materials, once per character. On test servers, debugPocket inside a kept copy fells the keeper. Browser: the keeper shows in the cave; the chest says 'Shut while its keeper stands'; the Codex keeps the keeper off the bestiary until a character has beaten it, then lists it under Thornveil Deepwood. Tests: session (the Deepwood's condition and legendary), frontier (the keeper's spot), server (sealed chest, each copy's own keeper, kill rewards, despawn on the way out; a keeper goes only for its own copy's players), and a new browser test. Docs: pockets.md, first-hour, roadmap, NEEDED 25 and 13. Researched names for the caves and the boss, to propose to Neal.
+- **Not done / deferred:** Browser tests not run (they need Neal's go), so the new Deepwood browser test hasn't run yet. Names not applied: proposed to Neal. The keeper's numbers are untuned (an elite at level 30, like the Knocker at 32). Its own model is the creative director's area.
+- **Verified:** npm run typecheck passed. npm test: 951 passed (129 files), including the 4 new pocket tests. npm run build passed. In a local world (database off, a scratch file store, muted, tab closed and storage cleared after): through the Deepwood portal, the Mere Keeper (level 30, 3600 health) stood in the cave. The chest was refused ('It won't open while its keeper stands.') under the prompt 'Shut while its keeper stands'. After debugPocket felled the keeper: 'Open the chest' gave a legendary Gilded Shield and its materials (5 aurorium gold, 2 sunburst shards, 1 solar citrine, 2 luminous gold), then 'searched'. The way back took the keeper off the browser. The Codex hid the keeper until a kill was counted, then showed it under Thornveil Deepwood.
+
+## 2026-12-07 20:06 — Browser tests for #142, merged
+- **PR:** 142
+- **Asked for:** Neal: yes, run #142's browser tests again and merge it if they pass.
+- **Done:** Ran the full browser suite on #142's head (91739e2, with main and the test fix in it), the test Chrome muted. All passed, so merged #142 into main (63c66db) at that head. Restored the two files the run rewrites (multiplayer-view.png, perf-latest.json).
+- **Not done / deferred:** Part 2 (the Deepwood's secret boss and its legendary blueprint) not started yet. Names for the caves and the boss still to propose.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579) at 91739e2: 62 passed in 15.5 min, exit 0, including the hidden-way test and the raid and parties tests that failed last run. The required check (Typecheck, unit tests, build) passed on 91739e2 before the merge; gh reports #142 MERGED as 63c66db.
+
 ## 2026-12-07 18:01 — Browser tests for #141 and #142
 - **PR:** 142
 - **Asked for:** Neal: yes, run the browser tests for #141 and #142 one after the other; if they pass, merge both.

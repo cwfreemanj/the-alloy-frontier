@@ -1,7 +1,8 @@
 # The hidden ways
 
-Built 7 Dec 2026, from Neal's idea: reward players who explore. On each of the three paths there is a portal that only
-shows to a character who has earned it. It leads to a small cave of its own with a chest. Nothing announces them.
+Built 7 Dec 2026 (parts 1 and 2), from Neal's idea: reward players who explore. On each of the three paths there is a
+portal that only shows to a character who has earned it. It leads to a small cave of its own with a chest; the
+Deepwood's is kept by a secret boss. Nothing announces them.
 
 ## 1. The three ways
 
@@ -9,7 +10,7 @@ shows to a character who has earned it. It leads to a small cave of its own with
 |---|---|---|---|
 | Ashfall Rift | At the back of the Vent Ridge ledge, off the Slagfall Gorge | defeated 25 of the Rift's enemies in its deeper zones (the Slagfall Gorge, the Ember Caldera and their ledges) | A chest: an epic blueprint and what it takes to make it |
 | Rimeglass Hollow | At the back of the Icefall Shelf | defeated the Icefall Shelf's guard (the path's middle ledge) | A chest: an epic blueprint and what it takes to make it |
-| Thornveil Deepwood | On the river's bank by the mere, east of the Sunken Grove | (part 2) the Grove Matriarch | (part 2) a secret boss, and a legendary blueprint |
+| Thornveil Deepwood | On the river's bank by the mere, east of the Sunken Grove | defeated the Grove Matriarch (the path's elite) | A secret boss, the Mere Keeper (level 30, for a party or a strong player), and a chest behind it: a legendary blueprint and what it takes to make it. The chest won't open while the keeper stands |
 
 **The chest** holds a blueprint for one piece, picked for each character:
 - the kind first, evenly: a weapon, a piece of armour, leg pieces, or an accessory;
@@ -19,8 +20,9 @@ It is made at the way's rarity (epic; legendary for the boss's) from what that p
 materials to make one of it**, so whatever piece a player gets, they can make it once (they still need the skill
 its rarity asks for). Each character opens each chest once.
 
-**Names:** the caves are "Under Vent Ridge", "Under the Icefall Shelf" and "Under the Mere" for now, plain until they're
-given names (the creative director's and Neal's call).
+**Names:** the caves are "Under Vent Ridge", "Under the Icefall Shelf" and "Under the Mere", and the boss "The Mere
+Keeper", for now: plain until they're given names (the creative director's and Neal's call). Its id, `mere_keeper`,
+stays whatever it's called.
 
 ## 2. Who goes through
 
@@ -33,6 +35,12 @@ given names (the creative director's and Neal's call).
   after its last member leaves; at most 32 at once, apart from the Depths' 16.
 - **The way back** is a portal where you arrive. It brings you out beside the surface portal. A character saved inside
   starts again by the surface portal, as one saved in the mine does.
+- **The Deepwood's keeper** stands in the middle of its cave, facing the way in, far enough from it that a party can
+  gather before it sees them. Each party's copy has its own, and it goes only for the players in that copy (the copies
+  share the same ground). A player who falls inside comes back at the way in. A fallen keeper stays down for as long as
+  its copy lasts; a new copy has a new one. Its own drops (rare to legendary materials of the deep grove, as the
+  Knocker's are of the mine) come with each one beaten; the legendary blueprint comes from the chest, once for each
+  character. It isn't in the Codex's bestiary until a character has beaten it.
 
 ## 3. How it's made
 
@@ -51,16 +59,23 @@ given names (the creative director's and Neal's call).
   - `looted`: the ways whose chests are opened.
 - **`packages/frontier/src/found.ts`:** `secretBlueprint` and `secretPiece`. The frontier generator gained a `min` beside
   its `max`, so a design can be made at exactly one rarity. Finds that don't pass it keep their ids.
+- **The keeper (part 2):** `POCKET_KEEPERS` in `places.ts` (where it stands, its type and level), and a new elite type,
+  `mere_keeper`, in both enemy tables (`packages/frontier/src/layout.ts` and `packages/game-rules/src/frontierEnemies.ts`),
+  which a test keeps matched. It borrows the elites' body, tinted the dark green of the mere. It doesn't respawn: its copy
+  comes back whole.
 - **The server (`apps/server/src/pockets.ts`, `worldRoom.ts`):**
-  - `PocketBook` holds the copies;
-  - `pocketMove` takes players in and out;
+  - `PocketBook` holds the copies; a Deepwood copy makes its keeper, and `sealed` says whether it still stands;
+  - `pocketMove` takes players in and out, and tells their browsers of the copy's keeper (and to forget it on the way out);
+  - `stepPockets` moves each keeper after its own copy's players, and `publish` sends its changes to them;
+  - hits and kills find an enemy's copy by `spaceOf`, so a keeper's kill is shared and rewarded only in its copy;
+  - the `search` action is refused ("sealed") at a kept chest while its copy's keeper stands;
   - a new message `{t:'pocket', op:'enter'|'leave'}` (no protocol bump: older servers answer "malformed");
-  - `debugPocket`, on test servers only, counts every way as earned.
+  - `debugPocket`, on test servers only, counts every way as earned; inside a kept way's copy, it fells the keeper.
 - **The browser (`apps/web/src/game/Mine.ts`, `apps/web/src/world/MineWorld.ts`):**
   - the mine's client handles the caves, since they're places;
   - the surface portals show only when `pocketOpen` is true for this character;
   - the cave is drawn like a mine level, with a portal back and the chest;
-  - E says "Step through the shimmer", "Open the chest" and "Step back through".
+  - E says "Step through the shimmer", "Open the chest" (or "Shut while its keeper stands") and "Step back through".
 
 **Found while building this:** the protocol refused any position more than 2000 m from the middle, so Wheal Orla's
 100-fathom level (x 1990 to 2090) didn't work online. Fixed in #141; this branch carries the same fix.
@@ -72,6 +87,6 @@ the rest: the server checks the condition, the distance and the sign-in, and rol
 
 ## 5. Next
 
-- Part 2: the Deepwood's way, with its secret boss and a legendary blueprint (the chest opens once its boss falls).
-- Names for the caves and the boss.
-- Models for the portal, the caves and the chest (the creative director's area).
+- Names for the caves and the boss (proposed to Neal, 7 Dec).
+- Models for the portal, the caves, the chest and the keeper (the creative director's area).
+- Tuning the keeper once it's been fought: it's an elite at level 30, like the Knocker at 32.

@@ -27,7 +27,7 @@ import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -191,7 +191,7 @@ export class WorldRoom {
   /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
   readonly depths = new DepthsBook(() => this.now());
   /** The hidden ways: a copy for each party that steps through a portal (docs/pockets.md). */
-  readonly pockets = new PocketBook(() => this.now());
+  readonly pockets = new PocketBook(() => this.now(), worldColliders);
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -460,6 +460,8 @@ export class WorldRoom {
     if (a.k === 'giveScroll' || a.k === 'giveItem') return this.give(me, c, id, a, refuse);
     // Things on the ground are everyone's to see: nothing is put down in a party's own copy of the Depths.
     if (me.space && (a.k === 'drop' || a.k === 'dropMat')) return refuse('not_here', 'Nothing put down here would stay put. Carry it up.');
+    // A kept hidden way's chest stays shut while its keeper stands (docs/pockets.md).
+    if (a.k === 'search' && POCKET_CHESTS.some((q) => q.id === a.id) && this.pockets.byId(me.space)?.sealed) return refuse('sealed', 'It won’t open while its keeper stands.');
     const pos = me.state ? { x: me.state.x, z: me.state.z } : null;
     const r = applyAction(c.session, a, { pos, y: me.state?.y, slack: RANGE_SLACK, rng: this.rng, itemSeed: () => randomBytes(8).toString('hex'), stock: this.shop, drops: this.ground, who: me.name, maker: { id: makerOf(c.accountId), name: me.name }, yaw: me.state?.yaw });
     if (!r.ok) {
@@ -717,8 +719,10 @@ export class WorldRoom {
       me.send({ t: 'hitResult', enemyId, damage: 0, guarded: false, staggered: false, guardBroken: false, killed: false, ignored: true, crit: false });
     };
     if (!e || !atk || !p || !e.brain.alive || p.hp <= 0) return reject();
-    // In the Depths, only enemies the party has opened the way to (the server doesn't run the walls for shots).
-    if (me.space && !this.depths.byId(me.space)?.reachable(e)) return reject();
+    // In the Depths, only enemies the party has opened the way to (the server doesn't run the walls for shots). enemyOf
+    // has already kept a player in a copy to its own enemies.
+    const below = this.depths.byId(me.space);
+    if (below && !below.reachable(e)) return reject();
     const used = this.attackAllowed(me, p, atk, attackId, { key: e.id, x: e.x, z: e.z, radius: e.def.radius, aimY: e.y + AIM_HEIGHT * e.def.scale });
     if (!used) return reject();
     let dealtType: string | null = null;
@@ -768,9 +772,10 @@ export class WorldRoom {
     this.contributors.delete(e.id);
     this.stats.kills++;
     const copy = this.copyWith(e);
-    if (!copy) this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
-    this.toSpace(copy?.id ?? null, { t: 'enemies', list: [netState(e)] });
-    this.toSpace(copy?.id ?? null, { t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
+    const space = this.spaceOf(e);
+    if (!space) this.observer.kill(e.pos2, list.map((id) => this.members.get(id)?.char?.session.data.progression.adventurer.rank).filter((r): r is number => r !== undefined));
+    this.toSpace(space, { t: 'enemies', list: [netState(e)] });
+    this.toSpace(space, { t: 'kill', enemyId: e.id, type: e.spawn.type, contributors: list });
     const captain = this.raids.killed(e.id);
     // The Sow's pigs are broken, not beaten: nothing for them (or a long fight would be a farm).
     const rewarded = copy?.isPig(e) ? [] : list;
@@ -797,7 +802,7 @@ export class WorldRoom {
   private nearKill(id: string, e: EnemySim): boolean {
     const m = this.members.get(id);
     const s = m?.state;
-    return !!s && m.space === (this.copyWith(e)?.id ?? null) && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
+    return !!s && m.space === this.spaceOf(e) && Math.hypot(s.x - e.x, s.z - e.z) <= PARTY_LIMITS.shareRange;
   }
 
   private livingPlayers(): Array<{ m: Member; pos: Vec2; y: number }> {
@@ -827,6 +832,7 @@ export class WorldRoom {
     }
     const everyone = this.livingPlayers();
     this.stepDepths(dt, everyone);
+    this.stepPockets(dt, everyone);
     // The world's enemies go only for players in the world.
     const players = everyone.filter((p) => !p.m.space);
     for (const e of this.enemies) {
@@ -975,8 +981,8 @@ export class WorldRoom {
       }
       if (list.length) m.send({ t: 'enemies', list });
     }
-    for (const c of this.depths.all) {
-      if (!c.members.size) continue;
+    for (const c of [...this.depths.all, ...this.pockets.all]) {
+      if (!c.members.size || !c.enemies.length) continue;
       const list = changedStates(c.enemies, c.lastSent);
       if (list.length) this.toSpace(c.id, { t: 'enemies', list });
     }
@@ -1092,9 +1098,14 @@ export class WorldRoom {
     return this.enemies.find((x) => x.id === id);
   }
 
-  /** The copy an enemy belongs to (null: the world). */
+  /** The copy of the Depths an enemy belongs to (null: the world, or a hidden way's copy). */
   private copyWith(e: EnemySim): DepthsCopy | null {
     return this.depths.all.find((c) => c.enemy(e.id) === e) ?? null;
+  }
+
+  /** Where an enemy is: the id of its copy (of the Depths, or of a hidden way), or null for the world. */
+  private spaceOf(e: EnemySim): string | null {
+    return this.copyWith(e)?.id ?? this.pockets.all.find((c) => c.enemy(e.id) === e)?.id ?? null;
   }
 
   /** Each copy's enemies go for the players in their own room of it. */
@@ -1115,6 +1126,28 @@ export class WorldRoom {
       for (const e of c.enemies) {
         if (c.isPig(e)) continue;
         const target = c.targetFor(e, seen);
+        e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+        this.resolveEnemyAttack(e, players);
+      }
+    }
+  }
+
+  /** A kept hidden way's keeper goes for the nearest of its own copy's players (docs/pockets.md). */
+  private stepPockets(dt: number, everyone: Array<{ m: Member; pos: Vec2; y: number }>): void {
+    this.pockets.dropEmpty();
+    for (const c of this.pockets.all) {
+      if (!c.members.size || !c.enemies.length) continue;
+      const players = everyone.filter((p) => p.m.space === c.id);
+      for (const e of c.enemies) {
+        let target: (typeof players)[number] | undefined;
+        let best = Infinity;
+        for (const p of players) {
+          const d = dist2(e.pos2, p.pos);
+          if (d < best) {
+            best = d;
+            target = p;
+          }
+        }
         e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
         this.resolveEnemyAttack(e, players);
       }
@@ -1229,6 +1262,11 @@ export class WorldRoom {
         this.toSpace(null, { t: 'left', id: m.id, name: m.name, quiet: true }, m.id);
         m.space = copy.id;
         this.moveTo(m, portal.id, placeById(portal.id).arrival);
+        // The way's keeper, as their copy has it (fallen, if the party already beat it).
+        if (copy.enemies.length) {
+          m.send({ t: 'spawn', list: copy.enemies.map(spawnInfo) });
+          m.send({ t: 'enemies', list: copy.enemies.map(netState) });
+        }
         this.meet(m);
       }
       return;
@@ -1241,15 +1279,29 @@ export class WorldRoom {
     this.toSpace(copy.id, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
     me.space = null;
     this.moveTo(me, null, pl.exit);
+    if (copy.enemies.length) me.send({ t: 'despawn', ids: copy.enemies.map((e) => e.id) });
     // The world as it is now: its enemies moved on while they were away.
     me.send({ t: 'enemies', list: this.enemies.map(netState) });
     me.enemiesSeen = new Set(this.enemies.map((e) => e.id));
     this.meet(me);
   }
 
-  /** Local test servers only: every hidden way counts as earned for this character. */
+  /**
+   * Local test servers only: every hidden way counts as earned for this character; inside a kept way's copy, its keeper
+   * falls (with nobody to reward).
+   */
   private debugPocket(me: Member): void {
     if (!me.char) return;
+    const copy = this.pockets.byId(me.space);
+    if (copy) {
+      for (const e of copy.enemies)
+        if (e.brain.alive) {
+          e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
+          this.contributors.delete(e.id);
+          this.kill(e);
+        }
+      return;
+    }
     const ex = (me.char.session.data.explore ??= {});
     for (const p of POCKETS)
       if (p.condition.kind === 'kills') (ex.kills ??= {})[`${p.condition.biome}:${p.condition.minDepth}`] = p.condition.count;

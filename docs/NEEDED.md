@@ -115,8 +115,9 @@ Most important first. When an item is done, remove it here in the same pull requ
 25. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who
    has earned them, and lead to small caves with a chest (a blueprint and what it takes to make it). The portal (a shimmer
    in a ring between two standing stones), the caves and the chest are plain shapes, stand-ins for your models. The caves
-   are named plainly ("Under Vent Ridge", "Under the Icefall Shelf", "Under the Mere") until you name them. See
-   [pockets.md](pockets.md). About 15 minutes.
+   are named plainly ("Under Vent Ridge", "Under the Icefall Shelf", "Under the Mere") until you name them. The
+   Deepwood's cave has a secret boss, "The Mere Keeper" for now, which borrows the elites' body tinted the mere's dark
+   green: it needs its own model and a name. See [pockets.md](pockets.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -169,5 +170,6 @@ Most important first. When an item is done, remove it here in the same pull requ
 13. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
    `explore` (checked by `validExplore`); a new `{t:'pocket'}` message, which older servers answer as malformed (no
    protocol bump); copies per party like the Depths' (`PocketBook`); and the `search` action opening a `secret` chest
-   once. The server checks the sign-in, the condition and the distance, and rolls the chest. See sections 2 and 3 of
-   [pockets.md](pockets.md). About 15 minutes.
+   once. The server checks the sign-in, the condition and the distance, and rolls the chest. Part 2: each Deepwood copy
+   runs its own secret boss (`stepPockets`, `spaceOf` for hits and kills), and refuses its chest while the boss stands.
+   See sections 2 and 3 of [pockets.md](pockets.md). About 20 minutes.

@@ -139,7 +139,7 @@ const SCAV = ENEMY_ANIMS.scavenger!;
 const WARDEN = ENEMY_ANIMS.warden!;
 for (const id of ['cinder_scavenger', 'thorn_scavenger']) ENEMY_ANIMS[id] = { ...SCAV };
 for (const id of ['slaghound', 'rime_stalker', 'bramble_beast']) ENEMY_ANIMS[id] = { ...SCAV, heightM: 1.6 };
-for (const id of ['magma_warden', 'frost_colossus', 'grove_matriarch', 'knocker']) ENEMY_ANIMS[id] = { ...WARDEN };
+for (const id of ['magma_warden', 'frost_colossus', 'grove_matriarch', 'knocker', 'mere_keeper']) ENEMY_ANIMS[id] = { ...WARDEN };
 // The Woodwose (the second roster, docs/enemies.md): the Scavenger's body, taller and bare-handed; its Rush is the
 // Scavenger's slash carried on a long charge. The rest of the roster are drawn as rigs (Enemy.ts STYLES).
 ENEMY_ANIMS.woodwose = { ...SCAV, heightM: 2.4, attacks: { ...SCAV.attacks, lunge: SCAV.attacks.slash } };

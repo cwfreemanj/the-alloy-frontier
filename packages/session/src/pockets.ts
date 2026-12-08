@@ -25,12 +25,17 @@ export interface PocketDef {
 
 /** The guard of a trail's ledge (the planned enemy standing there). */
 const guardOf = (trail: string): string => FRONTIER_PLAN.enemies.find((e) => e.trail === trail && !e.elite)!.id;
+/** A path's elite (the planned one). */
+const eliteOf = (biome: string): string => FRONTIER_PLAN.enemies.find((e) => e.biome === biome && e.elite)!.id;
 
 export const POCKETS: readonly PocketDef[] = [
   // Ashfall: 25 of the Rift's enemies, in the Slagfall Gorge, the Ember Caldera and their ledges.
   { id: 'pocket_ashfall', condition: { kind: 'kills', biome: 'ashfall', minDepth: 2, count: 25 }, rarity: 'epic', level: 20 },
   // Rimeglass: the guard of the Icefall Shelf, the path's middle ledge.
   { id: 'pocket_rimeglass', condition: { kind: 'felled', spawn: guardOf('icefall_shelf'), foe: 'the Icefall Shelf’s guard' }, rarity: 'epic', level: 22 },
+  // Thornveil: the Grove Matriarch, the path's elite. Its hidden way is kept by a secret boss (POCKET_KEEPERS), and its
+  // chest, which opens once that falls (the server checks), holds a legendary.
+  { id: 'pocket_thornveil', condition: { kind: 'felled', spawn: eliteOf('thornveil'), foe: 'the Grove Matriarch' }, rarity: 'legendary', level: 30 },
 ];
 
 export const pocketDef = (id: PocketId): PocketDef | undefined => POCKETS.find((p) => p.id === id);
@@ -82,7 +87,8 @@ export const pocketLooted = (s: Session, id: PocketId): boolean => !!s.data.expl
 
 /**
  * Open a hidden way's chest: a blueprint of its rarity, for a piece picked for this character (weapon, armour, legs or an
- * accessory), and the materials to make one of it. Once for each character; a full bag leaves it closed.
+ * accessory), and the materials to make one of it. Once for each character; a full bag leaves it closed. A kept way's
+ * chest is shut while its keeper stands: the server, which runs the party's copy, checks that before this.
  */
 export function lootPocket(s: Session, id: PocketId, chestId: string): { ok: true } | { ok: false; error: string; message: string } {
   const def = pocketDef(id);

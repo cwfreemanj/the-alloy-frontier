@@ -141,6 +141,8 @@ export type FrontierEnemyType =
   | 'grove_matriarch'
   /** Wheal Orla's guardian, in the sump of the 100-fathom level (docs/mine.md). */
   | 'knocker'
+  /** The Deepwood's hidden way's secret boss, in a party's copy of the cave under the mere (docs/pockets.md). */
+  | 'mere_keeper'
   // The second roster (docs/enemies.md).
   | 'tuyere'
   | 'clinker'

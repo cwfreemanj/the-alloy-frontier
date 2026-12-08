@@ -23,8 +23,9 @@ Written 2026-12-06, after Neal's walk through Glasswake Caves. Stage 1 of the wo
 
 **The surface** is the village, the first area and the three paths. On it, nothing comes above rare: ore, herbs,
 enemy drops, found blueprints and the Bench Marks patterns. **Epic, legendary and mythic come from deeper in the
-mine**, Wheal Orla's 30-, 60- and 100-fathom levels ([mine.md](mine.md)). **The hidden ways' chests** are the one other
-source: an epic blueprint and what it takes to make it, once for each character who earns a way
+mine**, Wheal Orla's 30-, 60- and 100-fathom levels ([mine.md](mine.md)). **The hidden ways** are the one other
+source: each chest holds an epic blueprint (the Deepwood's, behind its secret boss, a legendary) and what it takes to make
+it, once for each character who earns a way, and that boss drops the deep grove's rare to legendary materials
 ([pockets.md](pockets.md)). They're under the world, not on the surface.
 
 | Where | Common | Uncommon | Rare |
