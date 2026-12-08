@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ATTACKS, SKILLS, SKILL_ATTACKS } from '@alloy/game-rules';
+import { ATTACKS, ENEMIES, PIG, SKILLS, SKILL_ATTACKS, SOW, type EnemyArchetype } from '@alloy/game-rules';
 import { terrainHeight } from '@alloy/world';
 import { POOL, QUALITY_SCALE, Effects, boltStyle, type FlashLights } from '../src/fx/Effects';
 import { Particles } from '../src/fx/Particles';
@@ -14,6 +14,7 @@ import { SWING, swingStyle } from '../src/fx/combatFx';
 import { STORM_TRAIL, stormDischarge, stormStruck } from '../src/fx/stormArc';
 import { SKILL_COLOURS, skillEffect, skillHit, skillLook, skillTrail } from '../src/fx/skillEffects';
 import { shotLook } from '../src/fx/shotEffects';
+import { ENEMY_ELEMENT, PALETTES, attackLook, enemyAttackFx, enemyDeathFx, enemyStrikeFx, enemyWindupFx, type Foe } from '../src/fx/enemyEffects';
 import { boltPath, forkedBolt, lichtenberg, seeded } from '../src/fx/shapes';
 import { SKILL_MOVES } from '../src/entities/models/skillMoves';
 import { Projectiles } from '../src/game/Projectiles';
@@ -356,6 +357,80 @@ describe('flashes of light', () => {
     expect(pool.flashCount).toBe(0);
     expect(lit[0].intensity).toBe(40);
     expect(pool.group.children).toHaveLength(2);
+  });
+});
+
+describe('enemy attacks (part 3)', () => {
+  const types = { ...ENEMIES, sow: SOW, pig: PIG } as Record<string, EnemyArchetype>;
+  const foe = (type: string, at: THREE.Vector3): Foe => ({ id: `t-${type}`, type, position: at, yaw: 0.4, scale: types[type].scale, center: null, elite: types[type].kind === 'elite' });
+
+  it('every enemy has an element, and every element a palette', () => {
+    for (const type of Object.keys(types)) expect(ENEMY_ELEMENT[type], type).toBeDefined();
+    for (const e of Object.values(ENEMY_ELEMENT)) expect(PALETTES[e]).toBeDefined();
+  });
+
+  it('every attack of every enemy draws something in its element as it lands', () => {
+    for (const [type, d] of Object.entries(types))
+      for (const a of d.deathBurst ? [...d.attacks, d.deathBurst] : d.attacks) {
+        const { fx, at } = rig();
+        fx.setQuality('high');
+        enemyAttackFx(fx, foe(type, at), a);
+        run(fx, a.active + 0.02);
+        expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.ribbons.trailCount + fx.marks.active, `${type} ${a.id}`).toBeGreaterThan(0);
+      }
+  });
+
+  it('never promises more than the blow: a ground ring no wider than its circle, a swipe no longer than its reach', () => {
+    for (const [type, d] of Object.entries(types))
+      for (const a of d.deathBurst ? [...d.attacks, d.deathBurst] : d.attacks) {
+        const { fx, at } = rig();
+        fx.setQuality('high');
+        const rings: number[] = [];
+        const tips: THREE.Vector3[] = [];
+        const shock = fx.shockwave.bind(fx);
+        fx.shockwave = (p, c, r, l, i) => (rings.push(r), shock(p, c, r, l, i));
+        const trail = fx.trail.bind(fx);
+        fx.trail = (k, b, t, s, n) => (tips.push(t.clone()), trail(k, b, t, s, n));
+        enemyAttackFx(fx, foe(type, at), a);
+        run(fx, a.active + 0.3);
+        const look = attackLook(a, type);
+        if (a.shape === 'circle') for (const r of rings) expect(r, `${type} ${a.id}`).toBeLessThanOrEqual((a.circleRadius ?? 3) + 1e-9);
+        if (look === 'chop' || look === 'pounce') for (const r of rings) expect(r).toBeLessThanOrEqual(a.range);
+        for (const t of tips) expect(Math.hypot(t.x - at.x, t.z - at.z), `${type} ${a.id}`).toBeLessThanOrEqual(a.range + 1e-6);
+      }
+  });
+
+  it('elites smoulder as a heavy blow winds up, faster as it comes; a light blow gives no sign beyond its warning', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const warden = types.magma_warden;
+    const heavy = warden.attacks.find((a) => a.heavy)!;
+    const light = warden.attacks.find((a) => !a.heavy)!;
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), light, i / 30, 1 / 60);
+    expect(fx.glow.count).toBe(0);
+    let early = 0;
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), heavy, 0.05, 1 / 60);
+    early = fx.glow.count;
+    fx.glow.clear();
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), heavy, 0.95, 1 / 60);
+    expect(fx.glow.count).toBeGreaterThan(early);
+  });
+
+  it('a blow on the player and a fall each leave a touch of the element; all of every enemy at once stays in the pools', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    enemyStrikeFx(fx, 'frost_colossus', near(at.x, at.y + 1.2, at.z));
+    expect(fx.glow.count + fx.dust.count).toBeGreaterThan(0);
+    for (const [type, d] of Object.entries(types)) {
+      for (const a of d.attacks) enemyAttackFx(fx, foe(type, at), a);
+      enemyDeathFx(fx, foe(type, at));
+      fx.update(1 / 60);
+      expect(fx.glow.count).toBeLessThanOrEqual(POOL.glow);
+      expect(fx.dust.count).toBeLessThanOrEqual(POOL.dust);
+      expect(fx.marks.active).toBeLessThanOrEqual(POOL.marks);
+    }
+    run(fx, 6);
+    expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active).toBe(0);
   });
 });
 

@@ -10,7 +10,10 @@
 - **Part 2 built, 8 Dec 2026:**
   - each of the 40 weapon skills has its own look, grander with mastery;
   - arrows and bolts have trails and landings.
-- **Part 3 (enemy attacks) is next.**
+- **Part 3 built, 8 Dec 2026:**
+  - enemy attacks land in each enemy's element;
+  - heavy blows smoulder as they wind up;
+  - enemies fall in a last burst of their element.
 
 **The looks are a first pass for the creative director.** Colours and sizes live in a few tables (named below), so
 they're easy to restyle.
@@ -116,6 +119,53 @@ colour are drawn in, faster as it comes. Slow Match gathers fire at the staff's 
 A shot into the open now ends where it meets the ground and lands there, instead of flying on out of sight under it.
 That's only for show: a shot hits only the target it was loosed at, as before.
 
+### Enemy attacks (part 3)
+
+**Every enemy has an element,** from what it's made of (`ENEMY_ELEMENT` in `enemyEffects.ts`):
+
+| Element | Enemies | Its look |
+| --- | --- | --- |
+| Fire | Cinder Scavenger, Slaghound, Magma Warden, Tuyère, Clinker, the Foundry's Warden, the Raider Captain, the Sow and its pigs | Orange and gold; glowing slag; smoke; scorch marks |
+| Ice | Rime Stalker, Frost Colossus, Frazil, Penitent | Pale blue; ice shards that catch the light; white mist; frost |
+| Glass | Sentinels, Glass Wisp | Blue-white; glass shards; cracks |
+| Grove | Thorn Scavenger, Bramble Beast, Grove Matriarch, Woodwose, Puckfist | Green; splinters, leaves, spores |
+| Stone | Scavengers, raiders, the Knocker | Warm sparks; stones; dust; cracks |
+| The mere | The Merewife | Green-teal; water thrown up; a glow on the ground |
+
+**What each kind of blow looks like, as it lands:**
+
+| Look | Attacks | What it draws |
+| --- | --- | --- |
+| Swipe | slashes, sweeps, bashes | A trail swept across exactly the arc the blow hits, in the element's colour; fire enemies throw sparks with it |
+| Chop | overhead chops | A trail from overhead down to the ground in front, then a small eruption where it lands |
+| Claw | the hounds' bites | Three claw rakes and a spray |
+| Pounce | the hounds' leap | Dust behind, streaks along the way, an eruption where they land |
+| Charge | Rail Lunge, Charge, Rush | Dust behind and streaks along the way |
+| Spike | Piston Jab, Glass Lance, Icicle Lance | A spike of light down the line, shards where it ends |
+| Jet | Bellows Blast | Fire driven down its lane, smoke after it, a flash of light at the mouth |
+| Gust | Gust | Wind streaks and a puff of dust |
+| Ground | quakes, slams, Prism Burst, Shatter, Uproot, the Sow's tap | An eruption over the circle: a ring to its edge, its mark, its bits thrown up, sparks, its haze; light for a heavy blow from an elite or a glowing element |
+| Pour | Slag Fall, the Sow's pour | Molten drops falling, then the splash and a glowing pool |
+| Cloud | Spore Puff, Spore Burst | A green cloud swelling over the circle, glowing spores drifting in it |
+
+**Around the blows:**
+- **Heavy blows smoulder as they wind up:** motes of the element rise from the enemy, faster as the blow comes. Elites
+  shed more.
+  - This adds to the warning and never covers it: it rises from the body, well above the red marker on the ground.
+- **A blow on the player** leaves a few bits of the element where it struck.
+- **An enemy falls** in a last burst of its element: haze, motes, leaves for the grove. An elite gets a flash of light.
+
+**The ground warnings are unchanged, and come first:**
+- these effects start only when a blow lands;
+- a ground blow's ring goes no farther than the circle it hits;
+- a swipe's trail no farther than its reach.
+
+A test checks this for every attack of every enemy.
+
+**How it's wired:** `Enemy.fx` (set once by the game) is told when a blow becomes active, while a heavy blow winds up,
+and when an enemy dies. It works for enemies the browser runs (offline) and for those mirrored from the server, so there
+is no protocol change.
+
 ### "Reduce flashes" (Esc → Settings)
 
 A new setting beside "Reduce camera shake", for anyone bothered by flashing light:
@@ -135,6 +185,7 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
 | `stormArc.ts` | The Storm Arc's beats: at rest, the wind-up, the discharge, and what it hits. |
 | `skillEffects.ts` | The skills: `skillLook` (motion, tier, colour, traits), `skillEffect` (as it lands), `skillHit` (where it strikes), `skillTrail`, the wind-up charges, and the pieces (lance, air rings, ground blow, dust, debris, embers, shards, swirl, bell rings). Colours: `SKILL_COLOURS`. |
 | `shotEffects.ts` | Arrows and bolts: `shotLook` per attack, the trail in flight, the flash as it's loosed, and what it does where it lands. |
+| `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. |
 | `combatFx.ts` | Every frame, for each blade in view (the player's, other players'): its trail, an imbued edge's crackle, the Storm Arc's wind-up, a long wind-up's charge. |
 
 **Flashes of real light** come from `world/LightPool.ts`:
@@ -195,17 +246,23 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
 - **Shots (part 2):**
   - every shot has a look;
   - a Slow Match bolt trails fire in flight and explodes where it arrives.
+- **Enemies (part 3):**
+  - every enemy has an element;
+  - every attack of every enemy draws something;
+  - no ring is wider than its circle and no swipe longer than its reach;
+  - heavy wind-ups smoulder, faster as they come, and light ones don't;
+  - strikes on the player and falls leave their element;
+  - all of every enemy at once stays in the pools.
 
 ## 4. Next
 
-- **Part 3: enemy attacks.**
-  - Each enemy has an element (fire, ice, glass, grove, stone), and its blows land in it: lava and embers, ice shards and
-    frost, glass glints, spores and leaves, rocks and dust.
-  - Swings leave trails in the enemy's colour, and bites leave claw marks.
-  - Blasts and lances get jets and spikes.
-  - Elites' blades smoulder as they wind up.
-- **For the creative director:** the colours and sizes here, and later the per-enemy table. Where they live:
+- **For the creative director:** the colours and sizes. Where they live:
   - the Storm Arc's colours: `STORM` in `stormArc.ts`;
   - the swing trails: `SWING` in `combatFx.ts`;
   - the skills' colours: `SKILL_COLOURS` in `skillEffects.ts`;
-  - the shots': `shotLook` in `shotEffects.ts`.
+  - the shots': `shotLook` in `shotEffects.ts`;
+  - the enemies' elements and colours: `ENEMY_ELEMENT` and `PALETTES` in `enemyEffects.ts`.
+- **Later, if wanted:**
+  - sounds to go with the new effects;
+  - the skills' own animations (they still borrow 11 motions);
+  - effects on the creative director's own enemy models (from their weapons' real tips rather than the arc they hit).

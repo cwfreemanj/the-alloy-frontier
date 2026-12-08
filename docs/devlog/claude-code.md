@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 16:01 — Browser tests for #146, #147 and #148
+- **PR:** 148
+- **Asked for:** Neal: yes, run the browser tests on all three combat effects PRs; if they pass, merge all three.
+- **Done:** Ran the full browser suite once on #148's head (5520045), which carries all three parts (#147 builds on #146, #148 on #147), the test Chrome muted. All passed. Restored the two files the run rewrites (multiplayer-view.png, perf-latest.json). Merging the stack bottom-up next: #148 into #147's branch, #147 into #146's branch, then #146 into main once its required check passes on the new head.
+- **Not done / deferred:** The merges themselves follow this entry (their result is in the session's report, not here). CI's browser job is informational and times out on GitHub's GPU-less runners, as before.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579) at 5520045: 64 passed in 14.8 min, exit 0, including the performance capture (1920x1080, medium: 60 FPS wall clock). The required check (Typecheck, unit tests, build) passed on #146's head 56e1469 (2 min); #147 and #148 target branches CI doesn't run for.
+
+## 2026-12-08 15:44 — Combat effects, part 3: enemy blows land in their element
+- **PR:** 148
+- **Asked for:** Part 3 of the plan Neal approved on 8 Dec: special effects for what enemies do, not only players.
+- **Done:** enemyEffects.ts: every enemy has an element from what it's made of (fire, ice, glass, grove, stone, the mere) with a palette, and every attack a look from its shape and id. Swipes sweep a trail across exactly the arc they hit over their active time; chops sweep down and erupt where they land; the hounds' bites rake three claw marks and their pounce erupts where they land; charges kick dust and leave streaks; Piston Jab and the lances are spikes of light with shards; Bellows Blast is a jet of fire with smoke and light; Gust is wind streaks; ground blows (quakes, slams, Prism Burst, Shatter, Uproot, the Sow's tap) erupt over exactly their circle with a ring to its edge, the element's mark, bits, sparks and haze, light for heavy blows from elites or glowing elements; Slag Fall and the Sow's pour rain molten drops then splash; the Puckfist's spores swell into a green cloud. Heavy blows smoulder as they wind up (more for elites), rising from the body above the warning. A blow on the player leaves its element; enemies fall in a last burst of it. Enemy.fx hooks (set once by the game) are told of blows, wind-ups and deaths for local and server-mirrored enemies alike: no protocol change. The telegraph warnings are unchanged. Docs: combat-effects.md, roadmap, NEEDED 26.
+- **Not done / deferred:** Effects follow the arc a blow hits, not the enemy's weapon tip: the stand-in bodies have no tips to follow; the creative director's models could. Browser tests not run (they need Neal's go).
+- **Verified:** npm run typecheck passed. npm test: 987 passed twice (131 files), with 5 new tests: every enemy has an element; every attack of every enemy draws something; no ground ring wider than its circle and no swipe longer than its reach (all attacks of all enemies); heavy wind-ups smoulder faster as they come and light ones don't; strikes and falls leave their element and all of every enemy at once stays in the pools. npm run build passed. In a local offline world (muted, the tab closed after): the Magma Warden's Rail Lunge (the red lane still clear) and Core Slam (fire over its circle, the warning still showing).
+
 ## 2026-12-08 15:43 — Combat effects, part 2: every weapon skill its own look, shots with trails
 - **PR:** 147
 - **Asked for:** Part 2 of the plan Neal approved on 8 Dec (special effects as a whole; flashy skills, especially those learned with mastery).
