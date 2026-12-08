@@ -1,0 +1,244 @@
+/**
+ * The combat effects (apps/web/src/fx, docs/combat-effects.md): their shapes stay where they should, their pools never
+ * grow, quality scales them, and the Storm Arc stays inside its reach.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { ATTACKS, SKILL_ATTACKS } from '@alloy/game-rules';
+import { terrainHeight } from '@alloy/world';
+import { POOL, QUALITY_SCALE, Effects, boltStyle, type FlashLights } from '../src/fx/Effects';
+import { Particles } from '../src/fx/Particles';
+import { Ribbons } from '../src/fx/Ribbons';
+import { GroundMarks } from '../src/fx/Decals';
+import { SWING, swingStyle } from '../src/fx/combatFx';
+import { STORM_TRAIL, stormDischarge, stormStruck } from '../src/fx/stormArc';
+import { boltPath, forkedBolt, lichtenberg, seeded } from '../src/fx/shapes';
+import { LightPool } from '../src/world/LightPool';
+
+const tex = new THREE.Texture();
+const near = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/** Effects watched from a camera above `at`, with a light pool that only counts its flashes. */
+function rig(at = near(0, terrainHeight(0, -4), -4)) {
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(at.x, at.y + 4, at.z - 5);
+  const flashes: number[] = [];
+  const lights: FlashLights = { flash: (_at, _c, intensity) => void flashes.push(intensity) };
+  const fx = new Effects(new THREE.Scene(), { camera, lights });
+  return { fx, flashes, at };
+}
+
+/** Run the effects on for `seconds` in 60ths. */
+const run = (fx: Effects, seconds: number): void => {
+  for (let t = 0; t < seconds; t += 1 / 60) fx.update(1 / 60);
+};
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the shapes', () => {
+  it('a bolt starts and ends exactly where it should, and strays only so far', () => {
+    const rnd = seeded(5);
+    for (let k = 0; k < 50; k++) {
+      const a = near(rnd() * 10, rnd() * 3, rnd() * 10);
+      const b = near(rnd() * 10, rnd() * 3, rnd() * 10);
+      const p = boltPath(a.x, a.y, a.z, b.x, b.y, b.z, { points: 14, jag: 0.2, rnd });
+      expect(p.length).toBe(14 * 3);
+      expect(near(p[0], p[1], p[2]).distanceTo(a)).toBeLessThan(1e-9);
+      expect(near(p[39], p[40], p[41]).distanceTo(b)).toBeLessThan(1e-9);
+      const line = new THREE.Line3(a, b);
+      const len = a.distanceTo(b);
+      for (let i = 0; i < 14; i++) {
+        const q = near(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+        expect(line.closestPointToPoint(q, false, new THREE.Vector3()).distanceTo(q)).toBeLessThanOrEqual(0.2 * len * Math.SQRT2 + 1e-9);
+      }
+    }
+  });
+
+  it('a fork leaves from a point on the main bolt', () => {
+    const paths = forkedBolt(0, 1, 0, 4, 0, 0, { points: 12, jag: 0.15, forks: 3, rnd: seeded(9) });
+    expect(paths).toHaveLength(4);
+    const main = paths[0];
+    for (const f of paths.slice(1)) {
+      const onMain = Array.from({ length: main.length / 3 }, (_, i) => near(main[i * 3], main[i * 3 + 1], main[i * 3 + 2])).some((q) => q.distanceTo(near(f[0], f[1], f[2])) < 1e-9);
+      expect(onMain).toBe(true);
+    }
+  });
+
+  it('the burn lightning leaves stays inside its disc, and the same seed draws the same burn', () => {
+    const a = lichtenberg(seeded(97));
+    expect(a.length).toBeGreaterThan(40);
+    for (const s of a) {
+      expect(Math.hypot(s.x1, s.y1)).toBeLessThanOrEqual(0.97 + 1e-9);
+      expect(s.w).toBeGreaterThan(0);
+    }
+    expect(lichtenberg(seeded(97))).toEqual(a);
+  });
+});
+
+describe('the pools never grow', () => {
+  it('particles: a full pool turns new ones away, and they all go in time', () => {
+    const p = new Particles(64, true, tex);
+    let taken = 0;
+    for (let i = 0; i < 5000; i++) taken += p.spawn({ x: 0, y: 0, z: 0, life: 0.5, size: 0.1, r: 1, g: 1, b: 1, cell: 0 }) ? 1 : 0;
+    expect(taken).toBe(64);
+    expect(p.count).toBe(64);
+    p.update(0.25);
+    expect(p.count).toBe(64);
+    p.update(0.3);
+    expect(p.count).toBe(0);
+  });
+
+  it('ribbons: bolts are capped, trails keep their last 40 samples, and the buffer never overflows', () => {
+    const r = new Ribbons();
+    const style = boltStyle('#ffffff', 0.2, 0.03, 1);
+    let made = 0;
+    for (let i = 0; i < 500; i++) made += r.bolt(boltPath(0, 1, 0, 5, 0, 5, { points: 40, jag: 0.2 }), style) ? 1 : 0;
+    expect(made).toBeLessThan(500);
+    expect(r.boltCount).toBe(made);
+    for (const p of r.boltPaths()) expect(p.length).toBeLessThanOrEqual(24 * 3);
+    for (let f = 0; f < 200; f++) {
+      const a = (f / 200) * Math.PI * 2;
+      for (let k = 0; k < 12; k++) r.trail(`t${k}`, near(0, 1, 0), near(Math.sin(a + k), 1.2, Math.cos(a + k)), SWING.steel, 1);
+      r.update(1 / 60, near(0, 5, -5));
+      expect(r.vertexCount).toBeLessThanOrEqual(6144);
+    }
+    // Once nothing is added, trails and bolts fade away.
+    for (let f = 0; f < 120; f++) r.update(1 / 60, near(0, 5, -5));
+    expect(r.trailCount).toBe(0);
+    expect(r.boltCount).toBe(0);
+  });
+
+  it('ground marks: a fixed few, the oldest giving way', () => {
+    const m = new GroundMarks(4, tex);
+    for (let i = 0; i < 10; i++) m.add({ kind: 'scorch', at: near(i, terrainHeight(i, 0), 0), radius: 1, color: new THREE.Color(0, 0, 0), life: 5 });
+    expect(m.size).toBe(4);
+    expect(m.active).toBe(4);
+    m.update(6);
+    expect(m.active).toBe(0);
+  });
+});
+
+describe('quality', () => {
+  it('low draws fewer particles, no light and no marks; high the most', () => {
+    expect(QUALITY_SCALE.low).toBeLessThan(QUALITY_SCALE.medium);
+    expect(QUALITY_SCALE.medium).toBeLessThan(QUALITY_SCALE.high);
+    const counts: Record<string, number> = {};
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const { fx, flashes, at } = rig();
+      fx.setQuality(q);
+      stormDischarge(fx, at, near(at.x, at.y + 1.1, at.z), 4.5);
+      fx.update(1 / 60);
+      counts[q] = fx.glow.count;
+      if (q === 'low') {
+        expect(flashes).toHaveLength(0);
+        expect(fx.marks.active).toBe(0);
+      } else {
+        expect(flashes.length).toBeGreaterThan(0);
+        expect(fx.marks.active).toBeGreaterThan(0);
+      }
+    }
+    expect(counts.low).toBeLessThan(counts.medium);
+    expect(counts.medium).toBeLessThanOrEqual(counts.high);
+  });
+
+  it('"Reduce flashes" dims the light', () => {
+    const bright = rig();
+    const dim = rig();
+    dim.fx.reduceFlashes = true;
+    stormDischarge(bright.fx, bright.at, near(bright.at.x, bright.at.y + 1.1, bright.at.z), 4.5);
+    stormDischarge(dim.fx, dim.at, near(dim.at.x, dim.at.y + 1.1, dim.at.z), 4.5);
+    expect(dim.flashes[0]).toBeLessThan(bright.flashes[0] * 0.5);
+  });
+
+  it('nothing is drawn far from the camera', () => {
+    const { fx } = rig();
+    const far = near(500, terrainHeight(500, 500), 500);
+    stormDischarge(fx, far, near(far.x, far.y + 1, far.z), 4.5);
+    fx.impact(far, '#ffffff');
+    fx.update(1 / 60);
+    expect(fx.glow.count).toBe(0);
+    expect(fx.ribbons.boltCount).toBe(0);
+    expect(fx.marks.active).toBe(0);
+  });
+});
+
+describe('the Storm Arc', () => {
+  it('its bolts strike again, and every bolt stays inside its 4.5 m reach', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const reach = ATTACKS.storm_arc.range;
+    stormDischarge(fx, at, near(at.x, at.y + 1.1, at.z), reach);
+    let most = 0;
+    let seen = 0;
+    for (let f = 0; f < 30; f++) {
+      fx.update(1 / 60);
+      for (const p of fx.ribbons.boltPaths())
+        for (let i = 0; i < p.length; i += 3) most = Math.max(most, Math.hypot(p[i] - at.x, p[i + 2] - at.z));
+      seen = Math.max(seen, fx.ribbons.boltCount);
+    }
+    expect(seen).toBeGreaterThanOrEqual(11);
+    // The forks may stray a little past where the main bolts ground, never far past the reach.
+    expect(most).toBeLessThanOrEqual(reach + 0.6);
+    run(fx, 4);
+    expect(fx.ribbons.boltCount).toBe(0);
+    expect(fx.marks.active).toBe(0);
+  });
+
+  it('what it hits crackles for half a second, and stops when it is gone', () => {
+    const { fx, at } = rig();
+    let there = true;
+    stormStruck(fx, () => (there ? at : null), 1.8, 0.5);
+    run(fx, 0.2);
+    expect(fx.ribbons.boltCount).toBeGreaterThan(0);
+    there = false;
+    run(fx, 0.6);
+    expect(fx.ribbons.boltCount).toBe(0);
+  });
+});
+
+describe('weapon trails', () => {
+  it('every melee attack leaves one, shots none; the Storm Arc its own, finishers gold, guard-breakers orange', () => {
+    for (const a of Object.values(ATTACKS)) {
+      const s = swingStyle(a, false);
+      if (a.projectile) expect(s).toBeNull();
+      else expect(s).not.toBeNull();
+    }
+    expect(swingStyle(ATTACKS.storm_arc, true)).toBe(STORM_TRAIL);
+    expect(swingStyle(ATTACKS.guardbreaker, false)).toBe(SWING.guard);
+    expect(swingStyle(SKILL_ATTACKS.final_slash, false)).toBe(SWING.finisher);
+    expect(swingStyle(ATTACKS.light1, true)).toBe(SWING.imbued);
+    expect(swingStyle(ATTACKS.heavy, false)).toBe(SWING.steelHeavy);
+  });
+});
+
+describe('flashes of light', () => {
+  it('outrank the lamps while they last, then go, and never change the number of lights', () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const pool = new LightPool(2);
+    const lamp = new THREE.PointLight('#ffaa55', 40, 20, 1.5);
+    lamp.position.set(1, 2, 0);
+    const root = new THREE.Group();
+    root.add(lamp);
+    pool.adoptAll(root);
+    const focus = near(0, 0, 0);
+    pool.flash(near(0, 3, 0), '#8fe9ff', 25, 12, 0.4);
+    pool.update(focus);
+    const lit = pool.group.children as THREE.PointLight[];
+    expect(lit).toHaveLength(2);
+    expect(lit[0].color.getHexString()).toBe('8fe9ff');
+    expect(lit[0].intensity).toBeGreaterThan(20);
+    expect(lit[1].intensity).toBe(40);
+    now += 500;
+    pool.update(focus);
+    expect(pool.flashCount).toBe(0);
+    expect(lit[0].intensity).toBe(40);
+    expect(pool.group.children).toHaveLength(2);
+  });
+});
+
+describe('the pools are sized for one big fight', () => {
+  it('as the docs say', () => {
+    expect(POOL).toEqual({ glow: 1400, dust: 500, marks: 12 });
+  });
+});

@@ -43,7 +43,9 @@ import { PLAYER_RADIUS, Player } from '../entities/Player';
 import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
+import { CombatFx, bladeEnds } from '../fx/combatFx';
 import { skillEffect } from '../fx/skillEffects';
+import { stormDischarge, stormStruck } from '../fx/stormArc';
 import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
@@ -140,7 +142,7 @@ type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'boa
 type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
-const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, musicVolume: 0.55, sfxVolume: 0.8 };
+const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
 
 function loadSettings(): Settings {
   try {
@@ -166,6 +168,8 @@ export class Game {
   readonly cam: CameraRig;
   readonly perf: PerfMonitor;
   readonly effects: Effects;
+  /** Trails, the imbued edge's crackle, the Storm Arc's wind-up: every frame (fx/combatFx.ts). */
+  private readonly combatFx: CombatFx;
   readonly activity: ActivityLog;
   /** Things dropped on the ground (playtest 3 Dec). */
   readonly ground: GroundItems;
@@ -280,7 +284,8 @@ export class Game {
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects(this.scene, { camera: this.camera, lights: this.world.lightPool });
+    this.combatFx = new CombatFx(this.effects);
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene);
@@ -793,11 +798,30 @@ export class Game {
     return [...this.online.remotes.values()].filter((o) => o.state && Math.hypot(o.position.x - me.x, o.position.z - me.z) <= r).map((o) => ({ id: o.id, name: o.name }));
   }
 
+  /** The blades in view this frame: trails, an imbued edge's crackle, the Storm Arc's wind-up (fx/combatFx.ts). */
+  private stepCombatFx(dt: number): void {
+    const c = this.player.combat;
+    const w = this.weapon();
+    const d = c.durations;
+    const k = c.phase === 'windup' ? c.t / Math.max(0.01, d.windup) : c.phase === 'active' ? c.t / Math.max(0.01, d.active) : c.phase === 'recovery' ? c.t / Math.max(0.01, d.recovery) : 0;
+    this.combatFx.step(dt, { key: 'me', sword: this.player.sword, attack: c.alive ? c.attack : null, phase: c.phase, k, imbued: !!w?.result.imbuements.includes('storm_arc'), at: this.player.position, windup: d.windup });
+    for (const r of this.online.remotes.values()) {
+      const s = r.state;
+      if (!s) continue;
+      const atk = s.atk ? (ATTACKS as Record<string, AttackDefinition | undefined>)[s.atk] ?? null : null;
+      this.combatFx.step(dt, { key: r.id, sword: r.blade, attack: atk, phase: s.ph, k: Math.max(0, Math.min(1, s.pr)), imbued: !!s.wpn?.imb, at: r.position, windup: atk?.windup ?? 0.25 });
+    }
+    this.combatFx.endFrame();
+  }
+
   private remoteSlash(r: RemotePlayer, atk: string): void {
     const a = (ATTACKS as Record<string, (typeof ATTACKS)[keyof typeof ATTACKS] | undefined>)[atk];
     if (!a || dist2(r.pos2, this.player.pos2) > 60) return;
     if (a.id === 'storm_arc') {
-      this.effects.lightning(r.position, a.range);
+      const base = new THREE.Vector3();
+      const tip = new THREE.Vector3();
+      bladeEnds(r.blade, base, tip);
+      stormDischarge(this.effects, r.position, tip, a.range, true);
       return;
     }
     if (isSkill(a.id)) skillEffect(this.effects, a, r.position, r.yaw);
@@ -810,9 +834,7 @@ export class Game {
       this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
       return;
     }
-    if (isSkill(a.id)) return;
-    const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
-    this.effects.slash(r.position, r.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : r.state?.wpn?.imb ? '#7ff0ff' : '#ffe6c8' });
+    // A plain swing: its trail follows the blade (stepCombatFx).
   }
 
   /** The server's verdict on one of our hits. */
@@ -851,6 +873,8 @@ export class Game {
       if (m) m.needsUpdate = true;
     });
     this.world?.setQuality(q);
+    this.effects?.setQuality(q);
+    if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
     this.camera.far = q === 'low' ? 200 : 600;
     this.camera.updateProjectionMatrix();
     this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
@@ -1374,6 +1398,7 @@ export class Game {
     this.depths.update(this.time, rawDt);
     this.mine.update(this.time, this.session);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
+    if (this.started) this.stepCombatFx(rawDt);
     this.effects.update(rawDt);
     this.ground.update(rawDt);
     this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
@@ -1636,20 +1661,17 @@ export class Game {
     } else if (e.type === 'active_start') {
       const a = e.attack;
       this.audio.sfx(a.heavy ? 'swingHeavy' : 'swing');
-      const w = this.weapon();
-      const col = w?.result.imbuements.length ? '#7ff0ff' : '#ffe6c8';
       if (isSkill(a.id)) {
         const shake = skillEffect(this.effects, a, this.player.position, this.player.yaw);
         if (shake) this.cam.addShake(shakeFor(shake, this.settings.reducedShake));
-      } else if (a.projectile) {
-        // A shot: the arrow or bolt is the effect (loose()).
       } else if (a.id === 'storm_arc') {
-        this.effects.lightning(this.player.position, a.range);
-        this.cam.addShake(shakeFor(0.25, this.settings.reducedShake));
-      } else {
-        const tilt = a.id === 'light1' ? 0.25 : a.id === 'light2' ? -0.25 : a.id === 'light3' || a.id === 'heavy' ? 1.35 : 0.1;
-        this.effects.slash(this.player.position, this.player.yaw, { radius: a.range, arcDeg: Math.min(160, a.arcDeg), tilt, color: a.id === 'guardbreaker' ? '#ff9a4a' : col });
+        const base = new THREE.Vector3();
+        const tip = new THREE.Vector3();
+        bladeEnds(this.player.sword, base, tip);
+        stormDischarge(this.effects, this.player.position, tip, a.range);
+        this.cam.addShake(shakeFor(0.3, this.settings.reducedShake));
       }
+      // A shot: the arrow or bolt is the effect (loose()). A plain swing: its trail follows the blade (stepCombatFx).
     } else if (e.type === 'dodge_start') {
       this.player.beginDodge(dir);
       this.audio.sfx('dodge');
@@ -1795,7 +1817,8 @@ export class Game {
         e.hitFlash = 0.12;
         const hp = e.position.clone();
         hp.y += 1.2 * e.def.scale;
-        this.effects.sparks(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12);
+        this.effects.impact(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12, a.heavy || out.crit);
+        if (a.id === 'storm_arc') this.stormStruck(e);
         this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
         return;
       }
@@ -1804,7 +1827,8 @@ export class Game {
       e.hitFlash = 0.12;
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;
-      this.effects.sparks(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14);
+      this.effects.impact(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14, a.heavy || out.crit || res.killed);
+      if (a.id === 'storm_arc') this.stormStruck(e);
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
       this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
       const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
@@ -1818,6 +1842,11 @@ export class Game {
       if (this.mode !== 'account') rewardHit(this.session, e.spawn.type, res.damage, a.id, out.crit);
       if (res.killed) this.onEnemyKilled(e);
     }
+  }
+
+  /** An enemy the Storm Arc hit crackles for a moment, following it as it reels. */
+  private stormStruck(e: Enemy): void {
+    stormStruck(this.effects, () => (e.object.visible ? e.position : null), 1.8 * e.def.scale, Math.max(0.35, e.def.radius * 0.9));
   }
 
   /** A hit's freeze and camera shake (fx/hitFeel.ts). */
@@ -1892,7 +1921,7 @@ export class Game {
     this.feel(struckFeel({ heavy, blocked: out.blocked, dodged: false, guardBroken: out.guardBroken, killed: out.killed }));
     const p = this.player.position.clone();
     p.y += 1.2;
-    this.effects.sparks(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8);
+    this.effects.impact(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8, heavy);
     if (sp.visible) this.hud.damageNumber(sp.x, sp.y, out.blocked ? `BLOCKED ${Math.round(out.damage)}` : out.guardBroken ? 'GUARD BROKEN' : `-${Math.round(out.damage)}`, 'player');
     if (out.killed) {
       this.deathTimer = 3.5;
@@ -1951,6 +1980,7 @@ export class Game {
     this.effects.ring(below, '#ffffff', 2);
     this.effects.sparks(below, '#ffffff', 4);
     this.effects.lightning(below, 2);
+    this.effects.prewarm(below);
     this.world.compileEverything();
   }
 

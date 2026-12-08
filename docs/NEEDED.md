@@ -118,6 +118,22 @@ Most important first. When an item is done, remove it here in the same pull requ
    named them on 8 Dec: the Hornito (Ashfall), the Moulin (Rimeglass) and the Hrofsele (Deepwood), whose secret boss
    is the Merewife; [pockets.md](pockets.md) says what each name means. The Merewife borrows the elites' body tinted
    the mere's dark green: she needs her own model. About 15 minutes.
+26. **The combat effects** (your area: the look of things). The Storm Arc was rebuilt on 8 Dec as a real discharge:
+   - forked bolts out to its reach that strike again;
+   - a flash of light;
+   - a ring across the ground;
+   - a branching burn that cools from blue to black;
+   - an edge that crackles at rest.
+
+   Every swing now leaves a trail that follows the blade, and hits land with hot streaks and a flash. Weapon skills and
+   enemy attacks are next.
+
+   **What to do:**
+   - Try the Storm Arc (key G with an ironglass masterwork that has it) and a few swings.
+   - Say what the colours, the brightness and the sizes should be.
+
+   They're a first pass, kept in a few tables so they're easy to change: see [combat-effects.md](combat-effects.md).
+   About 10 minutes.
 
 ## Technical director (git name `Neal`)
 
