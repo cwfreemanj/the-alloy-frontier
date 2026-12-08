@@ -10,6 +10,7 @@
 import { BRANCH_INFO, DAMAGE_TYPE_NAMES, ENEMIES, type EnemyArchetype } from '@alloy/game-rules';
 import { BLUEPRINTS, MATERIALS, MATERIAL_IDS, RARITY_LABEL, RARITY_ORDER, estimateStats, forgeMaterial, materialName, type BlueprintDefinition, type DamageType, type GeneratedBlueprint, type MaterialId, type Rarity } from '@alloy/item-gen';
 import { BIOMES, FRONTIER_SPAWNS, rosterTypes } from '@alloy/frontier';
+import { POCKET_KEEPERS, POCKET_PORTALS } from '@alloy/world';
 import { LEARN_FORGES, herbLevel, herbText, materialTotal } from '@alloy/crafting';
 import type { Session } from '../state/Session';
 import { RARITY_COLORS } from '../entities/Weapons';
@@ -35,16 +36,19 @@ export function sortOf(id: MaterialId): string {
   return forgeMaterial(id)?.role ?? (kind === 'primary' ? 'metal' : kind === 'catalyst' ? 'shards' : kind);
 }
 
+/** A hidden way's keeper (docs/pockets.md), by its path: kept off the Bestiary until it's been beaten. */
+const SECRET_FOES = new Map(Object.entries(POCKET_KEEPERS).map(([id, k]) => [k!.type as string, POCKET_PORTALS.find((p) => p.id === id)!.biome as string]));
+
 /** Where each enemy lives: Emberhold's own road first, then each path. */
 const HOMES: Array<{ name: string; foes: string[] }> = (() => {
-  const paths = BIOMES.map((b) => ({ name: b.name, foes: [...b.enemies, ...rosterTypes(b.id), b.elite] }));
+  const paths = BIOMES.map((b) => ({ name: b.name, foes: [...b.enemies, ...rosterTypes(b.id), b.elite, ...[...SECRET_FOES].filter(([, biome]) => biome === b.id).map(([type]) => type)] }));
   const placed = new Set(paths.flatMap((p) => p.foes));
   return [{ name: 'Emberhold', foes: Object.keys(ENEMIES).filter((id) => id !== 'dummy' && !placed.has(id)) }, ...paths];
 })();
 
 /** The levels an enemy is met at: "3–12" on the paths, where each has its own. */
 export function levelsOf(id: string): string {
-  const met = FRONTIER_SPAWNS.filter((s) => s.type === id).map((s) => s.level ?? ENEMIES[id].level);
+  const met = [...FRONTIER_SPAWNS, ...Object.values(POCKET_KEEPERS).map((k) => ({ type: k!.type, level: k!.level }))].filter((s) => s.type === id).map((s) => s.level ?? ENEMIES[id].level);
   if (!met.length) return String(ENEMIES[id].level);
   const [lo, hi] = [Math.min(...met), Math.max(...met)];
   return lo === hi ? String(lo) : `${lo}–${hi}`;
@@ -73,9 +77,13 @@ export class CodexScreen {
   private kills(id: string): number {
     return this.session.data.stats.kills?.[id] ?? 0;
   }
+  /** The foes the Bestiary shows: all but a secret one not yet beaten (nothing announces a hidden way). */
+  private shown(foes: readonly string[]): string[] {
+    return foes.filter((id) => !SECRET_FOES.has(id) || this.kills(id) > 0);
+  }
 
   render(): HTMLElement {
-    const foes = HOMES.flatMap((x) => x.foes);
+    const foes = this.shown(HOMES.flatMap((x) => x.foes));
     const learned = Object.values(this.inv.learned ?? {});
     const tabs: Array<[CodexTab, string, string, string, string]> = [
       ['resources', 'ore', 'Resources', `${MATERIAL_IDS.filter((id) => this.found(id)).length}/${MATERIAL_IDS.length}`, 'Materials found. Gather or hold one to add it.'],
@@ -271,7 +279,7 @@ export class CodexScreen {
 
   private bestiary(): [HTMLElement[], HTMLElement] {
     const chosen = this.pick(HOMES.flatMap((x) => x.foes).filter((id) => this.kills(id) > 0));
-    const els = HOMES.map(({ name, foes }) =>
+    const els = HOMES.map(({ name, foes: all }) => [name, this.shown(all)] as const).map(([name, foes]) =>
       this.shelf(
         name,
         `${foes.filter((id) => this.kills(id) > 0).length}/${foes.length}`,

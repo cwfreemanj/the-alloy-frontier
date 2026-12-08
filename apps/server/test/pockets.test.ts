@@ -15,6 +15,9 @@ const avatar = (x: number, z: number): AvatarState => ({ x, y: terrainHeight(x, 
 const ashfall = POCKET_PORTALS.find((p) => p.id === 'pocket_ashfall')!;
 const way = placeById('pocket_ashfall');
 const chest = POCKET_CHESTS.find((c) => c.pocket === 'pocket_ashfall')!;
+const deepwood = POCKET_PORTALS.find((p) => p.id === 'pocket_thornveil')!;
+const cave = placeById('pocket_thornveil');
+const keptChest = POCKET_CHESTS.find((c) => c.pocket === 'pocket_thornveil')!;
 
 /** Count every hidden way as earned (as debugPocket does on a test server). */
 function earn(char: LiveCharacter): void {
@@ -51,6 +54,7 @@ function setup() {
         send({ t: 'state', s: avatar(x, z) });
       },
       go: (op: 'enter' | 'leave') => send({ t: 'pocket', op }),
+      hit: (enemyId: string) => send({ t: 'hit', enemyId, attackId: 'light1', damage: 10, stagger: 0, guardBreak: false, crit: false }),
       party: (op: Record<string, unknown>) => send({ t: 'party', ...op }),
       place: () => [...inbox].reverse().find((m) => m.t === 'place') as Extract<WorldServerMsg, { t: 'place' }> | undefined,
       said: () => ([...inbox].reverse().find((m) => m.t === 'chat' && m.ch === 'system') as { text: string } | undefined)?.text,
@@ -156,5 +160,69 @@ describe('the hidden ways on the server', () => {
     // And what it takes to make one.
     for (const m of scrolls[0].piece.materials) expect(inv.lots.filter((l) => l.materialId === m.materialId).reduce((n, l) => n + l.quantity, 0)).toBeGreaterThanOrEqual(m.quantity);
     expect(p.act({ k: 'search', id: chest.id })).toMatchObject({ ok: false, error: 'searched' });
+  });
+
+  it('keeps the Deepwood’s chest shut while the party’s keeper stands, and gives its legendary once it falls', async () => {
+    const { room, player } = setup();
+    const p = await player('Hunter', at(deepwood.at), { earned: true });
+    p.go('enter');
+    expect(p.place()?.id).toBe('pocket_thornveil');
+    const copy = room.pockets.all[0];
+    const keeper = copy.enemies[0];
+    expect(keeper.spawn.type).toBe('mere_keeper');
+    expect(keeper.level).toBe(30);
+    // Their browser is told of it.
+    expect(p.inbox.some((m) => m.t === 'spawn' && m.list.some((s) => s.id === keeper.id))).toBe(true);
+    walk(p, cave.arrival, { x: keptChest.pos.x, z: keptChest.pos.z - 1.2 });
+    expect(p.corrected()).toBe(false);
+    expect(p.act({ k: 'search', id: keptChest.id })).toMatchObject({ ok: false, error: 'sealed' });
+    // Another party's copy has its own keeper.
+    const q = await player('Other', at(deepwood.at), { earned: true });
+    q.go('enter');
+    expect(room.pockets.all).toHaveLength(2);
+    const theirs = room.pockets.all.find((c) => c !== copy)!;
+    // Beat ours.
+    const coins = p.char!.session.data.inventory.coins;
+    keeper.brain.health = 1;
+    keeper.x = keptChest.pos.x;
+    keeper.z = keptChest.pos.z - 3;
+    p.at(keptChest.pos.x, keptChest.pos.z - 1.2);
+    p.hit(keeper.id);
+    expect(keeper.brain.alive).toBe(false);
+    expect(p.inbox.some((m) => m.t === 'kill' && m.enemyId === keeper.id)).toBe(true);
+    expect(q.inbox.some((m) => m.t === 'kill' && m.enemyId === keeper.id)).toBe(false);
+    expect(p.char!.session.data.inventory.coins).toBeGreaterThan(coins);
+    expect(copy.sealed).toBe(false);
+    expect(theirs.sealed).toBe(true);
+    // The chest: a legendary, and what it takes to make one, once.
+    expect(p.act({ k: 'search', id: keptChest.id })).toMatchObject({ ok: true });
+    const scrolls = Object.values(p.char!.session.data.inventory.scrolls ?? {}).filter((b) => b.rarity === 'legendary');
+    expect(scrolls).toHaveLength(1);
+    expect(p.act({ k: 'search', id: keptChest.id })).toMatchObject({ ok: false, error: 'searched' });
+    // Back out: the keeper goes from their browser.
+    walk(p, { x: keptChest.pos.x, z: keptChest.pos.z - 1.2 }, cave.wayUp);
+    p.go('leave');
+    expect(p.place()?.id).toBeNull();
+    expect(p.inbox.some((m) => m.t === 'despawn' && m.ids.includes(keeper.id))).toBe(true);
+  });
+
+  it('sends a keeper only after its own copy’s players, though the copies share the same ground', async () => {
+    const { room, player } = setup();
+    const p = await player('Mine', at(deepwood.at), { earned: true });
+    const q = await player('Yours', { x: deepwood.at.x + 0.5, z: deepwood.at.z }, { earned: true });
+    p.go('enter');
+    q.go('enter');
+    const [a, b] = room.pockets.all.map((c) => c.enemies[0]);
+    // Both stand beside where our keeper is; theirs stays home, out of sight.
+    const spot = { x: a.x, z: a.z - 3 };
+    walk(p, cave.arrival, spot);
+    walk(q, cave.arrival, spot);
+    for (let i = 0; i < 160; i++) room.step(0.05);
+    const hitsBy = (who: typeof p, id: string) => who.inbox.filter((m) => m.t === 'playerHit' && m.enemyId === id).length;
+    expect(hitsBy(p, a.id)).toBeGreaterThan(0);
+    expect(hitsBy(q, a.id)).toBe(0);
+    expect(hitsBy(p, b.id)).toBe(0);
+    // Each sees only their own copy's keeper move.
+    expect(q.inbox.some((m) => m.t === 'enemies' && m.list.some((s) => s.id === a.id))).toBe(false);
   });
 });

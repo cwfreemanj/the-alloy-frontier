@@ -12,7 +12,7 @@
  */
 import type { Vec2 } from '@alloy/game-rules';
 import type { Collider } from './Colliders';
-import type { BaseZoneId, FrontierZoneId } from './Layout';
+import type { BaseZoneId, FrontierEnemyType, FrontierZoneId } from './Layout';
 import {
   DEPTHS_ARRIVAL,
   DEPTHS_EXIT,
@@ -357,6 +357,17 @@ export function pocketChest(id: PocketId): PlaceSpot {
   const hollow = pl.rooms[1];
   return { x: (hollow.minX + hollow.maxX) / 2, z: hollow.maxZ - 2.5, yaw: Math.PI };
 }
+
+/**
+ * Who keeps a hidden way: the Deepwood's has a secret boss in the middle of its hollow, facing the way in, and its chest
+ * won't open while it stands. Each party's copy has its own, which doesn't come back once it falls.
+ */
+export const POCKET_KEEPERS: Partial<Record<PocketId, { type: FrontierEnemyType; at: PlaceSpot; level: number }>> = {
+  pocket_thornveil: (() => {
+    const hollow = POCKET_PLACES.find((p) => p.id === 'pocket_thornveil')!.rooms[1];
+    return { type: 'mere_keeper', at: { x: (hollow.minX + hollow.maxX) / 2, z: (hollow.minZ + hollow.maxZ) / 2, yaw: Math.PI }, level: 30 };
+  })(),
+};
 
 export const PLACES: readonly Place[] = [DEPTHS, ADIT, FATHOM10, FATHOM30, FATHOM60, FATHOM100, ...POCKET_PLACES];
 

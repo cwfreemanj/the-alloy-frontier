@@ -75,7 +75,7 @@ import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, POCKET_CHESTS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { DEPTHS_ROOMS, outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
@@ -2054,7 +2054,10 @@ export class Game {
       // A hidden way's chest opens once (docs/pockets.md).
       const secret = POCKET_CHESTS.find((q) => q.id === c.id);
       if (secret) {
-        consider('search', c.id, pocketLooted(this.session, secret.pocket) ? 'Empty: you’ve taken what it held' : 'Open the chest', d);
+        // A kept way's chest is shut while its keeper stands.
+        const keeper = POCKET_KEEPERS[secret.pocket];
+        const kept = !!keeper && this.enemies.some((e) => e.spawn.type === keeper.type && e.sim.brain.alive);
+        consider('search', c.id, pocketLooted(this.session, secret.pocket) ? 'Empty: you’ve taken what it held' : kept ? 'Shut while its keeper stands' : 'Open the chest', d);
         continue;
       }
       const wait = containerCooldown(this.session, c.id);

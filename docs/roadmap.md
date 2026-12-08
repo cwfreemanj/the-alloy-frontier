@@ -143,7 +143,8 @@ to New World has gone from 24 points to 9.
    - a second hub town;
    - a third quest chain;
    - **the hidden ways** (Neal, 7 Dec): portals that only show to players who earned them, to caves with a blueprint and
-     what makes it. Part 1 built ([pockets.md](pockets.md)); part 2, the Deepwood's secret boss, next.
+     what makes it. Built ([pockets.md](pockets.md)): part 1, the three ways and two chests; part 2, the Deepwood's
+     secret boss and its legendary chest.
 2. **Builds:** make the weapon skills a choice (a tree, or a few slots to fill from more skills). **Built 7 Dec:** from mastery 6,
    each weapon lesson is one of two, so each weapon can be played 16 ways ([weapon-skills.md](weapon-skills.md), section 2).
    Specialisations and classes are still to come.

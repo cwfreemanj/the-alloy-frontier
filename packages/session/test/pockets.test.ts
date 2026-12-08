@@ -14,6 +14,7 @@ const open = (s: Session, id: PocketId) => applyAction(s, { k: 'search', id: che
 const have = (s: Session, m: string) => s.data.inventory.lots.filter((l) => l.materialId === m).reduce((n, l) => n + l.quantity, 0);
 const kill = (s: Session, where: { area: 'ashfall' | 'rimeglass' | 'thornveil'; depth?: number }, id = 'e-x', type = 'slaghound') => rewardKill(s, type, id, () => 0.99, 12, where);
 const ICEFALL_GUARD = (POCKETS.find((p) => p.id === 'pocket_rimeglass')!.condition as { spawn: string }).spawn;
+const MATRIARCH = (POCKETS.find((p) => p.id === 'pocket_thornveil')!.condition as { spawn: string }).spawn;
 
 describe('the hidden ways', () => {
   it('opens the Ashfall way after 25 of the Rift’s enemies in its deeper zones, and only those count', () => {
@@ -37,9 +38,23 @@ describe('the hidden ways', () => {
     kill(s, { area: 'rimeglass', depth: 2 }, ICEFALL_GUARD, 'glass_wisp');
     expect(pocketOpen(s, 'pocket_rimeglass')).toBe(true);
     expect(s.data.explore?.felled).toEqual([ICEFALL_GUARD]);
-    // Only earned ways open; the Deepwood's has no rule yet (its boss comes later).
+    // Only earned ways open.
     expect(pocketOpen(s, 'pocket_ashfall')).toBe(false);
     expect(pocketOpen(s, 'pocket_thornveil')).toBe(false);
+  });
+
+  it('opens the Deepwood way when the Grove Matriarch falls, and its chest holds a legendary to make', () => {
+    const s = new Session(newSessionData(1000));
+    for (let i = 0; i < 40; i++) kill(s, { area: 'thornveil', depth: 3 }, `e_thornveil_${i}`, 'woodwose');
+    expect(pocketOpen(s, 'pocket_thornveil')).toBe(false);
+    kill(s, { area: 'thornveil', depth: 3 }, MATRIARCH, 'grove_matriarch');
+    expect(pocketOpen(s, 'pocket_thornveil')).toBe(true);
+    // The keeper is the server's to check (it runs the party's copy); the chest itself gives a legendary, once.
+    expect(open(s, 'pocket_thornveil').ok).toBe(true);
+    const bp = Object.values(s.data.inventory.scrolls ?? {})[0];
+    expect(bp.rarity).toBe('legendary');
+    for (const m of bp.piece.materials) expect(have(s, m.materialId), m.materialId).toBeGreaterThanOrEqual(m.quantity);
+    expect(open(s, 'pocket_thornveil')).toMatchObject({ ok: false, error: 'searched' });
   });
 
   it('gives a blueprint and what it takes to make one, once', () => {
