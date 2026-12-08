@@ -297,7 +297,7 @@ const FATHOM100 = level('fathom100', 'Wheal Orla: the 100-Fathom Level', 2040, F
 /*
  * The hidden ways (docs/pockets.md): small caves, one for each new path, reached through a portal on the surface that only
  * a player who has earned it sees. Each party gets its own copy, as in the Depths. Each holds a chest with a blueprint
- * and what it takes to make it; the Deepwood's is kept by a secret boss. Their names are plain until they're given ones.
+ * and what it takes to make it; the Deepwood's is kept by a secret boss. Named 8 Dec (Neal); docs/pockets.md says what the names mean.
  */
 export interface PocketPortal {
   id: PocketId;
@@ -346,9 +346,9 @@ function pocket(id: PocketId, name: string, x0: number, zone: FrontierZoneId, bi
 
 /** Each hidden way's place, east of Wheal Orla's levels. */
 export const POCKET_PLACES: readonly Place[] = [
-  pocket('pocket_ashfall', 'Under Vent Ridge', 2240, 'slagfall_gorge', false),
-  pocket('pocket_rimeglass', 'Under the Icefall Shelf', 2340, 'rimeglass_hollow', false),
-  pocket('pocket_thornveil', 'Under the Mere', 2440, 'sunken_grove', true),
+  pocket('pocket_ashfall', 'The Hornito', 2240, 'slagfall_gorge', false),
+  pocket('pocket_rimeglass', 'The Moulin', 2340, 'rimeglass_hollow', false),
+  pocket('pocket_thornveil', 'The Hrofsele', 2440, 'sunken_grove', true),
 ];
 
 /** Where each hidden way's chest stands: at the back of its hollow, facing the way in. */

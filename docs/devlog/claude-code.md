@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 09:47 — Names for the hidden ways and their boss
+- **Asked for:** Neal: use the Merewife for the Deepwood's secret boss, and the proposed cave names.
+- **Done:** Renamed what players see: the caves Under Vent Ridge, Under the Icefall Shelf and Under the Mere are now the Hornito (Ashfall), the Moulin (Rimeglass) and the Hrofsele (Deepwood); the boss The Mere Keeper is now The Merewife, in both enemy tables (packages/frontier layout.ts, packages/game-rules frontierEnemies.ts). docs/pockets.md records what each name means (Spanish hornito, French moulin, Old English hrofsele and merewif, the last two from Beowulf); NEEDED.md item 25 now asks the creative director only for models.
+- **Not done / deferred:** Ids unchanged on purpose (mere_keeper, pocket_ashfall and the rest): saves and tests use them. Browser tests not run: no test checks these names, and the run takes Neal's cursor.
+- **Verified:** npm run typecheck clean; npm test 130 files, 960 tests passed; npm run build ok; no placeholder name left outside the dev logs (grep).
+
 ## 2026-12-08 09:14 — Browser tests for #144
 - **PR:** 144
 - **Asked for:** Neal: run the browser tests for #144.

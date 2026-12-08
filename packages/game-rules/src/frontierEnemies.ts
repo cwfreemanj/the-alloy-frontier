@@ -162,7 +162,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   // The Deepwood's hidden way (docs/pockets.md): its secret boss keeps the chest under the mere, at level 30, for a party
   // or a strong player. It belongs to a party's copy of the cave, which comes back whole, so it doesn't respawn. Sodden
   // wood: arrows sink in, blades and blows are soaked up. The elites' body for now; its name is plain until it has one.
-  mere_keeper: { ...elite('mere_keeper', 'The Mere Keeper', [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]], { slash: 0.85, pierce: 1.15, blunt: 0.9, magic: 1.1 }), respawnSeconds: null },
+  mere_keeper: { ...elite('mere_keeper', 'The Merewife', [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]], { slash: 0.85, pierce: 1.15, blunt: 0.9, magic: 1.1 }), respawnSeconds: null },
 
   // ---- The second roster (docs/enemies.md): two more for each path, each asking something new of the player.
 
