@@ -13,6 +13,11 @@ export class LightPool {
   readonly group = new THREE.Group();
   private slots: THREE.PointLight[] = [];
   private sources: THREE.PointLight[] = [];
+  /**
+   * Short flashes of light from the combat effects (fx/Effects.ts): sources like the lamps, ranked with them, that die
+   * away on their own. They are never added to the scene, so they don't change the number of lights either.
+   */
+  private flashes: Array<{ light: THREE.PointLight; born: number; life: number; peak: number }> = [];
   private readonly at = new THREE.Vector3();
   private readonly ranked: Array<{ s: THREE.PointLight; score: number; x: number; y: number; z: number }> = [];
 
@@ -45,10 +50,39 @@ export class LightPool {
     });
   }
 
+  /** A flash of light at `at` that dies away over `seconds` (brightest at once, fading fast). */
+  flash(at: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number, distance: number, seconds: number): void {
+    // Few at a time: the oldest gives way.
+    if (this.flashes.length >= 6) this.flashes.shift();
+    const light = new THREE.PointLight(color, intensity, distance, 1.6);
+    light.position.copy(at);
+    light.updateMatrixWorld();
+    this.flashes.push({ light, born: performance.now(), life: Math.max(0.05, seconds) * 1000, peak: intensity });
+  }
+
+  /** Flashes showing now. */
+  get flashCount(): number {
+    return this.flashes.length;
+  }
+
   /** Give the real lights to the lamps that light the most around `focus` (those in hidden groups don't count). */
   update(focus: THREE.Vector3): void {
     const r = this.ranked;
     r.length = 0;
+    const now = performance.now();
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i];
+      const k = (now - f.born) / f.life;
+      if (k >= 1) {
+        this.flashes.splice(i, 1);
+        continue;
+      }
+      f.light.intensity = f.peak * (1 - k) * (1 - k);
+      const d = f.light.position.distanceTo(focus);
+      if (d > f.light.distance + 25) continue;
+      // A flash outranks the lamps while it lasts: it's what the player is looking at.
+      r.push({ s: f.light, score: 1e6 + f.light.intensity, x: f.light.position.x, y: f.light.position.y, z: f.light.position.z });
+    }
     for (const s of this.sources) {
       if (s.intensity <= 0 || !shown(s.parent)) continue;
       s.getWorldPosition(this.at);

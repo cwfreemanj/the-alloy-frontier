@@ -4,8 +4,14 @@
  * A shot picks its target when it's let go (see Game.loose): it flies to that target and lands when it arrives, or
  * flies straight on and fades when there was none. Landing is the game's ordinary hit (the server decides it for
  * signed-in players, and checks the range and the weapon in hand).
+ *
+ * Each shot has a look from the attack that made it (fx/shotEffects.ts): what trails behind it and what it does where it
+ * lands. That's only for show.
  */
 import * as THREE from 'three';
+import { terrainHeight } from '@alloy/world';
+import type { Effects } from '../fx/Effects';
+import { shotImpact, shotLook, shotRelease, shotTrail, type ShotLook } from '../fx/shotEffects';
 
 interface Flying {
   mesh: THREE.Object3D;
@@ -16,6 +22,7 @@ interface Flying {
   left: number;
   onArrive: (() => void) | null;
   kind: 'arrow' | 'bolt';
+  look: ShotLook;
 }
 
 // Built once and cloned (clones share geometry and materials), so shooting leaves nothing behind on the GPU.
@@ -60,19 +67,26 @@ function bolt(colour: string): THREE.Group {
 
 export class Projectiles {
   private flying: Flying[] = [];
-  constructor(private scene: THREE.Scene) {}
+  constructor(
+    private scene: THREE.Scene,
+    private fx: Effects | null = null,
+  ) {}
 
   /**
    * Let one go from `from`. With a target it homes on it and calls `onArrive` when it gets there; without one it
-   * flies `range` along `dir` and fades.
+   * flies `range` along `dir` and fades. `attack`: the attack that loosed it, for its look.
    */
-  launch(kind: 'arrow' | 'bolt', from: THREE.Vector3, dir: THREE.Vector3, speed: number, range: number, target: (() => THREE.Vector3 | null) | null, onArrive: (() => void) | null, colour = '#7fdcff'): void {
-    const mesh = model(kind, colour);
+  launch(kind: 'arrow' | 'bolt', from: THREE.Vector3, dir: THREE.Vector3, speed: number, range: number, target: (() => THREE.Vector3 | null) | null, onArrive: (() => void) | null, colour = '#7fdcff', attack?: string): void {
+    const look = shotLook(attack, kind, colour);
+    const mesh = model(kind, look.trail === 'fire' || look.trail === 'spark' ? look.colour : colour);
+    // A big shot (Slow Match's fireball) is drawn bigger.
+    if (look.scale > 1.2 && kind === 'bolt') mesh.scale.setScalar(look.scale);
     mesh.position.copy(from);
-    const f: Flying = { mesh, target, dir: dir.clone().normalize(), speed, left: range, onArrive, kind };
+    const f: Flying = { mesh, target, dir: dir.clone().normalize(), speed, left: range, onArrive, kind, look };
     mesh.lookAt(from.clone().add(f.dir));
     this.scene.add(mesh);
     this.flying.push(f);
+    if (this.fx) shotRelease(this.fx, look, from, f.dir);
   }
 
   update(dt: number): void {
@@ -81,12 +95,14 @@ export class Projectiles {
       const step = f.speed * dt;
       const aim = f.target?.() ?? null;
       let done = false;
+      let arrived = false;
       if (aim) {
         const to = aim.clone().sub(f.mesh.position);
         const d = to.length();
         if (d <= step) {
           f.mesh.position.copy(aim);
           done = true;
+          arrived = true;
           f.onArrive?.();
         } else {
           f.dir.copy(to.divideScalar(d));
@@ -103,6 +119,19 @@ export class Projectiles {
         if (!aim && f.kind === 'arrow') f.dir.y -= dt * 0.35;
         f.mesh.lookAt(f.mesh.position.clone().add(f.dir));
         if (f.left <= 0) done = true;
+        // A shot into the open ends where it meets the ground, and goes off there, not out of sight under it. (Only
+        // for show: a shot hits only the target it was loosed at.)
+        const ground = terrainHeight(f.mesh.position.x, f.mesh.position.z);
+        if (!aim && f.mesh.position.y < ground) {
+          f.mesh.position.y = ground + 0.05;
+          done = true;
+          arrived = true;
+        }
+      }
+      if (this.fx) {
+        if (!done) shotTrail(this.fx, f.look, f.mesh.position, f.dir, f.speed, dt);
+        // Where it struck; a bolt that ran out of reach still goes off (an arrow just drops away).
+        else if (arrived || f.kind === 'bolt') shotImpact(this.fx, f.look, f.mesh.position, f.dir);
       }
       if (done) {
         this.scene.remove(f.mesh);

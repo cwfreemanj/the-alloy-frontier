@@ -239,6 +239,20 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
 - Enemy telegraphs (ground markers before heavy attacks).
 - Two new enemy types per frontier path.
 - PvP duels: both players agree, there's no loot, and the server decides hits as it does for enemies.
+- **Effects with flair (8 Dec 2026, Neal: "put some special effects and some visual effects on it"):**
+  ([combat-effects.md](combat-effects.md)).
+  - Part 1 is built:
+    - an effects toolkit: pooled glowing particles, weapon trails, thick lightning, marks on the ground, and flashes of real
+      light;
+    - a new Storm Arc;
+    - trails on every swing;
+    - hits that flash;
+    - a "Reduce flashes" setting.
+  - Part 2 is built: each of the 40 weapon skills has its own look, from its motion and its traits, grander with the
+    mastery that teaches it; arrows and bolts have trails and landings, and Slow Match is a fireball that explodes.
+  - Part 3 is built: each enemy has an element (fire, ice, glass, grove, stone, the mere) and its blows land in it: swipes
+    across exactly their arc, eruptions over exactly their circle, jets, spikes, claw rakes, slag and spore clouds. Heavy
+    blows smoulder as they wind up, and enemies fall in a last burst. The ground warnings are unchanged.
 
 ### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.
 - **Player models:** more of them, with hair, armour and colour choices.

@@ -69,6 +69,10 @@ export class RemotePlayer {
   private buffer: Sample[] = [];
   private sword: SwordVisual;
   private swordKey = '';
+  /** What they hold, for the effects that follow a blade (fx/combatFx.ts). */
+  get blade(): SwordVisual {
+    return this.sword;
+  }
   private walkPhase = 0;
   private lastPhase = '';
   private lastAtk: string | null = null;
