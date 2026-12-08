@@ -1,7 +1,7 @@
-/** Selling gear to Bram (playtest 8 Dec): the server parses the intent, checks reach and the bag, and pays. */
+/** Selling gear to Bram, one piece or many things at once (playtest 8 Dec): the server parses the intent, checks reach and the bag, and pays. */
 import { describe, expect, it } from 'vitest';
 import { WORLD_PROTOCOL, parseWorldClientMsg, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
-import { gearSalePrice, reputationForSale, type Session } from '@alloy/session';
+import { MAX_SALE_PICKS, gearSalePrice, reputationForSale, type Session } from '@alloy/session';
 import { grantItem, slotOf } from '@alloy/crafting';
 import { NPCS } from '@alloy/world';
 import { CharacterHost, MemoryCharacterStore } from '../src/characters';
@@ -49,6 +49,24 @@ describe('sellItem messages', () => {
   });
 });
 
+describe('sellMany messages', () => {
+  const parse = (picks: unknown) => parseWorldClientMsg(JSON.stringify({ t: 'act', id: 1, a: { k: 'sellMany', picks } }));
+  it('takes a list of pieces, materials with an amount, and scrolls', () => {
+    const picks = [{ item: 'itm-1' }, { mat: 'iron_ore', qty: 4 }, { scroll: 'scr-1' }];
+    expect(parse(picks)).toMatchObject({ t: 'act', a: { k: 'sellMany', picks } });
+  });
+  it('refuses an empty or overlong list, a bad amount, and a pick that is two things at once', () => {
+    expect(parse([])).toBeNull();
+    expect(parse('itm-1')).toBeNull();
+    expect(parse(Array.from({ length: MAX_SALE_PICKS + 1 }, (_, i) => ({ item: `itm-${i}` })))).toBeNull();
+    expect(parse([{ mat: 'iron_ore', qty: 0 }])).toBeNull();
+    expect(parse([{ mat: 'iron_ore' }])).toBeNull();
+    expect(parse([{ item: 'itm-1', scroll: 'scr-1' }])).toBeNull();
+    expect(parse([{ item: 'x'.repeat(129) }])).toBeNull();
+    expect(parse([null])).toBeNull();
+  });
+});
+
 describe('selling gear on the world server', () => {
   it('pays a signed-in player at Bram’s stall for a piece in the bag, and raises the standing', async () => {
     const { player } = setup();
@@ -68,6 +86,27 @@ describe('selling gear on the world server', () => {
     // Gone: it can't be sold twice.
     expect(await a.act({ k: 'sellItem', item: sword })).toMatchObject({ ok: false });
     expect(s.data.inventory.coins).toBe(before + coins);
+  });
+
+  it('sells many things in one message at Bram’s stall, keeping what’s worn', async () => {
+    const { player } = setup();
+    const a = await player('acct-sell-many');
+    const s = a.char!.session;
+    const one = spareSword(s, 'grant-sell-many-1');
+    const two = spareSword(s, 'grant-sell-many-2');
+    const pick = Object.values(s.data.inventory.items).find((i) => i.blueprintId === 'worn_pickaxe')!.itemId;
+    const coins = gearSalePrice(s.data.inventory.items[one]) + gearSalePrice(s.data.inventory.items[two]);
+    const before = s.data.inventory.coins;
+    const picks = [{ item: one }, { item: pick }, { item: two }];
+    a.send({ t: 'state', s: avatar(NPCS.bram.pos.x + 20, NPCS.bram.pos.z) });
+    expect(await a.act({ k: 'sellMany', picks })).toMatchObject({ ok: false, error: 'out_of_range' });
+    a.send({ t: 'state', s: atBram });
+    expect(await a.act({ k: 'sellMany', picks })).toMatchObject({ ok: true });
+    expect(s.data.inventory.items[one]).toBeUndefined();
+    expect(s.data.inventory.items[two]).toBeUndefined();
+    expect(s.data.inventory.items[pick]).toBeTruthy();
+    expect(s.data.inventory.coins).toBe(before + coins);
+    expect(JSON.stringify(a.inbox.filter((m) => m.t === 'char'))).toContain('Take it off before selling it.');
   });
 
   it('refuses what the player is wearing', async () => {

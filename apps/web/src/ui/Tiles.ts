@@ -41,7 +41,7 @@ export function tile(o: TileOptions): HTMLElement {
 /** How many, in a tile's corner. */
 export const count = (n: number): HTMLElement => h('span', { class: 'bag-n' }, n > 9999 ? `${Math.floor(n / 1000)}k` : String(n));
 /** A round mark in a tile's corner. */
-export const mark = (kind: 'worn' | 'better' | 'recipe' | 'lock', ic: string): HTMLElement => h('span', { class: `bag-mark ${kind}`, 'aria-hidden': 'true' }, icon(ic));
+export const mark = (kind: 'worn' | 'better' | 'recipe' | 'lock' | 'picked', ic: string): HTMLElement => h('span', { class: `bag-mark ${kind}`, 'aria-hidden': 'true' }, icon(ic));
 
 export interface BarTab {
   id: string;

@@ -1,9 +1,9 @@
 /** Bram's own shelves for each player, and selling him materials and gear (playtests 3 and 8 Dec; docs/reputation.md). */
 import { describe, expect, it } from 'vitest';
 import { NPCS } from '@alloy/world';
-import { MERCHANT_STOCK, grantItem, insertItem, materialTotal, merchantItem, slotOf } from '@alloy/crafting';
-import { BLUEPRINTS, MATERIALS, RARITY_ORDER, generateItem, type ItemInstance, type Rarity } from '@alloy/item-gen';
-import { GEAR_RARITY_STEP, REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, gearSaleBlock, gearSalePrice, materialBuyPrice, newSessionData, quoteMaterialSale, reputationForSale } from '../src';
+import { MERCHANT_STOCK, addScroll, grantItem, insertItem, materialTotal, merchantItem, slotOf } from '@alloy/crafting';
+import { BLUEPRINTS, MATERIALS, RARITY_ORDER, generateBlueprint, generateItem, type ItemInstance, type Rarity } from '@alloy/item-gen';
+import { GEAR_RARITY_STEP, MAX_SALE_PICKS, REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, gearSaleBlock, gearSalePrice, materialBuyPrice, newSessionData, quoteMaterialSale, reputationFor, reputationForSale, sellMany } from '../src';
 
 const atBram = { pos: { x: NPCS.bram.pos.x, z: NPCS.bram.pos.z } };
 const fresh = (coins = 0) => {
@@ -216,5 +216,88 @@ describe('selling gear to Bram (playtest 8 Dec)', () => {
       expect(back * GEAR_RARITY_STEP.legendary, e.id).toBeLessThan(e.price);
       expect(back * GEAR_RARITY_STEP.mythic, e.id).toBeLessThanOrEqual(e.price);
     }
+  });
+});
+
+describe('selling many things at once (playtest 8 Dec: no more Sell, Sell, Sell)', () => {
+  /** A bag with two spare swords, some ore, and a found blueprint scroll. */
+  const stocked = () => {
+    const s = fresh(0);
+    const a = give(s, forged('iron_longsword', 0.4, 'common'));
+    const b = give(s, forged('ironglass_longsword', 0.7, 'rare'));
+    s.gather('ore', 'iron_ore', 6, 0.5, {});
+    const add = addScroll(s.data.inventory, generateBlueprint('sell-many', { area: 'quarry', source: 'enemy', sourceId: 'sentinel', level: 5 }));
+    if (!add.ok) throw new Error(add.message);
+    s.data.inventory = add.inventory;
+    return { s, a, b, scroll: add.scrollId };
+  };
+
+  it('sells gear, materials and a scroll with one action, for what each would fetch alone', () => {
+    const one = stocked();
+    const alone = stocked();
+    const picks = [{ item: one.a }, { item: one.b }, { mat: 'iron_ore', qty: 4 }, { scroll: one.scroll }];
+    const r = applyAction(one.s, { k: 'sellMany', picks }, atBram);
+    expect(r.ok).toBe(true);
+    for (const a of [{ k: 'sellItem', item: alone.a }, { k: 'sellItem', item: alone.b }, { k: 'sellMat', mat: 'iron_ore', qty: 4 }, { k: 'sellScroll', scroll: alone.scroll }] as const) expect(applyAction(alone.s, a, atBram).ok, a.k).toBe(true);
+    expect(one.s.data.inventory.coins).toBe(alone.s.data.inventory.coins);
+    expect(one.s.data.inventory.coins).toBeGreaterThan(0);
+    expect(one.s.data.inventory.items[one.a]).toBeUndefined();
+    expect(one.s.data.inventory.items[one.b]).toBeUndefined();
+    expect(materialTotal(one.s.data.inventory, 'iron_ore')).toBe(2);
+    expect(one.s.data.inventory.scrolls?.[one.scroll]).toBeUndefined();
+    // One toast for the lot, and the log says what went.
+    const text = JSON.stringify(r.ok && r.events);
+    expect(text).toContain(`Sold 4 things to Bram for ${one.s.data.inventory.coins} coins.`);
+    expect(text).toContain('4 Iron Ore');
+  });
+
+  it('raises the standing as the sales would: gear and materials as sales, scrolls as any trade', () => {
+    const { s, a, b, scroll } = stocked();
+    const goods = gearSalePrice(s.data.inventory.items[a]) + gearSalePrice(s.data.inventory.items[b]) + quoteMaterialSale(s.data.inventory, 'iron_ore', 6)!.coins;
+    const scrolls = s.data.inventory.scrolls![scroll].worth;
+    expect(applyAction(s, { k: 'sellMany', picks: [{ item: a }, { item: b }, { mat: 'iron_ore', qty: 6 }, { scroll }] }, atBram).ok).toBe(true);
+    expect(s.data.inventory.coins).toBe(goods + scrolls);
+    expect(s.data.reputation?.bram ?? 0).toBe(reputationForSale(goods) + reputationFor(scrolls));
+  });
+
+  it('keeps what he won’t take and says why, and sells the rest', () => {
+    const s = fresh(0);
+    const spare = give(s, forged('iron_longsword', 0.4, 'common'));
+    const worn = toolOf(s, 'worn_pickaxe');
+    const r = applyAction(s, { k: 'sellMany', picks: [{ item: worn }, { item: spare }, { item: 'not-mine' }] }, atBram);
+    expect(r.ok).toBe(true);
+    expect(s.data.inventory.items[worn]).toBeTruthy();
+    expect(s.data.inventory.items[spare]).toBeUndefined();
+    expect(JSON.stringify(r.ok && r.events)).toContain('Kept 2 things: Take it off before selling it.');
+  });
+
+  it('of two pickaxes picked, keeps the second as the last working one', () => {
+    const s = fresh(0);
+    expect(applyAction(s, { k: 'unequip', slot: 'tool' }, atBram).ok).toBe(true);
+    const first = toolOf(s, 'worn_pickaxe');
+    const second = give(s, forged('iron_pickaxe', 0.5, 'common'));
+    const r = sellMany(s.data.inventory, [{ item: first }, { item: second }]);
+    expect(r.sold.map((l) => l.pick)).toEqual([{ item: first }]);
+    expect(r.kept).toMatchObject([{ pick: { item: second }, message: 'Keep one working tool of each kind for gathering.' }]);
+    // Pure: the bag it was given is unchanged.
+    expect(s.data.inventory.items[first]).toBeTruthy();
+  });
+
+  it('sells nothing and says why when he takes none of it, or far from him', () => {
+    const s = fresh(0);
+    const worn = toolOf(s, 'worn_pickaxe');
+    expect(applyAction(s, { k: 'sellMany', picks: [{ item: worn }] }, atBram)).toMatchObject({ ok: false, message: 'Kept Worn Pickaxe: Take it off before selling it.' });
+    const spare = give(s, forged('iron_longsword', 0.4, 'common'));
+    const far = { pos: { x: NPCS.bram.pos.x + 20, z: NPCS.bram.pos.z } };
+    expect(applyAction(s, { k: 'sellMany', picks: [{ item: spare }] }, far)).toMatchObject({ ok: false, error: 'out_of_range' });
+    expect(s.data.inventory.coins).toBe(0);
+    expect(s.data.inventory.items[spare]).toBeTruthy();
+  });
+
+  it('takes at most MAX_SALE_PICKS in one sale', () => {
+    const s = fresh(0);
+    s.gather('ore', 'iron_ore', 500, 0.5, {});
+    const r = sellMany(s.data.inventory, Array.from({ length: MAX_SALE_PICKS + 20 }, () => ({ mat: 'iron_ore', qty: 1 })));
+    expect(r.sold).toHaveLength(MAX_SALE_PICKS);
   });
 });

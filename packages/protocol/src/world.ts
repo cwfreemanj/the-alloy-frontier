@@ -26,7 +26,7 @@ import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
 import type { IgnoreOp, IgnoreView } from './ignore';
 import { GUILD_CHEST_LIMITS, type GuildChestQuery, type GuildChestReply } from './guildChest';
 import type { MarketPick } from '@alloy/session';
-import { TRADE_LIMITS } from '@alloy/session';
+import { MAX_SALE_PICKS, TRADE_LIMITS, type SalePick } from '@alloy/session';
 
 export type { CharAction, DropView, InspectView } from '@alloy/session';
 
@@ -336,6 +336,20 @@ function charAction(v: unknown): CharAction | null {
     // Sell a piece of gear to Bram (playtest 8 Dec; the rules check it's carried, not worn, and price it).
     case 'sellItem':
       return str(v.item, 128) ? { k: 'sellItem', item: v.item } : null;
+    // Many things to Bram at once (playtest 8 Dec): each a piece, some of a material, or a scroll (the rules check each).
+    case 'sellMany': {
+      if (!Array.isArray(v.picks) || v.picks.length < 1 || v.picks.length > MAX_SALE_PICKS) return null;
+      const picks: SalePick[] = [];
+      for (const p of v.picks as unknown[]) {
+        if (!obj(p)) return null;
+        const keys = Object.keys(p).length;
+        if (keys === 1 && str(p.item, 128)) picks.push({ item: p.item });
+        else if (keys === 2 && str(p.mat, 40) && int(p.qty, 1, 100_000)) picks.push({ mat: p.mat, qty: p.qty });
+        else if (keys === 1 && str(p.scroll, 64)) picks.push({ scroll: p.scroll });
+        else return null;
+      }
+      return { k: 'sellMany', picks };
+    }
     case 'equip':
       if (!str(v.item, 128)) return null;
       if (v.slot === undefined) return { k: 'equip', item: v.item };

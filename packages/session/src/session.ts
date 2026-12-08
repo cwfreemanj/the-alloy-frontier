@@ -119,7 +119,7 @@ export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
 import { recordExploreKill } from './pockets';
-import { bramShelves, sellGear, sellMaterial, type ShelfEntry } from './shop';
+import { bramShelves, sellGear, sellMany, sellMaterial, type SalePick, type ShelfEntry } from './shop';
 import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationForSale, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear, repairQuote, wearToCarry } from './durability';
 import type { GroundGoods } from './drops';
@@ -595,6 +595,28 @@ export class Session {
     this.setInventory(r.inventory);
     this.emit({ type: 'toast', text: `Sold ${r.name} to Bram for ${r.coins} ${r.coins === 1 ? 'coin' : 'coins'}.`, tone: 'good' });
     this.traded('bram', r.coins, true);
+    return true;
+  }
+
+  /**
+   * Sell many things to Bram at once (playtest 8 Dec: pick them, then one button). Each goes by its own rule; what he
+   * won't take stays in the bag and a second toast says why. False when nothing was sold.
+   */
+  sellMany(picks: readonly SalePick[]): boolean {
+    const r = sellMany(this.data.inventory, picks);
+    const coins = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'coin' : 'coins'}`;
+    const kept = r.kept.length ? `Kept ${r.kept.length === 1 ? r.kept[0].name : `${r.kept.length} things`}: ${r.kept[0].message}` : null;
+    if (!r.sold.length) {
+      this.emit({ type: 'toast', text: kept ?? 'Nothing to sell.', tone: 'warn' });
+      return false;
+    }
+    this.setInventory(r.inventory);
+    const total = r.goods + r.scrolls;
+    this.emit({ type: 'toast', text: `Sold ${r.sold.length === 1 ? r.sold[0].name : `${r.sold.length} things`} to Bram for ${coins(total)}.`, tone: 'good' });
+    this.emit({ type: 'log', text: `Sold to Bram: ${r.sold.map((l) => l.name).join(', ')} (${coins(total)}).` });
+    if (kept) this.emit({ type: 'toast', text: kept, tone: 'warn' });
+    if (r.goods) this.traded('bram', r.goods, true);
+    if (r.scrolls) this.traded('bram', r.scrolls);
     return true;
   }
 

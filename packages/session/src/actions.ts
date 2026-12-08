@@ -14,6 +14,7 @@ import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durabil
 import { dropContract, takeContract, turnInContract } from './contracts';
 import { setBonus, wornSets } from './sets';
 import type { ShopStock } from './reputation';
+import type { SalePick } from './shop';
 import type { DropTable, DropView, GroundGoods } from './drops';
 import { GATHER_SECONDS, NODE_RESPAWN_SECONDS, nodeDef, nodeStateForGather, nodeTraits, nodeYield, regrowNodes } from './nodes';
 import { MARK_RANGE, benchMark, foundBlueprint, gatherRules, type BrewEvidence, type GatherResult, type RarityId } from '@alloy/frontier';
@@ -33,6 +34,8 @@ export type CharAction =
   | { k: 'sellMat'; mat: string; qty: number }
   /** Sell a piece of gear to Bram (playtest 8 Dec). Older servers reject it as malformed. */
   | { k: 'sellItem'; item: string }
+  /** Many things to Bram at once (playtest 8 Dec; shop.ts sellMany). */
+  | { k: 'sellMany'; picks: SalePick[] }
   /** Drop an item, or some of a material, on the ground; pick something up (playtest 3 Dec, drops.ts). */
   | { k: 'drop'; item: string }
   | { k: 'dropMat'; mat: string; qty: number }
@@ -299,6 +302,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
       const { value: ok, events } = captureEvents(s, () => s.sellItem(a.item));
       return ok ? { ok: true, events } : no('sellItem', warnText(events, 'Bram won’t buy that.'), events);
+    }
+    case 'sellMany': {
+      if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
+      const { value: ok, events } = captureEvents(s, () => s.sellMany(a.picks));
+      return ok ? { ok: true, events } : no('sellMany', warnText(events, 'Bram won’t buy that.'), events);
     }
     case 'forge': {
       // Crafting recipes are made at the workbench, everything else at the anvil.
