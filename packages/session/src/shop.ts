@@ -8,13 +8,15 @@
  * - **He buys materials** at a fraction of what they're worth, more for better quality: never as much as he sells
  *   them for, so buying from him and selling back loses coins. Selling to him raises the standing like any trade.
  *   He takes the worst lots first, so the best ones stay with the player.
+ * - **He buys gear** (playtest 8 Dec): what he'd pay for the materials it was made from, times a step for its rarity.
+ *   His own gear fetches a third of what he charged. Not what's worn, nor the last working tool of a kind.
  *
  * Shop gear is made at mastery 0 with fixed material quality (Common): a smith's own work stays better. All numbers
  * are first values to tune (decision F3). The rules (browser for guests, server for accounts) check every sale.
  */
 import { materialInfo, materialPrice } from '@alloy/frontier';
-import { MERCHANT_STOCK, cloneInventory, fail, herbsOf, materialTotal, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
-import { MATERIALS, materialName, type MaterialId } from '@alloy/item-gen';
+import { MERCHANT_STOCK, cloneInventory, discardBlock, discardItem, fail, herbsOf, materialTotal, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
+import { MATERIALS, blueprintOf, itemDisplayName, materialName, type ItemInstance, type MaterialId, type Rarity } from '@alloy/item-gen';
 
 /** A shelf entry, and the standing (0 Stranger … 4 Friend) that puts it on a player's shelves. */
 export type ShelfEntry = StockEntry & { tier: number };
@@ -155,4 +157,59 @@ export function sellMaterial(inv: InventoryState, id: string, qty: number): Sell
   draft.lots = draft.lots.filter((l) => l.quantity > 0);
   draft.coins += q.coins;
   return { ok: true, inventory: draft, coins: q.coins, name: materialName(id as MaterialId) };
+}
+
+// ---------------- What Bram pays for gear ----------------
+
+/** What a piece's rarity multiplies its materials' worth by. */
+export const GEAR_RARITY_STEP: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 1.25, rare: 1.5, epic: 2, legendary: 3, mythic: 4 };
+/** For gear off his own shelves he pays this share of what he charged, so buying from him and selling back loses coins. */
+export const SHOP_GEAR_BUYBACK = 1 / 3;
+
+/** What Bram charges for a piece of his own on any standing's shelves, or null. */
+function shelfPriceOf(blueprintId: string): number | null {
+  return bramShelves(SHELVES.length - 1).find((e) => e.kind === 'item' && e.blueprintId === blueprintId)?.price ?? null;
+}
+
+/**
+ * What Bram pays for a piece of gear, never under a coin:
+ * - what he'd pay for the materials it was made from (materialBuyPrice, at their quality), times GEAR_RARITY_STEP;
+ * - a piece made without materials (Orla's gifts, the starting tools) is priced from its blueprint's recipe, at its quality;
+ * - one of his own (bought off his shelves): a third of what he charged.
+ *
+ * Materials bought from him and made into gear sell for less than they cost: he sells materials at four times their
+ * worth or more, and pays at most about 0.6 of it, times the rarity step (a mythic piece at most breaks even; shop.test.ts).
+ */
+export function gearSalePrice(item: ItemInstance): number {
+  if (item.source === 'merchant') {
+    const paid = shelfPriceOf(item.blueprintId);
+    if (paid !== null) return Math.max(1, Math.floor(paid * SHOP_GEAR_BUYBACK));
+  }
+  const used = item.materials.length ? item.materials : (blueprintOf(item)?.materials ?? []).map((m) => ({ ...m, quality: item.materialQuality }));
+  let worth = 0;
+  for (const m of used) worth += (materialBuyPrice(m.materialId, m.quality) ?? 0) * m.quantity;
+  return Math.max(1, Math.round(worth * (GEAR_RARITY_STEP[item.result.rarity] ?? 1)));
+}
+
+/** Why Bram won't take this piece from the bag (worn, the last working tool of its kind, not owned), or null. Cheap. */
+export function gearSaleBlock(inv: InventoryState, itemId: string): Fail | null {
+  const b = discardBlock(inv, itemId);
+  if (!b) return null;
+  if (b.error === 'equipped') return fail('equipped', 'Take it off before selling it.');
+  if (b.error === 'last_tool') return fail('last_tool', 'Keep one working tool of each kind for gathering.');
+  return fail('not_owned', 'You don’t have that.');
+}
+
+export type SellGearResult = { ok: true; inventory: InventoryState; coins: number; name: string } | Fail;
+
+/** Sell a piece of gear to Bram (atomic: the piece goes and the coins come, or nothing changes). */
+export function sellGear(inv: InventoryState, itemId: string): SellGearResult {
+  const block = gearSaleBlock(inv, itemId);
+  if (block) return block;
+  const item = inv.items[itemId]!;
+  const coins = gearSalePrice(item);
+  const r = discardItem(inv, itemId);
+  if (!r.ok) return r;
+  r.inventory.coins += coins;
+  return { ok: true, inventory: r.inventory, coins, name: itemDisplayName(item) };
 }
