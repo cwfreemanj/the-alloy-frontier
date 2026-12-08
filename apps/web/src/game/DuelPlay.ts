@@ -70,7 +70,7 @@ export class DuelPlay {
     if (!aimed) return false;
     this.d.projectiles.launch(pr.kind, from, aim().sub(from), pr.speed, a.range + 4, aim, () => {
       if (dist2(f.pos2, p.pos2) <= a.range + PLAYER_RADIUS + 1) this.d.online.client?.send({ t: 'duelHit', to: f.id, attackId: a.id });
-    }, colour);
+    }, colour, a.id);
     return true;
   }
 

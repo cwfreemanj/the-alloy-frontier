@@ -8,6 +8,7 @@ import { SKILLS, type AttackDefinition } from '@alloy/game-rules';
 import type { SwordVisual } from '../entities/Weapons';
 import { trailStyle, type Effects } from './Effects';
 import type { TrailStyle } from './Ribbons';
+import { fireGather, skillCharge, skillLook, skillTrail } from './skillEffects';
 import { EdgeCrackle, STORM_TRAIL, stormWindup, windupStart } from './stormArc';
 
 /** The trails of plain swings. Colours: steel; the ironglass blue on an imbued weapon; Guardbreaker's orange. */
@@ -17,14 +18,13 @@ export const SWING = {
   imbued: trailStyle('#7ff0ff', 0.16, 1.8),
   imbuedHeavy: trailStyle('#7ff0ff', 0.22, 2),
   guard: trailStyle('#ff9a4a', 0.18, 1.9),
-  finisher: trailStyle('#ffb03a', 0.24, 2.3),
 } as const;
 
-/** The trail an attack leaves: none for a shot (the arrow or bolt is the effect). */
+/** The trail an attack leaves: none for a shot (the arrow or bolt is the effect). A skill's is its own (skillEffects). */
 export function swingStyle(a: AttackDefinition, imbued: boolean): TrailStyle | null {
   if (a.projectile) return null;
   if (a.id === 'storm_arc') return STORM_TRAIL;
-  if (SKILLS[a.id]?.finisher) return SWING.finisher;
+  if (SKILLS[a.id]) return skillTrail(a);
   if (a.guardBreak) return SWING.guard;
   if (imbued) return a.heavy ? SWING.imbuedHeavy : SWING.imbued;
   return a.heavy ? SWING.steelHeavy : SWING.steel;
@@ -108,6 +108,11 @@ export class CombatFx {
       if (s.sword.glow && storm && (s.phase === 'windup' || s.phase === 'active')) s.sword.glow.emissiveIntensity = s.phase === 'windup' ? 1.6 + s.k * 2.2 : 3.4;
     }
     if (!a) return;
+    // A long wind-up builds on the weapon: Slow Match's fire, or motes of the skill's colour (Felling Cut, Clout...).
+    if (s.phase === 'windup') {
+      if (a.id === 'slow_match') fireGather(this.fx, this.tip, s.k, dt);
+      else if (a.windup >= 0.5 && SKILLS[a.id]) skillCharge(this.fx, this.base, this.tip, s.k, skillLook(a.id)!.colour, dt);
+    }
     const style = swingStyle(a, s.imbued);
     if (!style) return;
     // From late in the wind-up to early in the recovery, as fast as the blade moves.

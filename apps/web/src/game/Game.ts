@@ -44,7 +44,8 @@ import { wornFromNet } from '../entities/Gear';
 import { Npc, ResourceNode } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { CombatFx, bladeEnds } from '../fx/combatFx';
-import { skillEffect } from '../fx/skillEffects';
+import { enemyHooks, enemyStrikeFx } from '../fx/enemyEffects';
+import { skillEffect, skillHit } from '../fx/skillEffects';
 import { stormDischarge, stormStruck } from '../fx/stormArc';
 import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
@@ -286,9 +287,10 @@ export class Game {
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene, { camera: this.camera, lights: this.world.lightPool });
     this.combatFx = new CombatFx(this.effects);
+    Enemy.fx = enemyHooks(this.effects);
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
-    this.projectiles = new Projectiles(this.scene);
+    this.projectiles = new Projectiles(this.scene, this.effects);
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
     // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
@@ -831,7 +833,7 @@ export class Game {
       const from = r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
       const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
       const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
-      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff');
+      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff', a.id);
       return;
     }
     // A plain swing: its trail follows the blade (stepCombatFx).
@@ -1795,13 +1797,13 @@ export class Game {
       this.projectiles.launch(p.kind, from, dir, p.speed, a.range + 4, aimAt, () => {
         // Still in reach when it lands (it may have moved off): the rules' range, as the server checks it.
         if (t.brain.alive && dist2(t.pos2, this.player.pos2) <= a.range + t.def.radius + 1) this.landHit(t, a);
-      }, colour);
+      }, colour, a.id);
     } else if (this.duelPlay.shoot(a, from, colour)) {
       // At the duel opponent (the server decides the blow).
     } else {
       const dir = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
       dir.y = Math.max(-0.2, Math.min(0.35, dir.y));
-      this.projectiles.launch(p.kind, from, dir, p.speed, a.range, null, null, colour);
+      this.projectiles.launch(p.kind, from, dir, p.speed, a.range, null, null, colour, a.id);
     }
   }
 
@@ -1819,6 +1821,7 @@ export class Game {
         hp.y += 1.2 * e.def.scale;
         this.effects.impact(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12, a.heavy || out.crit);
         if (a.id === 'storm_arc') this.stormStruck(e);
+        else if (isSkill(a.id)) skillHit(this.effects, a, hp);
         this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
         return;
       }
@@ -1829,6 +1832,7 @@ export class Game {
       hitPos.y += 1.2 * e.def.scale;
       this.effects.impact(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14, a.heavy || out.crit || res.killed);
       if (a.id === 'storm_arc') this.stormStruck(e);
+      else if (isSkill(a.id)) skillHit(this.effects, a, hitPos, { guardBroken: res.guardBroken, killed: res.killed });
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
       this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
       const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
@@ -1922,6 +1926,7 @@ export class Game {
     const p = this.player.position.clone();
     p.y += 1.2;
     this.effects.impact(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8, heavy);
+    enemyStrikeFx(this.effects, e.spawn.type, p);
     if (sp.visible) this.hud.damageNumber(sp.x, sp.y, out.blocked ? `BLOCKED ${Math.round(out.damage)}` : out.guardBroken ? 'GUARD BROKEN' : `-${Math.round(out.damage)}`, 'player');
     if (out.killed) {
       this.deathTimer = 3.5;

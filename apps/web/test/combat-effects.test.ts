@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ATTACKS, SKILL_ATTACKS } from '@alloy/game-rules';
+import { ATTACKS, ENEMIES, PIG, SKILLS, SKILL_ATTACKS, SOW, type EnemyArchetype } from '@alloy/game-rules';
 import { terrainHeight } from '@alloy/world';
 import { POOL, QUALITY_SCALE, Effects, boltStyle, type FlashLights } from '../src/fx/Effects';
 import { Particles } from '../src/fx/Particles';
@@ -12,7 +12,12 @@ import { Ribbons } from '../src/fx/Ribbons';
 import { GroundMarks } from '../src/fx/Decals';
 import { SWING, swingStyle } from '../src/fx/combatFx';
 import { STORM_TRAIL, stormDischarge, stormStruck } from '../src/fx/stormArc';
+import { SKILL_COLOURS, skillEffect, skillHit, skillLook, skillTrail } from '../src/fx/skillEffects';
+import { shotLook } from '../src/fx/shotEffects';
+import { ENEMY_ELEMENT, PALETTES, attackLook, enemyAttackFx, enemyDeathFx, enemyStrikeFx, enemyWindupFx, type Foe } from '../src/fx/enemyEffects';
 import { boltPath, forkedBolt, lichtenberg, seeded } from '../src/fx/shapes';
+import { SKILL_MOVES } from '../src/entities/models/skillMoves';
+import { Projectiles } from '../src/game/Projectiles';
 import { LightPool } from '../src/world/LightPool';
 
 const tex = new THREE.Texture();
@@ -197,7 +202,7 @@ describe('the Storm Arc', () => {
 });
 
 describe('weapon trails', () => {
-  it('every melee attack leaves one, shots none; the Storm Arc its own, finishers gold, guard-breakers orange', () => {
+  it('every melee attack leaves one, shots none; the Storm Arc its own, skills theirs, Guardbreaker orange', () => {
     for (const a of Object.values(ATTACKS)) {
       const s = swingStyle(a, false);
       if (a.projectile) expect(s).toBeNull();
@@ -205,9 +210,127 @@ describe('weapon trails', () => {
     }
     expect(swingStyle(ATTACKS.storm_arc, true)).toBe(STORM_TRAIL);
     expect(swingStyle(ATTACKS.guardbreaker, false)).toBe(SWING.guard);
-    expect(swingStyle(SKILL_ATTACKS.final_slash, false)).toBe(SWING.finisher);
+    expect(swingStyle(SKILL_ATTACKS.final_slash, false)).toBe(skillTrail(SKILL_ATTACKS.final_slash));
     expect(swingStyle(ATTACKS.light1, true)).toBe(SWING.imbued);
     expect(swingStyle(ATTACKS.heavy, false)).toBe(SWING.steelHeavy);
+  });
+});
+
+describe('the weapon skills (part 2)', () => {
+  const ids = Object.keys(SKILLS);
+
+  it('every skill has a look: its motion, its tier from the mastery that teaches it, a colour, its traits', () => {
+    expect(ids).toHaveLength(40);
+    for (const id of ids) {
+      const s = SKILLS[id];
+      const l = skillLook(id)!;
+      expect(l.move).toBe(SKILL_MOVES[id as keyof typeof SKILL_MOVES]);
+      expect(l.tier).toBe(s.unlockLevel >= 12 ? 3 : s.unlockLevel >= 6 ? 2 : 1);
+      expect(Object.values(SKILL_COLOURS)).toContain(l.colour);
+    }
+    expect(skillLook('light1')).toBeNull();
+  });
+
+  it('traits come from the rules: finishers gold, guard-breakers orange, counters silver, armour-piercers a cold glint', () => {
+    for (const id of ids) {
+      const s = SKILLS[id];
+      const l = skillLook(id)!;
+      expect(l.traits.includes('finisher')).toBe(!!s.finisher);
+      expect(l.traits.includes('guardBreak')).toBe(!!s.attack.guardBreak);
+      expect(l.traits.includes('counter')).toBe(!!s.opening);
+      expect(l.traits.includes('charge')).toBe((s.attack.lunge ?? 0) >= 2.5);
+      if (s.finisher) expect(l.colour).toBe(SKILL_COLOURS.finish);
+      else if (s.attack.guardBreak) expect(l.colour).toBe(SKILL_COLOURS.guard);
+      else if (s.opening) expect(l.colour).toBe(SKILL_COLOURS.counter);
+    }
+    expect(skillLook('slow_match')!.colour).toBe(SKILL_COLOURS.fire);
+    expect(skillLook('half_sword')!.colour).toBe(SKILL_COLOURS.point);
+  });
+
+  it('later skills are grander: their trails last longer and burn brighter', () => {
+    const t1 = skillTrail(SKILL_ATTACKS.lunging_thrust)!;
+    const t3 = skillTrail(SKILL_ATTACKS.moulinet)!;
+    expect(t3.life).toBeGreaterThan(t1.life);
+    expect(t3.edge.r + t3.edge.g + t3.edge.b).toBeGreaterThan(t1.edge.r + t1.edge.g + t1.edge.b);
+    // A full turn shows its edge more than its body: a ring, not a sheet.
+    expect(t3.body).toBeLessThan(t1.body!);
+  });
+
+  it('every swung skill draws something of its own as it lands, and shakes the camera only so much', () => {
+    for (const id of ids) {
+      const a = SKILL_ATTACKS[id as keyof typeof SKILL_ATTACKS];
+      const { fx, at } = rig();
+      fx.setQuality('high');
+      const shake = skillEffect(fx, a, at, 0.3);
+      run(fx, a.active + 0.02);
+      const shown = fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active;
+      // A shot's effect is the arrow or bolt (below).
+      if (!a.projectile) expect(shown, id).toBeGreaterThan(0);
+      expect(shake).toBeGreaterThanOrEqual(0);
+      expect(shake).toBeLessThanOrEqual(0.45);
+    }
+  });
+
+  it('all 40 at once, and their hits, stay within the pools, and all of it is gone in a few seconds', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    for (const id of ids) {
+      const a = SKILL_ATTACKS[id as keyof typeof SKILL_ATTACKS];
+      skillEffect(fx, a, at, 0.3);
+      skillHit(fx, a, near(at.x, at.y + 1.2, at.z + 2), { guardBroken: !!a.guardBreak, killed: true });
+      fx.update(1 / 60);
+      expect(fx.glow.count).toBeLessThanOrEqual(POOL.glow);
+      expect(fx.dust.count).toBeLessThanOrEqual(POOL.dust);
+      expect(fx.marks.active).toBeLessThanOrEqual(POOL.marks);
+    }
+    run(fx, 6);
+    expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active).toBe(0);
+  });
+
+  it('Felling Cut, the hardest blow, lands bigger than Kindling', () => {
+    const marksOf = (id: 'felling_cut' | 'kindling'): number => {
+      const { fx, at } = rig();
+      fx.setQuality('high');
+      skillEffect(fx, SKILL_ATTACKS[id], at, 0);
+      run(fx, 0.3);
+      return fx.marks.active * 100 + fx.dust.count;
+    };
+    expect(marksOf('felling_cut')).toBeGreaterThan(marksOf('kindling'));
+  });
+});
+
+describe('shots (part 2)', () => {
+  it('every shot has a look: the bow skills tracers, the staff bolts sparkles, Slow Match fire and an explosion', () => {
+    for (const a of Object.values({ ...ATTACKS, ...SKILL_ATTACKS })) {
+      if (!a.projectile) continue;
+      const l = shotLook(a.id, a.projectile.kind, '#ffffff');
+      expect(['arrow', 'tracer', 'spark', 'fire']).toContain(l.trail);
+      if (a.projectile.kind === 'bolt') expect(l.trail === 'spark' || l.trail === 'fire').toBe(true);
+    }
+    expect(shotLook('slow_match', 'bolt', '#fff')).toMatchObject({ trail: 'fire', impact: 'explosion' });
+    expect(shotLook('clout', 'arrow', '#fff').trail).toBe('tracer');
+    expect(shotLook(undefined, 'arrow', '#abcdef').colour).toBe('#abcdef');
+  });
+
+  it('a shot trails while it flies and goes off where it lands; an arrow into the open just drops', () => {
+    const { fx, at } = rig();
+    const shots = new Projectiles(new THREE.Scene(), fx);
+    const target = near(at.x, at.y + 1.2, at.z + 6);
+    let arrived = 0;
+    shots.launch('bolt', near(at.x, at.y + 1.3, at.z), near(0, 0, 1), 14, 18, () => target, () => arrived++, '#c9a2ff', 'slow_match');
+    for (let f = 0; f < 20; f++) {
+      shots.update(1 / 60);
+      fx.update(1 / 60);
+    }
+    expect(fx.glow.count).toBeGreaterThan(0);
+    for (let f = 0; f < 60 && !arrived; f++) {
+      shots.update(1 / 60);
+      fx.update(1 / 60);
+    }
+    expect(arrived).toBe(1);
+    // The explosion: fire and smoke, a scorch and a ring on the ground.
+    expect(fx.dust.count).toBeGreaterThan(0);
+    expect(fx.marks.active).toBeGreaterThan(0);
   });
 });
 
@@ -234,6 +357,80 @@ describe('flashes of light', () => {
     expect(pool.flashCount).toBe(0);
     expect(lit[0].intensity).toBe(40);
     expect(pool.group.children).toHaveLength(2);
+  });
+});
+
+describe('enemy attacks (part 3)', () => {
+  const types = { ...ENEMIES, sow: SOW, pig: PIG } as Record<string, EnemyArchetype>;
+  const foe = (type: string, at: THREE.Vector3): Foe => ({ id: `t-${type}`, type, position: at, yaw: 0.4, scale: types[type].scale, center: null, elite: types[type].kind === 'elite' });
+
+  it('every enemy has an element, and every element a palette', () => {
+    for (const type of Object.keys(types)) expect(ENEMY_ELEMENT[type], type).toBeDefined();
+    for (const e of Object.values(ENEMY_ELEMENT)) expect(PALETTES[e]).toBeDefined();
+  });
+
+  it('every attack of every enemy draws something in its element as it lands', () => {
+    for (const [type, d] of Object.entries(types))
+      for (const a of d.deathBurst ? [...d.attacks, d.deathBurst] : d.attacks) {
+        const { fx, at } = rig();
+        fx.setQuality('high');
+        enemyAttackFx(fx, foe(type, at), a);
+        run(fx, a.active + 0.02);
+        expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.ribbons.trailCount + fx.marks.active, `${type} ${a.id}`).toBeGreaterThan(0);
+      }
+  });
+
+  it('never promises more than the blow: a ground ring no wider than its circle, a swipe no longer than its reach', () => {
+    for (const [type, d] of Object.entries(types))
+      for (const a of d.deathBurst ? [...d.attacks, d.deathBurst] : d.attacks) {
+        const { fx, at } = rig();
+        fx.setQuality('high');
+        const rings: number[] = [];
+        const tips: THREE.Vector3[] = [];
+        const shock = fx.shockwave.bind(fx);
+        fx.shockwave = (p, c, r, l, i) => (rings.push(r), shock(p, c, r, l, i));
+        const trail = fx.trail.bind(fx);
+        fx.trail = (k, b, t, s, n) => (tips.push(t.clone()), trail(k, b, t, s, n));
+        enemyAttackFx(fx, foe(type, at), a);
+        run(fx, a.active + 0.3);
+        const look = attackLook(a, type);
+        if (a.shape === 'circle') for (const r of rings) expect(r, `${type} ${a.id}`).toBeLessThanOrEqual((a.circleRadius ?? 3) + 1e-9);
+        if (look === 'chop' || look === 'pounce') for (const r of rings) expect(r).toBeLessThanOrEqual(a.range);
+        for (const t of tips) expect(Math.hypot(t.x - at.x, t.z - at.z), `${type} ${a.id}`).toBeLessThanOrEqual(a.range + 1e-6);
+      }
+  });
+
+  it('elites smoulder as a heavy blow winds up, faster as it comes; a light blow gives no sign beyond its warning', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const warden = types.magma_warden;
+    const heavy = warden.attacks.find((a) => a.heavy)!;
+    const light = warden.attacks.find((a) => !a.heavy)!;
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), light, i / 30, 1 / 60);
+    expect(fx.glow.count).toBe(0);
+    let early = 0;
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), heavy, 0.05, 1 / 60);
+    early = fx.glow.count;
+    fx.glow.clear();
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, foe('magma_warden', at), heavy, 0.95, 1 / 60);
+    expect(fx.glow.count).toBeGreaterThan(early);
+  });
+
+  it('a blow on the player and a fall each leave a touch of the element; all of every enemy at once stays in the pools', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    enemyStrikeFx(fx, 'frost_colossus', near(at.x, at.y + 1.2, at.z));
+    expect(fx.glow.count + fx.dust.count).toBeGreaterThan(0);
+    for (const [type, d] of Object.entries(types)) {
+      for (const a of d.attacks) enemyAttackFx(fx, foe(type, at), a);
+      enemyDeathFx(fx, foe(type, at));
+      fx.update(1 / 60);
+      expect(fx.glow.count).toBeLessThanOrEqual(POOL.glow);
+      expect(fx.dust.count).toBeLessThanOrEqual(POOL.dust);
+      expect(fx.marks.active).toBeLessThanOrEqual(POOL.marks);
+    }
+    run(fx, 6);
+    expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active).toBe(0);
   });
 });
 

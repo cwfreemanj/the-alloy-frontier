@@ -125,12 +125,15 @@ Most important first. When an item is done, remove it here in the same pull requ
    - a branching burn that cools from blue to black;
    - an edge that crackles at rest.
 
-   Every swing now leaves a trail that follows the blade, and hits land with hot streaks and a flash. Weapon skills and
-   enemy attacks are next.
+   Every swing now leaves a trail that follows the blade, and hits land with hot streaks and a flash. Each of the 40
+   weapon skills has its own look, grander with mastery (Felling Cut cracks the ground, Knell rings it like a bell,
+   Slow Match is a fireball that explodes), and arrows and bolts have trails. Enemies' blows now land in their element:
+   fire, ice, glass, grove, stone or the mere's water.
 
    **What to do:**
-   - Try the Storm Arc (key G with an ironglass masterwork that has it) and a few swings.
-   - Say what the colours, the brightness and the sizes should be.
+   - Try the Storm Arc (key G with an ironglass masterwork that has it), a few swings, and a few skills.
+   - Fight an elite or two.
+   - Say what the colours, the brightness and the sizes should be, and whether each enemy's element is right.
 
    They're a first pass, kept in a few tables so they're easy to change: see [combat-effects.md](combat-effects.md).
    About 10 minutes.
