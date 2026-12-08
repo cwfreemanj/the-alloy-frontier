@@ -118,6 +118,7 @@ export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
+import { recordExploreKill } from './pockets';
 import { bramShelves, sellMaterial, type ShelfEntry } from './shop';
 import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationForSale, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear, repairQuote, wearToCarry } from './durability';
@@ -1211,8 +1212,10 @@ export class Session {
     if (g.levelsGained > 0) this.emit({ type: 'progress', kind: 'adventurer', levels: g.levelsGained });
   }
 
-  recordKill(type: string): void {
+  /** A kill: counted by type, and towards the hidden ways (where it fell, and which foe it was: pockets.ts). */
+  recordKill(type: string, where: { area?: string; depth?: number; spawn?: string } = {}): void {
     this.data.stats.kills[type] = (this.data.stats.kills[type] ?? 0) + 1;
+    recordExploreKill(this, where);
     if (type === 'warden') this.data.world.wardenDefeated = true;
     this.quest({ type: 'kill', enemy: type });
     contractEvent(this, { type: 'kill', enemy: type }, Date.now());

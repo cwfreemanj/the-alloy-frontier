@@ -10,7 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
-import { Ground, ShopStock, inspectView, placeGate } from '@alloy/session';
+import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
 import { makerOf, type CharacterHost, type LiveCharacter } from './characters';
@@ -25,8 +25,9 @@ import { ChatHistory } from './chatHistory';
 import { GuildBook } from './guilds';
 import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
+import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -75,7 +76,7 @@ interface Member {
   trail: Array<{ t: number; x: number; y: number; z: number }>;
   /** Chat flood control. */
   chat: ChatBucket;
-  /** The Foundry Depths copy they're in (docs/foundry-depths.md); null: the world. */
+  /** The copy they're in: of the Foundry Depths (docs/foundry-depths.md) or of a hidden way (docs/pockets.md); null: the world. */
   space: string | null;
   /**
    * The place under the world they're in (places.ts): the Depths (with `space` their copy), or a level of Wheal Orla, which
@@ -189,6 +190,8 @@ export class WorldRoom {
   private lfgSent = '[]';
   /** The Foundry Depths: a copy for each party that goes down (docs/foundry-depths.md). */
   readonly depths = new DepthsBook(() => this.now());
+  /** The hidden ways: a copy for each party that steps through a portal (docs/pockets.md). */
+  readonly pockets = new PocketBook(() => this.now());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -325,6 +328,7 @@ export class WorldRoom {
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
     else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
+    else if (msg.t === 'debugPocket' && this.allowTeleport) this.debugPocket(me);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
     else if (msg.t === 'party') this.party(me, msg, t);
@@ -332,6 +336,7 @@ export class WorldRoom {
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
+    else if (msg.t === 'pocket') this.pocketMove(me, msg.op);
     else if (msg.t === 'place') this.placeMove(me, msg.op);
     else if (msg.t === 'lfg') this.lookingForGroup(me, msg, t);
     else if (msg.t === 'ignore') this.ignore(me, msg, t);
@@ -629,6 +634,7 @@ export class WorldRoom {
     this.members.delete(m.id);
     const copy = this.depths.leave(m.id);
     if (copy) this.sendDepths(copy);
+    this.pockets.leave(m.id);
     // A guest leaving comes off ignore lists (they'd be a new guest next time); tell those owners still here.
     for (const owner of this.ignores.forget(this.keyOf(m))) {
       for (const o of this.members.values()) if (this.keyOf(o) === owner) o.send({ t: 'ignores', ...this.ignores.view(owner) });
@@ -1082,8 +1088,8 @@ export class WorldRoom {
 
   /** An enemy a player can hit: one of the world's, or of their own copy's. */
   private enemyOf(me: Member, id: string): EnemySim | undefined {
-    const copy = this.depths.byId(me.space);
-    return copy ? copy.enemy(id) : this.enemies.find((x) => x.id === id);
+    if (me.space) return (this.depths.byId(me.space) ?? this.pockets.byId(me.space))?.enemy(id);
+    return this.enemies.find((x) => x.id === id);
   }
 
   /** The copy an enemy belongs to (null: the world). */
@@ -1187,6 +1193,69 @@ export class WorldRoom {
     me.place = id;
     this.place(me, at);
     me.send({ t: 'place', id, at: { ...at } });
+  }
+
+  // ---------------- The hidden ways (docs/pockets.md) ----------------
+
+  /**
+   * Step through a hidden way's portal, or back out at its way back. Only a signed-in character who has earned it may go
+   * through (anyone else is told there's nothing here: a portal isn't announced). A party's leader takes the members near
+   * them, each into the party's own copy.
+   */
+  private pocketMove(me: Member, op: 'enter' | 'leave'): void {
+    const system = (text: string): void => me.send({ t: 'chat', ch: 'system', text });
+    const s = me.state;
+    if (!s || s.hp <= 0 || s.ph === 'dead') return system('You are down.');
+    const near = (p: Vec2, range: number) => Math.hypot(s.x - p.x, s.z - p.z) <= range + RANGE_SLACK;
+    if (op === 'enter') {
+      if (me.space || me.place) return;
+      const portal = POCKET_PORTALS.find((p) => near(p.at, PLACE_REACH));
+      if (!portal) return system('There is nothing here.');
+      if (!me.char) return system('Whatever is here is for signed-in characters: the server keeps what they find.');
+      if (!pocketOpen(me.char.session, portal.id)) return system('There is nothing here.');
+      const party = this.parties.partyOf(me.id);
+      const mates =
+        party && party.leader === me.id
+          ? party.members
+              .filter((id) => id !== me.id)
+              .map((id) => this.members.get(id))
+              .filter((m): m is Member => !!m?.state && !m.space && !m.place && m.state.hp > 0 && m.state.ph !== 'dead' && Math.hypot(m.state.x - s.x, m.state.z - s.z) <= PARTY_LIMITS.shareRange)
+          : [];
+      const going = [me, ...mates];
+      const copy = this.pockets.enter(portal.id, party?.id ?? me.id, going.map((m) => m.id));
+      if (!copy) return system('The way won’t open just now. Try again in a few minutes.');
+      for (const m of going) {
+        // The world sees them go; whoever is already through sees them arrive.
+        this.toSpace(null, { t: 'left', id: m.id, name: m.name, quiet: true }, m.id);
+        m.space = copy.id;
+        this.moveTo(m, portal.id, placeById(portal.id).arrival);
+        this.meet(m);
+      }
+      return;
+    }
+    const copy = this.pockets.byId(me.space);
+    if (!copy) return;
+    const pl = placeById(copy.pocket);
+    if (!near(pl.wayUp, PLACE_REACH)) return system('The way back is where you came in.');
+    this.pockets.leave(me.id);
+    this.toSpace(copy.id, { t: 'left', id: me.id, name: me.name, quiet: true }, me.id);
+    me.space = null;
+    this.moveTo(me, null, pl.exit);
+    // The world as it is now: its enemies moved on while they were away.
+    me.send({ t: 'enemies', list: this.enemies.map(netState) });
+    me.enemiesSeen = new Set(this.enemies.map((e) => e.id));
+    this.meet(me);
+  }
+
+  /** Local test servers only: every hidden way counts as earned for this character. */
+  private debugPocket(me: Member): void {
+    if (!me.char) return;
+    const ex = (me.char.session.data.explore ??= {});
+    for (const p of POCKETS)
+      if (p.condition.kind === 'kills') (ex.kills ??= {})[`${p.condition.biome}:${p.condition.minDepth}`] = p.condition.count;
+      else if (!(ex.felled ??= []).includes(p.condition.spawn)) ex.felled.push(p.condition.spawn);
+    this.host?.changed(me.char);
+    this.sendChar(me);
   }
 
   /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */

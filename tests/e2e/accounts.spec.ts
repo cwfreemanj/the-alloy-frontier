@@ -790,3 +790,45 @@ test('a duel: /duel, Y to accept, a countdown, blows the server decides, /yield 
   await a.context().close();
   await b.context().close();
 });
+
+test('a hidden way: nothing shows until it is earned; then its portal does, the chest gives a blueprint and what makes it, and the way back brings you out (docs/pockets.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const p = await freshBrowser(browser);
+  await signIn(p, uniq(), 'forge-and-anvil', true);
+  await createIn(p, 1);
+  await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  type W = { teleport: (x: number, z: number) => number; face: (y: number) => void; session: () => { data: { inventory: { scrolls?: Record<string, { rarity: string }> } } }; game: { mine: { here: string | null }; online: { client: { send: (m: unknown) => void } } } };
+  const go = (x: number, z: number, yaw: number) =>
+    p.evaluate(
+      ([a, b, c]) => {
+        const w = (window as unknown as { __alloy: W }).__alloy;
+        w.teleport(a, b);
+        w.face(c);
+      },
+      [x, z, yaw] as const,
+    );
+  const here = () => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.mine.here);
+  // At the back of the Vent Ridge ledge, facing the portal: a new character sees nothing there.
+  await go(116.2, -46.9, 1.6);
+  await p.waitForTimeout(1000);
+  await expect(p.getByTestId('prompt')).not.toContainText('shimmer');
+  // Earned (a test server's shortcut for 25 of the Rift's enemies): now it shows, and opens.
+  await p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.online.client.send({ t: 'debugPocket' }));
+  await expect(p.getByTestId('prompt')).toContainText('Step through the shimmer', { timeout: 10_000 });
+  await p.keyboard.press('KeyE');
+  await expect.poll(here, { timeout: 10_000 }).toBe('pocket_ashfall');
+  // The chest at the back of the cave: an epic blueprint, once.
+  await go(2240, 21.6, 0);
+  await actWhenThere(p, { k: 'search', id: 'chest-pocket_ashfall' });
+  const scrolls = await p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
+  expect(scrolls).toEqual(['epic']);
+  expect(await act(p, { k: 'search', id: 'chest-pocket_ashfall' })).toMatchObject({ ok: false, error: 'searched' });
+  // The way back, where you came in: out by the portal.
+  await go(2240, 1.2, 0);
+  await expect(p.getByTestId('prompt')).toContainText('Step back through', { timeout: 10_000 });
+  await p.keyboard.press('KeyE');
+  await expect.poll(here, { timeout: 10_000 }).toBeNull();
+  // Gone from the world, like every other test's players: left on the ledge, its guard would send them back to the
+  // village, where they'd count as a defender in the raid test.
+  await p.context().close();
+});

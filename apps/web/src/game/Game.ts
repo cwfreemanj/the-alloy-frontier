@@ -47,7 +47,7 @@ import { skillEffect } from '../fx/skillEffects';
 import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
-import { RANGE, Session, TOOL_NAME, containerCooldown, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
+import { RANGE, Session, TOOL_NAME, containerCooldown, pocketLooted, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio } from '../audio/GameAudio';
 import { MusicDirector, fightAround, type MusicChoice } from '../audio/music';
@@ -75,11 +75,11 @@ import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, POCKET_CHESTS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { DEPTHS_ROOMS, outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
-import { MineClient } from './Mine';
+import { MineClient, type MineOp } from './Mine';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontier';
 
 /**
@@ -1372,7 +1372,7 @@ export class Game {
     }
     this.world.update(this.time, this.player.position);
     this.depths.update(this.time, rawDt);
-    this.mine.update(this.time);
+    this.mine.update(this.time, this.session);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     this.effects.update(rawDt);
     this.ground.update(rawDt);
@@ -1955,8 +1955,8 @@ export class Game {
   }
 
   /** E at one of Wheal Orla's ways (docs/mine.md): online the server moves us (and checks the winze's gate); offline, we go. */
-  private goMine(op: 'down' | 'up'): void {
-    if (this.online.online) return this.online.sendPlace(op);
+  private goMine(op: MineOp): void {
+    if (this.online.online) return op === 'enter' || op === 'leave' ? this.online.sendPocket(op) : this.online.sendPlace(op);
     const r = this.mine.localMove(op, this.session, this.player.pos2);
     if ('message' in r) this.hud.toast(r.message, 'info');
     else this.mineMoved(r.id, r.at);
@@ -2048,9 +2048,15 @@ export class Game {
       const d = dist2(m.pos, p);
       if (d < MARK_RANGE - 0.2) consider('mark', m.id, this.session.data.marks?.includes(m.id) ? 'Read the bench mark again' : 'Read the bench mark', d - 0.3);
     }
-    for (const c of CONTAINERS) {
+    for (const c of [...CONTAINERS, ...POCKET_CHESTS]) {
       const d = dist2(c.pos, p);
       if (d >= SEARCH_RANGE - 0.2 || Math.abs(this.player.position.y - (terrainHeight(c.pos.x, c.pos.z) + c.floor)) > SEARCH_HEIGHT) continue;
+      // A hidden way's chest opens once (docs/pockets.md).
+      const secret = POCKET_CHESTS.find((q) => q.id === c.id);
+      if (secret) {
+        consider('search', c.id, pocketLooted(this.session, secret.pocket) ? 'Empty: you’ve taken what it held' : 'Open the chest', d);
+        continue;
+      }
       const wait = containerCooldown(this.session, c.id);
       const what = c.kind === 'barrel' ? 'the barrels' : c.kind === 'chest' ? 'the chest' : 'the hidden cache';
       consider('search', c.id, wait > 0 ? `Searched · refills in ${Math.ceil(wait / 60)} min` : `Search ${what}`, d);
@@ -2071,7 +2077,7 @@ export class Game {
       }
     }
     // The way down into the Foundry Depths, and back up.
-    const mp = this.mine.prompt(p);
+    const mp = this.mine.prompt(p, this.session);
     if (mp) consider('mine', mp.op, mp.label, mp.d);
     const dp = this.depths.prompt(p, this.online.online);
     if (dp) consider('depths', dp.op, dp.label, dp.d);
@@ -2114,7 +2120,7 @@ export class Game {
       if (containerCooldown(this.session, it.id) > 0) this.hud.toast('Already searched. It refills over time.', 'info');
       else void this.act({ k: 'search', id: it.id });
     } else if (it.kind === 'mine') {
-      this.goMine(it.id as 'down' | 'up');
+      this.goMine(it.id as MineOp);
     } else if (it.kind === 'depths') {
       if (this.online.online) this.online.sendDepths(it.id as 'enter' | 'leave');
       else this.hud.toast('The Foundry Depths are run by the shared world: they open when you’re online.', 'info');

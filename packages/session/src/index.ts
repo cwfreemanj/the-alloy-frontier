@@ -18,3 +18,4 @@ export * from './shop';
 export * from './inspect';
 export * from './drops';
 export * from './places';
+export * from './pockets';

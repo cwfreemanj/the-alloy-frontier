@@ -21,7 +21,7 @@ interface Prop {
   width: number;
 }
 
-function buildChest(kind: 'chest' | 'cache'): { group: THREE.Group; lid: THREE.Group; glint: THREE.Mesh | null; pieces: THREE.Object3D[]; width: number } {
+export function buildChest(kind: 'chest' | 'cache'): { group: THREE.Group; lid: THREE.Group; glint: THREE.Mesh | null; pieces: THREE.Object3D[]; width: number } {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: kind === 'cache' ? '#5a3e26' : '#6b4526', roughness: 0.85 });
   const iron = new THREE.MeshStandardMaterial({ color: '#3d3f44', metalness: 0.7, roughness: 0.45 });
@@ -84,7 +84,7 @@ export class ContainerProps {
 
   constructor() {
     for (const def of CONTAINERS) {
-      if (def.kind === 'barrel') continue;
+      if (def.kind === 'barrel' || def.kind === 'secret') continue;
       const { group, lid, glint, pieces, width } = buildChest(def.kind);
       group.position.set(def.pos.x, terrainHeight(def.pos.x, def.pos.z) + def.floor, def.pos.z);
       group.rotation.y = (def.yaw * Math.PI) / 180;

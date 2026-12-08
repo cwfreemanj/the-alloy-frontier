@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ADIT_MOUTH, MINE_LEVELS, PLACES, terrainHeight, type Place, type PlaceId, type PlaceRoom } from '@alloy/world';
+import { ADIT_MOUTH, MINE_LEVELS, PLACES, POCKET_PLACES, POCKET_PORTALS, pocketChest, terrainHeight, type Place, type PlaceId, type PlaceRoom, type PlaceSpot, type PocketId } from '@alloy/world';
+import { buildChest } from './ContainerProps';
 import { tiledBox } from './DepthsWorld';
 import { themeMaterial } from './WorkshopModels';
 
@@ -16,6 +17,34 @@ const SET_STEP = 3.5;
 const LAMP_STEP = 9;
 
 const isTunnel = (r: PlaceRoom): boolean => Math.min(r.maxX - r.minX, r.maxZ - r.minZ) <= 5;
+
+/** A hidden way's portal (docs/pockets.md): a shimmer in a ring between two standing stones. Plain shapes, for now. */
+export function portalMesh(at: PlaceSpot, ground: number): { group: THREE.Group; shimmer: THREE.Mesh; ring: THREE.Mesh } {
+  const g = new THREE.Group();
+  g.name = 'hidden-way';
+  const stone = themeMaterial('rock');
+  for (const side of [-1, 1]) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.9, 0.5), stone);
+    s.position.set(side * 1.55, 1.3, 0);
+    s.rotation.z = side * -0.06;
+    s.castShadow = true;
+    s.receiveShadow = true;
+    g.add(s);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.07, 8, 40), new THREE.MeshStandardMaterial({ color: '#9fe8d8', emissive: '#5fe2c8', emissiveIntensity: 2.2, roughness: 0.3 }));
+  ring.position.y = 1.45;
+  g.add(ring);
+  const shimmer = new THREE.Mesh(
+    new THREE.CircleGeometry(1.1, 40),
+    new THREE.MeshBasicMaterial({ color: '#8ff0e0', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  shimmer.position.y = 1.45;
+  g.add(shimmer);
+  // Facing the way players come to it.
+  g.position.set(at.x, ground, at.z);
+  g.rotation.y = at.yaw;
+  return { group: g, shimmer, ring };
+}
 
 /** A box geometry placed in the world (for merging). */
 function placed(geo: THREE.BufferGeometry, x: number, y: number, z: number): THREE.BufferGeometry {
@@ -27,9 +56,23 @@ export class MineWorld {
   readonly levels = new Map<PlaceId, THREE.Group>();
   private lamps: Array<{ light: THREE.PointLight; base: number; phase: number; level: PlaceId }> = [];
   private shown: PlaceId | null = null;
+  /** The shimmers of the hidden ways' portals, inside them and out (they breathe). */
+  private shimmers: Array<{ shimmer: THREE.Mesh; ring: THREE.Mesh }> = [];
 
   constructor(quality: 'low' | 'medium' | 'high') {
-    for (const pl of MINE_LEVELS) this.levels.set(pl.id, this.buildLevel(pl, quality));
+    for (const pl of [...MINE_LEVELS, ...POCKET_PLACES]) this.levels.set(pl.id, this.buildLevel(pl, quality));
+  }
+
+  /** The hidden ways' portals on the surface, by id: each shown only to a character who has earned it (MineClient). */
+  portals(): Map<PocketId, THREE.Group> {
+    const out = new Map<PocketId, THREE.Group>();
+    for (const p of POCKET_PORTALS) {
+      const m = portalMesh(p.at, terrainHeight(p.at.x, p.at.z));
+      m.group.visible = false;
+      this.shimmers.push(m);
+      out.set(p.id, m.group);
+    }
+    return out;
   }
 
   /** Every level's group, to add to the scene. */
@@ -123,14 +166,28 @@ export class MineWorld {
       this.lamps.push({ light, base: light.intensity, phase: i * 1.7 + p.x * 0.13, level: pl.id });
     }
 
-    // The way up: a ladder against the wall behind it.
-    this.ladder(g, pl, timber);
+    if (POCKET_PLACES.includes(pl)) {
+      // A hidden way: its portal back out where you arrive, and its chest at the back of the hollow.
+      const way = portalMesh({ x: pl.wayUp.x, z: pl.wayUp.z - 0.6, yaw: 0 }, f);
+      g.add(way.group);
+      this.shimmers.push(way);
+      const at = pocketChest(pl.id as PocketId);
+      const chest = buildChest('chest').group;
+      chest.position.set(at.x, f, at.z);
+      chest.rotation.y = at.yaw;
+      chest.scale.setScalar(1.4);
+      g.add(chest);
+    } else {
+      // The way up: a ladder against the wall behind it.
+      this.ladder(g, pl, timber);
+    }
     // The way down to the level below, if there is one here: a windlass over the winze.
     for (const below of PLACES) if (below.above === pl.id) this.windlass(g, below.wayDown, f, timber, iron);
 
     for (const c of g.children) {
       c.updateMatrixWorld(true);
-      c.matrixWorldAutoUpdate = false;
+      // A portal's shimmer turns, so it keeps updating.
+      if (c.name !== 'hidden-way') c.matrixWorldAutoUpdate = false;
     }
     return g;
   }
@@ -234,8 +291,14 @@ export class MineWorld {
     for (const [k, g] of this.levels) g.visible = k === id;
   }
 
-  /** The lanterns breathe a little. */
+  /** The lanterns breathe a little, and the portals shimmer. */
   update(time: number): void {
+    for (const [i, s] of this.shimmers.entries()) {
+      if (!s.shimmer.parent?.visible && !s.shimmer.parent?.parent?.visible) continue;
+      (s.shimmer.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.12 * Math.sin(time * 1.7 + i);
+      s.shimmer.rotation.z = time * 0.4;
+      s.ring.rotation.z = -time * 0.15;
+    }
     if (!this.shown) return;
     for (const l of this.lamps) if (l.level === this.shown) l.light.intensity = l.base * (0.9 + 0.1 * Math.sin(time * 2.3 + l.phase));
   }

@@ -215,7 +215,7 @@ export function zoneAt(p: Vec2): Zone {
   // A place under the world counts as the area it lies under (the Foundry Depths the Dormant Foundry, Wheal Orla the
   // Ironglass Quarry), for levels, finds and the adapting world.
   const place = placeAt(p);
-  if (place) return BASE_ZONES.find((z) => z.id === place.zone)!;
+  if (place) return ZONES.find((z) => z.id === place.zone)!;
   let best = ZONES[0];
   let bestD = Infinity;
   // On the new paths (outside the first slice's ground, and closer to them), only their zones count:

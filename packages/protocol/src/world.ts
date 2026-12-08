@@ -141,6 +141,8 @@ export type WorldClientMsg =
   | { t: 'debugRaid'; warn: number }
   /** Local test servers only: beat the first two rooms of this player's copy of the Depths. */
   | { t: 'debugDepths' }
+  /** Local test servers only: count every hidden way as earned for this character (docs/pockets.md). */
+  | { t: 'debugPocket' }
   /** The trading post at Bram's stall (docs/trading-post.md). Older servers answer 'malformed'. */
   | { t: 'market'; id: number; q: MarketQuery }
   /** Say something (docs/chat.md). `to`: the player's name, for a whisper. Older servers answer 'malformed'. */
@@ -164,6 +166,11 @@ export type WorldClientMsg =
    * stands at, and checks its gate. Older servers answer 'malformed'.
    */
   | { t: 'place'; op: 'down' | 'up' }
+  /**
+   * Step through a hidden way's portal at the player's feet, or back out at its way back (docs/pockets.md). The server
+   * checks the character has earned it; a party's leader takes the members near them. Older servers answer 'malformed'.
+   */
+  | { t: 'pocket'; op: 'enter' | 'leave' }
   /** Looking for a group (docs/parties.md): list yourself (or your party), stop, or ask a listed player to take you. */
   | ({ t: 'lfg' } & LfgOp)
   /** Ignore a player, or stop ignoring them (docs/chat.md). */
@@ -597,6 +604,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
     case 'debugDepths':
       return { t: 'debugDepths' };
+    case 'debugPocket':
+      return { t: 'debugPocket' };
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;
@@ -705,6 +714,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return o.op === 'enter' || o.op === 'leave' ? { t: 'depths', op: o.op } : null;
     case 'place':
       return o.op === 'down' || o.op === 'up' ? { t: 'place', op: o.op } : null;
+    case 'pocket':
+      return o.op === 'enter' || o.op === 'leave' ? { t: 'pocket', op: o.op } : null;
     case 'lfg':
       if (o.op === 'list') return isLfgWhat(o.what) ? { t: 'lfg', op: 'list', what: o.what } : null;
       if (o.op === 'clear') return { t: 'lfg', op: 'clear' };

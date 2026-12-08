@@ -38,6 +38,8 @@ export interface FrontierBlueprintContext {
   boost?: boolean;
   /** The rarest it may be (a rarity index). Default: the surface's, rare (SURFACE_MAX_RARITY); the mine will pass its own. */
   max?: number;
+  /** The least rare it may be (a rarity index, at most `max`): a hidden way's chest (docs/pockets.md). */
+  min?: number;
 }
 export interface FrontierSet {
   id: string;
@@ -248,12 +250,13 @@ export function generateBlueprint(seed: string, ctx: FrontierBlueprintContext): 
   const tree: TreeId = branch ? BRANCHES[branch].tree : ctx.tree ?? pickW(R, TREE_ODDS[ctx.source] ?? TREE_ODDS.enemy);
   if (!branch) branch = pick(R, Object.keys(BRANCHES).filter((k) => BRANCHES[k].tree === tree));
   const br = BRANCHES[branch];
-  const matRarity = set ? RIDX[set.rarity] : rollRarity(R, depth, ctx.source === 'elite' ? 0.5 : ctx.source === 'chest' ? 0.25 : 0, max);
+  const min = clamp(Math.round(ctx.min ?? 0), 0, max);
+  const matRarity = set ? RIDX[set.rarity] : Math.max(min, rollRarity(R, depth, ctx.source === 'elite' ? 0.5 : ctx.source === 'chest' ? 0.25 : 0, max));
   const ing = set ? set.ingredients : designIngredients(R, b, matRarity, max);
   const materials = materialsFor(b, branch, ing, matRarity, max);
   const potential = R();
   const score = 0.5 * avgRarity(materials) + 0.3 * clamp((level / 26) * 5, 0, 5) + 0.2 * potential * 5 + (ctx.source === 'elite' ? 0.6 : ctx.source === 'chest' ? 0.25 : 0);
-  let ri = clamp(Math.round(score - 0.35), 0, max);
+  let ri = clamp(Math.round(score - 0.35), min, max);
   if (set) ri = Math.max(ri, RIDX[set.rarity]);
   const rarity = RARITY[ri].id;
   const shape = br.shapes ? (set ? 'auto' : pick(R, br.shapes)) : 'auto';

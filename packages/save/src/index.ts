@@ -39,6 +39,30 @@ export function validGathered(v: unknown): boolean {
   return e.length <= 500 && e.every(([k, n]) => k.length <= 64 && Number.isInteger(n) && (n as number) >= 0);
 }
 
+/** Exploring (docs/pockets.md): what opens the hidden ways, and which have been looted. */
+export interface ExploreState {
+  /** Enemies defeated on each path, by depth: "<path>:<depth>" (e.g. "ashfall:2"). */
+  kills?: Record<string, number>;
+  /** The named foes defeated (their spawn ids). */
+  felled?: string[];
+  /** The hidden ways looted, and secret bosses' rewards claimed (ids). */
+  looted?: string[];
+}
+
+/** A save's exploring is well-formed (optional: older saves have none). Sizes are capped well above what play reaches. */
+export function validExplore(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const e = v as Record<string, unknown>;
+  if (Object.keys(e).some((k) => k !== 'kills' && k !== 'felled' && k !== 'looted')) return false;
+  const ids = (a: unknown): boolean => a === undefined || (Array.isArray(a) && a.length <= 64 && a.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 48));
+  if (!ids(e.felled) || !ids(e.looted)) return false;
+  if (e.kills === undefined) return true;
+  if (!e.kills || typeof e.kills !== 'object' || Array.isArray(e.kills)) return false;
+  const k = Object.entries(e.kills as Record<string, unknown>);
+  return k.length <= 64 && k.every(([key, n]) => key.length > 0 && key.length <= 32 && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1e9);
+}
+
 /** The most reputation points a character can hold with one person (docs/reputation.md). */
 export const REPUTATION_MAX = 100_000;
 
@@ -101,6 +125,8 @@ export interface SessionData {
   contracts?: ContractsState;
   /** Reputation points with each person in the world (optional in older saves; docs/reputation.md). */
   reputation?: Record<string, number>;
+  /** Exploring: what opens the hidden ways, and which have been looted (optional in older saves; docs/pockets.md). */
+  explore?: ExploreState;
 }
 
 export const SAVE_FORMAT = 1;
@@ -151,6 +177,7 @@ export function deserialize(raw: string): LoadResult {
   if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
   if (!validReputation(d.reputation)) return { ok: false, reason: 'Reputation invalid' };
   if (!validGathered(d.stats?.gathered)) return { ok: false, reason: 'Gathered counts invalid' };
+  if (!validExplore(d.explore)) return { ok: false, reason: 'Exploring invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
   return { ok: true, data: d, source: 'primary' };
 }

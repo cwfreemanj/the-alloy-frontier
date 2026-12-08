@@ -6,7 +6,8 @@
  */
 import { BLUEPRINT_DROP, Rng, type MaterialId } from '@alloy/item-gen';
 import { foundBlueprint } from '@alloy/frontier';
-import { blueprintWhereOf, containerDef, zoneAt, type ContainerKind } from '@alloy/world';
+import { POCKET_CHESTS, blueprintWhereOf, containerDef, zoneAt, type ContainerKind } from '@alloy/world';
+import { lootPocket } from './pockets';
 import type { Session } from './session';
 
 export interface ContainerState {
@@ -24,7 +25,7 @@ export interface Loot {
 type Roll = (r: Rng) => Loot;
 const q = (r: Rng, lo: number, hi: number) => Math.round((lo + r.next() * (hi - lo)) * 100) / 100;
 
-const TABLES: Record<ContainerKind, Roll> = {
+const TABLES: Record<Exclude<ContainerKind, 'secret'>, Roll> = {
   barrel: (r) => {
     const x = r.next();
     if (x < 0.35) return { coins: 0, items: [] };
@@ -54,7 +55,7 @@ const TABLES: Record<ContainerKind, Roll> = {
 };
 
 /** The roll for a character's n-th search of a container (pure). */
-export function rollLoot(kind: ContainerKind, characterSeed: string, containerId: string, n: number): Loot {
+export function rollLoot(kind: Exclude<ContainerKind, 'secret'>, characterSeed: string, containerId: string, n: number): Loot {
   return TABLES[kind](new Rng(`search:${characterSeed}:${containerId}:${n}`));
 }
 
@@ -68,6 +69,11 @@ export function containerCooldown(s: Session, id: string): number {
 export function searchContainer(s: Session, id: string): { ok: true; loot: Loot } | { ok: false; error: string; message: string } {
   const def = containerDef(id);
   if (!def) return { ok: false, error: 'unknown_container', message: 'Nothing to search here.' };
+  // A hidden way's chest: its own, once for each character (pockets.ts).
+  if (def.kind === 'secret') {
+    const r = lootPocket(s, POCKET_CHESTS.find((c) => c.id === id)!.pocket, id);
+    return r.ok ? { ok: true, loot: { coins: 0, items: [] } } : r;
+  }
   const wait = containerCooldown(s, id);
   if (wait > 0) return { ok: false, error: 'searched', message: `Already searched. Check back in ${Math.ceil(wait / 60)} min.` };
   const map = (s.data.world.containers ??= {});
