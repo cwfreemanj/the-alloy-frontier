@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 06:05 — Browser tests for #143
+- **PR:** 143
+- **Asked for:** Neal said yes to running #143's browser tests (the Deepwood's secret boss).
+- **Done:** Ran npm run test:e2e on hidden-ways-2 at a64d60b (main unchanged at 63c66db), muted, on ports 4188 and 2579. Restored docs/multiplayer-view.png and docs/perf-latest.json afterwards.
+- **Not done / deferred:** Not merged: merging needs Neal's own yes. The boss and cave names are still Neal's or the creative director's choice.
+- **Verified:** 63 of 63 browser tests passed in 14.0 minutes, including the new one: the Deepwood's keeper stands in the cave, the chest stays shut until it falls, then gives a legendary. The part 1 hidden-way test passed too.
+
 ## 2026-12-07 21:17 — The hidden ways, part 2: the Deepwood's secret boss
 - **PR:** 143
 - **Asked for:** Neal: yes, start part 2 (the Deepwood's secret boss and its legendary chest), once #142 was merged. From the plan agreed on 7 Dec: three ways, epic chests, a legendary from a secret boss, once per character.
