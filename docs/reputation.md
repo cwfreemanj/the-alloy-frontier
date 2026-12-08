@@ -97,6 +97,27 @@ in windows under 1250px wide (under 1700px for guild members, who have five tabs
 - **Buy and Sell always keep their names** in the shop's tab bar (`data-named`); under 900px with five tabs, the shop's
   name gives way instead (`station-look.css`).
 
+### Selling many things at once (playtest 8 Dec)
+
+Neal: selling meant clicking each thing and then Sell, one by one. He asked for "click one, it highlights it and adds it to
+the list", a Select All, and selecting by rarity, "so we're not constantly clicking Sell, Sell, Sell."
+
+- **A sale list.** On the Sell tab a click puts a thing on the list (the tile lights up and gets a green tick) or takes
+  it off. The card on the right lists everything picked, with what each fetches, how many of a material (all of it,
+  until a number is typed), and a cross to take it off. One button, "Sell N", sells the lot.
+- **Quick picks**, under the kind filter: **Select all** (everything shown that he'd take, so the filter narrows it:
+  Gear, Materials, Potions, Blueprints), one button per **rarity** shown, and **Clear**. Each picks its group, or takes
+  it off the list again when it's all picked.
+- **What he won't take** (worn, the last working tool of a kind, flux) never goes on the list: a click says why. If the
+  list would leave no working tool of a kind (two pickaxes, none worn), the line says he'll keep the second, and why.
+- **Epic and better gear** on the list asks once more ("Sell 2 epic or better pieces for good?") before anything goes.
+- **Rules** (`sellMany`, `SalePick` in `shop.ts`): each pick is sold by its own rule (`sellGear`, `sellMaterial`,
+  `sellScroll`), in order, each seeing the bag as the ones before left it; what fails is kept and named in a second
+  toast. Coins and standing are the same as selling each alone (gear and materials count as sales, scrolls as any trade).
+- **Protocol:** one new action, `{ k: 'sellMany', picks: [{ item } | { mat, qty } | { scroll }] }`, at most
+  `MAX_SALE_PICKS` (100) per message; the browser sends a longer list in parts. Additive: no `WORLD_PROTOCOL` bump, no
+  save change. The single-sale actions (`sellItem`, `sellMat`, `sellScroll`) stay for older clients.
+
 ## Not done yet
 
 - **Reputation with other people.** Only Bram and Orla have one (`REPUTATION_NPCS`). Contracts and the quest chain are

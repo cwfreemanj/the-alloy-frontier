@@ -8,7 +8,9 @@
  *   them, shut.
  * - **Sell:** gear (playtest 8 Dec: what its materials fetch, more for rarer pieces; his own at a third of his price),
  *   every material carried, with what he pays (the worst lots go first), and found blueprints. Worn gear, and the last
- *   working tool of a kind, show but can't be sold. Epic and better asks once more.
+ *   working tool of a kind, show but can't be sold. A click puts a thing on the sale list or takes it off, "Select all"
+ *   and the rarity buttons put many on it at once, and one button sells the list (playtest 8 Dec: "we're not
+ *   constantly clicking Sell, Sell, Sell"). Epic and better gear asks once more.
  * - **Blueprints:** the day's shared ones and those kept aside for this player.
  * - **Trading post** (online): the players' market.
  *
@@ -17,8 +19,9 @@
  * Every sale and purchase is asked of the authority (the server for accounts, this browser for guests).
  */
 import { averageQuality, consumableEffect, materialTotal, merchantPreview, slotOf, type StockEntry } from '@alloy/crafting';
-import { BRAM_WONT_BUY, REPUTATION_TIERS, bramNextShelf, gearSaleBlock, gearSalePrice, materialBuyPrice, quoteMaterialSale, type ShelfEntry } from '@alloy/session';
-import { MATERIALS, RARITY_LABEL, RARITY_ORDER, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId } from '@alloy/item-gen';
+import { BRAM_WONT_BUY, MAX_SALE_PICKS, REPUTATION_TIERS, bramNextShelf, gearSaleBlock, gearSalePrice, materialBuyPrice, quoteMaterialSale, sellMany, type SalePick, type ShelfEntry } from '@alloy/session';
+import { MATERIALS, RARITY_LABEL, RARITY_ORDER, itemDisplayName, materialName, type GeneratedBlueprint, type ItemInstance, type MaterialId, type Rarity } from '@alloy/item-gen';
+import { RARITY_COLORS } from '../entities/Weapons';
 import type { Session } from '../state/Session';
 import { detailCard, statCell } from './DetailCard';
 import { clear, h } from './dom';
@@ -43,13 +46,17 @@ export class MerchantPanel {
   private tab: Tab = 'buy';
   /** The kind shown on Buy and on Sell. */
   private show: Record<'buy' | 'sell', Show> = { buy: 'all', sell: 'all' };
-  /** What's chosen on each tab: a shelf entry's id, a material's or scroll's, an offer's place. */
-  private chosen: Record<'buy' | 'sell' | 'blueprints', string | null> = { buy: null, sell: null, blueprints: null };
+  /** What's chosen on Buy (a shelf entry's id) and Blueprints (an offer's place). */
+  private chosen: Record<'buy' | 'blueprints', string | null> = { buy: null, blueprints: null };
+  /** What's on the sale list: "item:<id>" for a piece, a material's id, a scroll's id (how many of a material: qty). */
+  private picked = new Set<string>();
+  /** Why the last thing clicked on Sell can't go on the list (worn, the last tool of a kind, he sells it himself). */
+  private sellWhy: string | null = null;
   /** How many of each material to buy or sell (typed by the player). */
   private qty = new Map<string, number>();
   private busy = false;
-  /** The epic-or-better piece whose sale is being asked about once more. */
-  private confirmSell: string | null = null;
+  /** The sale list holds epic-or-better gear, and the Sell button is asking once more. */
+  private confirmSale = false;
   private readonly wells = { buy: new Well(), sell: new Well(), blueprints: new Well() };
 
   constructor(
@@ -57,18 +64,14 @@ export class MerchantPanel {
     private onClose: () => void,
     /** Asks the authority to buy (server for accounts, this browser for guests). */
     private onBuy: (stockId: string, qty: number) => Promise<unknown>,
-    /** Sell a found blueprint scroll at its worth (AF-022). */
-    private onSellScroll: (scrollId: string) => Promise<unknown> = async () => {},
+    /** Sell many things to Bram at once (playtest 8 Dec): gear, materials, found blueprint scrolls. */
+    private onSellMany: (picks: SalePick[]) => Promise<{ ok: boolean }> = async () => ({ ok: false }),
     /** Buy one of today's found blueprints (AF-025). */
     private onBuyBlueprint: (offer: number) => Promise<unknown> = async () => {},
     /** The trading post (docs/trading-post.md): a tab, when there is a world server. */
     private post: { el: HTMLElement; render(): void } | null = null,
-    /** Sell some of a material to Bram (playtest 3 Dec). */
-    private onSellMaterial: (material: string, qty: number) => Promise<unknown> = async () => {},
     /** The guild chest he keeps (docs/guilds.md): a tab, for a signed-in guild member on the world server. */
     private chest: { el: HTMLElement; render(): void } | null = null,
-    /** Sell a piece of gear to Bram (playtest 8 Dec). */
-    private onSellItem: (itemId: string) => Promise<unknown> = async () => {},
   ) {
     this.render();
   }
@@ -130,8 +133,8 @@ export class MerchantPanel {
     );
   }
 
-  private layout(tab: 'buy' | 'sell' | 'blueprints', attrs: Record<string, unknown>, bar: HTMLElement | null, card: HTMLElement | null, ...shelves: Array<HTMLElement | null>): HTMLElement {
-    return h('div', { class: 'cs-cols cs-cols-inv' }, h('section', { class: 'cs-panel bag' }, bar, this.wells[tab].el(attrs, ...shelves)), card ?? h('section', { class: 'cs-panel bag-card' }));
+  private layout(tab: 'buy' | 'sell' | 'blueprints', attrs: Record<string, unknown>, bar: HTMLElement | null | Array<HTMLElement | null>, card: HTMLElement | null, ...shelves: Array<HTMLElement | null>): HTMLElement {
+    return h('div', { class: 'cs-cols cs-cols-inv' }, h('section', { class: 'cs-panel bag' }, ...[bar].flat(), this.wells[tab].el(attrs, ...shelves)), card ?? h('section', { class: 'cs-panel bag-card' }));
   }
 
   private bar(tab: 'buy' | 'sell', tabs: Array<{ id: Show; icon: string; label: string; n: number }>): HTMLElement {
@@ -244,6 +247,45 @@ export class MerchantPanel {
 
   // ---------------------------------------------------------------- sell
 
+  /** Put a thing on the sale list, or take it off. */
+  private toggle(key: string): void {
+    if (this.picked.has(key)) this.picked.delete(key);
+    else this.picked.add(key);
+    this.sellWhy = null;
+    this.confirmSale = false;
+    this.render();
+  }
+
+  /** How many of a material are on the sale list (all of it, until a number's typed). */
+  private saleQty(id: string): number {
+    const total = materialTotal(this.session.inventory, id as MaterialId);
+    return this.amountOf(`sell-${id}`, total, total);
+  }
+
+  /** The sale list as picks, in the order the bag shows them: gear, then materials, then scrolls. */
+  private salePicks(): SalePick[] {
+    const inv = this.session.inventory;
+    const keys = [...this.picked];
+    return [
+      ...inv.itemOrder.filter((id) => this.picked.has(`item:${id}`) && inv.items[id]).map((id) => ({ item: id })),
+      ...keys.filter((k) => !k.startsWith('item:') && !inv.scrolls?.[k] && materialTotal(inv, k as MaterialId) > 0).map((k) => ({ mat: k, qty: this.saleQty(k) })),
+      ...keys.filter((k) => !!inv.scrolls?.[k]).map((k) => ({ scroll: k })),
+    ];
+  }
+
+  /** What selling the list would do, in the parts it's sent in (MAX_SALE_PICKS each), as the rules would do it. */
+  private salePlan(picks: SalePick[]): { sold: Map<SalePick, number>; kept: Map<SalePick, string>; coins: number } {
+    const out = { sold: new Map<SalePick, number>(), kept: new Map<SalePick, string>(), coins: 0 };
+    let inv = this.session.inventory;
+    for (let i = 0; i < picks.length; i += MAX_SALE_PICKS) {
+      const r = sellMany(inv, picks.slice(i, i + MAX_SALE_PICKS));
+      inv = r.inventory;
+      for (const l of r.sold) (out.sold.set(l.pick, l.coins), (out.coins += l.coins));
+      for (const k of r.kept) out.kept.set(k.pick, k.message);
+    }
+    return out;
+  }
+
   private renderSell(): HTMLElement {
     const inv = this.session.inventory;
     // The plainest first, so the one chosen to begin with isn't the one you'd miss.
@@ -257,11 +299,13 @@ export class MerchantPanel {
     const carried = inv.itemOrder.filter((id) => inv.items[id]);
     const sellable = new Set(carried.filter((id) => !gearSaleBlock(inv, id)));
     const gear = this.show.sell === 'all' || this.show.sell === 'gear' ? [...carried.filter((id) => sellable.has(id)), ...carried.filter((id) => !sellable.has(id))] : [];
-    // A piece is chosen as "item:<id>", so it can't be taken for a material or a scroll.
-    const there = (key: string) => (key.startsWith('item:') ? gear.includes(key.slice(5)) : mats.includes(key as MaterialId) || (withScrolls && !!inv.scrolls?.[key]));
-    const firstGear = gear.find((id) => sellable.has(id));
-    // Once something's sold out, the next thing is chosen, so a bagful goes with one button.
-    const chosen = this.chosen.sell && there(this.chosen.sell) ? this.chosen.sell : ((firstGear ? `item:${firstGear}` : undefined) ?? mats[0] ?? (withScrolls ? scrolls[0]?.[0] : undefined) ?? (gear[0] ? `item:${gear[0]}` : null));
+    // What's no longer carried (sold, given away) leaves the list; so does what he won't take any more.
+    for (const k of [...this.picked]) {
+      const there = k.startsWith('item:') ? sellable.has(k.slice(5)) : !!inv.scrolls?.[k] || (materialTotal(inv, k as MaterialId) > 0 && !BRAM_WONT_BUY.has(k));
+      if (!there) this.picked.delete(k);
+    }
+    const picked = (key: string) => (this.picked.has(key) ? mark('picked', 'check') : null);
+    const say = (why: string) => () => ((this.sellWhy = why), this.render());
     const gearTile = (id: string) => {
       const it = inv.items[id]!;
       const block = sellable.has(id) ? null : gearSaleBlock(inv, id);
@@ -271,12 +315,12 @@ export class MerchantPanel {
         art: itemArt(it),
         label: `${itemDisplayName(it)}, ${RARITY_LABEL[it.result.rarity]}, ${coins} ${coins === 1 ? 'coin' : 'coins'}${block ? `, ${block.error === 'equipped' ? 'worn' : 'kept'}` : ''}`,
         tip: () => gearTip(it, inv, block ? block.message : `He pays ${coins} ${coins === 1 ? 'coin' : 'coins'}`),
-        on: `item:${id}` === chosen,
+        on: this.picked.has(`item:${id}`),
         cls: `priced ${block ? 'shut' : ''}`,
-        // Not aria-disabled: picking it shows why he won't take it. data-blocked says why (equipped, last_tool).
+        // Not aria-disabled: clicking it says why he won't take it. data-blocked says why (equipped, last_tool).
         attrs: { 'data-sell-item': id, 'data-blocked': block?.error },
-        marks: [price(coins), slotOf(inv, id) ? mark('worn', 'check') : null],
-        pick: () => ((this.chosen.sell = `item:${id}`), this.render()),
+        marks: [price(coins), slotOf(inv, id) ? mark('worn', 'check') : null, picked(`item:${id}`)],
+        pick: block ? say(`${itemDisplayName(it)}: ${block.message}`) : () => this.toggle(`item:${id}`),
       });
     };
     const matTile = (id: MaterialId) => {
@@ -288,15 +332,11 @@ export class MerchantPanel {
         art: thumb({ material: id }, 'bag-art', materialName(id)),
         label: `${materialName(id)}, ${n}${q ? `, ${q.coins} coins for all of it` : ', he sells this himself'}`,
         tip: () => materialTip(id, averageQuality(inv, id), wont ? 'He sells this himself' : `${materialBuyPrice(id, averageQuality(inv, id) ?? 0.5)} coins each`),
-        on: id === chosen,
+        on: this.picked.has(id),
         cls: `priced ${wont ? 'shut' : ''}`,
         attrs: { 'data-sell': id, 'aria-disabled': String(wont) },
-        marks: [q ? price(q.coins) : h('span', { class: 'price' }, '—'), count(n)],
-        pick: () => {
-          if (wont) return;
-          this.chosen.sell = id;
-          this.render();
-        },
+        marks: [q ? price(q.coins) : h('span', { class: 'price' }, '—'), count(n), picked(id)],
+        pick: wont ? say(`${materialName(id)}: he sells this himself, for a coin.`) : () => this.toggle(id),
       });
     };
     const scrollTile = ([id, bp]: [string, GeneratedBlueprint]) =>
@@ -305,11 +345,11 @@ export class MerchantPanel {
         art: thumb({ scroll: bp }, 'bag-art', bp.name),
         label: `${bp.name}, ${RARITY_LABEL[bp.rarity]} blueprint, ${bp.worth} coins`,
         tip: () => blueprintTip(bp, inv.learned?.[bp.id] ? 'Already learned' : null),
-        on: id === chosen,
+        on: this.picked.has(id),
         cls: 'priced',
         attrs: { 'data-sell': id },
-        marks: [price(bp.worth), inv.learned?.[bp.id] ? mark('worn', 'check') : null],
-        pick: () => ((this.chosen.sell = id), this.render()),
+        marks: [price(bp.worth), inv.learned?.[bp.id] ? mark('worn', 'check') : null, picked(id)],
+        pick: () => this.toggle(id),
       });
     const kinds = shelves.reduce((n, s) => n + (potion(s.label) ? 0 : s.ids.length), 0);
     const potions = shelves.find((s) => potion(s.label))?.ids.length ?? 0;
@@ -320,60 +360,127 @@ export class MerchantPanel {
       { id: 'potions', icon: 'flask', label: 'Potions', n: potions },
       { id: 'blueprints', icon: 'scroll', label: 'Blueprints', n: scrolls.length },
     ]);
+    // Everything shown that he'd take, with its rarity: "Select all" and the rarity buttons put these on the list.
+    const open: Array<{ key: string; rarity: Rarity }> = [
+      ...gear.filter((id) => sellable.has(id)).map((id) => ({ key: `item:${id}`, rarity: inv.items[id]!.result.rarity })),
+      ...mats.map((id) => ({ key: id as string, rarity: materialRarity(id) })),
+      ...(withScrolls ? scrolls.map(([id, bp]) => ({ key: id, rarity: bp.rarity })) : []),
+    ];
     const scrollShelf = withScrolls && scrolls.length ? h('div', { 'data-testid': 'sell-scrolls' }, shelf('Blueprints', scrolls.map(scrollTile))) : null;
     const gearShelf = gear.length ? h('div', { 'data-testid': 'sell-gear' }, shelf('Gear', gear.map(gearTile))) : null;
     const nothing = shown.length || scrollShelf || gearShelf ? null : shelf(null, [], this.show.sell === 'gear' ? 'No gear to sell.' : 'Nothing to sell yet. Gather ore, timber, herbs and hides along the trails.');
-    const piece = chosen?.startsWith('item:') ? chosen.slice(5) : null;
-    const scroll = chosen && !piece ? inv.scrolls?.[chosen] : undefined;
-    const card = piece ? this.sellGearCard(piece) : scroll ? this.sellScrollCard(chosen!, scroll) : chosen ? this.sellCard(chosen as MaterialId) : null;
-    return this.layout('sell', { 'data-testid': 'bram-sell' }, bar, card, gearShelf, ...shown.map((s) => shelf(s.label, s.ids.map(matTile))), scrollShelf, nothing);
+    return this.layout('sell', { 'data-testid': 'bram-sell' }, [bar, this.quickPicks(open)], this.saleCard(), gearShelf, ...shown.map((s) => shelf(s.label, s.ids.map(matTile))), scrollShelf, nothing);
   }
 
-  /** A piece of gear: what he pays, and why not when he won't take it. Epic and better asks once more. */
-  private sellGearCard(id: string): HTMLElement {
-    const inv = this.session.inventory;
-    const it = inv.items[id]!;
-    const block = gearSaleBlock(inv, id);
-    const coins = gearSalePrice(it);
-    const worn = wornFor(inv, it);
-    const dear = RARITY_ORDER.indexOf(it.result.rarity) >= RARITY_ORDER.indexOf('epic');
-    const asking = dear && this.confirmSell === id;
-    const sell = () => this.run(() => this.onSellItem(id).then(() => (this.confirmSell = null)));
-    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': 'sell-item', disabled: !!block || this.busy, onclick: once(dear && !asking ? () => ((this.confirmSell = id), this.render()) : sell) }, 'Sell', price(coins));
-    const why = block
-      ? h('span', { class: 'bad foot-why' }, block.message)
-      : asking
-        ? h('span', { class: 'bad foot-why' }, 'Sell it for good?')
-        : h('span', { class: 'muted foot-why' }, it.source === 'merchant' ? 'A third of what he charged for it' : 'What its materials fetch, more for rarer pieces');
-    const keep = asking ? h('button', { class: 'cs-btn', onclick: () => ((this.confirmSell = null), this.render()) }, 'Keep') : null;
-    return detailCard('shop-card', it.result.rarity, itemArt(it), itemDisplayName(it), `${typeName(it)} · ${tierText(it)}`, ratingBadge(it, worn, !!slotOf(inv, id)), [gearStats(it, worn), gearEffects(it)], [why, keep, go]);
-  }
-
-  private sellCard(id: MaterialId): HTMLElement {
-    const inv = this.session.inventory;
-    const total = materialTotal(inv, id);
-    const key = `sell-${id}`;
-    const n = this.amountOf(key, total, total);
-    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-mat-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellMaterial(id, this.amountOf(key, total, total)).then(() => this.qty.delete(key)))) });
-    const say = (k: number): void => go.replaceChildren('Sell', price(quoteMaterialSale(inv, id, k)?.coins ?? 0));
-    say(n);
-    return detailCard(
-      'shop-card',
-      materialRarity(id),
-      thumb({ material: id }, 'bag-art', materialName(id)),
-      materialName(id),
-      materialKind(id),
-      tip(h('div', { class: 'bag-rating' }, icon('box'), h('b', null, `×${total}`)), 'What you carry'),
-      this.goods(id, averageQuality(inv, id) ?? 0.5),
-      [h('span', { class: 'muted foot-why' }, 'He takes your worst first'), this.amount(key, n, total, `How many ${materialName(id)}`, say, { 'data-testid': `sell-qty-${id}` }), go],
+  /** "Select all" of what's shown, each rarity of it, and Clear: a click puts the lot on the list (again: takes it off). */
+  private quickPicks(open: Array<{ key: string; rarity: Rarity }>): HTMLElement {
+    const button = (testid: string, label: string, group: typeof open, what: string, rarity?: Rarity) => {
+      const all = group.length > 0 && group.every((o) => this.picked.has(o.key));
+      return tip(
+        h(
+          'button',
+          {
+            class: 'cs-btn',
+            'data-testid': testid,
+            'aria-pressed': String(all),
+            disabled: !group.length,
+            style: rarity ? `--rar:${RARITY_COLORS[rarity]}` : undefined,
+            'data-rarity': rarity,
+            onclick: () => {
+              for (const o of group) (all ? this.picked.delete(o.key) : this.picked.add(o.key));
+              this.sellWhy = null;
+              this.confirmSale = false;
+              this.render();
+            },
+          },
+          label,
+        ),
+        all ? `Take ${what} off the list` : `Put ${what} on the list`,
+      );
+    };
+    const rarities = RARITY_ORDER.filter((r) => open.some((o) => o.rarity === r));
+    return h(
+      'div',
+      { class: 'bag-bar sell-picks', role: 'group', 'aria-label': 'Select to sell' },
+      button('pick-all', 'Select all', open, 'everything shown'),
+      ...rarities.map((r) => button(`pick-${r}`, RARITY_LABEL[r], open.filter((o) => o.rarity === r), `every ${RARITY_LABEL[r]} thing shown`, r)),
+      this.picked.size ? h('button', { class: 'cs-btn sell-clear', 'data-testid': 'pick-clear', onclick: () => (this.picked.clear(), (this.confirmSale = false), this.render()) }, 'Clear') : null,
     );
   }
 
-  private sellScrollCard(id: string, bp: GeneratedBlueprint): HTMLElement {
-    return this.blueprintCard(bp, 'shop-card', {}, [
-      h('span', { class: 'muted foot-why' }, this.session.inventory.learned?.[bp.id] ? 'You keep what you learned from it' : 'You haven’t learned it yet'),
-      h('button', { class: 'cs-btn primary bag-main go', 'data-testid': `sell-${id}`, disabled: this.busy, onclick: once(() => this.run(() => this.onSellScroll(id))) }, 'Sell', price(bp.worth)),
-    ]);
+  /**
+   * The sale list: each thing with what it fetches (how many, for a material), what he'd keep back and why, and one
+   * button that sells the lot. Epic and better gear asks once more.
+   */
+  private saleCard(): HTMLElement {
+    const inv = this.session.inventory;
+    const picks = this.salePicks();
+    const { sold, kept } = this.salePlan(picks);
+    const dear = [...sold.keys()].filter((p) => 'item' in p && RARITY_ORDER.indexOf(inv.items[p.item]!.result.rarity) >= RARITY_ORDER.indexOf('epic')).length;
+    const go = h('button', { class: 'cs-btn primary bag-main go', 'data-testid': 'sell-chosen', disabled: !sold.size || this.busy });
+    const sum = h('b');
+    // Typing an amount tells this, which puts the new total on the button (redrawing would take it from under a click).
+    const tell = (): void => {
+      const n = this.salePlan(this.salePicks()).coins;
+      go.replaceChildren(`Sell ${sold.size > 1 ? `${sold.size} ` : ''}`, price(n));
+      sum.replaceChildren(price(n));
+    };
+    tell();
+    const sell = () =>
+      this.run(async () => {
+        const all = this.salePicks();
+        let ok = true;
+        for (let i = 0; i < all.length && ok; i += MAX_SALE_PICKS) ok = (await this.onSellMany(all.slice(i, i + MAX_SALE_PICKS))).ok;
+        this.confirmSale = false;
+        if (!ok) return;
+        for (const k of this.picked) this.qty.delete(`sell-${k}`);
+        this.picked.clear();
+      });
+    go.addEventListener('click', once(dear && !this.confirmSale ? () => ((this.confirmSale = true), this.render()) : sell));
+    const line = (p: SalePick): HTMLElement => {
+      const key = 'item' in p ? `item:${p.item}` : 'mat' in p ? p.mat : p.scroll;
+      const it = 'item' in p ? inv.items[p.item]! : null;
+      const bp = 'scroll' in p ? inv.scrolls![p.scroll]! : null;
+      const id = 'mat' in p ? (p.mat as MaterialId) : null;
+      const name = it ? itemDisplayName(it) : bp ? bp.name : materialName(id!);
+      const rarity = it ? it.result.rarity : bp ? bp.rarity : materialRarity(id!);
+      const why = kept.get(p);
+      const coins = h('span', { class: 'sale-coins' }, why ? null : price(sold.get(p) ?? 0));
+      const total = id ? materialTotal(inv, id) : 0;
+      const amount = id && !why
+        ? this.amount(`sell-${id}`, 'mat' in p ? p.qty : total, total, `How many ${name}`, (k) => (coins.replaceChildren(price(quoteMaterialSale(inv, id, k)?.coins ?? 0)), tell()), { 'data-testid': `sell-qty-${id}` })
+        : null;
+      return h(
+        'li',
+        { class: `sale-line ${why ? 'kept' : ''}`, 'data-sale-line': key, style: `--rar:${RARITY_COLORS[rarity]}` },
+        h('span', { class: 'sale-art' }, it ? itemArt(it) : bp ? thumb({ scroll: bp }, 'bag-art', name) : thumb({ material: id! }, 'bag-art', name)),
+        // How many sits under the name, so a long name keeps its width in a narrow card.
+        h('span', { class: 'sale-name' }, h('span', null, name), why ? h('small', { class: 'bad' }, `He won’t take it: ${why}`) : bp ? h('small', { class: 'muted' }, 'Blueprint') : null, amount),
+        coins,
+        h('button', { class: 'cs-btn sale-x', 'aria-label': `Take ${name} off the list`, onclick: () => this.toggle(key) }, icon('close')),
+      );
+    };
+    const n = picks.length;
+    const why = this.confirmSale
+      ? h('span', { class: 'bad foot-why' }, `Sell ${dear === 1 ? 'an epic or better piece' : `${dear} epic or better pieces`} for good?`)
+      : this.sellWhy
+        ? h('span', { class: 'bad foot-why', 'data-testid': 'sell-why' }, this.sellWhy)
+        : n && picks.some((p) => 'mat' in p)
+          ? h('span', { class: 'muted foot-why' }, 'He takes your worst materials first')
+          : null;
+    const keep = this.confirmSale ? h('button', { class: 'cs-btn', onclick: () => ((this.confirmSale = false), this.render()) }, 'Keep') : null;
+    return detailCard(
+      'shop-card',
+      null,
+      h('div', { class: 'disc' }, icon('scales')),
+      'To sell',
+      n ? `${n} ${n === 1 ? 'thing' : 'things'} on the list` : 'Nothing on the list yet',
+      n ? tip(h('div', { class: 'bag-rating' }, sum), 'What he pays for it all') : null,
+      n
+        ? [h('ul', { class: 'sale-lines', 'data-testid': 'sale-list' }, ...picks.map(line))]
+        : [h('p', { class: 'cs-note' }, 'Click what you want to sell: each goes on this list, and one button sells it all. Or put many on at once with Select all, or a rarity, above.')],
+      [why, keep, go],
+    );
   }
 
   private blueprintCard(bp: GeneratedBlueprint, testid: string, ids: Parameters<typeof blueprintBody>[2], foot: Array<Node | null>): HTMLElement {

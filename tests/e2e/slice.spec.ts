@@ -981,7 +981,8 @@ test('the stations fit the window, from a small laptop to a large monitor, with 
     await fits('shop-buy', `shop ${at}`);
     await page.getByTestId('merchant-tab-sell').click();
     await page.locator('[data-sell="iron_ore"]').click();
-    await fits('sell-mat-iron_ore', `selling ${at}`);
+    await fits('sell-chosen', `selling ${at}`);
+    await page.getByTestId('pick-clear').click();
   }
   expect(errors).toEqual([]);
 });
@@ -1350,14 +1351,70 @@ test('sell gear to Bram: his own at a third of his price, worn gear stays, and B
   const sellable = page.locator('[data-sell-item]:not([data-blocked])');
   await expect(sellable).toHaveCount(1);
   await sellable.click();
-  await expect(page.getByTestId('sell-item')).toContainText('11');
-  await page.getByTestId('sell-item').click();
+  await expect(page.getByTestId('sell-chosen')).toContainText('11');
+  await page.getByTestId('sell-chosen').click();
   await expect.poll(coins).toBe(76);
   await expect(sellable).toHaveCount(0);
-  // The starting tools are worn: shown, but the card says why not and its button is off.
+  // The starting tools are worn: shown, but a click says why not, and they don't go on the list.
   await page.locator('[data-sell-item][data-blocked="equipped"]').first().click();
-  await expect(page.getByTestId('sell-item')).toBeDisabled();
-  await expect(page.getByTestId('shop-card')).toContainText('Take it off before selling it.');
+  await expect(page.getByTestId('sell-why')).toContainText('Take it off before selling it.');
+  await expect(page.getByTestId('sale-list')).toHaveCount(0);
+  await expect(page.getByTestId('sell-chosen')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('sell many things with one button: click to put them on the list, Select all, a rarity, an amount, and epic asks once more', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  type Inv = { coins: number; items: Record<string, { blueprintId: string; result: { rarity: string } }> };
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.evaluate(async () => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const data = (a.session() as { data: { inventory: Inv } }).data;
+    data.inventory.coins = 100;
+    a.teleport(11, 6.5);
+    await a.act({ k: 'buy', stock: 'steel_longsword', qty: 1 });
+    await a.act({ k: 'buy', stock: 'steel_longsword', qty: 1 });
+    // One of them epic, so selling it asks once more (a test's own bag: guests only). Each sale makes a new bag: read it now.
+    Object.values(data.inventory.items).filter((i) => i.blueprintId === 'merchant_steel_longsword')[1].result.rarity = 'epic';
+    a.give('iron_ore', 10, 0.5);
+    a.give('ironwood', 8, 0.6);
+    a.blueprint('trail', 'e2e-sell-many', 3);
+    (a.game as unknown as { openMerchant: () => void }).openMerchant();
+  });
+  const coins = () => page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: Inv } }).data.inventory.coins);
+  await expect.poll(coins).toBe(30);
+  await page.getByTestId('merchant-tab-sell').click();
+  const lines = page.locator('[data-sale-line]');
+  // A click puts a thing on the list, and another takes it off.
+  await page.locator('[data-sell="iron_ore"]').click();
+  await expect(page.locator('[data-sell="iron_ore"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lines).toHaveCount(1);
+  await page.locator('[data-sell="iron_ore"]').click();
+  await expect(lines).toHaveCount(0);
+  // Select all: both swords, the ore, the timber and the scroll (not the worn tools).
+  await page.getByTestId('pick-all').click();
+  await expect(lines).toHaveCount(5);
+  await expect(page.locator('[data-sell-item][data-blocked][aria-pressed="true"]')).toHaveCount(0);
+  // A rarity button takes that rarity off the list, and puts it back.
+  await page.getByTestId('pick-epic').click();
+  await expect(lines).toHaveCount(4);
+  await page.getByTestId('pick-epic').click();
+  await expect(lines).toHaveCount(5);
+  // Some of the ore: the total follows the number.
+  const all = Number((await page.getByTestId('sell-chosen').innerText()).replace(/\D+/g, ' ').trim().split(' ').pop());
+  await page.getByTestId('sell-qty-iron_ore').fill('4');
+  await expect.poll(async () => Number((await page.getByTestId('sell-chosen').innerText()).replace(/\D+/g, ' ').trim().split(' ').pop())).toBeLessThan(all);
+  // The epic sword asks once more; then one click sells the lot.
+  await page.getByTestId('sell-chosen').click();
+  await expect(page.getByTestId('shop-card')).toContainText('for good?');
+  expect(await coins()).toBe(30);
+  await page.getByTestId('sell-chosen').click();
+  await expect.poll(coins).toBeGreaterThan(30);
+  await expect(lines).toHaveCount(0);
+  await expect(page.locator('[data-sell-item]:not([data-blocked])')).toHaveCount(0);
+  await expect(page.locator('[data-sell="iron_ore"] .bag-n')).toHaveText('6');
+  await expect(page.locator('[data-sell="ironwood"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -1377,7 +1434,7 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.getByTestId('merchant-tab-sell').click();
   const before = await coins();
   await page.locator(`[data-sell="${scroll}"]`).click();
-  await page.getByTestId(`sell-${scroll}`).click();
+  await page.getByTestId('sell-chosen').click();
   await expect.poll(coins).toBeGreaterThan(before);
   await expect(page.locator(`[data-sell="${scroll}"]`)).toHaveCount(0);
   // He buys materials too: the whole stack, at his price.
@@ -1389,11 +1446,12 @@ test('sell a blueprint scroll to Bram, buy one of his, and show a title earned a
   await page.locator('[data-sell="iron_ore"]').click();
   // Some of it: the click straight after typing counts.
   await page.getByTestId('sell-qty-iron_ore').fill('1');
-  await page.getByTestId('sell-mat-iron_ore').click();
+  await page.getByTestId('sell-chosen').click();
   await expect.poll(coins).toBeGreaterThan(beforeOre);
   await expect(page.locator('[data-sell="iron_ore"] .bag-n')).toHaveText('3');
   // Then the rest.
-  await page.getByTestId('sell-mat-iron_ore').click();
+  await page.locator('[data-sell="iron_ore"]').click();
+  await page.getByTestId('sell-chosen').click();
   await expect(page.locator('[data-sell="iron_ore"]')).toHaveCount(0);
   // Buy one of Bram's blueprints for sale today (AF-025): it goes in the bag, and can't be bought twice.
   await page.evaluate(() => {

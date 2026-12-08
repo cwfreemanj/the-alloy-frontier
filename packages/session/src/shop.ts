@@ -15,7 +15,7 @@
  * are first values to tune (decision F3). The rules (browser for guests, server for accounts) check every sale.
  */
 import { materialInfo, materialPrice } from '@alloy/frontier';
-import { MERCHANT_STOCK, cloneInventory, discardBlock, discardItem, fail, herbsOf, materialTotal, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
+import { MERCHANT_STOCK, cloneInventory, discardBlock, discardItem, fail, herbsOf, materialTotal, sellScroll, type Fail, type InventoryState, type StockEntry } from '@alloy/crafting';
 import { MATERIALS, blueprintOf, itemDisplayName, materialName, type ItemInstance, type MaterialId, type Rarity } from '@alloy/item-gen';
 
 /** A shelf entry, and the standing (0 Stranger … 4 Friend) that puts it on a player's shelves. */
@@ -212,4 +212,62 @@ export function sellGear(inv: InventoryState, itemId: string): SellGearResult {
   if (!r.ok) return r;
   r.inventory.coins += coins;
   return { ok: true, inventory: r.inventory, coins, name: itemDisplayName(item) };
+}
+
+// ---------------- Many things at once (playtest 8 Dec) ----------------
+
+/** One thing picked to sell: a piece of gear, some of a material, or a found blueprint scroll. */
+export type SalePick = { item: string } | { mat: string; qty: number } | { scroll: string };
+
+/** Most things one sale asks for (a browser sends a bigger pick in parts). */
+export const MAX_SALE_PICKS = 100;
+
+export interface SaleLine {
+  pick: SalePick;
+  /** "Steel Longsword", "4 Iron Ore". */
+  name: string;
+  coins: number;
+}
+
+export interface SaleResult {
+  inventory: InventoryState;
+  sold: SaleLine[];
+  /** What he wouldn't take, and why (worn, the last tool of a kind, no longer carried). */
+  kept: Array<{ pick: SalePick; name: string; message: string }>;
+  /** Coins for gear and materials, which count for standing as sales, and for scrolls, which count as any trade. */
+  goods: number;
+  scrolls: number;
+}
+
+/** What a pick is called before it's sold ("4 Iron Ore"). */
+export function salePickName(inv: InventoryState, p: SalePick): string {
+  if ('item' in p) {
+    const it = Object.prototype.hasOwnProperty.call(inv.items, p.item) ? inv.items[p.item] : undefined;
+    return it ? itemDisplayName(it) : 'That piece';
+  }
+  if ('mat' in p) return Object.prototype.hasOwnProperty.call(MATERIALS, p.mat) ? `${p.qty} ${materialName(p.mat as MaterialId)}` : 'That material';
+  const bp = inv.scrolls && Object.prototype.hasOwnProperty.call(inv.scrolls, p.scroll) ? inv.scrolls[p.scroll] : undefined;
+  return bp ? bp.name : 'That blueprint';
+}
+
+/**
+ * Sell many things to Bram at once, each by its own rule (sellGear, sellMaterial, sellScroll), in the order given. Each
+ * sale sees the bag as the ones before left it: of two pickaxes picked, the second is kept as the last one. What he
+ * won't take is kept and said why; the rest is sold. Pure: the caller keeps the inventory if anything was sold.
+ */
+export function sellMany(inv: InventoryState, picks: readonly SalePick[]): SaleResult {
+  const out: SaleResult = { inventory: inv, sold: [], kept: [], goods: 0, scrolls: 0 };
+  for (const p of picks.slice(0, MAX_SALE_PICKS)) {
+    const name = salePickName(out.inventory, p);
+    const r = 'item' in p ? sellGear(out.inventory, p.item) : 'mat' in p ? sellMaterial(out.inventory, p.mat, p.qty) : sellScroll(out.inventory, p.scroll);
+    if (!r.ok) {
+      out.kept.push({ pick: p, name, message: r.message });
+      continue;
+    }
+    out.inventory = r.inventory;
+    out.sold.push({ pick: p, name, coins: r.coins });
+    if ('scroll' in p) out.scrolls += r.coins;
+    else out.goods += r.coins;
+  }
+  return out;
 }

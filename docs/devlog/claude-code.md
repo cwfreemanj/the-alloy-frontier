@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 17:42 — Browser tests for #149 (sell many)
+- **PR:** 149
+- **Asked for:** Neal: yes, run the browser tests.
+- **Done:** Ran the full suite muted on ports 4188/2579: 64 of 65 passed in 16.5 minutes. The one failure was the new test's own setup: it kept a reference to the bag from before buying two swords, and each purchase makes a new bag, so it couldn't find the second sword. Fixed the test to read the bag after buying; no game code changed.
+- **Not done / deferred:** Did not rerun the whole suite after the one-line test fix: only the three shop tests.
+- **Verified:** Full run: 64 passed, 1 failed (the new test, setup bug above). After the fix: the three shop tests (sell gear, sell many, sell a scroll) all passed (3 of 3). typecheck clean. docs/multiplayer-view.png and docs/perf-latest.json restored after the runs.
+
+## 2026-12-08 17:06 — Sell many things to Bram with one button
+- **PR:** 149
+- **Asked for:** Neal: selling shouldn't mean clicking each thing then Sell, Sell, Sell. Click one and it highlights and goes on a list; a Select All; select by rarity.
+- **Done:** Sell tab rebuilt around a sale list: a click adds or removes a thing (lit tile, green tick); Select all, one button per rarity shown, and Clear under the kind filter; the card lists what's picked with its price, an amount for materials and a cross; one Sell N button sells the lot; epic and better gear asks once more. Rules: sellMany in shop.ts sells each pick by its own rule in order and keeps what fails with the reason; Session.sellMany toasts once for the lot and once for what was kept. New additive action sellMany (max 100 picks per message, browser sends more in parts). docs/reputation.md section added.
+- **Not done / deferred:** Browser tests not run yet: they take the cursor, so they wait for Neal's go. Single-sale actions (sellItem, sellMat, sellScroll) kept for older clients, not removed.
+- **Verified:** typecheck clean; npm test 131 files, 996 tests passed (6 new rule tests, 3 new server tests); build OK; local guest game at 1024px, muted: Select all picked 5, the Epic button toggled the epic sword, typing 4 ore updated the total, the first Sell click asked about the epic piece and the second sold all 5 for 64 coins, the worn pickaxe's reason showed. Tab closed, preview stopped, storage left with only settings and title-seen.
+
 ## 2026-12-08 16:01 — Browser tests for #146, #147 and #148
 - **PR:** 148
 - **Asked for:** Neal: yes, run the browser tests on all three combat effects PRs; if they pass, merge all three.

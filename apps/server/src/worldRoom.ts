@@ -51,7 +51,7 @@ const MIN_GATHER_INTERVAL_MS = GATHER_SECONDS * 900;
 /** At most this often, a character update caused by hits/XP is sent (actions reply at once). */
 const CHAR_PUSH_INTERVAL_MS = 250;
 /** Character actions in the village that make it busier, so raiders come sooner (AF-011). */
-const VILLAGE_ACTIVITY = new Set(['forge', 'brew', 'buy', 'sellItem', 'sellScroll', 'sellMat', 'buyBlueprint']);
+const VILLAGE_ACTIVITY = new Set(['forge', 'brew', 'buy', 'sellItem', 'sellMany', 'sellScroll', 'sellMat', 'buyBlueprint']);
 
 interface Member {
   id: string;
