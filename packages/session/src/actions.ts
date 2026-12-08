@@ -31,6 +31,8 @@ export type CharAction =
   | { k: 'buy'; stock: string; qty: number }
   /** Sell some of a material to Bram (playtest 3 Dec). Older servers reject it as malformed. */
   | { k: 'sellMat'; mat: string; qty: number }
+  /** Sell a piece of gear to Bram (playtest 8 Dec). Older servers reject it as malformed. */
+  | { k: 'sellItem'; item: string }
   /** Drop an item, or some of a material, on the ground; pick something up (playtest 3 Dec, drops.ts). */
   | { k: 'drop'; item: string }
   | { k: 'dropMat'; mat: string; qty: number }
@@ -292,6 +294,11 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
       if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 100_000) return no('invalid_quantity', 'Invalid quantity.');
       const { value: ok, events } = captureEvents(s, () => s.sellMaterial(a.mat, a.qty));
       return ok ? { ok: true, events } : no('sellMat', warnText(events, 'Bram won’t buy that.'), events);
+    }
+    case 'sellItem': {
+      if (!near(ctx, NPCS.bram.pos, RANGE.npc)) return no('out_of_range', 'Move closer to the trader.');
+      const { value: ok, events } = captureEvents(s, () => s.sellItem(a.item));
+      return ok ? { ok: true, events } : no('sellItem', warnText(events, 'Bram won’t buy that.'), events);
     }
     case 'forge': {
       // Crafting recipes are made at the workbench, everything else at the anvil.

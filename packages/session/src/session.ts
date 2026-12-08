@@ -119,7 +119,7 @@ export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
 import { recordExploreKill } from './pockets';
-import { bramShelves, sellMaterial, type ShelfEntry } from './shop';
+import { bramShelves, sellGear, sellMaterial, type ShelfEntry } from './shop';
 import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationForSale, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
 import { applyCarriedWear, repairQuote, wearToCarry } from './durability';
 import type { GroundGoods } from './drops';
@@ -581,6 +581,19 @@ export class Session {
     }
     this.setInventory(r.inventory);
     this.emit({ type: 'toast', text: `Sold ${qty} ${r.name} to Bram for ${r.coins} ${r.coins === 1 ? 'coin' : 'coins'}.`, tone: 'good' });
+    this.traded('bram', r.coins, true);
+    return true;
+  }
+
+  /** Sell a piece of gear to Bram (playtest 8 Dec, shop.ts): not one that's worn, nor the last working tool of a kind. */
+  sellItem(itemId: string): boolean {
+    const r = sellGear(this.data.inventory, itemId);
+    if (!r.ok) {
+      this.emit({ type: 'toast', text: r.message, tone: 'warn' });
+      return false;
+    }
+    this.setInventory(r.inventory);
+    this.emit({ type: 'toast', text: `Sold ${r.name} to Bram for ${r.coins} ${r.coins === 1 ? 'coin' : 'coins'}.`, tone: 'good' });
     this.traded('bram', r.coins, true);
     return true;
   }

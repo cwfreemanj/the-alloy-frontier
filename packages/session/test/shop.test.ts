@@ -1,9 +1,9 @@
-/** Bram's own shelves for each player, and selling him materials (playtest 3 Dec; docs/reputation.md). */
+/** Bram's own shelves for each player, and selling him materials and gear (playtests 3 and 8 Dec; docs/reputation.md). */
 import { describe, expect, it } from 'vitest';
 import { NPCS } from '@alloy/world';
-import { MERCHANT_STOCK, materialTotal } from '@alloy/crafting';
-import { BLUEPRINTS, MATERIALS } from '@alloy/item-gen';
-import { REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, materialBuyPrice, newSessionData, quoteMaterialSale, reputationForSale } from '../src';
+import { MERCHANT_STOCK, grantItem, insertItem, materialTotal, merchantItem, slotOf } from '@alloy/crafting';
+import { BLUEPRINTS, MATERIALS, RARITY_ORDER, generateItem, type ItemInstance, type Rarity } from '@alloy/item-gen';
+import { GEAR_RARITY_STEP, REPUTATION_TIERS, Session, applyAction, bramNextShelf, bramShelves, favouredBlueprints, gearSaleBlock, gearSalePrice, materialBuyPrice, newSessionData, quoteMaterialSale, reputationForSale } from '../src';
 
 const atBram = { pos: { x: NPCS.bram.pos.x, z: NPCS.bram.pos.z } };
 const fresh = (coins = 0) => {
@@ -111,4 +111,110 @@ describe('selling materials to Bram', () => {
     }
   });
 
+});
+
+/** A piece forged from its blueprint's own materials, all at one quality, given a rarity (the price looks at nothing else). */
+const forged = (blueprintId: string, quality: number, rarity?: Rarity): ItemInstance => {
+  const it = generateItem({
+    itemId: `itm-${blueprintId}-${quality}-${rarity ?? 'rolled'}`,
+    seed: `seed-${blueprintId}`,
+    blueprintId,
+    source: 'quick_forge',
+    mode: 'quick',
+    materials: BLUEPRINTS[blueprintId].materials.map((m, i) => ({ lotId: `l${i}`, materialId: m.materialId, quantity: m.quantity, quality })),
+    bufferQuantity: BLUEPRINTS[blueprintId].buffer.standardBatch,
+    maker: { id: 'p1', name: 'Tester', mastery: 20 },
+    createdAt: 1000,
+  });
+  return rarity ? { ...it, result: { ...it.result, rarity } } : it;
+};
+const give = (s: Session, it: ItemInstance): string => (insertItem(s.data.inventory, it), it.itemId);
+const toolOf = (s: Session, blueprintId: string): string => Object.values(s.data.inventory.items).find((i) => i.blueprintId === blueprintId)!.itemId;
+
+describe('selling gear to Bram (playtest 8 Dec)', () => {
+  it('pays what its materials would fetch, times a step for its rarity', () => {
+    const it = forged('iron_longsword', 0.6, 'common');
+    const worth = it.materials.reduce((n, m) => n + (materialBuyPrice(m.materialId, m.quality) ?? 0) * m.quantity, 0);
+    expect(worth).toBeGreaterThan(0);
+    expect(gearSalePrice(it)).toBe(Math.max(1, Math.round(worth)));
+    // Each rarity pays at least as much as the one below; a legendary three times a common.
+    const prices = RARITY_ORDER.map((r) => gearSalePrice(forged('ironglass_longsword', 0.6, r)));
+    for (let i = 1; i < prices.length; i++) expect(prices[i], RARITY_ORDER[i]).toBeGreaterThanOrEqual(prices[i - 1]);
+    expect(prices[RARITY_ORDER.indexOf('legendary')]).toBeGreaterThan(prices[0]);
+    expect(GEAR_RARITY_STEP.legendary).toBe(3);
+    // Better materials, a better price.
+    expect(gearSalePrice(forged('ironglass_longsword', 0.95, 'rare'))).toBeGreaterThan(gearSalePrice(forged('ironglass_longsword', 0.1, 'rare')));
+  });
+
+  it('pays a third of what he charged for his own gear, so buying and selling back loses coins', () => {
+    for (const e of bramShelves(4)) {
+      if (e.kind !== 'item') continue;
+      const back = gearSalePrice(merchantItem('x', 'x', e.blueprintId!, 0));
+      expect(back, e.id).toBe(Math.max(1, Math.floor(e.price / 3)));
+      expect(back, e.id).toBeLessThan(e.price);
+    }
+    const s = fresh(10_000);
+    standing(s, 3);
+    expect(applyAction(s, { k: 'buy', stock: 'shop_ironglass_longsword', qty: 1 }, atBram).ok).toBe(true);
+    const id = Object.values(s.data.inventory.items).find((i) => i.blueprintId === 'ironglass_longsword')!.itemId;
+    expect(applyAction(s, { k: 'sellItem', item: id }, atBram).ok).toBe(true);
+    expect(s.data.inventory.coins).toBe(10_000 - 140 + 46);
+  });
+
+  it('prices Orla’s gifts and the starting tools from their recipe, never under a coin', () => {
+    const s = fresh();
+    for (const it of Object.values(s.data.inventory.items)) expect(gearSalePrice(it), it.blueprintId).toBeGreaterThanOrEqual(1);
+    const r = grantItem(s.data.inventory, 'grant-test-sword', 'worn_longsword', 1);
+    if (!r.ok || !r.item) throw new Error('grant failed');
+    expect(gearSalePrice(r.item)).toBe(1);
+  });
+
+  it('sells through the rules: the piece goes, the coins come, and the standing rises as a material sale does', () => {
+    const s = fresh();
+    const it = forged('ironglass_longsword', 0.8, 'epic');
+    const id = give(s, it);
+    const coins = gearSalePrice(it);
+    expect(coins).toBeGreaterThanOrEqual(4);
+    const r = applyAction(s, { k: 'sellItem', item: id }, atBram);
+    expect(r.ok).toBe(true);
+    expect(s.data.inventory.coins).toBe(coins);
+    expect(s.data.inventory.items[id]).toBeUndefined();
+    expect(s.data.inventory.itemOrder).not.toContain(id);
+    expect(s.data.reputation?.bram ?? 0).toBe(reputationForSale(coins));
+    expect(JSON.stringify(r.events)).toContain(`for ${coins} coins`);
+    // Sold once: the second time there's nothing to sell.
+    expect(applyAction(s, { k: 'sellItem', item: id }, atBram).ok).toBe(false);
+    expect(s.data.inventory.coins).toBe(coins);
+  });
+
+  it('refuses worn gear, the last working tool of a kind, what you don’t have, and far from him', () => {
+    const s = fresh();
+    const pick = toolOf(s, 'worn_pickaxe');
+    expect(slotOf(s.data.inventory, pick)).toBe('tool');
+    const worn = applyAction(s, { k: 'sellItem', item: pick }, atBram);
+    expect(worn).toMatchObject({ ok: false, message: 'Take it off before selling it.' });
+    expect(applyAction(s, { k: 'unequip', slot: 'tool' }, atBram).ok).toBe(true);
+    expect(applyAction(s, { k: 'sellItem', item: pick }, atBram)).toMatchObject({ ok: false, message: 'Keep one working tool of each kind for gathering.' });
+    expect(gearSaleBlock(s.data.inventory, pick)?.error).toBe('last_tool');
+    // With a second pick in the bag, the worn one can go.
+    give(s, forged('iron_pickaxe', 0.5, 'common'));
+    expect(gearSaleBlock(s.data.inventory, pick)).toBeNull();
+    const far = { pos: { x: NPCS.bram.pos.x + 20, z: NPCS.bram.pos.z } };
+    expect(applyAction(s, { k: 'sellItem', item: pick }, far)).toMatchObject({ ok: false, error: 'out_of_range' });
+    expect(applyAction(s, { k: 'sellItem', item: 'not-mine' }, atBram).ok).toBe(false);
+    expect(s.data.inventory.coins).toBe(0);
+    expect(s.data.inventory.items[pick]).toBeTruthy();
+    expect(applyAction(s, { k: 'sellItem', item: pick }, atBram).ok).toBe(true);
+    expect(s.data.inventory.coins).toBeGreaterThan(0);
+  });
+
+  it('never pays more than he charged for materials made into gear (to legendary; mythic at most breaks even)', () => {
+    for (const e of bramShelves(4)) {
+      if (e.kind !== 'material' || MATERIALS[e.materialId!].kind === 'consumable') continue;
+      const back = materialBuyPrice(e.materialId!, e.quality ?? 0.5);
+      if (back === null) continue;
+      expect(back * GEAR_RARITY_STEP.legendary, e.id).toBeLessThan(e.price);
+      expect(back * GEAR_RARITY_STEP.mythic, e.id).toBeLessThanOrEqual(e.price);
+    }
+  });
 });
