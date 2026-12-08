@@ -8,9 +8,9 @@ Deepwood's is kept by a secret boss. Nothing announces them.
 
 | Path | The portal | It shows once you have | Inside |
 |---|---|---|---|
-| Ashfall Rift | At the back of the Vent Ridge ledge, off the Slagfall Gorge | defeated 25 of the Rift's enemies in its deeper zones (the Slagfall Gorge, the Ember Caldera and their ledges) | A chest: an epic blueprint and what it takes to make it |
-| Rimeglass Hollow | At the back of the Icefall Shelf | defeated the Icefall Shelf's guard (the path's middle ledge) | A chest: an epic blueprint and what it takes to make it |
-| Thornveil Deepwood | On the river's bank by the mere, east of the Sunken Grove | defeated the Grove Matriarch (the path's elite) | A secret boss, the Mere Keeper (level 30, for a party or a strong player), and a chest behind it: a legendary blueprint and what it takes to make it. The chest won't open while the keeper stands |
+| Ashfall Rift | At the back of the Vent Ridge ledge, off the Slagfall Gorge | defeated 25 of the Rift's enemies in its deeper zones (the Slagfall Gorge, the Ember Caldera and their ledges) | **The Hornito.** A chest: an epic blueprint and what it takes to make it |
+| Rimeglass Hollow | At the back of the Icefall Shelf | defeated the Icefall Shelf's guard (the path's middle ledge) | **The Moulin.** A chest: an epic blueprint and what it takes to make it |
+| Thornveil Deepwood | On the river's bank by the mere, east of the Sunken Grove | defeated the Grove Matriarch (the path's elite) | **The Hrofsele.** A secret boss, the Merewife (level 30, for a party or a strong player), and a chest behind it: a legendary blueprint and what it takes to make it. The chest won't open while the keeper stands |
 
 **The chest** holds a blueprint for one piece, picked for each character:
 - the kind first, evenly: a weapon, a piece of armour, leg pieces, or an accessory;
@@ -20,9 +20,18 @@ It is made at the way's rarity (epic; legendary for the boss's) from what that p
 materials to make one of it**, so whatever piece a player gets, they can make it once (they still need the skill
 its rarity asks for). Each character opens each chest once.
 
-**Names:** the caves are "Under Vent Ridge", "Under the Icefall Shelf" and "Under the Mere", and the boss "The Mere
-Keeper", for now: plain until they're given names (the creative director's and Neal's call). Its id, `mere_keeper`,
-stays whatever it's called.
+**Names** (Neal, 8 Dec 2026). Each is a real word for the thing it names:
+- **The Hornito** (Ashfall): Spanish, "little oven" (from *horno*, oven). Volcanologists use it for a small cone of
+  spattered lava built over a vent in a lava flow, which is what the cave behind the vents is.
+- **The Moulin** (Rimeglass): French, "mill". In a glacier it's the shaft that meltwater bores straight down through the
+  ice, roaring like a millrace.
+- **The Hrofsele** (Deepwood): Old English *hrōf* "roof" + *sele* "hall", a roofed hall. *Beowulf* uses it for the hall
+  under the mere where the hero fights Grendel's mother, a hall the water can't reach.
+- **The Merewife** (the Deepwood's boss): Old English *merewīf*, from *mere* "lake, pool" + *wīf* "woman": a water-hag.
+  It is what *Beowulf* calls Grendel's mother, who keeps that hall.
+
+The boss's id stays `mere_keeper` (saves and tests use it); only the name players see changed. The ids of the ways
+(`pocket_ashfall` and the others) are unchanged too.
 
 ## 2. Who goes through
 
@@ -60,7 +69,7 @@ stays whatever it's called.
 - **`packages/frontier/src/found.ts`:** `secretBlueprint` and `secretPiece`. The frontier generator gained a `min` beside
   its `max`, so a design can be made at exactly one rarity. Finds that don't pass it keep their ids.
 - **The keeper (part 2):** `POCKET_KEEPERS` in `places.ts` (where it stands, its type and level), and a new elite type,
-  `mere_keeper`, in both enemy tables (`packages/frontier/src/layout.ts` and `packages/game-rules/src/frontierEnemies.ts`),
+  `mere_keeper` (the Merewife), in both enemy tables (`packages/frontier/src/layout.ts` and `packages/game-rules/src/frontierEnemies.ts`),
   which a test keeps matched. It borrows the elites' body, tinted the dark green of the mere. It doesn't respawn: its copy
   comes back whole.
 - **The server (`apps/server/src/pockets.ts`, `worldRoom.ts`):**

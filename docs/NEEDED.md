@@ -114,10 +114,10 @@ Most important first. When an item is done, remove it here in the same pull requ
    [rivers.md](rivers.md). About 15 minutes.
 25. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who
    has earned them, and lead to small caves with a chest (a blueprint and what it takes to make it). The portal (a shimmer
-   in a ring between two standing stones), the caves and the chest are plain shapes, stand-ins for your models. The caves
-   are named plainly ("Under Vent Ridge", "Under the Icefall Shelf", "Under the Mere") until you name them. The
-   Deepwood's cave has a secret boss, "The Mere Keeper" for now, which borrows the elites' body tinted the mere's dark
-   green: it needs its own model and a name. See [pockets.md](pockets.md). About 15 minutes.
+   in a ring between two standing stones), the caves and the chest are plain shapes, stand-ins for your models. Neal
+   named them on 8 Dec: the Hornito (Ashfall), the Moulin (Rimeglass) and the Hrofsele (Deepwood), whose secret boss
+   is the Merewife; [pockets.md](pockets.md) says what each name means. The Merewife borrows the elites' body tinted
+   the mere's dark green: she needs her own model. About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
