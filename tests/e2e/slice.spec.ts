@@ -1347,7 +1347,7 @@ test('sell gear to Bram: his own at a third of his price, worn gear stays, and B
   await expect.poll(coins).toBe(65);
   await page.getByTestId('merchant-tab-sell').click();
   await page.locator('[data-filter="gear"]').click();
-  const sellable = page.locator('[data-sell-item][aria-disabled="false"]');
+  const sellable = page.locator('[data-sell-item]:not([data-blocked])');
   await expect(sellable).toHaveCount(1);
   await sellable.click();
   await expect(page.getByTestId('sell-item')).toContainText('11');
@@ -1355,7 +1355,7 @@ test('sell gear to Bram: his own at a third of his price, worn gear stays, and B
   await expect.poll(coins).toBe(76);
   await expect(sellable).toHaveCount(0);
   // The starting tools are worn: shown, but the card says why not and its button is off.
-  await page.locator('[data-sell-item]').first().click();
+  await page.locator('[data-sell-item][data-blocked="equipped"]').first().click();
   await expect(page.getByTestId('sell-item')).toBeDisabled();
   await expect(page.getByTestId('shop-card')).toContainText('Take it off before selling it.');
   expect(errors).toEqual([]);

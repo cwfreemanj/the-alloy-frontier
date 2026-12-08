@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 09:14 — Browser tests for #144
+- **PR:** 144
+- **Asked for:** Neal: run the browser tests for #144.
+- **Done:** Full run (muted, ports 4188/2579): 62 passed, 1 failed, the new 'sell gear to Bram' test. Playwright wouldn't click a worn tool's tile because it was aria-disabled; that was also wrong for screen readers, since picking it opens a card saying why it can't be sold. Gear tiles now carry data-blocked (equipped, last_tool) instead; the test selects by it.
+- **Not done / deferred:** Didn't rerun the whole suite after the fix, only the three shop tests (the fix touches one attribute on the Sell tab's gear tiles).
+- **Verified:** Full run: 62 of 63 passed in 16.0m (the failure above). After the fix: 'the stations fit the window', 'sell gear to Bram' and 'sell a blueprint scroll to Bram' passed (3 of 3). npm run typecheck clean; npm run build ok. Restored docs/multiplayer-view.png and docs/perf-latest.json after the runs.
+
 ## 2026-12-08 08:44 — Bram buys gear; Buy and Sell always named
 - **Asked for:** Kris S's playtest group couldn't sell equipment, materials or ores to Bram (a way to raise standing with him). Neal: build the fix with the proposed pricing.
 - **Done:** Found two causes: no way to sell gear existed at all, and the Sell tab was an unnamed coin icon under 1250px (1700px with five tabs). Added a server-checked sellItem action (packages/session shop.ts: gearSalePrice, gearSaleBlock, sellGear; Session.sellItem; protocol parse; worldRoom village activity). Price: what its materials would fetch x a rarity step (1, 1.25, 1.5, 2, 3, 4); his own gear a third of his price; Orla's gifts and starting tools from their recipe; at least a coin. Not worn gear, nor the last working tool of a kind (discardBlock, split out of discardItem). Standing rises as for a material sale. Sell tab: a Gear filter and shelf (worn and last tools greyed, with the reason), a sale card, and a second ask for epic and better. Buy and Sell keep their names at every width (data-named); under 900px with five tabs the shop's name gives way. Docs: reputation.md, economy-regions.md (my 2 Dec 'traders don't buy equipment' recommendation marked as changed by Neal).

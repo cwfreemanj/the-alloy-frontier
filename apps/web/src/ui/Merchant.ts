@@ -273,7 +273,8 @@ export class MerchantPanel {
         tip: () => gearTip(it, inv, block ? block.message : `He pays ${coins} ${coins === 1 ? 'coin' : 'coins'}`),
         on: `item:${id}` === chosen,
         cls: `priced ${block ? 'shut' : ''}`,
-        attrs: { 'data-sell-item': id, 'aria-disabled': String(!!block) },
+        // Not aria-disabled: picking it shows why he won't take it. data-blocked says why (equipped, last_tool).
+        attrs: { 'data-sell-item': id, 'data-blocked': block?.error },
         marks: [price(coins), slotOf(inv, id) ? mark('worn', 'check') : null],
         pick: () => ((this.chosen.sell = `item:${id}`), this.render()),
       });
