@@ -446,7 +446,11 @@ export function normalizeEquipped(inv: InventoryState): void {
  * Safe discard: refuses equipped items, and the last working tool of a kind (gathering needs it; a broken spare
  * doesn't count). A broken tool can go if there is another of its kind; the only one stays, to be repaired.
  */
-export function discardItem(inv: InventoryState, itemId: string): { ok: true; inventory: InventoryState } | Fail {
+/**
+ * Why an item can't leave the bag (discarded, dropped, sold), or null when it can: it isn't owned, it's worn, or it's
+ * the last working tool of its kind. Cheap: nothing is copied, so a screen can ask it of every item.
+ */
+export function discardBlock(inv: InventoryState, itemId: string): Fail | null {
   const item = inv.items[itemId];
   if (!item) return fail('not_owned', 'Item is not in this inventory');
   if (slotOf(inv, itemId)) return fail('equipped', 'Unequip the item before discarding it');
@@ -456,6 +460,12 @@ export function discardItem(inv: InventoryState, itemId: string): { ok: true; in
   if (kind && keep) {
     return fail('last_tool', 'You need at least one tool of this kind for gathering');
   }
+  return null;
+}
+
+export function discardItem(inv: InventoryState, itemId: string): { ok: true; inventory: InventoryState } | Fail {
+  const block = discardBlock(inv, itemId);
+  if (block) return block;
   const draft = cloneInventory(inv);
   delete draft.items[itemId];
   if (draft.wear) delete draft.wear[itemId];

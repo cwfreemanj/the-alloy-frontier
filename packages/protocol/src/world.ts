@@ -333,6 +333,9 @@ function charAction(v: unknown): CharAction | null {
     // Sell some of a material to Bram (playtest 3 Dec; the rules check it's carried and price it).
     case 'sellMat':
       return str(v.mat, 40) && int(v.qty, 1, 100_000) ? { k: 'sellMat', mat: v.mat, qty: v.qty } : null;
+    // Sell a piece of gear to Bram (playtest 8 Dec; the rules check it's carried, not worn, and price it).
+    case 'sellItem':
+      return str(v.item, 128) ? { k: 'sellItem', item: v.item } : null;
     case 'equip':
       if (!str(v.item, 128)) return null;
       if (v.slot === undefined) return { k: 'equip', item: v.item };

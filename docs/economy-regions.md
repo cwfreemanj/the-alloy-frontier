@@ -10,6 +10,7 @@ recommendation.
 - **One merchant, Bram, in Emberhold** (`packages/crafting/src/merchant.ts`). His stock is fixed: a shop steel
   longsword (35 coins), binding flux (1) and a healing salve (8). His prices never change.
 - **Bram buys blueprint scrolls** at their full worth (25 to 8,600 coins by rarity and level). He buys nothing else.
+  (Since then he buys materials, 3 Dec, and gear, 8 Dec: [reputation.md](reputation.md).)
 - **The trading post** ([trading-post.md](trading-post.md)) is a player market at Bram's stall, with a 2% listing fee.
 - **Materials have a price** by rarity in `@alloy/frontier` (`materialPrice`): common 2, uncommon 6, rare 18, epic 55,
   legendary 170, mythic 520. Nothing uses it for trade with characters in the world yet.
@@ -72,9 +73,14 @@ The factors and the 40% are starting numbers, to tune in play.
 
 ### 3.4 Equipment
 
-**Recommended: traders don't buy equipment,** except scrolls, which Bram already buys. Equipment goes through the
+~~**Recommended: traders don't buy equipment,** except scrolls, which Bram already buys. Equipment goes through the
 trading post, where players set the price. If traders bought gear, they'd set a price floor on it, and the market
-would follow that floor.
+would follow that floor.~~
+
+**Changed 8 Dec 2026 (Neal):** Bram buys gear. Playtesters expected to sell equipment to the trader, and selling to him
+is a way to raise standing with him ([reputation.md](reputation.md), "Selling him gear"). He pays little: what its
+materials would fetch, times a step for rarity, and a third of his price for his own gear. That does set a floor
+under trading post prices, but well below what players pay each other.
 
 ### 3.5 The trading post
 

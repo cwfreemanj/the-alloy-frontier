@@ -505,7 +505,7 @@ button.prof-option:hover { background: linear-gradient(180deg, rgba(104, 60, 28,
   .cs-doll { min-height: 460px; grid-template-columns: 140px minmax(0, 1fr) 140px; }
   .cs-belt { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .bag-well { max-height: 60vh; }
-  .cs-brand-name, .cs-brand::after, .cs-tab span { display: none; }
+  .cs-brand-name, .cs-brand::after, .cs-tab:not([data-named]) span { display: none; }
   .prof-tree { height: 98vw; }
 }
 @media (max-height: 780px) {

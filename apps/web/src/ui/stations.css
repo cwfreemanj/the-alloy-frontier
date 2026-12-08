@@ -296,7 +296,7 @@
 @media (max-width: 1250px) {
   .craft-cols { grid-template-columns: 286px minmax(0, 1fr) 286px; gap: 8px; }
   .st-top .cs-tab { gap: 8px; }
-  .shop-screen .cs-tab:not(.active) span { display: none; }
+  .shop-screen .cs-tab:not(.active):not([data-named]) span { display: none; }
   .st-top .cs-brand::after { display: none; }
   .steps li { font-size: 12px; }
   .hammer { grid-template-columns: auto minmax(150px, 1fr); gap: 10px; }

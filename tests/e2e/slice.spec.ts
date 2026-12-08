@@ -1326,6 +1326,41 @@ test('the contract board: take a delivery, turn it in for coins (docs/contracts.
   expect(errors).toEqual([]);
 });
 
+test('sell gear to Bram: his own at a third of his price, worn gear stays, and Buy and Sell keep their names', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  // A small window: the other tabs are icons, but Buy and Sell keep their names (playtest 8 Dec).
+  await page.setViewportSize({ width: 1100, height: 680 });
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    (a.session() as { data: { inventory: { coins: number } } }).data.inventory.coins = 100;
+    a.teleport(11, 6.5);
+    (a.game as unknown as { openMerchant: () => void }).openMerchant();
+  });
+  const coins = () => page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { coins: number } } }).data.inventory.coins);
+  await expect(page.getByTestId('merchant-tab-sell').locator('span')).toBeVisible();
+  await expect(page.getByTestId('merchant-tab-sell')).toContainText('Sell');
+  await expect(page.getByTestId('merchant-tab-blueprints').locator('span')).toBeHidden();
+  // Buy his steel longsword (35), then sell it back: a third of what he charged (11).
+  await page.locator('[data-stock="steel_longsword"]').click();
+  await page.getByTestId('shop-buy').click();
+  await expect.poll(coins).toBe(65);
+  await page.getByTestId('merchant-tab-sell').click();
+  await page.locator('[data-filter="gear"]').click();
+  const sellable = page.locator('[data-sell-item][aria-disabled="false"]');
+  await expect(sellable).toHaveCount(1);
+  await sellable.click();
+  await expect(page.getByTestId('sell-item')).toContainText('11');
+  await page.getByTestId('sell-item').click();
+  await expect.poll(coins).toBe(76);
+  await expect(sellable).toHaveCount(0);
+  // The starting tools are worn: shown, but the card says why not and its button is off.
+  await page.locator('[data-sell-item]').first().click();
+  await expect(page.getByTestId('sell-item')).toBeDisabled();
+  await expect(page.getByTestId('shop-card')).toContainText('Take it off before selling it.');
+  expect(errors).toEqual([]);
+});
+
 test('sell a blueprint scroll to Bram, buy one of his, and show a title earned at Smithing 25', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;

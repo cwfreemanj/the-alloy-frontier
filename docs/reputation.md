@@ -78,6 +78,25 @@ sell materials. Both are rules in `packages/session/src/shop.ts`, checked by the
 - **The window** has Buy, Sell, Blueprints and Trading post tabs, with pictures throughout, and the standing in the bar
   over them, with a line to the next one (laid out again on 4 Dec, [menus.md](menus.md)).
 
+### Selling him gear (playtest 8 Dec)
+
+Playtesters couldn't sell equipment to Bram, and couldn't find where to sell anything: the Sell tab was a bare coin icon
+in windows under 1250px wide (under 1700px for guild members, who have five tabs).
+
+- **He buys gear** (`sellItem` action, `sellGear`, `gearSalePrice` in `shop.ts`): what he'd pay for the materials it was
+  made from (`materialBuyPrice`, at their quality), times a step for its rarity (`GEAR_RARITY_STEP`: common 1,
+  uncommon 1.25, rare 1.5, epic 2, legendary 3, mythic 4), at least a coin. A piece made without materials (Orla's gifts,
+  the starting tools) is priced from its blueprint's recipe. **His own gear** fetches a third of what he charged
+  (`SHOP_GEAR_BUYBACK`). Materials bought from him and made into gear never sell for more than they cost (tested: up
+  to legendary they lose coins; a mythic piece at most breaks even).
+- **Not what's worn, nor the last working tool of a kind** (`gearSaleBlock`, the same checks as discarding). The Sell tab
+  shows them greyed, and the card says why. Epic and better asks "Sell it for good?" first.
+- **Standing:** a gear sale raises it like a material sale (`reputationForSale`: a point per whole 4 coins).
+- **Protocol:** one new action, `{ k: 'sellItem', item }`, additive (no `WORLD_PROTOCOL` bump). An older server rejects
+  it as malformed; older clients never send it. No save change.
+- **Buy and Sell always keep their names** in the shop's tab bar (`data-named`); under 900px with five tabs, the shop's
+  name gives way instead (`station-look.css`).
+
 ## Not done yet
 
 - **Reputation with other people.** Only Bram and Orla have one (`REPUTATION_NPCS`). Contracts and the quest chain are
