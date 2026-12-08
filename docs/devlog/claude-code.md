@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-07 20:06 — Browser tests for #142, merged
+- **PR:** 142
+- **Asked for:** Neal: yes, run #142's browser tests again and merge it if they pass.
+- **Done:** Ran the full browser suite on #142's head (91739e2, with main and the test fix in it), the test Chrome muted. All passed, so merged #142 into main (63c66db) at that head. Restored the two files the run rewrites (multiplayer-view.png, perf-latest.json).
+- **Not done / deferred:** Part 2 (the Deepwood's secret boss and its legendary blueprint) not started yet. Names for the caves and the boss still to propose.
+- **Verified:** npx playwright test (PW_WEB_PORT=4188, PW_WORLD_PORT=2579) at 91739e2: 62 passed in 15.5 min, exit 0, including the hidden-way test and the raid and parties tests that failed last run. The required check (Typecheck, unit tests, build) passed on 91739e2 before the merge; gh reports #142 MERGED as 63c66db.
+
 ## 2026-12-07 18:01 — Browser tests for #141 and #142
 - **PR:** 142
 - **Asked for:** Neal: yes, run the browser tests for #141 and #142 one after the other; if they pass, merge both.
