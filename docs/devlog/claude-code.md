@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 17:42 — Browser tests for #149 (sell many)
+- **PR:** 149
+- **Asked for:** Neal: yes, run the browser tests.
+- **Done:** Ran the full suite muted on ports 4188/2579: 64 of 65 passed in 16.5 minutes. The one failure was the new test's own setup: it kept a reference to the bag from before buying two swords, and each purchase makes a new bag, so it couldn't find the second sword. Fixed the test to read the bag after buying; no game code changed.
+- **Not done / deferred:** Did not rerun the whole suite after the one-line test fix: only the three shop tests.
+- **Verified:** Full run: 64 passed, 1 failed (the new test, setup bug above). After the fix: the three shop tests (sell gear, sell many, sell a scroll) all passed (3 of 3). typecheck clean. docs/multiplayer-view.png and docs/perf-latest.json restored after the runs.
+
 ## 2026-12-08 17:06 — Sell many things to Bram with one button
 - **PR:** 149
 - **Asked for:** Neal: selling shouldn't mean clicking each thing then Sell, Sell, Sell. Click one and it highlights and goes on a list; a Select All; select by rarity.

@@ -1370,13 +1370,13 @@ test('sell many things with one button: click to put them on the list, Select al
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.evaluate(async () => {
     const a = (window as unknown as { __alloy: A }).__alloy;
-    const inv = (a.session() as { data: { inventory: Inv } }).data.inventory;
-    inv.coins = 100;
+    const data = (a.session() as { data: { inventory: Inv } }).data;
+    data.inventory.coins = 100;
     a.teleport(11, 6.5);
     await a.act({ k: 'buy', stock: 'steel_longsword', qty: 1 });
     await a.act({ k: 'buy', stock: 'steel_longsword', qty: 1 });
-    // One of them epic, so selling it asks once more (a test's own bag: guests only).
-    Object.values(inv.items).filter((i) => i.blueprintId === 'merchant_steel_longsword')[1].result.rarity = 'epic';
+    // One of them epic, so selling it asks once more (a test's own bag: guests only). Each sale makes a new bag: read it now.
+    Object.values(data.inventory.items).filter((i) => i.blueprintId === 'merchant_steel_longsword')[1].result.rarity = 'epic';
     a.give('iron_ore', 10, 0.5);
     a.give('ironwood', 8, 0.6);
     a.blueprint('trail', 'e2e-sell-many', 3);
