@@ -135,6 +135,26 @@ Most important first. When an item is done, remove it here in the same pull requ
    - The stone and the block of ice need models, and the throwing and casting need moves (they borrow clips for now).
 
    See [ranged-enemies.md](ranged-enemies.md). About 15 minutes.
+25. **The forge's new hammering** (your area: how things look). The Masterwork board now grows with the piece: a first
+   iron sword is a gentle 5×5, and finer pieces are bigger billets, up to 7×7, with squares holding up to 5 stress.
+   Blacksmithing mastery teaches a new strike every 10 levels: the set hammer, the sledge, drawing out, the flatter and
+   the fuller.
+
+   **What to do:**
+   - Forge a Masterwork of an iron sword, then of a found epic or legendary pattern.
+   - Say how the bigger boards and the white-hot 4 and 5 squares look.
+   - The strikes have plain marks for now (✚ ● • ◉ ━ ▦ ▬). Draw them their own icons, or say what each should show.
+
+   See [forge-hand.md](forge-hand.md). About 10 minutes.
+26. **Agree how a Masterwork's rarity is decided**, with the technical director (his item 15). This answers your question of 9 Dec
+   (should an epic pattern make epic, or must the materials reach it?).
+   - Today neither counts: the roll is hammering, the materials' quality, mastery and luck.
+   - The proposal: a piece is as rare as the lesser of its pattern and its core, and the forge moves it one step either
+     way.
+   - Five decisions are in section 5 of [masterwork-rarity.md](masterwork-rarity.md), each with a recommendation.
+     Section 6 is a build plan, if you'd like to build it yourself.
+
+   About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -214,3 +234,21 @@ Most important first. When an item is done, remove it here in the same pull requ
        thrown thing, a spell, or a burst) and whether a shield is held (`GUARD_TAKEN`).
 
    About 20 minutes.
+14. **The forge's hand: the numbers, then the server side** (your areas: numbers, protocol and authority).
+   - **The numbers** ([forge-hand.md](forge-hand.md)):
+     - each tier's board size and stress, and which pieces fall in each tier;
+     - the mastery that teaches each strike;
+     - the strikes added for bigger boards.
+     - The balance table there shows what they give.
+   - **The server side:**
+     - the forge's replay refuses a strike the character's own blacksmithing mastery hasn't taught;
+     - the forge's evidence carries the new strikes and a way (`h` or `v`). Older browsers only send the two old
+       strikes, so there's no protocol bump.
+
+   About 15 minutes.
+15. **Agree how a Masterwork's rarity is decided**, with the creative director (their item 26).
+   - The design is [masterwork-rarity.md](masterwork-rarity.md).
+   - The biggest choice is item 2 in its section 5: whether standard iron and ironglass gear keeps reaching epic, or
+     follows its core.
+
+   About 15 minutes.
