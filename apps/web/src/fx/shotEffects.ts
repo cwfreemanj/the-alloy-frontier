@@ -4,6 +4,7 @@
  * trailing smoke that bursts where it strikes. Presentation only: where a shot goes and what it hits is the game's.
  */
 import * as THREE from 'three';
+import type { Sfx } from '../audio/GameAudio';
 import { colourOf, type Effects } from './Effects';
 import { CELL } from './fxTextures';
 import { groundNear } from './Decals';
@@ -67,8 +68,12 @@ export function shotTrail(fx: Effects, look: ShotLook, pos: THREE.Vector3, dir: 
   if (Math.random() < 50 * dt) fx.spray({ count: 1, at: pos, speed: [1, 3], life: [0.3, 0.6], size: [0.03, 0.05], color: '#ffb03a', intensity: 2, gravity: 6, cell: CELL.streak, stretch: 0.05 });
 }
 
+/** What each kind of landing sounds like. */
+const IMPACT_SOUND: Record<ShotLook['impact'], Sfx> = { arrow: 'arrowHit', pierce: 'arrowHit', cut: 'arrowHit', thump: 'skillKnock', burst: 'castBurst', blast: 'blast', explosion: 'explosion' };
+
 /** A shot let go at `at`, going `dir`. */
 export function shotRelease(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: THREE.Vector3): void {
+  fx.sound(look.trail === 'fire' ? 'fireWhoosh' : look.trail === 'spark' ? 'castRelease' : 'bowRelease', at, look.release ? 0.9 : 0.7);
   if (!look.release) return;
   fx.flare(at, look.colour, 0.5 * look.scale, 0.09, 1.4);
   fx.spray({ count: fx.n(5, 2), at, dir, cone: 0.5, speed: [2, 5], life: [0.12, 0.25], size: [0.025, 0.04], color: look.colour, intensity: 1.6, drag: 3, cell: CELL.streak, stretch: 0.04 });
@@ -79,6 +84,7 @@ export function shotRelease(fx: Effects, look: ShotLook, at: THREE.Vector3, dir:
 export function shotImpact(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: THREE.Vector3): void {
   const s = look.scale;
   const col = look.colour;
+  fx.sound(IMPACT_SOUND[look.impact], at, look.impact === 'arrow' ? 0.7 : 1);
   switch (look.impact) {
     case 'arrow':
       fx.spray({ count: fx.n(4, 2), at, dir: v.copy(dir).negate(), cone: 1, speed: [1, 3], up: 0.8, life: [0.15, 0.3], size: [0.02, 0.035], color: col, intensity: 1.2, gravity: 10, cell: CELL.streak, stretch: 0.03 });

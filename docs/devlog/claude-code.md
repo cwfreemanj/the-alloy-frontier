@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 09:52 — Combat effects, part 4: sounds
+- **PR:** 151
+- **Asked for:** Neal, 9 Dec: "Continue developing." Parts 1 to 3 of the combat effects (#146 to #148) were merged, and sounds were first on their "later" list. #150 (ranged enemies, another session) is open, so a new big stage (a third quest chain) waits for it to merge.
+- **Done:** Sounds for the effects, made like the game's others (tones and filtered noise, no files). audio/fxSounds.ts has 33: the Storm Arc's wind-up, thunder, zaps and resting edge tick; a sound for each skill motion, plus a parry, a guard breaking, a finisher's kill and a long wind-up; bow, arrow, staff bolt, Petard, and Slow Match's gather, whoosh and explosion; the six elements' blows, spores, claws and a gust. The synth moved to audio/synth.ts unchanged. Effects.sound(name, at, volume) fades a sound with distance from the camera (full within 8 m, none past 40 m), and Game connects it to the audio. Hooks in stormArc, combatFx, skillEffects, shotEffects and enemyEffects (PALETTES gain burst). Loudness was set by rendering every sound offline with A-weighting against the game's hit. A private sound board page plays them all for Neal.
+- **Not done / deferred:** Nobody has listened yet: the agent can't hear, so the levels are measured, not judged by ear (NEEDED, technical director item 14). #150's enemy shots get the bow and staff sounds until it merges. Nothing loops (no roar while a fireball flies). Browser tests not run: they wait for Neal's go.
+- **Verified:** npm run typecheck passed. npm test: 132 files, 1,008 tests passed (12 new, in combat-sounds.test.ts). npm run build passed. Every sound rendered offline, with nothing played: peaks at most 0.63, against the game's crit at 0.76; loudness 0.3 to 1.7 times a hit. In the browser pane, all 33 ran through the game's own audio on a suspended context with no errors. The board's pads worked at volume 0. The tabs, the dev server and the guest save were cleared after.
+
 ## 2026-12-08 20:35 — Thrown and cast attacks: kinds, areas and shields
 - **PR:** 150
 - **Asked for:** Neal (relayed by the main session): accurate area damage and impact areas; blocking should stop some damage, especially with a shield and only while actually blocking; tell single-target, multi-hit and area hits apart. Tests on the rules, on the server (area damage at different distances, multi-hit counting), and blocked against unblocked with and without a shield.

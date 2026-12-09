@@ -210,7 +210,19 @@ Most important first. When an item is done, remove it here in the same pull requ
    once. The server checks the sign-in, the condition and the distance, and rolls the chest. Part 2: each Deepwood copy
    runs its own secret boss (`stepPockets`, `spaceOf` for hits and kills), and refuses its chest while the boss stands.
    See sections 2 and 3 of [pockets.md](pockets.md). About 20 minutes.
-14. **Enemies that throw and cast: the names, then the server side** (your areas: names, server, protocol and
+14. **Listen to the combat effects' new sounds** (part 4 of [combat-effects.md](combat-effects.md)).
+   - **What's new:**
+     - the Storm Arc thunders;
+     - each kind of weapon skill has its own sound: Knell rings like a bell, and Felling Cut shakes the ground;
+     - arrows twang, and Slow Match explodes;
+     - enemies' blows sound in their element.
+   - **Why it needs you:** they're made in code. The AI agent can't listen, so it set their loudness by measuring them
+     against the game's own sounds.
+   - **What to do:**
+     1. Play with the sound on, or open the sound board, a private page linked from the pull request.
+     2. Say which sounds to change, by name, and how.
+   - About 10 minutes.
+15. **Enemies that throw and cast: the names, then the server side** (your areas: names, server, protocol and
    authority).
    - **The names:** approve or change the six attack names in section 3 of [ranged-enemies.md](ranged-enemies.md):
      Cullet, Slingstone, Teeming, Serac, Elf-shot and Spate. Each is a real word, with its meaning given there.

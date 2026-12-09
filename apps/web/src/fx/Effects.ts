@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { volleyYaws } from '@alloy/world';
+import type { Sfx } from '../audio/GameAudio';
 import { GroundMarks, type MarkSpec } from './Decals';
 import { CELL, markAtlas, particleAtlas } from './fxTextures';
 import { Particles, type ParticleSpec } from './Particles';
@@ -78,6 +79,8 @@ export const POOL = { glow: 1400, dust: 500, marks: 12 } as const;
 export const QUALITY_SCALE: Record<FxQuality, number> = { low: 0.4, medium: 0.75, high: 1 };
 /** Effects farther than this from the camera aren't drawn at all. */
 export const FAR = 45;
+/** Effects' sounds are at full volume within `near` metres of the camera, fade out with distance, and are gone past `far`. */
+export const HEARING = { near: 8, far: 40 } as const;
 
 const colours = new Map<string, THREE.Color>();
 /** A colour parsed once and kept (effects ask for the same few every frame). */
@@ -100,6 +103,8 @@ export class Effects {
   private quality: FxQuality = 'medium';
   /** "Reduce flashes" (settings): light flashes and the brightest flares are dimmed. */
   reduceFlashes = false;
+  /** Where the effects' sounds go, already faded by distance (Game connects the game's audio). Null: silent. */
+  sounds: ((name: Sfx, volume: number) => void) | null = null;
   private timers: Array<{ at: number; fn: () => void }> = [];
   private clock = 0;
   private readonly spec: ParticleSpec = { x: 0, y: 0, z: 0, life: 1, size: 1, r: 1, g: 1, b: 1, cell: 0 };
@@ -143,6 +148,17 @@ export class Effects {
   /** Run `fn` in `seconds` (effects with beats: a bolt striking again). */
   after(seconds: number, fn: () => void): void {
     this.timers.push({ at: this.clock + seconds, fn });
+  }
+
+  /** A sound made at `at` (null: right here), quieter the farther it is from the camera (HEARING). */
+  sound(name: Sfx, at: THREE.Vector3 | null, volume = 1): void {
+    if (!this.sounds || !(volume > 0)) return;
+    let k = 1;
+    if (at && this.opts.camera) {
+      const t = Math.min(1, Math.max(0, (HEARING.far - at.distanceTo(this.eye)) / (HEARING.far - HEARING.near)));
+      k = t * t;
+    }
+    if (volume * k > 0.01) this.sounds(name, volume * k);
   }
 
   // ---------------------------------------------------------------- the building blocks

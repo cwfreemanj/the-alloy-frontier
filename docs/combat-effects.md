@@ -14,9 +14,14 @@
   - enemy attacks land in each enemy's element;
   - heavy blows smoulder as they wind up;
   - enemies fall in a last burst of their element.
+- **Part 4 built, 9 Dec 2026:** sounds for the effects:
+  - the Storm Arc's thunder;
+  - a sound for each kind of weapon skill;
+  - bows, staffs and Slow Match's explosion;
+  - each enemy element's blows.
 
-**The looks are a first pass for the creative director.** Colours and sizes live in a few tables (named below), so
-they're easy to restyle.
+**The looks and sounds are a first pass.** Colours and sizes live in a few tables (named below) for the creative director
+to restyle; each sound is one entry in `FX_SOUNDS`.
 
 ## 1. Why
 
@@ -173,6 +178,48 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
 - the flashes of real light drop to 30%;
 - the brightest flares shrink and dim by about half.
 
+### Sounds (part 4)
+
+Asked for on 9 Dec, when Neal said to continue developing: sounds were first on this page's "later" list. They're
+made in code like the game's other sounds, from tones and filtered noise, so there are no recordings
+(`audio/fxSounds.ts`).
+
+- **The Storm Arc:**
+  - a rising whine as it winds up;
+  - a thunderclap as it goes off: the crack, the boom, and a roll of about a second;
+  - a zap as the bolts strike again;
+  - a crackle on whatever it hit.
+  - An imbued edge also ticks now and then at rest, barely heard.
+- **Weapon skills:** one sound for each motion, as the skill lands:
+  - a thrust pierces the air, a cut rings off the edge, a sweep whooshes;
+  - a knock thunks, an overhead or a landing slams the ground, a spin whirls.
+  - Felling Cut shakes the ground, and Knell rings like a struck bell.
+  - **Accents:** a counter's parry clangs, a broken guard cracks (more quietly when armour is pierced), a finisher's
+    kill shines, and a long wind-up gathers.
+  - Later skills play louder.
+- **Bows and staffs:**
+  - an arrow twangs away and thunks home;
+  - a staff's bolt shimmers off and bursts;
+  - Petard blasts;
+  - Slow Match's fire gathers, roars away and explodes.
+- **Enemies:**
+  - a blow that lands on the ground sounds in its element (fire, ice, glass, the grove, stone, the mere's water), with a
+    rumble under a heavy one;
+  - claws rake, spores puff, a gust blows, and Bellows Blast roars;
+  - each enemy falls with a last sound of its element.
+
+**How loud:** each sound was rendered offline, with nothing played, and weighted the way ears hear (A-weighting). The
+loudest 50 ms of each was then compared with the game's own "hit":
+- the new sounds sit between a swing (0.3×) and a critical hit (1.9×);
+- the thunder is 1.3×, Slow Match's explosion 1.6×, Knell 1.5×;
+- the whooshes are 0.5 to 0.8×;
+- none peaks higher than a critical hit does.
+
+**Where they're heard:**
+- From where they happen: full volume within 8 m of the camera, fading to nothing at 40 m (`HEARING` in `Effects.ts`).
+- Other players' skills and Storm Arcs, and enemies' blows, are heard too.
+- The sound volume in Settings covers them all.
+
 ## 3. How it's built (`apps/web/src/fx/`)
 
 | File | What |
@@ -188,6 +235,8 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
 | `shotEffects.ts` | Arrows and bolts: `shotLook` per attack, the trail in flight, the flash as it's loosed, and what it does where it lands. |
 | `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. Their shots' looks are `enemyShotLook`, drawn by `game/EnemyShotPlay.ts`. |
 | `combatFx.ts` | Every frame, for each blade in view (the player's, other players'): its trail, an imbued edge's crackle, the Storm Arc's wind-up, a long wind-up's charge. |
+| `../audio/fxSounds.ts` | The effects' sounds (`FX_SOUNDS`), one recipe each. The effects play them through `Effects.sound(name, at, volume)`, which fades them with distance; the game connects that to its audio. |
+| `../audio/synth.ts` | What every sound is made with: tones and filtered noise. It was moved out of `GameAudio.ts` unchanged. |
 
 **Flashes of real light** come from `world/LightPool.ts`:
 - they are sources ranked with the lamps (`flash()`);
@@ -255,6 +304,27 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
   - strikes on the player and falls leave their element;
   - all of every enemy at once stays in the pools.
 
+`apps/web/test/combat-sounds.test.ts` (part 4). Nothing is played: a recorder stands in for the synth.
+- **The sounds themselves:**
+  - each is a few tones and some noise, within hearing and short;
+  - none is louder at any moment, by its envelopes, than the loudest of the game's own;
+  - the game plays them all by name.
+- **Hearing:** full near the camera, fading farther off, gone past 40 m.
+- **The Storm Arc:**
+  - it whines, thunders and zaps;
+  - what it hit crackles;
+  - an edge at rest ticks quietly.
+- **Skills:**
+  - every swung skill is heard;
+  - Knell rings, Felling Cut quakes, a counter clangs;
+  - a broken guard cracks, and a finisher's kill shines.
+- **Shots:** an arrow twangs and thunks; Slow Match roars away and explodes.
+- **Enemies:**
+  - every blow of every enemy is heard;
+  - ground blows sound in their element, and heavy ones rumble;
+  - each enemy falls with its element.
+- **Wind-ups:** a long one is heard once, as it starts.
+
 ## 4. Next
 
 - **For the creative director:** the colours and sizes. Where they live:
@@ -263,7 +333,9 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
   - the skills' colours: `SKILL_COLOURS` in `skillEffects.ts`;
   - the shots': `shotLook` in `shotEffects.ts`;
   - the enemies' elements and colours: `ENEMY_ELEMENT` and `PALETTES` in `enemyEffects.ts`.
+- **For Neal and the creative director:** listen to the sounds, and say which to change by name (an entry in
+  `FX_SOUNDS`), and how: too loud, too long, too thin, or not what it should be. Which sound each element's blows make
+  is `burst` in `PALETTES`.
 - **Later, if wanted:**
-  - sounds to go with the new effects;
   - the skills' own animations (they still borrow 11 motions);
   - effects on the creative director's own enemy models (from their weapons' real tips rather than the arc they hit).
