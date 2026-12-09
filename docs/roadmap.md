@@ -258,7 +258,11 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
   - Six existing enemies attack from a distance: the Glass Wisp, the Thorn Scavenger, the three path bosses and the
     Merewife.
   - Shots and spells fly down a lane marked on the ground. The server decides what they hit.
-  - A guard and armour stop only half of a spell.
+  - Each attack is one of three kinds:
+    - a single target;
+    - several hits (a volley);
+    - an area that bursts where it lands, its circle marked on the ground and its damage falling off toward the rim.
+  - A guard held with a shield stops more of them than a weapon's guard. Armour counts half against a spell.
   - Player staffs and wands come later.
 
 ### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.

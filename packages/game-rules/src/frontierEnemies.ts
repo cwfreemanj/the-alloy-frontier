@@ -23,9 +23,11 @@ const pounce = (damage: number): EnemyAttackDef => ({ id: 'overhead', name: 'Pou
 
 /**
  * The thrown and cast attacks (docs/ranged-enemies.md): what each loosed thing is, and how it flies. They are all here, in
- * one place, because the Codex shows their names: proposed on 8 Dec 2026 and still waiting for Neal's word. A shot is
- * stopped by a guard as a blow is; a spell finds the gaps. Each is used only at a distance (minRange), so the enemy's
- * own blows answer anyone who closes in. First numbers, to tune.
+ * one place, because the Codex shows their names: proposed on 8 Dec 2026 and still waiting for Neal's word. Each is used
+ * only at a distance (minRange), so the enemy's own blows answer anyone who closes in. First numbers, to tune.
+ *
+ * Their kinds (shotKind): Cullet and Slingstone hit a single target; Teeming (3) and Elf-shot (5) are several hits, one
+ * for each that reaches someone; Serac and Spate burst over an area.
  */
 export const RANGED_ATTACKS = {
   // The Glass Wisp flings cullet: the broken glass a glasshouse feeds back into its melt (French collet, "little neck",
@@ -36,13 +38,15 @@ export const RANGED_ATTACKS = {
   // The Magma Warden's fan of molten gobs. Teeming is the steelworks' word for pouring molten metal from a ladle into
   // moulds (Middle English temen, from Old Norse tœma, to empty).
   teeming: { id: 'teeming', name: 'Teeming', windup: 1.1, active: 0.1, recovery: 1.0, damage: 24, range: 18, minRange: 6, shape: 'arc', arcDeg: 24, heavy: true, weight: 2, projectile: { kind: 'spell', speed: 14, radius: 0.35, count: 3, spreadDeg: 24 } },
-  // The Frost Colossus hurls a serac: a block of glacier ice (from Swiss French sérac, a crumbly whey cheese).
-  serac: { id: 'serac', name: 'Serac', windup: 1.25, active: 0.1, recovery: 1.1, damage: 40, range: 18, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'shot', speed: 12, radius: 0.6 } },
+  // The Frost Colossus hurls a serac: a block of glacier ice (from Swiss French sérac, a crumbly whey cheese). It
+  // shatters where it lands, over 2.5 m.
+  serac: { id: 'serac', name: 'Serac', windup: 1.25, active: 0.1, recovery: 1.1, damage: 40, range: 18, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'shot', speed: 12, radius: 0.6, area: { radius: 2.5 } } },
   // The Grove Matriarch's fan of seeds. Elf-shot (Old English ylfa gescot): a sudden stabbing pain, blamed on elves'
   // invisible arrows.
   elfshot: { id: 'elfshot', name: 'Elf-shot', windup: 1.0, active: 0.1, recovery: 1.0, damage: 16, range: 16, minRange: 6, shape: 'arc', arcDeg: 40, heavy: false, weight: 2, projectile: { kind: 'spell', speed: 15, radius: 0.25, count: 5, spreadDeg: 40 } },
-  // The Merewife's burst of mere-water. A spate is a sudden flood (Older Scots and northern English, from 1420).
-  spate: { id: 'spate', name: 'Spate', windup: 1.0, active: 0.1, recovery: 1.0, damage: 34, range: 16, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'spell', speed: 13, radius: 0.45 } },
+  // The Merewife's burst of mere-water. A spate is a sudden flood (Older Scots and northern English, from 1420). It
+  // splashes over 3 m where it lands.
+  spate: { id: 'spate', name: 'Spate', windup: 1.0, active: 0.1, recovery: 1.0, damage: 34, range: 16, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'spell', speed: 13, radius: 0.45, area: { radius: 3 } } },
 } satisfies Record<string, EnemyAttackDef>;
 
 /** An enemy with more attacks (a thrown or cast one). */

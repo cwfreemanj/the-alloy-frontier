@@ -145,11 +145,12 @@ Most important first. When an item is done, remove it here in the same pull requ
    - the Grove Matriarch casts a fan of seeds (Elf-shot);
    - the Merewife casts a burst of water (Spate).
 
-   Lanes on the ground show where each will fly.
+   Lanes on the ground show where each will fly. The Serac and the Spate burst over an area, and a circle on the ground
+   marks where they'll land, at the size they hit.
 
    **What to do:**
    - Fight a Glass Wisp, a Thorn Scavenger and a boss or two.
-   - Say what the bolts, stones and ice should look like, their colours, and the lanes.
+   - Say what the bolts, stones and ice should look like, their colours, the lanes and the circles.
    - The stone and the block of ice need models, and the throwing and casting need moves (they borrow clips for now).
    - The names are proposals waiting for the technical director's word: say if you'd like others.
 
@@ -213,12 +214,16 @@ Most important first. When an item is done, remove it here in the same pull requ
    authority).
    - **The names:** approve or change the six attack names in section 3 of [ranged-enemies.md](ranged-enemies.md):
      Cullet, Slingstone, Teeming, Serac, Elf-shot and Spate. Each is a real word, with its meaning given there.
+   - **Blows and shields:** a shield now holds more of a thrown or cast attack than a weapon's guard does (section 2).
+     Blows are unchanged, with both stopping 80%. Should shields stop more of a blow too?
    - **The server side** (section 4):
      - `EnemyShots` flies each shot in the world step and decides whom it hits among the players of its own place.
-     - A hit is the same `playerHit` as a blow, with an optional `attack`.
+     - It handles single-target hits, volleys (each shot its own hit) and area bursts. An area's damage falls off with
+       distance from the burst, measured to each body and blocked by walls.
+     - A hit is the same `playerHit` as a blow, with an optional `attack` and `from`.
      - A new `{t:'shots'}` message tells those who can see the enemy. Older browsers ignore it, so there's no protocol
        bump.
-     - As for any blow, the victim's browser applies the roll and the guard. It now also applies the spell rule: a
-       guard and armour each stop only half of a spell.
+     - As for any blow, the victim's browser applies the roll and the guard. The guard now goes by what hits (a blow, a
+       thrown thing, a spell, or a burst) and whether a shield is held (`GUARD_TAKEN`).
 
-   About 15 minutes.
+   About 20 minutes.

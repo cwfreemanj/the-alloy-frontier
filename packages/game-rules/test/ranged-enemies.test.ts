@@ -1,6 +1,6 @@
 /** Enemies' thrown and cast attacks (docs/ranged-enemies.md): the rules the server and offline play share. */
 import { describe, expect, it } from 'vitest';
-import { BLOCK_DAMAGE_TAKEN, ENEMIES, EnemyBrain, PlayerCombat, RANGED_ATTACKS, SPELL, incomingContest, incomingDamage, mitigate, scaledArchetype, type EnemyPerception } from '../src';
+import { AREA, BLOCK_DAMAGE_TAKEN, ENEMIES, EnemyBrain, GUARD_TAKEN, PlayerCombat, RANGED_ATTACKS, SPELL, areaDamage, guardKindOf, incomingContest, incomingDamage, mitigate, scaledArchetype, shotKind, type EnemyPerception, type GuardKind } from '../src';
 
 const see = (d: number): EnemyPerception => ({ distToPlayer: d, angleToPlayer: 0, playerAlive: true, distFromHome: 0, atWaypoint: false, hasPatrol: false });
 
@@ -95,18 +95,93 @@ describe('thrown and cast attacks', () => {
   });
 });
 
-describe('a spell finds the gaps', () => {
-  it('a raised guard stops only half of a spell, but most of a shot', () => {
-    const hit = (spell: boolean) => {
-      const c = new PlayerCombat();
-      c.setBlock(true);
-      return c.receiveHit({ rawDamage: 100, facingDot: 1, heavy: false, spell });
-    };
-    expect(hit(false)).toMatchObject({ blocked: true, damage: 100 * BLOCK_DAMAGE_TAKEN });
-    expect(hit(true)).toMatchObject({ blocked: true, damage: 100 * SPELL.guardTaken });
-    // Unguarded, a spell is a blow like any other; a roll's moment of grace dodges it all the same.
-    const open = new PlayerCombat();
-    expect(open.receiveHit({ rawDamage: 40, facingDot: 1, heavy: false, spell: true }).damage).toBe(40);
+describe('kinds: one target, a volley of hits, or a burst over an area', () => {
+  it('each of the six is one kind', () => {
+    expect(Object.fromEntries(Object.values(RANGED_ATTACKS).map((a) => [a.id, shotKind(a)]))).toEqual({ cullet: 'single', sling: 'single', teeming: 'multi', elfshot: 'multi', serac: 'area', spate: 'area' });
+    expect(shotKind(ENEMIES.scavenger.attacks[0])).toBeNull();
+    // An area is wider than what flies.
+    for (const a of [RANGED_ATTACKS.serac, RANGED_ATTACKS.spate]) expect(a.projectile.area!.radius).toBeGreaterThan(a.projectile.radius * 2);
+    // What a guard meets: a burst, a spell, a thrown thing, or a blow.
+    expect(guardKindOf(RANGED_ATTACKS.serac)).toBe('area');
+    expect(guardKindOf(RANGED_ATTACKS.spate)).toBe('area');
+    expect(guardKindOf(RANGED_ATTACKS.elfshot)).toBe('spell');
+    expect(guardKindOf(RANGED_ATTACKS.sling)).toBe('shot');
+    expect(guardKindOf(ENEMIES.scavenger.attacks[0])).toBe('blow');
+    expect(guardKindOf(null)).toBe('blow');
+  });
+
+  it("an area's damage is full at its burst, half at its rim, and nothing beyond", () => {
+    expect(AREA.edge).toBe(0.5);
+    expect(areaDamage(40, 2.5, 0)).toBe(40);
+    expect(areaDamage(40, 2.5, 1.25)).toBe(30);
+    expect(areaDamage(40, 2.5, 2.5)).toBe(20);
+    expect(areaDamage(40, 2.5, 2.51)).toBe(0);
+    expect(areaDamage(40, 2.5, -1)).toBe(40);
+    let last = Infinity;
+    for (let d = 0; d <= 3; d += 0.25) {
+      const v = areaDamage(34, 3, d);
+      expect(v).toBeLessThanOrEqual(last);
+      last = v;
+    }
+  });
+});
+
+describe('a raised guard (GUARD_TAKEN)', () => {
+  const weapon = { damage: 20, attackSpeed: 1, stagger: 12, staminaCostMultiplier: 1, critChance: 0.05 };
+  const hit = (o: { guard: GuardKind; shield?: boolean; held?: boolean; facing?: number }) => {
+    const c = new PlayerCombat();
+    c.setBlock(o.held ?? true);
+    return c.receiveHit({ rawDamage: 100, facingDot: o.facing ?? 1, heavy: false, guard: o.guard, shield: o.shield });
+  };
+
+  it('stops some of a thrown thing, a spell or a burst with a weapon, and more with a shield; a blow as before', () => {
+    for (const g of ['shot', 'spell', 'area'] as const) {
+      const unguarded = hit({ guard: g, held: false });
+      const weaponGuard = hit({ guard: g });
+      const shieldGuard = hit({ guard: g, shield: true });
+      expect(unguarded).toMatchObject({ blocked: false, damage: 100 });
+      expect(weaponGuard).toMatchObject({ blocked: true, damage: 100 * GUARD_TAKEN[g].weapon });
+      expect(shieldGuard).toMatchObject({ blocked: true, damage: 100 * GUARD_TAKEN[g].shield });
+      expect(weaponGuard.damage, g).toBeLessThan(unguarded.damage);
+      expect(shieldGuard.damage, g).toBeLessThan(weaponGuard.damage);
+    }
+    // A shield holds 85% of a thrown thing, 60% of a spell and half a burst; a weapon's guard half, 30% and a fifth.
+    expect(GUARD_TAKEN).toMatchObject({ shot: { weapon: 0.5, shield: 0.15 }, spell: { weapon: 0.7, shield: 0.4 }, area: { weapon: 0.8, shield: 0.5 } });
+    // Blows are unchanged: 80% either way.
+    expect(hit({ guard: 'blow' }).damage).toBeCloseTo(100 * BLOCK_DAMAGE_TAKEN);
+    expect(hit({ guard: 'blow', shield: true }).damage).toBeCloseTo(100 * BLOCK_DAMAGE_TAKEN);
+  });
+
+  it('only while the guard is held, up, and facing what hit', () => {
+    for (const g of ['shot', 'spell', 'area'] as const) {
+      expect(hit({ guard: g, shield: true, held: false })).toMatchObject({ blocked: false, damage: 100 });
+      // From behind (a burst at your back), the guard doesn't hold.
+      expect(hit({ guard: g, shield: true, facing: -1 })).toMatchObject({ blocked: false, damage: 100 });
+    }
+    // Mid-swing the guard isn't up, key held or not.
+    const c = new PlayerCombat();
+    c.setBlock(true);
+    expect(c.request('light', { weapon })).toBe('started');
+    expect(c.receiveHit({ rawDamage: 100, facingDot: 1, heavy: false, guard: 'shot', shield: true })).toMatchObject({ blocked: false, damage: 100 });
+  });
+
+  it("guards each hit of a volley on its own: each costs stamina, so a long one can break the guard", () => {
+    // 30 stamina; a blocked hit costs 30% of it raw (12 of a 40): two are held, the third breaks the guard.
+    const c = new PlayerCombat(500, 30);
+    c.setBlock(true);
+    const outs = Array.from({ length: 4 }, () => c.receiveHit({ rawDamage: 40, facingDot: 1, heavy: false, guard: 'spell', shield: true }));
+    expect(outs[0]).toMatchObject({ blocked: true, damage: 40 * GUARD_TAKEN.spell.shield });
+    expect(outs[1]).toMatchObject({ blocked: true, damage: 40 * GUARD_TAKEN.spell.shield });
+    expect(outs[2]).toMatchObject({ blocked: false, guardBroken: true, staggered: true });
+    // Staggered, the last comes through whole.
+    expect(outs[3]).toMatchObject({ blocked: false, damage: 40 });
+  });
+
+  it('a roll dodges any of them, guard or not', () => {
+    const c = new PlayerCombat();
+    expect(c.request('dodge', { weapon })).toBe('started');
+    c.update(0.1, { weapon }, { sprinting: false });
+    expect(c.receiveHit({ rawDamage: 100, facingDot: 1, heavy: true, guard: 'area', shield: true })).toMatchObject({ dodged: true, damage: 0 });
   });
 
   it('armour counts half against a spell', () => {

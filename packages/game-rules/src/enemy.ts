@@ -4,7 +4,7 @@
  */
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
-import { SwingTracker } from './combat';
+import { SwingTracker, type GuardKind } from './combat';
 import { BOSS_RESPAWN_SECONDS, FRONTIER_ENEMIES } from './frontierEnemies';
 import { PIG, SOW } from './sow';
 
@@ -27,8 +27,12 @@ export type EnemyState =
  * A thrown or cast attack (docs/ranged-enemies.md). As it goes off the enemy looses `count` of them (one, unless it's a
  * volley fanned over `spreadDeg`) along the line it committed to. Each flies straight at `speed` (m/s) for the attack's
  * `range`, and stops at the first player whose body it crosses (`radius`: its own size), a wall or the ground
- * (@alloy/world's enemyShots.ts). A 'shot' (a stone, a block of ice) is stopped by a guard as any blow is; a 'spell'
- * finds the gaps (SPELL in combat.ts).
+ * (@alloy/world's enemyShots.ts). A 'shot' is a thrown thing (a stone, a block of ice); a 'spell' finds the gaps
+ * (SPELL and GUARD_TAKEN in combat.ts).
+ *
+ * Three kinds (shotKind): a single target (one, hitting the first player it reaches); several hits (a volley, each of
+ * whose shots hits the first player it reaches, so standing where two lanes cross takes two); or an area (`area`: it
+ * bursts where it stops, and everyone within `radius` of the burst is hit, AREA's falloff by distance).
  */
 export interface EnemyProjectile {
   kind: 'shot' | 'spell';
@@ -36,6 +40,40 @@ export interface EnemyProjectile {
   radius: number;
   count?: number;
   spreadDeg?: number;
+  /** It bursts where it stops, over this radius (m), drawn on the ground at the same size. */
+  area?: { radius: number };
+}
+
+/** How a thrown or cast attack lands: on one target, as several hits, or as a burst over an area. */
+export type ShotKind = 'single' | 'multi' | 'area';
+
+/** A thrown or cast attack's kind (null for a blow). */
+export function shotKind(a: Pick<EnemyAttackDef, 'projectile'>): ShotKind | null {
+  const p = a.projectile;
+  if (!p) return null;
+  if (p.area) return 'area';
+  return (p.count ?? 1) > 1 ? 'multi' : 'single';
+}
+
+/** What hits a raised guard, from the attack (GUARD_TAKEN): a burst, a spell, a thrown thing, or a blow. */
+export function guardKindOf(a: Pick<EnemyAttackDef, 'projectile'> | null | undefined): GuardKind {
+  const p = a?.projectile;
+  if (!p) return 'blow';
+  if (p.area) return 'area';
+  return p.kind === 'spell' ? 'spell' : 'shot';
+}
+
+/**
+ * An area's falloff (docs/ranged-enemies.md): full damage where it bursts, down to `edge` of it at its rim, and nothing
+ * beyond. The distance is to the nearest of someone's body; the one it burst on is at the burst.
+ */
+export const AREA = { edge: 0.5 } as const;
+
+/** An area attack's damage to someone `distance` m from its burst (0 outside its radius). */
+export function areaDamage(damage: number, radius: number, distance: number): number {
+  if (!(distance <= radius) || !(damage > 0)) return 0;
+  const t = radius > 0 ? Math.max(0, distance) / radius : 0;
+  return Math.round(damage * (1 - (1 - AREA.edge) * t) * 10) / 10;
 }
 
 export interface EnemyAttackDef {

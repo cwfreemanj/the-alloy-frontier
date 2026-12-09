@@ -5,9 +5,12 @@
  * A shot leaves the enemy at chest height along the line it committed to (enemies stop turning 70% of the way through a
  * windup, so the lane drawn on the ground is where it goes), aimed up or down at the chest of whom it went for. It flies
  * straight, without homing, and stops at the first player whose body its path crosses, at a wall or a rock, at the
- * ground, or at the end of its range. Shots loosed together (a volley) hit any one player once between them.
+ * ground, or at the end of its range.
+ *
+ * What it does there depends on its kind (shotKind): a single target's shot, and each of a volley's (several hits), hits
+ * the player it reached; an area's bursts, and hits everyone within its radius (burstHits).
  */
-import { AIM_HEIGHT, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, areaDamage, type EnemyAttackDef } from '@alloy/game-rules';
 import type { ColliderWorld } from './Colliders';
 import type { EnemySim } from './enemySim';
 import { terrainHeight } from './Terrain';
@@ -38,7 +41,7 @@ export interface EnemyShot {
   type: string;
   /** The attack that loosed it: how it flies, and what it does (its damage at the enemy's level). */
   attack: EnemyAttackDef;
-  /** Shots loosed together. */
+  /** Shots loosed together (a volley): each lands on its own. */
   volley: number;
   /** Where it is, and which way it's going (a unit vector). */
   x: number;
@@ -134,12 +137,56 @@ export function shotCrossing(s: ShotLine, len: number, radius: number, p: ShotTa
   return within(enter) || within(close) ? enter : null;
 }
 
+/**
+ * How far a point is from a player's body (0 inside it): their body is a column SHOT_BODY.radius wide, from their feet to
+ * SHOT_BODY.height above them. What an area's burst measures to.
+ */
+export function bodyDistance(at: { x: number; y: number; z: number }, p: ShotTarget): number {
+  const across = Math.hypot(at.x - p.x, at.z - p.z);
+  const up = Math.max(0, p.y - at.y, at.y - (p.y + SHOT_BODY.height));
+  return Math.max(0, Math.hypot(across, up) - SHOT_BODY.radius);
+}
+
+/** Someone an area's burst reached: how far from it (to their body), and the damage at that distance. */
+export interface BurstHit {
+  id: string;
+  distance: number;
+  damage: number;
+}
+
+/**
+ * Whom an area shot's burst reaches, and how hard (areaDamage: full at the burst, half at its rim). The player it burst on
+ * takes it full; everyone else of its place within its radius of the burst takes it by their distance, unless a wall or
+ * a rock stands between them and the burst (with `colliders`). Nobody for a shot that isn't an area's.
+ */
+export function burstHits(end: ShotEnd, players: readonly ShotTarget[], colliders: ColliderWorld | null = null): BurstHit[] {
+  const area = end.shot.attack.projectile?.area;
+  if (!area) return [];
+  const out: BurstHit[] = [];
+  for (const p of players) {
+    const struck = p.id === end.hit;
+    const distance = struck ? 0 : bodyDistance(end, p);
+    if (distance > area.radius) continue;
+    if (!struck && colliders && !colliders.clearLine(end, { x: p.x, y: p.y + AIM_HEIGHT, z: p.z }, SLIM)) continue;
+    out.push({ id: p.id, distance, damage: areaDamage(end.shot.attack.damage, area.radius, distance) });
+  }
+  return out;
+}
+
+/**
+ * Where a hit came from, for the guard (it holds only facing it): back along the shot's path for the player a shot
+ * reached (an area's included), and the burst itself for the others an area's burst caught.
+ */
+export function hitFrom(end: ShotEnd, playerId: string): { x: number; z: number } {
+  if (playerId !== end.hit && end.shot.attack.projectile?.area) return { x: end.x, z: end.z };
+  const h = Math.hypot(end.shot.dx, end.shot.dz) || 1;
+  return { x: end.x - (end.shot.dx / h) * 3, z: end.z - (end.shot.dz / h) * 3 };
+}
+
 export class EnemyShots {
   readonly flying: EnemyShot[] = [];
   private nextId = 1;
   private nextVolley = 1;
-  /** Whom each volley still in the air has hit. */
-  private struck = new Map<number, Set<string>>();
 
   constructor(private readonly colliders: ColliderWorld | null) {}
 
@@ -171,10 +218,21 @@ export class EnemyShots {
     if (ends.length) {
       const gone = new Set(ends.map((e) => e.shot));
       for (let i = this.flying.length - 1; i >= 0; i--) if (gone.has(this.flying[i])) this.flying.splice(i, 1);
-      const live = new Set(this.flying.map((s) => s.volley));
-      for (const v of this.struck.keys()) if (!live.has(v)) this.struck.delete(v);
     }
     return ends;
+  }
+
+  /**
+   * Where a shot will end if nobody moves (where an area's will burst): flown ahead on a copy, among `players`. The
+   * browser marks it on the ground at the area's size while the shot is in the air.
+   */
+  predictEnd(s: EnemyShot, players: readonly ShotTarget[], dt = 0.05): ShotEnd {
+    const copy: EnemyShot = { ...s };
+    for (let i = 0; i < 400; i++) {
+      const end = this.fly(copy, dt, players);
+      if (end) return { ...end, shot: s };
+    }
+    return { shot: s, x: copy.x, y: copy.y, z: copy.z, reason: 'range', hit: null };
   }
 
   /** One shot's step: how far it gets, and whether it ends (and on what). */
@@ -199,10 +257,8 @@ export class EnemyShots {
       t = this.search(0, t, (k) => this.colliders!.clearLine(s, at(k), SLIM));
       reason = 'wall';
     }
-    // The first player it crosses before that (once a volley each).
-    const seen = this.struck.get(s.volley);
+    // The first player it crosses before that.
     for (const target of players) {
-      if (seen?.has(target.id)) continue;
       const k = shotCrossing(s, len, p.radius, target);
       if (k !== null && k <= t) {
         t = k;
@@ -217,11 +273,6 @@ export class EnemyShots {
     s.z = q.z;
     s.left = Math.max(0, s.left - len * t);
     if (!reason) return null;
-    if (hit) {
-      let set = this.struck.get(s.volley);
-      if (!set) this.struck.set(s.volley, (set = new Set()));
-      set.add(hit);
-    }
     return { shot: s, ...q, reason, hit };
   }
 

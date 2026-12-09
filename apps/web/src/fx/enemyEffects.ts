@@ -316,6 +316,15 @@ export function enemyShotLook(type: string, a: EnemyAttackDef): EnemyShotLook {
   return { model: el === 'ice' ? 'ice' : 'stone', trail: 'arrow', colour: p.bits, scale, impact: 'thump', release: false };
 }
 
+/**
+ * An area shot bursts (docs/ranged-enemies.md): its element erupts on the ground under where it burst, its ring out to
+ * exactly the radius it hits (the server's), so what's drawn is what hurts.
+ */
+export function enemyBurstFx(fx: Effects, type: string, at: THREE.Vector3, radius: number, heavy: boolean, elite: boolean): void {
+  if (fx.far(at)) return;
+  eruption(fx, new THREE.Vector3(at.x, groundNear(at.x, at.z, at.y), at.z), radius, paletteOf(type), heavy, elite);
+}
+
 /** An enemy's blow landing on the player: a touch of its element where it struck. */
 export function enemyStrikeFx(fx: Effects, type: string, at: THREE.Vector3): void {
   const p = paletteOf(type);

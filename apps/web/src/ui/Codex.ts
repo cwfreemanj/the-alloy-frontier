@@ -21,12 +21,15 @@ import { thumb } from './ItemThumbs';
 import { materialRarity } from './GearDetails';
 import { tip, tipBox } from './Tip';
 
-/** What kind of attack it is, for its line in the Codex: a thrown or cast one says how far it reaches (docs/ranged-enemies.md). */
+/**
+ * What kind of attack it is, for its line in the Codex. A thrown or cast one says what it is, whether it hits one target,
+ * comes as a volley of hits or bursts over an area, and how far it reaches (docs/ranged-enemies.md).
+ */
 function attackKind(a: EnemyAttackDef): string {
   const p = a.projectile;
   if (!p) return a.heavy ? 'A heavy attack' : 'A quick attack';
-  const n = p.count ?? 1;
-  return `${p.kind === 'spell' ? (n > 1 ? `A spell of ${n} bolts` : 'A spell') : n > 1 ? `${n} thrown at once` : 'Thrown'}, from ${a.minRange ?? 0} to ${a.range} m${p.kind === 'spell' ? ', half stopped by a guard' : ''}`;
+  const how = p.area ? `bursting over ${p.area.radius} m` : (p.count ?? 1) > 1 ? `a volley of ${p.count}` : 'at one target';
+  return `${p.kind === 'spell' ? 'A spell' : 'Thrown'}, ${how}, from ${a.minRange ?? 0} to ${a.range} m`;
 }
 
 export type CodexTab = 'resources' | 'blueprints' | 'bestiary';

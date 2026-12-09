@@ -15,6 +15,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   type ActionKind,
   STAT_POINTS_PER_RANK,
   incomingDamage,
+  guardKindOf,
   resistanceMultiplier,
   WEAPON_FAMILIES,
   ATTACKS,
@@ -299,7 +300,7 @@ export class Game {
         ...(this.player.combat.alive ? [{ id: 'me', x: this.player.position.x, y: this.player.position.y, z: this.player.position.z }] : []),
         ...[...this.online.remotes.values()].filter((r) => r.alive).map((r) => ({ id: r.id, x: r.position.x, y: r.position.y, z: r.position.z })),
       ],
-      hit: (e, a) => this.hitLocalPlayer(e, a.damage, a.heavy, a.id),
+      hit: (e, a, damage, from) => this.hitLocalPlayer(e, damage, a.heavy, a.id, from),
     });
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
@@ -331,7 +332,7 @@ export class Game {
       enemies: this.enemies,
       localAvatar: () => this.localAvatar(),
       showHitResult: (e, r) => this.showHitResult(e, r),
-      hitLocalPlayer: (e, dmg, heavy, attack) => this.hitLocalPlayer(e, dmg, heavy, attack),
+      hitLocalPlayer: (e, dmg, heavy, attack, from) => this.hitLocalPlayer(e, dmg, heavy, attack, from),
       enemyShots: (list) => this.enemyShots.heard(list),
       creditKill: (e) => this.onEnemyKilled(e),
       remoteSlash: (r, atk) => this.remoteSlash(r, atk),
@@ -1918,17 +1919,23 @@ export class Game {
     }
   }
 
-  /** An enemy attack reached the local player (decided locally offline, by the server online). */
-  private hitLocalPlayer(e: Enemy, damage: number, heavy: boolean, attack?: string): void {
+  /**
+   * An enemy attack reached the local player (decided locally offline, by the server online). `from`: where it came from
+   * when that isn't the enemy (a shot's path, an area's burst), for the guard's facing.
+   */
+  private hitLocalPlayer(e: Enemy, damage: number, heavy: boolean, attack?: string, from?: { x: number; z: number }): void {
     const c = this.player.combat;
     if (!c.alive) return;
-    const toEnemy = new THREE.Vector2(e.position.x - this.player.position.x, e.position.z - this.player.position.z).normalize();
-    const facingDot = toEnemy.dot(this.player.forward());
+    const src = from ?? e.position;
+    const toward = new THREE.Vector2(src.x - this.player.position.x, src.z - this.player.position.z).normalize();
+    const facingDot = toward.dot(this.player.forward());
     // The enemy's Strength against your Vitality: how hard the hit lands. Then armour (the defense of the gear worn),
-    // which counts half against a spell, as a guard stops only half of one (docs/ranged-enemies.md).
-    const spell = (attack ? e.brain.attackById(attack) : null)?.projectile?.kind === 'spell';
-    const landed = incomingDamage(damage, e.def.attributes.strength, this.session.attributeTotals().vitality, characterStats(this.session).defense, spell);
-    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy, spell });
+    // which counts half against a spell; then the guard, by what hits and whether it's held with a shield
+    // (GUARD_TAKEN, docs/ranged-enemies.md).
+    const a = attack ? e.brain.attackById(attack) : null;
+    const stats = characterStats(this.session);
+    const landed = incomingDamage(damage, e.def.attributes.strength, this.session.attributeTotals().vitality, stats.defense, a?.projectile?.kind === 'spell');
+    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy, guard: guardKindOf(a), shield: stats.shield });
     // Signed in, the server grants Vitality XP when it sends the attack.
     if (this.mode !== 'account' && e.def.kind !== 'dummy') rewardHitTaken(this.session, damage);
     const sp = this.hud.project(this.camera, this.player.position, 2, window.innerWidth, window.innerHeight);

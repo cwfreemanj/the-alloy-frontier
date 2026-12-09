@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ATTACKS, ENEMIES, PIG, RANGED_ATTACKS, SKILLS, SKILL_ATTACKS, SOW, type EnemyArchetype } from '@alloy/game-rules';
+import { ATTACKS, ENEMIES, PIG, RANGED_ATTACKS, SKILLS, SKILL_ATTACKS, SOW, areaDamage, type EnemyArchetype } from '@alloy/game-rules';
 import { ColliderWorld, terrainHeight } from '@alloy/world';
 import { POOL, QUALITY_SCALE, Effects, Telegraph, boltStyle, type FlashLights } from '../src/fx/Effects';
 import { Particles } from '../src/fx/Particles';
@@ -518,6 +518,49 @@ describe("enemies' thrown and cast attacks (docs/ranged-enemies.md)", () => {
     play.loose(wisp, RANGED_ATTACKS.cullet);
     play.update(0, false);
     expect(play.flying).toBe(1);
+  });
+
+  it("an area's is marked where it will burst at the server's radius, erupts over exactly that, and hurts by distance", () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const rings: number[] = [];
+    const shock = fx.shockwave.bind(fx);
+    fx.shockwave = (p, c, r, l, i) => (rings.push(r), shock(p, c, r, l, i));
+    const scene = new THREE.Scene();
+    const open = new ColliderWorld();
+    const thrower = new Enemy({ id: 'w', type: 'glass_wisp', pos: { x: at.x, z: at.z }, yaw: 0 }, open, scene);
+    let me = { id: 'me', x: at.x, y: terrainHeight(at.x, at.z + 10), z: at.z + 10 };
+    thrower.sim.target = { pos: { x: me.x, z: me.z }, alive: true, y: me.y };
+    const got: Array<{ damage: number; from: { x: number; z: number } }> = [];
+    const play = new EnemyShotPlay(scene, fx, open, { enemy: () => thrower, targets: () => [me], hit: (_e, _a, damage, from) => void got.push({ damage, from }) });
+    const serac = RANGED_ATTACKS.serac;
+    const R = serac.projectile.area!.radius;
+    play.loose(thrower, serac);
+    // Marked on the ground where it will burst (it's coming at them), at the radius the server measures.
+    const [mark] = play.areaMarks();
+    expect(mark.radius).toBe(R);
+    expect(Math.hypot(mark.x - me.x, mark.z - me.z)).toBeLessThan(1.2);
+    for (let f = 0; f < 120 && play.flying; f++) play.update(1 / 60, false);
+    expect(play.flying).toBe(0);
+    expect(play.areaMarks()).toHaveLength(0);
+    // It erupts over exactly the circle it hits: its ring goes to the edge and no further.
+    expect(rings).toContain(R);
+    expect(Math.max(...rings)).toBeLessThanOrEqual(R);
+    // The one it burst on takes it full, from along its path (for their guard).
+    expect(got).toEqual([{ damage: serac.damage, from: expect.objectContaining({}) }]);
+    expect(got[0].from.z).toBeLessThan(me.z);
+    // Thrown into the ground beside someone: they're caught in the splash, by their distance from where it burst.
+    got.length = 0;
+    thrower.sim.target = { pos: { x: at.x, z: at.z + 10 }, alive: true, y: at.y - 30 };
+    me = { id: 'nobody yet', x: 0, y: -100, z: 0 };
+    play.loose(thrower, serac);
+    const [lands] = play.areaMarks();
+    me = { id: 'me', x: lands.x + 1.3, y: terrainHeight(lands.x + 1.3, lands.z), z: lands.z };
+    for (let f = 0; f < 120 && play.flying; f++) play.update(1 / 60, false);
+    expect(got).toHaveLength(1);
+    const d = Math.max(0, Math.hypot(got[0].from.x - me.x, got[0].from.z - me.z) - 0.4);
+    expect(got[0].damage).toBeCloseTo(areaDamage(serac.damage, R, d), 0);
+    expect(got[0].damage).toBeLessThan(serac.damage);
   });
 });
 

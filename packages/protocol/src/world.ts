@@ -258,8 +258,12 @@ export type WorldServerMsg =
   /** Another player, looked at (null view: a guest, whose things live in their browser). Older clients ignore it. */
   | { t: 'inspect'; id: string; view: InspectView | null }
   | ({ t: 'hitResult' } & HitVerdict)
-  /** An enemy's blow or shot reached this player (`attack`: which; a spell is guarded and armoured against by half). */
-  | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean; attack?: string }
+  /**
+   * An enemy's blow or shot reached this player (docs/ranged-enemies.md). `attack`: which (how a guard and armour take
+   * it). `from`: where it came from, for the guard's facing, when that isn't the enemy (a shot's path, an area's burst).
+   * `damage` is the server's: an area's is already less the further from its burst.
+   */
+  | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean; attack?: string; from?: { x: number; z: number } }
   | { t: 'shots'; list: EnemyShotInfo[] }
   | { t: 'kill'; enemyId: string; type: string; contributors: string[] }
   | { t: 'actResult'; id: number; ok: boolean; error?: string; message?: string; item?: ItemInstance; mishap?: 'tool_broke' | 'node_lost' }

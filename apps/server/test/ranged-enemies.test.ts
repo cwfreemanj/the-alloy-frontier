@@ -4,7 +4,7 @@
  * the enemy that it loosed them.
  */
 import { describe, expect, it } from 'vitest';
-import { RANGED_ATTACKS } from '@alloy/game-rules';
+import { RANGED_ATTACKS, areaDamage } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { inDeepWater, placeAt, terrainHeight, type EnemySim } from '@alloy/world';
 import { WorldRoom, worldColliders } from '../src/worldRoom';
@@ -35,31 +35,44 @@ function world() {
   return { room, inbox, join, stand, run };
 }
 
+/** Nothing solid between two chests, and the ground not in the way. */
+function inSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean {
+  if (!worldColliders().clearLine(from, to, 0.2)) return false;
+  for (let i = 1; i < 20; i++) {
+    const f = i / 20;
+    if (from.y + (to.y - from.y) * f < terrainHeight(from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f) + 0.4) return false;
+  }
+  return true;
+}
+
 /**
- * A Glass Wisp and a spot 9 m from it in the open: nothing solid between (trunks, rocks), the ground not in the way,
- * not in the river, and no other enemy within 16 m of the spot, so it's the wisp that fights.
+ * An enemy of a kind, a spot `dist` m in front of it, and more spots set out from that line (`others`: [to its right,
+ * ahead], m): all in the open on level ground, out of the river, in sight of the enemy and of each other, and no other
+ * enemy within 18 m, so it's this one that fights.
  */
-function clearSpot(room: WorldRoom): { e: EnemySim; x: number; z: number } {
-  for (const e of room.enemies.filter((x) => x.spawn.type === 'glass_wisp'))
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2;
-      const x = e.x + Math.sin(a) * 9;
-      const z = e.z + Math.cos(a) * 9;
-      if (placeAt({ x, z }) || inDeepWater({ x, z })) continue;
-      if (room.enemies.some((o) => o !== e && Math.hypot(o.x - x, o.z - z) < 16)) continue;
-      const from = { x: e.x, y: e.y + 1.25 * e.def.scale, z: e.z };
-      const to = { x, y: terrainHeight(x, z) + 1.1, z };
-      if (!worldColliders().clearLine(from, to, 0.2)) continue;
-      let low = false;
-      for (let i = 1; i < 20 && !low; i++) {
-        const f = i / 20;
-        const px = from.x + (to.x - from.x) * f;
-        const pz = from.z + (to.z - from.z) * f;
-        if (from.y + (to.y - from.y) * f < terrainHeight(px, pz) + 0.4) low = true;
-      }
-      if (!low) return { e, x, z };
+function spotFor(room: WorldRoom, type: string, dist: number, others: Array<[side: number, ahead: number]> = []): { e: EnemySim; at: Array<{ x: number; z: number }> } {
+  for (const e of room.enemies.filter((x) => x.spawn.type === type))
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const put = (side: number, ahead: number) => ({ x: e.x + Math.sin(a) * ahead + Math.cos(a) * side, z: e.z + Math.cos(a) * ahead - Math.sin(a) * side });
+      const at = [put(0, dist), ...others.map(([side, ahead]) => put(side, ahead))];
+      if (at.some((p) => placeAt(p) || inDeepWater(p))) continue;
+      if (room.enemies.some((o) => o !== e && at.some((p) => Math.hypot(o.x - p.x, o.z - p.z) < 18))) continue;
+      const h0 = terrainHeight(at[0].x, at[0].z);
+      if (at.some((p) => Math.abs(terrainHeight(p.x, p.z) - h0) > 0.3)) continue;
+      const chest = (p: { x: number; z: number }) => ({ x: p.x, y: terrainHeight(p.x, p.z) + 1.1, z: p.z });
+      const eye = { x: e.x, y: e.y + 1.25 * e.def.scale, z: e.z };
+      if (!at.every((p) => inSight(eye, chest(p)))) continue;
+      if (!at.slice(1).every((p) => inSight(chest(at[0]), chest(p)))) continue;
+      return { e, at };
     }
-  throw new Error('no open ground by a Glass Wisp');
+  throw new Error(`no open ground by a ${type}`);
+}
+
+/** A Glass Wisp and a spot 9 m in front of it. */
+function clearSpot(room: WorldRoom): { e: EnemySim; x: number; z: number } {
+  const { e, at } = spotFor(room, 'glass_wisp', 9);
+  return { e, ...at[0] };
 }
 
 const shotsFrom = (box: WorldServerMsg[], enemyId: string) => box.filter((m): m is Extract<WorldServerMsg, { t: 'shots' }> => m.t === 'shots' && m.list.some((s) => s.e === enemyId));
@@ -139,5 +152,64 @@ describe('enemy shots on the world server (docs/ranged-enemies.md)', () => {
     expect(hit).toBeTruthy();
     expect(['piston', 'quake', 'cullet']).toContain(hit.attack);
     expect(RANGED_ATTACKS.cullet.minRange).toBeGreaterThan(2.5);
+  });
+
+  it("a Frost Colossus's serac bursts on the one it reaches: full on them, less the further from the burst, nothing beyond", () => {
+    const w = world();
+    // A in its lane 12 m out; B, C and D beside A, 1.2, 2.2 and 4 m to the side (the serac's burst: 2.5 m).
+    const { e, at } = spotFor(w.room, 'frost_colossus', 12, [[1.2, 12], [2.2, 12], [4, 12]]);
+    const ids = ['A', 'B', 'C', 'D'].map((n, i) => {
+      const id = w.join(n);
+      w.stand(id, at[i].x, at[i].z);
+      return id;
+    });
+    const serac = e.def.attacks.find((x) => x.id === 'serac')!;
+    const R = serac.projectile!.area!.radius;
+    w.run(10, () => shotsFrom(w.inbox.get(ids[0])!, e.id).length > 0);
+    w.run(3, () => ids.slice(0, 3).every((id) => hitsFrom(w.inbox.get(id)!, e.id).length > 0));
+    const hit = ids.map((id) => hitsFrom(w.inbox.get(id)!, e.id).filter((h) => h.attack === 'serac'));
+    // One hit each for those within its reach, none for D.
+    expect(hit.map((h) => h.length)).toEqual([1, 1, 1, 0]);
+    const [a, b, c] = hit.map((h) => h[0]);
+    expect(a.damage).toBe(serac.damage);
+    expect(a.heavy).toBe(true);
+    // B and C measured from the burst (`from`, where it burst) to their bodies: full at the burst, half at the rim.
+    for (const [h, p] of [[b, at[1]], [c, at[2]]] as const) {
+      expect(h.from).toBeTruthy();
+      const d = Math.max(0, Math.hypot(h.from!.x - p.x, h.from!.z - p.z) - 0.4);
+      expect(d).toBeLessThan(R);
+      expect(h.damage).toBeCloseTo(areaDamage(serac.damage, R, d), 0);
+    }
+    expect(b.damage).toBeLessThan(a.damage);
+    expect(c.damage).toBeLessThan(b.damage);
+    expect(c.damage).toBeGreaterThanOrEqual(serac.damage * 0.5 - 0.1);
+    // A's came along its path (from the colossus's side), for A's guard to face.
+    const back = { x: a.from!.x - at[0].x, z: a.from!.z - at[0].z };
+    const toE = { x: e.x - at[0].x, z: e.z - at[0].z };
+    expect((back.x * toE.x + back.z * toE.z) / (Math.hypot(back.x, back.z) * Math.hypot(toE.x, toE.z))).toBeGreaterThan(0.9);
+  });
+
+  it("a Magma Warden's volley is three hits: three standing in its three lanes are hit once each", () => {
+    const w = world();
+    // T in its middle lane, nearest, so the one it aims at; L and R ten metres out on the lanes 12° either side.
+    const s12 = 10 * Math.sin((12 * Math.PI) / 180);
+    const c12 = 10 * Math.cos((12 * Math.PI) / 180);
+    const { e, at } = spotFor(w.room, 'magma_warden', 9.8, [[-s12, c12], [s12, c12]]);
+    const ids = ['T', 'L', 'R'].map((n, i) => {
+      const id = w.join(n);
+      w.stand(id, at[i].x, at[i].z);
+      return id;
+    });
+    const before = w.room.stats.enemyHitsOnPlayers;
+    w.run(10, () => shotsFrom(w.inbox.get(ids[0])!, e.id).length > 0);
+    const volley = shotsFrom(w.inbox.get(ids[0])!, e.id)[0].list;
+    expect(volley.map((s) => s.a)).toEqual(['teeming', 'teeming', 'teeming']);
+    // Long enough for the volley to land, too soon for another.
+    w.run(1.5);
+    const count = ids.map((id) => hitsFrom(w.inbox.get(id)!, e.id).filter((h) => h.attack === 'teeming').length);
+    expect(count).toEqual([1, 1, 1]);
+    expect(w.room.stats.enemyHitsOnPlayers - before).toBe(3);
+    const teeming = e.def.attacks.find((x) => x.id === 'teeming')!;
+    for (const id of ids) expect(hitsFrom(w.inbox.get(id)!, e.id).find((h) => h.attack === 'teeming')!.damage).toBe(teeming.damage);
   });
 });

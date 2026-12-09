@@ -27,7 +27,7 @@ import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, burstHits, crossesClosedDoor, hitFrom, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -893,8 +893,10 @@ export class WorldRoom {
   }
 
   /**
-   * Fly enemies' shots, each among the living players of its own place. A shot that reaches someone is sent to them as
-   * any blow is (their browser applies their dodge and guard), with the attack, so a spell is known for one.
+   * Fly enemies' shots, each among the living players of its own place (docs/ranged-enemies.md). A single target's shot,
+   * and each of a volley's, hits the player it reached; an area's bursts where it stops and hits everyone of its place
+   * within its radius, less the further from the burst (burstHits). Each hit is sent to its player as any blow is (their
+   * browser applies their roll and guard), with the attack and where it came from, so the guard faces the right way.
    */
   private stepShots(dt: number, everyone: Array<{ m: Member; pos: Vec2; y: number }>): void {
     if (!this.shots.flying.length) return;
@@ -905,14 +907,18 @@ export class WorldRoom {
       list.push({ id: p.m.id, x: p.pos.x, y: p.y, z: p.pos.z });
     }
     for (const end of this.shots.step(dt, (space) => by.get(space) ?? [])) {
-      const m = end.hit ? this.members.get(end.hit) : undefined;
-      if (!m) continue;
       const a = end.shot.attack;
-      this.stats.enemyHitsOnPlayers++;
-      m.send({ t: 'playerHit', enemyId: end.shot.enemyId, damage: a.damage, heavy: !!a.heavy, attack: a.id });
-      if (m.char) {
-        this.pushChar(m, rewardHitTaken(m.char.session, a.damage), false);
-        this.host?.changed(m.char);
+      const hits = a.projectile?.area ? burstHits(end, by.get(end.shot.space) ?? [], worldColliders()) : end.hit ? [{ id: end.hit, damage: a.damage }] : [];
+      for (const h of hits) {
+        const m = this.members.get(h.id);
+        if (!m || !(h.damage > 0)) continue;
+        this.stats.enemyHitsOnPlayers++;
+        const from = hitFrom(end, h.id);
+        m.send({ t: 'playerHit', enemyId: end.shot.enemyId, damage: h.damage, heavy: !!a.heavy, attack: a.id, from: { x: Math.round(from.x * 100) / 100, z: Math.round(from.z * 100) / 100 } });
+        if (m.char) {
+          this.pushChar(m, rewardHitTaken(m.char.session, h.damage), false);
+          this.host?.changed(m.char);
+        }
       }
     }
   }
