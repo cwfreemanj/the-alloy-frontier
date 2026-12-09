@@ -130,8 +130,12 @@ export const TIER_PAY: Readonly<Record<Rarity, { coins: number; xp: number }>> =
 };
 
 /** Every material of a rarity, for rewards (brewed potions aside), in a fixed order. */
-const MATERIALS_OF = (r: Rarity): MaterialId[] =>
-  (Object.keys(MATERIALS) as MaterialId[]).filter((id) => MATERIALS[id].kind !== 'consumable' && materialRarity(id) === r).sort();
+const materialsOf = new Map<Rarity, MaterialId[]>();
+const MATERIALS_OF = (r: Rarity): MaterialId[] => {
+  let list = materialsOf.get(r);
+  if (!list) materialsOf.set(r, (list = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => MATERIALS[id].kind !== 'consumable' && materialRarity(id) === r).sort()));
+  return list;
+};
 
 /** A tier's reward (STAND-INS): coins and XP, then from uncommon up, materials; from rare, a blueprint of the tier; from legendary, an honour. */
 function tierReward(id: string, tier: Rarity, extra: { coins?: number; honour?: string } = {}): ContractReward {
@@ -277,10 +281,15 @@ function weekly(week: number): Contract[] {
   return [elite, legendary, mythic];
 }
 
+/** The last board worked out: the HUD's tracker and the quest log ask several times a second, and it only changes daily. */
+let lastBoard: { day: number; board: Contract[] } | null = null;
+
 /** Everything on the board now: the day's four, then the week's three. */
 export function contractBoard(now: number): Contract[] {
   const day = contractDay(now);
-  return [...daily(day), ...weekly(contractWeek(day))];
+  if (lastBoard?.day !== day) lastBoard = { day, board: [...daily(day), ...weekly(contractWeek(day))] };
+  // A copy of the list (the contracts themselves are never changed by callers).
+  return [...lastBoard.board];
 }
 
 /** A contract on the current board, or null (unknown, or from an earlier day or week). */
