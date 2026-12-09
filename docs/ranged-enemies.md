@@ -6,8 +6,8 @@
   - accurate area damage and impact areas;
   - a guard that holds more with a shield;
   - telling single-target hits, multi-hits and area hits apart.
-- **The six attack names are proposals:** Neal hasn't approved them yet. They're all in one place (`RANGED_ATTACKS` in
-  `packages/game-rules/src/frontierEnemies.ts`), so they're easy to change.
+- **The six attack names are approved:** Neal, 9 Dec 2026: "The attack names are good". They're all in one place
+  (`RANGED_ATTACKS` in `packages/game-rules/src/frontierEnemies.ts`).
 
 ## 1. Why
 
@@ -127,7 +127,9 @@ The guard table is `GUARD_TAKEN` in `packages/game-rules/src/combat.ts`, and it'
 Each attack's line now says what it is, its kind and how far it reaches. For example: "A spell, at one target, from 4 to
 16 m", "A spell, a volley of 5, from 6 to 16 m", or "Thrown, bursting over 2.5 m, from 6 to 18 m".
 
-## 3. Their names (proposed, waiting for Neal's word)
+## 3. Their names (approved)
+
+Neal approved all six on 9 Dec 2026: "The attack names are good".
 
 Each is a real word whose meaning tells what the attack is. The smiths of Emberhold named the Ashfall's with their
 trade's words.
@@ -148,7 +150,8 @@ trade's words.
   akin to *spatter*. [DOST](https://dsl.ac.uk/entry/dost/spate), [Wiktionary](https://en.wiktionary.com/wiki/spate).
 - **Slingstone:** plain.
 
-The ids (`cullet`, `sling`, `teeming`, `serac`, `elfshot`, `spate`) can stay whatever the names become.
+The ids (`cullet`, `sling`, `teeming`, `serac`, `elfshot`, `spate`) are what the code and the protocol use; the names
+are only what players read.
 
 ## 4. How it's built
 
@@ -217,7 +220,6 @@ Browsers only draw.** As for every blow, the hit player's browser applies their 
 ## 6. Next
 
 - **For Neal:**
-  - approve or change the six names;
   - say whether shields should also stop more of a blow;
   - review the server side (NEEDED).
 - **For the creative director:**

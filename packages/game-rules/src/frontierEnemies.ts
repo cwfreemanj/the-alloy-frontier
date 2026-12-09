@@ -23,8 +23,8 @@ const pounce = (damage: number): EnemyAttackDef => ({ id: 'overhead', name: 'Pou
 
 /**
  * The thrown and cast attacks (docs/ranged-enemies.md): what each loosed thing is, and how it flies. They are all here, in
- * one place, because the Codex shows their names: proposed on 8 Dec 2026 and still waiting for Neal's word. Each is used
- * only at a distance (minRange), so the enemy's own blows answer anyone who closes in. First numbers, to tune.
+ * one place, because the Codex shows their names, which Neal approved on 9 Dec 2026. Each is used only at a distance
+ * (minRange), so the enemy's own blows answer anyone who closes in. First numbers, to tune.
  *
  * Their kinds (shotKind): Cullet and Slingstone hit a single target; Teeming (3) and Elf-shot (5) are several hits, one
  * for each that reaches someone; Serac and Spate burst over an area.

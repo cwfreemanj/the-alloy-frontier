@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 12:33 — Thrown and cast attacks: Neal approved the names
+- **PR:** 150
+- **Asked for:** Neal approved the six attack names ("The attack names are good"), relayed by the lead session: keep them as they are, note the approval where the names are recorded, and push. Not to run the browser tests here (another session is running them on #150's code) and not to merge.
+- **Done:** Kept the names (Cullet, Slingstone, Teeming, Serac, Elf-shot, Spate). Marked them approved in ranged-enemies.md (status, section 3, next steps) and in the RANGED_ATTACKS comment. NEEDED: took the names question out of Neal's item 15 (blows and shields and the server side stay) and the creative director's item 27, which now says the names are approved. PR description: the names section says approved, and its browser-test line now says another session is running them. Earlier today: pulled the fork session's merge of main into this branch (bbfcd79, a fast-forward) and added a Sounds line to the PR description.
+- **Not done / deferred:** No browser tests from this session: another session runs them. Not merged: that waits on Neal's yes. Still open for Neal: should shields stop more of a melee blow too.
+- **Verified:** Only docs and one code comment changed, so typecheck, unit tests and build weren't re-run here (CI runs them on the pushed head); the diff was read line by line. Checked that the protocol carries attack ids, not names (shotInfo sends a: s.attack.id), so the names are only what players read.
+
 ## 2026-12-09 12:20 — Main merged into #150 after #151 went first; enemy shots heard
 - **PR:** 150
 - **Asked for:** Neal, 9 Dec, passing on the creative director's message: #151 was merged before #150 by accident, so check the pull requests for problems.

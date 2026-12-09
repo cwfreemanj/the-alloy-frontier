@@ -137,7 +137,7 @@ Most important first. When an item is done, remove it here in the same pull requ
 
    They're a first pass, kept in a few tables so they're easy to change: see [combat-effects.md](combat-effects.md).
    About 10 minutes.
-27. **Enemies that throw and cast** (your areas: names and the look of things). Six enemies now attack from a distance:
+27. **Enemies that throw and cast** (your area: the look of things). Six enemies now attack from a distance:
    - the Glass Wisp casts bolts of glass (Cullet);
    - the Thorn Scavenger slings stones;
    - the Magma Warden casts a fan of molten gobs (Teeming);
@@ -146,13 +146,12 @@ Most important first. When an item is done, remove it here in the same pull requ
    - the Merewife casts a burst of water (Spate).
 
    Lanes on the ground show where each will fly. The Serac and the Spate burst over an area, and a circle on the ground
-   marks where they'll land, at the size they hit.
+   marks where they'll land, at the size they hit. The technical director approved the six names on 9 Dec.
 
    **What to do:**
    - Fight a Glass Wisp, a Thorn Scavenger and a boss or two.
    - Say what the bolts, stones and ice should look like, their colours, the lanes and the circles.
    - The stone and the block of ice need models, and the throwing and casting need moves (they borrow clips for now).
-   - The names are proposals waiting for the technical director's word: say if you'd like others.
 
    See [ranged-enemies.md](ranged-enemies.md). About 15 minutes.
 
@@ -222,10 +221,8 @@ Most important first. When an item is done, remove it here in the same pull requ
      1. Play with the sound on, or open the sound board, a private page linked from the pull request.
      2. Say which sounds to change, by name, and how.
    - About 10 minutes.
-15. **Enemies that throw and cast: the names, then the server side** (your areas: names, server, protocol and
+15. **Enemies that throw and cast: blows and shields, then the server side** (your areas: server, protocol and
    authority).
-   - **The names:** approve or change the six attack names in section 3 of [ranged-enemies.md](ranged-enemies.md):
-     Cullet, Slingstone, Teeming, Serac, Elf-shot and Spate. Each is a real word, with its meaning given there.
    - **Blows and shields:** a shield now holds more of a thrown or cast attack than a weapon's guard does (section 2).
      Blows are unchanged, with both stopping 80%. Should shields stop more of a blow too?
    - **The server side** (section 4):
