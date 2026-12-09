@@ -161,12 +161,16 @@
 
 /* The hammering */
 .hammer { display: grid; grid-template-columns: auto minmax(170px, 300px); justify-content: center; gap: clamp(12px, 1.6vw, 30px); }
-.board { --cell: clamp(46px, min(7.2vh, 4.4vw), 84px); display: grid; grid-template-columns: repeat(var(--n), var(--cell)); gap: 5px; align-content: start; padding: 10px; background: var(--well); border: 1px solid #3d342a; border-radius: 4px; }
+/* The squares shrink as the billet grows (docs/forge-hand.md): a 5×5 is as it always was, a 7×7 fits the same room. */
+.board { --cell: clamp(calc(230px / var(--n)), min(calc(36vh / var(--n)), calc(22vw / var(--n))), 84px); display: grid; grid-template-columns: repeat(var(--n), var(--cell)); gap: 5px; align-content: start; padding: 10px; background: var(--well); border: 1px solid #3d342a; border-radius: 4px; }
 .cell { position: relative; display: grid; place-items: center; width: var(--cell); height: var(--cell); font: 700 22px/1 var(--mono); color: #fff; border: 1px solid #57493a; border-radius: 4px; cursor: pointer; transition: background 0.25s ease; }
 .cell.s0 { color: #6b6256; background: #211d1a; }
 .cell.s1 { background: #5a3a1e; }
 .cell.s2 { background: #99501a; }
 .cell.s3 { background: #d0521c; box-shadow: inset 0 0 14px rgba(255, 210, 120, 0.4); }
+/* The stronger impurities of finer billets: hotter still, dark digits on the glow. */
+.cell.s4 { color: #2a0e04; background: #ff9a3a; box-shadow: inset 0 0 16px rgba(255, 236, 170, 0.6); }
+.cell.s5 { color: #2a0e04; background: #ffd46a; box-shadow: inset 0 0 18px rgba(255, 255, 225, 0.8), 0 0 10px rgba(255, 200, 100, 0.55); }
 .cell.hl { outline: 2px solid #ffe1b0; outline-offset: -2px; }
 .cell.over { outline-color: var(--bad); }
 .cell .pips { position: absolute; bottom: 4px; font-size: 10px; line-height: 1; opacity: 0.75; }
@@ -180,6 +184,11 @@
 .hammer-side { display: grid; align-content: space-between; gap: 8px; }
 .choice.strike .g { font-size: 17px; line-height: 1.1; color: #cf9a58; }
 .choice.strike.on .g { color: #ffcf8a; }
+/* Every strike, two to a row; the unlearned ones dimmed, with the mastery that teaches them. */
+.choices.strikes { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice.strike.locked { cursor: default; opacity: 0.5; filter: grayscale(0.7); }
+.choice.strike.locked:hover { filter: grayscale(0.7); }
+.billet-note { margin: 2px 0 0; font-size: 13px; color: #c2b096; text-align: center; }
 .gauge { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: baseline; font-size: 12px; color: #b3a793; }
 .gauge b { font: 600 13px/1 var(--mono); color: var(--words); }
 .gauge .thin-bar { grid-column: 1 / -1; }
@@ -322,7 +331,7 @@
   .st-top .cs-brand::after { display: none; }
   .steps li { font-size: 12px; }
   .hammer { grid-template-columns: auto minmax(150px, 1fr); gap: 10px; }
-  .board { --cell: 43px; gap: 3px; padding: 6px; }
+  .board { --cell: calc(215px / var(--n)); gap: 3px; padding: 6px; }
 }
 @media (max-height: 780px) {
   .anvil-work { gap: 8px; padding: 9px; }
@@ -436,3 +445,21 @@ button.person:hover { border-color: #6d5232; }
 .found { display: grid; justify-items: center; gap: 12px; padding: 28px 30px; text-align: center; background: rgba(14, 11, 9, 0.8); }
 .cs .found .ico { width: 44px; height: 44px; color: #cf9a58; }
 .found p { margin: 0; line-height: 1.45; color: #d9cdb9; }
+/* Records (docs/leaderboard.md): the boards' buttons on the left, the chosen board on the right. */
+.records-win { width: min(max(760px, 44vw), 96vw); height: min(max(600px, 64vh), 92vh); }
+.records-cols { display: grid; grid-template-columns: clamp(190px, 30%, 250px) minmax(0, 1fr); gap: 10px; min-height: 0; padding: 10px; }
+.records-kinds { display: grid; align-content: start; gap: 3px; padding: 8px; overflow-y: auto; }
+.records-kinds .bag-tab { width: 100%; text-align: left; }
+.records-kind-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.records-board { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding: 10px 12px; }
+.records-board > .fs-h { margin: 2px 0 0; }
+.record-row { gap: 9px; min-height: 36px; padding: 2px 8px; }
+.record-row .disc { width: 28px; height: 28px; font-size: 14px; }
+.record-place { flex: none; width: 24px; text-align: right; font: normal 18px/1 var(--display); color: #8c7a60; }
+.record-row.selected .record-place { color: #ffd59a; }
+.record-row > small, .records-you > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.record-value { flex: none; min-width: 3ch; text-align: right; font: normal 18px/1.1 var(--display); color: #fbeed6; }
+.records-you { display: flex; align-items: center; gap: 9px; padding: 9px 10px 2px; border-top: 1px solid var(--plate-edge); color: #d9cdb9; }
+.records-you > span:first-of-type { flex: 1; }
+.records-you b { font: normal 18px/1 var(--display); color: #ffd59a; }
+.cs .records-you .ico { flex: none; width: 17px; height: 17px; color: #cf9a58; }

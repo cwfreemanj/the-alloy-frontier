@@ -45,7 +45,7 @@ import {
   resolveBlueprint,
 } from './inventory';
 import { PERK_EFFECTS } from '@alloy/game-rules';
-import { HEAT_LEVELS, createHammerBoard, evaluateHammerEvidence, type HammerBoard, type HammerEvaluation, type Strike } from './puzzle';
+import { HEAT_LEVELS, createHammerBoard, evaluateHammerEvidence, forgeTier, type ForgeTier, type HammerBoard, type HammerEvaluation, type Strike } from './puzzle';
 
 export interface ForgeRequest {
   /** Idempotency key. Repeating the same request returns the original result. */
@@ -110,9 +110,18 @@ function perkBonus(perks: Set<string>, bp: BlueprintDefinition): { bonus?: { dam
   return used.length ? { bonus: { ...bonus, perks: used } } : {};
 }
 
+/**
+ * The tier of a piece's board (docs/forge-hand.md): from its blueprint's level, raised by a found pattern's rarity. The
+ * server and the browser work it out the same way, so they build the same board.
+ */
+export function tierFor(inv: InventoryState, blueprintId: string): ForgeTier {
+  const bp = resolveBlueprint(inv, blueprintId);
+  return forgeTier(bp?.masteryRequirement ?? 0, knownBlueprint(inv, blueprintId)?.rarity);
+}
+
 /** Puzzle board for the NEXT forge in this inventory. Derived from authority state, not client choice. */
 export function boardFor(inv: InventoryState, blueprintId: string): HammerBoard {
-  return createHammerBoard(seedFrom(inv.ownerId, 'board', inv.seq.item + 1, blueprintId));
+  return createHammerBoard(seedFrom(inv.ownerId, 'board', inv.seq.item + 1, blueprintId), tierFor(inv, blueprintId));
 }
 
 export function itemSeedFor(inv: InventoryState, blueprintId: string): string {

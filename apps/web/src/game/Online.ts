@@ -8,7 +8,7 @@ import type * as THREE from 'three';
 import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
-import type { SessionEvent } from '@alloy/session';
+import type { RecordsView, SessionEvent } from '@alloy/session';
 import type { AvatarState, CharAction, EnemyShotInfo, EnemySpawnInfo, GuildChestQuery, GuildChestReply, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
 import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
@@ -68,6 +68,8 @@ export interface OnlineGameHooks {
   lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
   /** Our ignore list (docs/chat.md). */
   ignores?(v: IgnoreView): void;
+  /** The leaderboard's boards, answering an ask (docs/leaderboard.md). */
+  records?(v: RecordsView): void;
   /** Our duel, a challenge, or a blow in it (docs/duels.md); null: disconnected (no duel). */
   duel?(m: Extract<WorldServerMsg, { t: 'duel' | 'duelRequest' | 'duelHit' }> | null): void;
 }
@@ -348,6 +350,9 @@ export class Online {
         break;
       case 'ignores':
         this.g.ignores?.({ list: m.list });
+        break;
+      case 'records':
+        this.g.records?.({ boards: m.boards });
         break;
       case 'place':
         // Down the mine or up again: the players there come in with the next update of who's near.

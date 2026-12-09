@@ -877,3 +877,47 @@ test('the Deepwood’s hidden way: its keeper stands in the cave, the chest stay
   await expect.poll(keeper, { timeout: 10_000 }).toEqual([]);
   await p.context().close();
 });
+
+test('records: a signed-in character goes down Wheal Orla and is on that board; a guest sees the boards and is on none (docs/leaderboard.md)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  type W = { chat: (t: string) => void; teleport: (x: number, z: number) => number; face: (y: number) => void; game: { mine: { here: string | null } } };
+  const records = (p: Page) => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.chat('/records'));
+  const p = await freshBrowser(browser);
+  await signIn(p, uniq(), 'records-delver', true);
+  const name = await createIn(p, 1);
+  await expect.poll(async () => (await state(p)).world.status, { timeout: 15_000 }).toBe('online');
+  // A new character is on no board yet.
+  await records(p);
+  await expect(p.getByTestId('records-board')).toHaveAttribute('data-record', 'rank');
+  await expect(p.getByTestId('records-you')).toContainText('You aren’t on this board yet.');
+  await p.keyboard.press('Escape');
+  await expect.poll(async () => (await state(p)).modal).toBeNull();
+  // Down the adit in the quarry's east cliff: the server lets them down, and the boards see it.
+  await p.evaluate(() => {
+    const w = (window as unknown as { __alloy: W }).__alloy;
+    w.teleport(60.0, 156.4);
+    w.face(2.09);
+  });
+  await expect(p.getByTestId('prompt')).toContainText('Go down into Wheal Orla', { timeout: 10_000 });
+  await p.keyboard.press('KeyE');
+  await expect.poll(() => p.evaluate(() => (window as unknown as { __alloy: W }).__alloy.game.mine.here), { timeout: 10_000 }).toBe('adit');
+  // A second ask within a second goes unanswered: the window asks again when it opens after that.
+  await p.waitForTimeout(1100);
+  await records(p);
+  await p.getByTestId('records-kind-mine').click();
+  await expect(p.getByTestId('records-board')).toContainText(name);
+  await expect(p.getByTestId('records-board')).toContainText('The Adit');
+  await expect(p.getByTestId('records-you')).toContainText('The Adit');
+  await expect(p.getByTestId('records-kind-mine')).toContainText(/\d+(st|nd|rd|th)/);
+
+  // A guest in the world sees the same board, and is told guests aren't on the boards.
+  const g = await freshBrowser(browser);
+  await g.getByTestId('new-game').click(); // play as guest
+  await expect.poll(async () => (await state(g)).world.status, { timeout: 15_000 }).toBe('online');
+  await records(g);
+  await g.getByTestId('records-kind-mine').click();
+  await expect(g.getByTestId('records-board')).toContainText(name);
+  await expect(g.getByTestId('records')).toContainText('Guests aren’t on the boards');
+  await g.context().close();
+  await p.context().close();
+});

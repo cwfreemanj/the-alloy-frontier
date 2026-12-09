@@ -132,7 +132,7 @@ The scores against World of Warcraft, Guild Wars 2 and New World are kept in [ro
 | D43 | The forge's hand | **Levels matter at the anvil:** Masterwork boards grow with the piece (5×5 to 7×7), and Blacksmithing teaches a new strike every 10 levels, which the server refuses until it's learned. | APPROVED 9 Dec (Neal); part 1 open as #152 |
 | D44 | Awakenings | **Abilities forged into the hidden ways' named pieces:** two per way, a weapon and an armour piece, awakened only with the right signs, with clues in short notes on the blueprint. A registry of abilities replaces the Storm Arc's hand wiring. | APPROVED 9 Dec (Neal); parts 2–4 |
 | D45 | The wider world | **A way out of the valley:** the Carrier runs the Compact's road to a second town, the Mansio, with its own residents and trader, on a route network more towns can join. Then a third quest chain. | APPROVED 9 Dec (Neal); AFTER THE TURN-IN |
-| D46 | Records | **A leaderboard, for the prototype and testing:** to keep track of players' records. Neal, 9 Dec: "probably just going to be for prototype and testing purposes, and we'll either remove it or replace it with something more designed." | PROPOSED 9 Dec (Neal) |
+| D46 | Records | **A leaderboard, for the prototype and testing:** to keep track of players' records. Neal, 9 Dec: "probably just going to be for prototype and testing purposes, and we'll either remove it or replace it with something more designed." | APPROVED 9 Dec (Neal); BUILT ([leaderboard.md](leaderboard.md)) |
 | D47 | Guilds | **Guild positions and leadership** (named positions with their own permissions, a claim when a leader is long gone): planned 8 Dec. | Back burner (Neal, 8 Dec) |
 | D48 | Hosting | **The always-on server** (about $7 a month on Render) would end the minute-long wake-up. | Deferred (Neal, 30 Nov) |
 
@@ -196,7 +196,8 @@ Small, finishable work, in this order:
    its browser tests and review.
 2. **The Awakenings** (D44), parts 2 to 4, one pull request each: the ability registry and the Hrofsele's pair; enemy
    conditions (chilled, scorched) and the Moulin's pair; the Hornito's pair.
-3. **The leaderboard** (D46), if Neal schedules it: a small, separate piece, easy to remove.
+3. **The leaderboard** (D46): built 9 Dec as the `/records` window ([leaderboard.md](leaderboard.md)), a small,
+   separate piece, easy to remove.
 4. **Fixes from play:** Neal names what to target as the game is played.
 
 ### 5.2 After the turn-in
@@ -215,6 +216,8 @@ Small, finishable work, in this order:
 - **Shown in one window** (a board in Emberhold, or a slash command), the top 10 of each record, by character name.
 - **Kept apart in the code** (one server module and one window), so it can be removed or replaced cleanly, as Neal
   intends.
+- **Built 9 Dec** as sketched, with the window opened by a slash command (`/records`) rather than a board in Emberhold:
+  see [leaderboard.md](leaderboard.md).
 
 ### 5.4 Waiting on a decision or a person
 
@@ -255,7 +258,7 @@ Small, finishable work, in this order:
 | AF-027 | Titles | **BUILT** |
 | AF-028 | The forge's hand | **Open** as #152 (D43) |
 | AF-029 | The Awakenings, parts 2–4 | Approved (D44) |
-| AF-030 | The leaderboard | PROPOSED (D46) |
+| AF-030 | The leaderboard | **BUILT** 9 Dec (D46; [leaderboard.md](leaderboard.md)) |
 | AF-031 | The Carrier and the Mansio | AFTER THE TURN-IN (D45) |
 | AF-032 | The third quest chain | AFTER THE TURN-IN |
 | AF-033 | Player staffs and wands with spells | Later (Neal, 8 Dec) |
