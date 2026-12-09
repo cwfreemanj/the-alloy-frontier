@@ -14,7 +14,7 @@ const loading = document.getElementById('boot-loading');
 async function boot(): Promise<void> {
   // A copy of the game kept in this browser, so it can open while the world server sleeps (docs/waking.md).
   startKeeping();
-  // Character models and animations (~5 MB). If they can't load, the game falls back to its
+  // Character models and animations (~9 MB since the 9 Dec 2026 enemies). If they can't load, the game falls back to its
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
   const armourLab = new URLSearchParams(location.search).has('armorlab');

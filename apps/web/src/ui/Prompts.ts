@@ -37,6 +37,11 @@ export class Prompts {
     });
   }
 
+  /** Whether a question is waiting (Y and N answer it, so N doesn't open the quest log). */
+  get open(): boolean {
+    return this.list.length > 0;
+  }
+
   ask(a: Ask): void {
     this.list = [a, ...this.list.filter((x) => x.key !== a.key)];
     this.render();

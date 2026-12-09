@@ -1,0 +1,184 @@
+/*
+ * Quest tiers (Dec 2026): the tracker at the top right, the quest log (N), tier badges, toasts coloured by rarity, and
+ * Ubrella's herb lore. Tier colours are the rarity colours gear and materials already use (entities/Weapons.ts
+ * RARITY_COLORS); mythic runs violet into red.
+ */
+:root {
+  --t-common: #b9b4aa;
+  --t-uncommon: #6fd17a;
+  --t-rare: #4fa8ff;
+  --t-epic: #b57bff;
+  --t-legendary: #ffb03a;
+  --t-mythic: #ff5a7a;
+  --t-mythic-2: #a24bff;
+  --q-caps: 'Cinzel', Georgia, serif;
+  --q-serif: 'Crimson Pro', Georgia, 'Palatino Linotype', serif;
+}
+.t-common { --tier: var(--t-common); }
+.t-uncommon { --tier: var(--t-uncommon); }
+.t-rare { --tier: var(--t-rare); }
+.t-epic { --tier: var(--t-epic); }
+.t-legendary { --tier: var(--t-legendary); }
+.t-mythic { --tier: var(--t-mythic); }
+
+/* ---------------- Tier badge ---------------- */
+.tier-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border: 1px solid color-mix(in srgb, var(--tier) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--tier) 14%, rgba(10, 9, 8, 0.7)); color: var(--tier); font: 700 10px/16px var(--font); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.tier-badge > i { width: 7px; height: 7px; background: var(--tier); transform: rotate(45deg); box-shadow: 0 0 6px var(--tier); }
+.tier-badge.t-mythic { color: #ffd0dc; border-color: transparent; background: linear-gradient(90deg, rgba(162, 75, 255, 0.45), rgba(255, 58, 90, 0.45)); }
+.tier-badge.t-mythic > i { background: linear-gradient(135deg, var(--t-mythic-2), var(--t-mythic)); }
+
+/* ---------------- Toasts by rarity ---------------- */
+.toast[data-rarity] { --tier: var(--t-common); display: flex; align-items: center; gap: 8px; border-color: color-mix(in srgb, var(--tier) 70%, transparent); border-left-width: 3px; box-shadow: 0 0 14px color-mix(in srgb, var(--tier) 22%, transparent); }
+.toast.r-common { --tier: var(--t-common); color: var(--text); }
+.toast.r-uncommon { --tier: var(--t-uncommon); color: #dff7e2; background: linear-gradient(90deg, rgba(40, 70, 44, 0.92), rgba(16, 17, 20, 0.9)); }
+.toast.r-rare { --tier: var(--t-rare); color: #dcecff; background: linear-gradient(90deg, rgba(26, 52, 86, 0.92), rgba(16, 17, 20, 0.9)); }
+.toast.r-epic { --tier: var(--t-epic); color: #efe2ff; background: linear-gradient(90deg, rgba(64, 34, 96, 0.94), rgba(16, 17, 20, 0.9)); }
+.toast.r-legendary { --tier: var(--t-legendary); color: #fff1d6; background: linear-gradient(90deg, rgba(110, 72, 14, 0.95), rgba(36, 24, 8, 0.92)); font-weight: 600; }
+.toast.r-mythic { --tier: var(--t-mythic); color: #ffe6ee; font-weight: 600; border-color: transparent; background: linear-gradient(90deg, rgba(96, 30, 150, 0.95), rgba(140, 20, 48, 0.95)); box-shadow: 0 0 22px rgba(255, 70, 110, 0.45), 0 0 0 1px rgba(255, 120, 160, 0.6); }
+.toast-gem { flex: none; width: 9px; height: 9px; transform: rotate(45deg); background: var(--tier); box-shadow: 0 0 8px var(--tier); }
+.toast.r-mythic .toast-gem { background: linear-gradient(135deg, #c48bff, #ff6a8a); }
+.toast.r-legendary, .toast.r-mythic { animation-name: toast, toast-shine; animation-duration: 3.2s, 1.6s; animation-timing-function: ease, ease-in-out; animation-iteration-count: 1, 2; animation-fill-mode: forwards, none; }
+@keyframes toast-shine { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .toast.r-legendary, .toast.r-mythic { animation-name: toast; animation-duration: 0.01s; } }
+
+/* ---------------- The tracker (top right) ---------------- */
+.hud-objective .objective { padding: 0; border-left: 0; background: none; display: grid; gap: 6px; }
+.objective section { position: relative; padding: 9px 11px 10px 13px; background: linear-gradient(180deg, rgba(16, 14, 12, 0.88), rgba(16, 14, 12, 0.7)); border: 1px solid rgba(214, 160, 92, 0.22); border-left: 3px solid var(--tier, var(--ember)); border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.qt-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.qt-kind { font: 600 10px var(--q-caps); letter-spacing: 0.2em; text-transform: uppercase; color: #c9974f; }
+.qt-count { margin-left: auto; font: 600 11px var(--mono); color: var(--muted); }
+.qt-quest { font: 600 17px/1.15 var(--q-serif); color: #f6ead6; }
+.qt-step { margin-top: 4px; font-weight: 600; font-size: 13.5px; color: var(--tier, var(--ember)); }
+.qt-desc { margin-top: 2px; color: #c8c0b3; font-size: 12.5px; line-height: 1.4; }
+.qt-rows { display: grid; gap: 4px; margin-top: 7px; }
+.qt-row, .qt-con { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 3px; font-size: 12.5px; }
+.qt-row .qbar, .qt-con .qbar { grid-column: 1 / -1; }
+.qt-row b, .qt-con b { font: 600 12px var(--mono); color: #fff; }
+.qt-row.done .qt-l { color: var(--muted); }
+.qt-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6e1d8; }
+.qt-contracts { --tier: #c9974f; display: grid; gap: 7px; }
+.qt-con { grid-template-columns: auto minmax(0, 1fr) auto; }
+.qt-con .qbar { grid-column: 2 / -1; }
+.qt-gem { width: 8px; height: 8px; transform: rotate(45deg); background: var(--tier); box-shadow: 0 0 6px var(--tier); }
+.qt-con.ready .qt-l { color: #dff7e2; }
+.qt-ready { color: var(--good) !important; font-family: var(--font) !important; text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px !important; }
+.qt-hint { justify-self: end; font-size: 11px; color: var(--muted); text-shadow: 0 1px 2px #000; }
+.qt-hint kbd, .ql-keys kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: 1px solid #5d646e; border-bottom-width: 2px; border-radius: 3px; background: #1b1d22; color: #e6e1d8; font: 600 10.5px/15px var(--mono); text-align: center; }
+.qbar { position: relative; display: block; height: 5px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); }
+.qbar.thin { height: 3px; }
+.qbar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--tier, var(--cyan)) 60%, #000), var(--tier, var(--cyan))); transition: width 0.4s ease; }
+.qbar.full > span { background: linear-gradient(90deg, #3f8a4a, var(--good)); }
+
+/* ---------------- The quest log (N) ---------------- */
+.questlog-wrap { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(8, 6, 5, 0.55), rgba(4, 3, 3, 0.82)); pointer-events: auto; }
+.questlog { display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(980px, 94vw); height: min(760px, 88vh); color: #e6e1d8; background: linear-gradient(180deg, #1c1713, #110e0c); border: 1px solid #6b5030; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 30px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 220, 160, 0.06); overflow: hidden; }
+.questlog .ico, .qt-hint .ico { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ql-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(200, 160, 99, 0.35); background: radial-gradient(ellipse 60% 160% at 0% 0%, rgba(255, 140, 50, 0.16), transparent 70%); color: #ebc68e; }
+.ql-head h2 { margin: 0; font: 600 20px var(--q-caps); letter-spacing: 0.16em; text-transform: uppercase; color: #f3d49b; }
+.ql-legend { display: flex; gap: 5px; margin-left: 6px; }
+.ql-dot { width: 9px; height: 9px; transform: rotate(45deg); background: var(--tier); box-shadow: 0 0 5px var(--tier); }
+.ql-dot.t-mythic { background: linear-gradient(135deg, var(--t-mythic-2), var(--t-mythic)); }
+.ql-keys { font-size: 12px; color: #9a958c; }
+.ql-close { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #57452f; border-radius: 4px; background: #1b1714; color: #d8c7a8; cursor: pointer; }
+.ql-close:hover { border-color: #c9974f; color: #fff; }
+.ql-tabs { display: flex; gap: 4px; padding: 10px 14px 0; border-bottom: 1px solid rgba(200, 160, 99, 0.22); background: rgba(0, 0, 0, 0.2); }
+.ql-tab { display: flex; align-items: center; gap: 8px; padding: 9px 16px 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; background: none; color: #a99878; font: 600 12px var(--q-caps); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.ql-tab:hover { color: #f3d49b; }
+.ql-tab.on { color: #f6ead6; background: linear-gradient(180deg, #2a2119, #1c1713); border-color: #6b5030; margin-bottom: -1px; }
+.ql-n { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #3a2c1e; color: #ffd59a; font: 600 11px/18px var(--mono); text-align: center; letter-spacing: 0; }
+.ql-body { min-height: 0; overflow-y: auto; padding: 6px 20px 22px; scrollbar-color: #57452f transparent; }
+.ql-sec { display: flex; align-items: center; gap: 12px; margin: 18px 0 10px; font: 600 12px var(--q-caps); letter-spacing: 0.22em; text-transform: uppercase; color: #ebc68e; }
+.ql-sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(200, 160, 99, 0.5), transparent); }
+.ql-empty, .ql-next, .ql-note { margin: 6px 0; color: #9a958c; font-size: 13.5px; line-height: 1.5; }
+.ql-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-top: 14px; border: 1px solid rgba(200, 160, 99, 0.2); border-radius: 4px; background: rgba(255, 180, 90, 0.04); color: #c8bca7; }
+.ql-next { display: flex; gap: 8px; align-items: center; }
+.ql-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.ql-story, .ql-con { position: relative; display: grid; gap: 7px; padding: 13px 15px 14px; border: 1px solid #3c3024; border-top: 3px solid var(--tier); border-radius: 5px; background: radial-gradient(ellipse 90% 70% at 50% 0%, color-mix(in srgb, var(--tier) 10%, transparent), transparent 70%), linear-gradient(180deg, #221b15, #15110d); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
+.ql-story header, .ql-con header { display: flex; align-items: center; gap: 8px; }
+.ql-kind { font: 600 10.5px var(--q-caps); letter-spacing: 0.18em; text-transform: uppercase; color: #a99878; }
+.ql-steps-n, .ql-time { display: flex; align-items: center; gap: 5px; font: 500 11.5px var(--mono); color: #8c7a60; }
+.ql-story h4, .ql-con h4 { margin: 0; font: 600 22px/1.15 var(--q-serif); color: #fbeed6; }
+.ql-con h4 { font-size: 19px; }
+.ql-con p { margin: 0; color: #b9ad99; font-size: 13px; line-height: 1.45; }
+.ql-progress { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.ql-progress > span { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 50%, #000), var(--tier)); }
+.ql-now { display: grid; gap: 6px; padding: 10px 12px; border-left: 2px solid var(--tier); background: rgba(0, 0, 0, 0.25); border-radius: 0 4px 4px 0; }
+.ql-now-title { display: flex; gap: 8px; align-items: center; font-weight: 700; color: var(--tier); font-size: 15px; }
+.ql-now p { margin: 0; color: #d8cfc0; line-height: 1.5; font-size: 13.5px; }
+.ql-row { display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; }
+.ql-row b { font: 600 12.5px var(--mono); color: #fff; }
+.ql-row .qbar { height: 6px; }
+.ql-row.done > span:first-child { color: var(--good); }
+.ql-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 18px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+.ql-steps li { display: flex; align-items: center; gap: 7px; color: #6c6860; }
+.ql-steps li.done { color: #9fc8a4; }
+.ql-steps li.now { color: #fff; font-weight: 600; }
+.ql-steps .ico { width: 14px; height: 14px; color: var(--good); }
+.ql-i { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; font: 600 9.5px var(--mono); }
+.ql-pays { display: flex; flex-wrap: wrap; gap: 5px 14px; padding-top: 6px; border-top: 1px dashed rgba(200, 160, 99, 0.22); font: 500 12.5px var(--mono); color: #f3dfbd; }
+.ql-pays > span { display: flex; align-items: center; gap: 5px; }
+.ql-pays .ico { width: 14px; height: 14px; color: #c9974f; }
+.ql-pays [class^='t-'] { color: var(--tier); }
+.ql-pays [class^='t-'] .ico { color: var(--tier); }
+.ql-honour { color: #ffe1ad; font-weight: 700; }
+.ql-status { justify-self: start; font-size: 12px; color: #a99878; }
+.ql-status.ready { display: flex; align-items: center; gap: 6px; color: var(--good); font-weight: 600; }
+.ql-status.open { color: #8c7a60; }
+.ql-con.ready { border-color: rgba(127, 210, 138, 0.55); box-shadow: 0 0 0 1px rgba(127, 210, 138, 0.2), 0 8px 22px rgba(0, 0, 0, 0.35); }
+.ql-story.t-mythic, .ql-con.t-mythic { box-shadow: 0 0 0 1px rgba(162, 75, 255, 0.35), 0 0 24px rgba(255, 70, 110, 0.18), 0 8px 22px rgba(0, 0, 0, 0.35); }
+.ql-list { display: grid; gap: 6px; }
+.ql-done, .ql-title { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid #3c3024; border-left: 3px solid var(--tier); border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 8%, #1a1511), #15110d); }
+.ql-done .ico { color: var(--good); }
+.ql-done b { font: 600 16px var(--q-serif); color: #f6ead6; }
+.ql-done .muted, .ql-title-text span { color: #9a958c; font-size: 12.5px; }
+.ql-title { grid-template-columns: auto minmax(0, 1fr) auto auto; opacity: 0.6; }
+.ql-title.has { opacity: 1; }
+.ql-title.has .ico { color: var(--tier); }
+.ql-title.shown { box-shadow: 0 0 0 1px var(--tier), 0 0 16px color-mix(in srgb, var(--tier) 30%, transparent); }
+.ql-title-text { display: grid; gap: 2px; min-width: 0; }
+.ql-title-text b { font: 600 16px var(--q-serif); color: #f6ead6; }
+.ql-btn { padding: 5px 14px; border: 1px solid #6b5030; border-radius: 3px; background: #2a2119; color: #f3d49b; font: 600 11px var(--q-caps); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.ql-btn:hover { border-color: #c9974f; }
+.ql-btn.on { background: linear-gradient(180deg, #46290f, #22140a); border-color: #ffb45a; color: #fff; }
+.ql-tab .ico { width: 15px; height: 15px; }
+
+/* ---------------- Ubrella's herb lore ---------------- */
+.dialog.ubrella { width: min(680px, 94vw); }
+.dialog.ubrella.wide { width: min(860px, 95vw); }
+.dialog.ubrella .ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.herb-guide { display: grid; gap: 4px; max-height: min(420px, 52vh); overflow-y: auto; margin: 8px 0 4px; padding-right: 4px; }
+.herb-row { display: grid; grid-template-columns: 104px 140px minmax(0, 1fr) auto 40px; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #30343b; border-radius: 3px; background: rgba(255, 255, 255, 0.02); font-size: 13px; }
+.herb-row b { color: #f1e7d6; }
+.herb-row .tier-badge { justify-self: start; }
+.herb-row.have { background: rgba(127, 210, 138, 0.05); }
+.herb-does { color: #c8c0b3; }
+.herb-need { display: flex; align-items: center; gap: 4px; color: #ff9a7a; font: 500 11.5px var(--mono); white-space: nowrap; }
+.herb-need.ok { color: var(--good); }
+.herb-have { font: 600 12px var(--mono); color: #9a958c; text-align: right; }
+.herb-row.have .herb-have { color: #fff; }
+.herb-foot { margin: 6px 0 0 !important; font-size: 12px; color: var(--muted); }
+
+/* ---------------- The contract board, by tier ---------------- */
+.board-win { width: min(max(1180px, 60vw), 97vw); }
+.board-scroll { min-height: 0; overflow-y: auto; padding: 4px 12px 14px; }
+.board-row-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 2px 8px; }
+.board-row-head .fs-h { flex: 1; }
+.board-row-head .fs-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(200, 160, 99, 0.5), transparent); }
+.board-scroll .notices { padding: 0; overflow: visible; }
+.notices.daily { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.notices.weekly-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.station .notice[data-tier] { border-color: color-mix(in srgb, var(--tier) 45%, #3c3024); border-top: 3px solid var(--tier); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tier) 12%, transparent), 0 0 22px color-mix(in srgb, var(--tier) 10%, transparent), 0 18px 48px rgba(0, 0, 0, 0.6); }
+.station .notice[data-tier] > header { color: #d8c7a8; background: linear-gradient(180deg, color-mix(in srgb, var(--tier) 18%, #17110c), rgba(13, 10, 8, 0.94)); }
+.station .notice.t-common > header { background: linear-gradient(180deg, rgba(20, 15, 11, 0.96), rgba(13, 10, 8, 0.94)); }
+.station .notice.t-mythic { border-top-color: transparent; border-image: none; box-shadow: 0 0 0 1px rgba(255, 90, 122, 0.55), 0 0 28px rgba(162, 75, 255, 0.28), 0 18px 48px rgba(0, 0, 0, 0.6); }
+.station .notice.t-mythic > header { background: linear-gradient(90deg, rgba(110, 40, 170, 0.55), rgba(150, 24, 56, 0.55)); color: #ffe6ee; }
+.station .notice.t-legendary > header { color: #fff1d6; }
+.station .notice[data-tier] .notice-art { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--tier) 18%, transparent), transparent 70%), radial-gradient(circle at 50% 40%, #2a211a, #0b0807); }
+.station .notice.ready { border-color: var(--good); }
+.notice > header .tier-badge { font-size: 10px; }
+.notice-kind-label { flex: 1; font: 600 10.5px var(--caps); letter-spacing: 0.16em; text-transform: uppercase; color: #a99878; }
+.station .notice-pays .pay-tier { color: var(--tier); }
+.station .notice-pays .pay-tier .ico { color: var(--tier); }
+.station .notice-pays .pay-honour { color: #ffe1ad; font-weight: 700; }
+.station .notice-pays .pay-honour .ico { color: #ffb03a; }
+@media (max-width: 1100px) { .notices.daily { grid-template-columns: repeat(2, minmax(0, 1fr)); } .notices.weekly-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

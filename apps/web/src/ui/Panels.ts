@@ -71,6 +71,7 @@ export function controlsGrid(): HTMLElement {
     ['E', 'Interact / gather'],
     ['I', 'Character, inventory, proficiencies, skills (Q / E switch)'],
     ['H', 'Activity log: what you got, dropped, traded and did'],
+    ['N', 'Quest log: story, contracts, what’s done, titles'],
     ['Esc / P', 'Pause menu'],
     ['F3 / `', 'Performance overlay'],
     ['Mouse wheel', 'Camera zoom'],

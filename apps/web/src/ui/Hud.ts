@@ -1,13 +1,13 @@
 /** Main HUD (GDD 7.2): vitals upper-left, minimap + objective upper-right, abilities bottom-centre. */
 import { POTION_COOLDOWN } from '@alloy/crafting';
-import { benchMark } from '@alloy/frontier';
 import * as THREE from 'three';
-import { ATTACKS, QUEST_LINE, STAMINA_CONFIG, describeProgress, weaponXpToNext, type AttackId, type PlayerCombat, WEAPON_FAMILIES } from '@alloy/game-rules';
-import { IMBUEMENTS, itemDisplayName, materialName, type ItemInstance, type MaterialId } from '@alloy/item-gen';
+import { ATTACKS, STAMINA_CONFIG, weaponXpToNext, type AttackId, type PlayerCombat, WEAPON_FAMILIES } from '@alloy/game-rules';
+import { IMBUEMENTS, itemDisplayName, type ItemInstance, type Rarity } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
 import { PATH, RIVERS, ZONES, riverSamples, type Zone } from '@alloy/world';
 import { h } from './dom';
+import { trackerHtml } from './Quests';
 import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
 
@@ -37,6 +37,7 @@ export class Hud {
   private stBar: HTMLElement;
   private mastery: HTMLElement;
   private objective: HTMLElement;
+  private trackedAt = -1e9;
   private zoneLabel: HTMLElement;
   private weaponLine: HTMLElement;
   private slots: Record<string, SlotRefs> = {};
@@ -185,8 +186,13 @@ export class Hud {
   private readonly captionEl = h('div', { class: 'caption', role: 'status', 'data-testid': 'caption' });
   private captionTimer = 0;
 
-  toast(text: string, tone: 'info' | 'good' | 'warn' = 'info'): void {
-    const t = h('div', { class: `toast ${tone}` }, text);
+  /**
+   * A notification at the top of the screen. rarity: what it's about, when that has one (a legendary ore, an epic
+   * piece, a mythic contract): it takes that rarity's colour, as gear and materials do. A warning stays a warning.
+   */
+  toast(text: string, tone: 'info' | 'good' | 'warn' = 'info', rarity?: Rarity): void {
+    const r = rarity && tone !== 'warn' ? ` r-${rarity}` : '';
+    const t = h('div', { class: `toast ${tone}${r}`, ...(rarity && tone !== 'warn' ? { 'data-rarity': rarity } : {}) }, rarity && tone !== 'warn' && rarity !== 'common' ? h('span', { class: 'toast-gem', 'aria-hidden': 'true' }) : null, text);
     this.toasts.append(t);
     while (this.toasts.children.length > 5) this.toasts.firstChild?.remove();
     setTimeout(() => t.remove(), 3300);
@@ -281,26 +287,13 @@ export class Hud {
     this.mastery.innerHTML = `${who}<span>${WEAPON_FAMILIES[fam].name} <b>${wm.level}</b> <span style="opacity:.7">(${Math.floor(wm.xp)}/${weaponXpToNext(wm.level)})</span></span><span>Blacksmith <b>${p.professions.blacksmithing.mastery}</b></span><span>Rank <b>${p.adventurer.rank}</b></span><span><b>${session.inventory.coins}</b> c</span>`;
     this.vignette.style.boxShadow = lowHpFlash ? 'inset 0 0 160px rgba(160,20,10,0.55)' : 'inset 0 0 160px rgba(160,20,10,0)';
 
-    // Objective tracker
-    const step = session.step();
-    const quest = session.activeQuest();
-    let objHtml: string;
-    if (!step || !quest) {
-      objHtml = `<div class="q">${QUEST_LINE[QUEST_LINE.length - 1].name}</div><div class="t">Complete</div><div class="d">The forge remains open. Experiment with recipes and specializations.</div>`;
-    } else {
-      const prog = describeProgress(quest.def, quest.state)
-        .map((s) => {
-          const [k, v] = s.includes(':') ? s.split(':') : ['', s];
-          const [have, need] = v.split('/').map(Number);
-          const done = have >= need;
-          const stone = step.objective.type === 'marks' ? benchMark(k) : null;
-          if (stone) return `<div class="pl${done ? ' done' : ''}">${done ? '✓' : '○'} ${stone.place}</div>`;
-          const label = k ? `${materialName(k as MaterialId)} ` : 'Progress ';
-          return `<div class="pl${done ? ' done' : ''}">${done ? '✓' : '○'} ${label}<b>${have}</b>/${need}</div>`;
-        })
-        .join('');
-      const idx = quest.state.stepIndex + 1;
-      objHtml = `<div class="q">${quest.def.name} · ${idx}/${quest.def.steps.length}</div><div class="t">${step.title}</div><div class="d">${step.description}</div>${prog ? `<div class="p">${prog}</div>` : ''}`;
+    // The quest tracker (Quests.ts): the story step and the contracts held, redrawn when it changes. Contracts are
+    // worked out from the day's board, so it's looked at a few times a second, not every frame.
+    const nowMs = performance.now();
+    let objHtml = this.lastObjective;
+    if (nowMs - this.trackedAt > 400) {
+      this.trackedAt = nowMs;
+      objHtml = trackerHtml(session);
     }
     if (objHtml !== this.lastObjective) {
       this.objective.innerHTML = objHtml;

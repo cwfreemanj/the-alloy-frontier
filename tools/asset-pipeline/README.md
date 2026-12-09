@@ -21,12 +21,25 @@ The game rebuilds each clip for each character's own rest pose at load
      Sword_and_Shield_Pack/   *.fbx
      Great_Sword_Pack/        *.dae (Mixamo's zipped .dae files are fine) + Y Bot.dae
      Pro_Melee_Axe_Pack/      *.dae + Ch50_nonPBR.dae
+     Creature_Pack/           *.fbx (the mutant's moves; Ch05_nonPBR.fbx not needed)
+     Magic_Locomotion_Pack/   *.fbx
+     New/                     the 9 Dec 2026 characters (Peasant_Girl.fbx, Nightshade_J_Friedrich.fbx, ...)
    ```
    Or point `SOURCE_ASSETS=/path/to/packs` at another folder with that layout.
 2. `cd tools/asset-pipeline && npm install && npm run build`
 3. Commit the changed files in `apps/web/public/models/` and add a row to `ASSET_PROVENANCE.md`.
 
 ## Adding or swapping things
+
+- **Only the clips:** `node --max-old-space-size=6000 build.mjs --anims-only` rebuilds `anims.glb` and the clips in
+  `manifest.json` and leaves every character as it is (rebuilding the characters needs every source pack).
+- **One character:** `node add-character.mjs <id> "<file>" "<name>" --dir=New --flip-v --join [--small] [--thin=0.5]`.
+  - `--flip-v`: the newer Mixamo downloads (the 9 Dec 2026 ones) come out with their pictures on the wrong parts of the
+    body unless their texture coordinates are turned over. Check a new download against Blender's import if unsure.
+  - `--join`: puts each material's faces together (Ch25 had 458 runs of faces, each its own draw call).
+  - `--small`: 512 px textures (enemies, seen from a distance); `--thin=<ratio>`: fewer triangles for dense downloads.
+- **Odd FBX endings:** a few downloads (the Creature Pack's two jump attacks) end in a footer three's FBXLoader reads as
+  one more node; `lib.mjs` cuts the file at its last node and tries again.
 
 - **A clip:** add it to `clips` in `build.mjs` (id → `[pack, file name without extension]`;
   set `effector: 'RightFoot'` for kicks so the strike frame is found on the foot), rebuild, then

@@ -6,6 +6,8 @@ import { buildLabel } from '../buildInfo';
 import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
+import { QuestLogPanel } from '../ui/Quests';
+import { UbrellaPanel } from '../ui/Ubrella';
 import * as THREE from 'three';
 import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
@@ -30,7 +32,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   rangedOf,
   type CombatEvent,
   type Vec2,
-  PROFICIENCY_NAMES, shownTitle, titleById, respawnSecondsOf } from '@alloy/game-rules';
+  PROFICIENCY_NAMES, shownTitle, titleName, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
 import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
@@ -141,7 +143,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths' | 'mine';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player' | 'quests';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -173,6 +175,7 @@ export class Game {
   /** Trails, the imbued edge's crackle, the Storm Arc's wind-up: every frame (fx/combatFx.ts). */
   private readonly combatFx: CombatFx;
   readonly activity: ActivityLog;
+  private prompts: Prompts | null = null;
   /** Things dropped on the ground (playtest 3 Dec). */
   readonly ground: GroundItems;
   /** The Survey's bench marks out on the paths (docs/bench-marks.md). */
@@ -309,7 +312,7 @@ export class Game {
     this.activity = new ActivityLog();
     uiRoot.append(this.activity.el);
     const show = this.hud.toast.bind(this.hud);
-    this.hud.toast = (text, tone) => (show(text, tone), this.activity.add(text, tone));
+    this.hud.toast = (text, tone, rarity) => (show(text, tone, rarity), this.activity.add(text, tone));
     this.applySettings();
 
     this.player = new Player(this.world.colliders, null, this.character);
@@ -318,6 +321,7 @@ export class Game {
     for (const s of [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS]) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
     this.npcs.push(new Npc(NPCS.orla.id, NPCS.orla.name, NPCS.orla.pos, NPCS.orla.yaw, { kind: 'organic', skin: '#b98468', body: '#5a3a2a', armor: '#3a3430', legs: '#2a2420', boots: '#1e1812', accent: '#ff8a3d', scale: 1.02 }));
     this.npcs.push(new Npc(NPCS.bram.id, NPCS.bram.name, NPCS.bram.pos, NPCS.bram.yaw, { kind: 'organic', skin: '#d0a888', body: '#3a5a4a', armor: '#5a4a3a', legs: '#3a3026', boots: '#241c16', accent: '#45e0ff', scale: 0.98, bulk: 1.15 }));
+    this.npcs.push(new Npc(NPCS.ubrella.id, NPCS.ubrella.name, NPCS.ubrella.pos, NPCS.ubrella.yaw, { kind: 'organic', skin: '#c99a78', body: '#8a4a3a', armor: '#3a6a6a', legs: '#7a4a3a', boots: '#3a2a1e', accent: '#e0b060', scale: 0.95 }));
     for (const n of this.npcs) this.scene.add(n.object);
     for (const d of GAME_NODES) {
       // Grove trees are drawn with the scenery: the node animates its instance there.
@@ -413,7 +417,7 @@ export class Game {
       },
     });
     this.chat.onSystem = (text) => this.activity.add(text, 'info');
-    const prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing);
+    const prompts = (this.prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing));
     this.party = new PartyFrame({
       prompts,
       send: (op) => (this.online.online ? (this.online.client!.send({ t: 'party', ...op }), true) : false),
@@ -918,7 +922,7 @@ export class Game {
     this.session.on((e) => {
       switch (e.type) {
         case 'toast':
-          this.hud.toast(e.text, e.tone);
+          this.hud.toast(e.text, e.tone, e.rarity);
           break;
         case 'log':
           this.activity.add(e.text, 'info');
@@ -980,10 +984,11 @@ export class Game {
           }
           break;
         case 'quest_step':
-          this.hud.toast(`✓ ${e.title}${e.next ? ` → ${e.next}` : ''}`, 'good');
+          this.hud.toast(`✓ ${e.title}${e.next ? ` → ${e.next}` : ''}`, 'good', e.tier);
           this.save('quest');
           break;
         case 'quest_complete':
+          if (e.name) this.hud.toast(`Quest complete: ${e.name}`, 'good', e.tier);
           this.save('quest-complete');
           break;
         case 'inventory':
@@ -1294,6 +1299,20 @@ export class Game {
   }
 
   /** The contract board on the square (docs/contracts.md). */
+  /** Ubrella, the herb-wife: herbs, brewing and (when it comes) cooking. */
+  openUbrella(): void {
+    const p = new UbrellaPanel(this.session, () => this.closeModal());
+    this.setModal('dialog', p.el);
+    this.panel = p;
+  }
+
+  /** The quest log (N): the story, the contracts held and on offer, what's done, and titles. */
+  openQuestLog(): void {
+    const p = new QuestLogPanel(this.session, () => this.closeModal(), (title) => this.act({ k: 'title', title }));
+    this.setModal('quests', p.el);
+    this.panel = p;
+  }
+
   openContracts(): void {
     const p = new ContractBoardPanel(this.session, () => this.closeModal(), (op, id) => this.act({ k: 'contract', op, id }));
     this.setModal('contracts', p.el);
@@ -1466,6 +1485,11 @@ export class Game {
     // I opens the character screens (on Character) and closes them again.
     // Inside, the top tabs (or Q / E) switch screens.
     if (this.input.pressed('log') && this.started && this.modal === null) this.activity.toggle();
+    // N: the quest log (Quests.ts); a waiting question takes N as its "no" first.
+    if (this.input.pressed('quests') && this.started && !this.chat?.typing) {
+      if (this.modal === 'quests') this.closeModal();
+      else if (this.modal === null && !this.prompts?.open) this.openQuestLog();
+    }
     if (this.input.pressed('inventory') && this.started) {
       if (this.modal === 'inventory') this.closeModal();
       else if (this.modal === null) this.openInventory('character');
@@ -2097,7 +2121,7 @@ export class Game {
     };
     for (const n of this.npcs) {
       const d = dist2(n.pos2, p);
-      if (d < 3) consider('npc', n.id, n.id === 'orla' ? `Talk to ${n.name}` : `Trade with ${n.name}`, d);
+      if (d < 3) consider('npc', n.id, n.id === 'bram' ? `Trade with ${n.name}` : `Talk to ${n.name}`, d);
     }
     const da = dist2(FORGE_ANVIL, p);
     if (da < 2.8) consider('anvil', 'anvil', 'Use the forge', da);
@@ -2172,6 +2196,7 @@ export class Game {
     if (!it || !this.input.pressed('interact') || c.phase !== 'idle') return;
     if (it.kind === 'npc') {
       if (it.id === 'orla') this.openOrla();
+      else if (it.id === 'ubrella') this.openUbrella();
       else this.openMerchant();
     } else if (it.kind === 'anvil') {
       this.openForge();
@@ -2456,7 +2481,7 @@ export class Game {
         this.hud.hideLabel(id);
         continue;
       }
-      const npc = NPCS[n.id as 'orla' | 'bram'];
+      const npc = NPCS[n.id as keyof typeof NPCS];
       const el = this.hud.label(id, () => h('div', { class: 'npc-label' }, h('div', { class: 'mk' }), h('div', { class: 'nm' }, npc.name), h('div', { class: 'rl' }, npc.role)));
       const sp = this.hud.project(this.camera, n.object.position, n.labelHeight, w, hgt);
       el.style.display = sp.visible ? '' : 'none';
@@ -2474,7 +2499,7 @@ export class Game {
       }
       const el = this.hud.label(id, () => h('div', { class: 'player-label' }, h('div', { class: 'ttl' }), h('div', { class: 'nm' }, r.name), h('div', { class: 'gt' }), h('div', { class: 'bar' }, h('div', { class: 'fill' }))));
       // Their title over the name and guild under it (docs/guilds.md); written only when changed, to spare the layout.
-      setText(el.querySelector('.ttl') as HTMLElement, titleById(r.state.ttl)?.name ?? '');
+      setText(el.querySelector('.ttl') as HTMLElement, titleName(r.state.ttl) ?? '');
       setText(el.querySelector('.gt') as HTMLElement, r.state.gt ? `‹${r.state.gt}›` : '');
       const sp = this.hud.project(this.camera, r.position, 2.2, w, hgt);
       el.style.display = sp.visible ? '' : 'none';

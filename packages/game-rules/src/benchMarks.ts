@@ -19,6 +19,8 @@ export const MARK_STAGES = {
 export const QUEST_BENCH_MARKS: QuestDef = {
   id: 'bench_marks',
   name: 'Bench Marks',
+  tier: 'epic',
+  honour: 'surveyor',
   steps: [
     { id: 'survey', title: 'The Survey’s Stones', description: 'Speak with Master Smith Orla. The Survey has work on the three paths.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
     { id: 'near_marks', title: 'Near Ground', description: 'Read the bench marks at the near end of each path, in any order. Each stone is at the far side of its ground.', objective: { type: 'marks', ids: [...MARK_STAGES.near] }, marker: 'mark', xp: 120 },

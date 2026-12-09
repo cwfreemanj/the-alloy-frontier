@@ -27,6 +27,8 @@ export type Action =
   | 'interact'
   | 'inventory'
   | 'log'
+  /** The quest log (Dec 2026). */
+  | 'quests'
   | 'camLeft'
   | 'camRight'
   | 'camUp'
@@ -63,6 +65,8 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   inventory: ['KeyI'],
   /** The activity log (playtest 3 Dec). */
   log: ['KeyH'],
+  /** N also answers "no" to a waiting question (Prompts), which then comes first. */
+  quests: ['KeyN'],
   camLeft: ['ArrowLeft'],
   camRight: ['ArrowRight'],
   camUp: ['ArrowUp'],
@@ -182,7 +186,7 @@ export class Input {
   }
 
   pressed(a: Action): boolean {
-    if (!this.enabled && a !== 'pause' && a !== 'inventory' && a !== 'perf') return false;
+    if (!this.enabled && a !== 'pause' && a !== 'inventory' && a !== 'perf' && a !== 'quests') return false;
     return this.bindings[a].some((c) => this.pressedThisFrame.has(c));
   }
 

@@ -13,6 +13,9 @@ export const SRC = {
   gs: (n) => ({ file: `${SOURCE}/Great_Sword_Pack/${n}.dae`, rest: `${SOURCE}/Great_Sword_Pack/Y Bot.dae` }),
   axe: (n) => ({ file: `${SOURCE}/Pro_Melee_Axe_Pack/${n}.dae`, rest: `${SOURCE}/Pro_Melee_Axe_Pack/Ch50_nonPBR.dae` }),
   af: (n) => ({ file: `${SOURCE}/AF Zipped/${n}.fbx`, rest: null }),
+  // Mixamo's Creature Pack (the mutant's moves) and Magic Locomotion Pack (Dec 2026), both FBX on Ch05.
+  cr: (n) => ({ file: `${SOURCE}/Creature_Pack/${n}.fbx`, rest: null }),
+  mg: (n) => ({ file: `${SOURCE}/Magic_Locomotion_Pack/${n}.fbx`, rest: null }),
 };
 
 /**

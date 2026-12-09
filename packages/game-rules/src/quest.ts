@@ -24,6 +24,13 @@ export interface QuestDef {
   id: string;
   name: string;
   steps: QuestStepDef[];
+  /**
+   * Its tier (quest tiers, Dec 2026, docs/contracts.md): common to mythic like gear, from what it asks. "The Edge You
+   * Make" ends at the Foundry Warden (rare); "Bench Marks" sends you up all three paths to their bosses (epic).
+   */
+  tier?: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
+  /** An honour (titles.ts) for finishing it. */
+  honour?: string;
 }
 
 export interface QuestState {
@@ -45,6 +52,7 @@ export type QuestEvent =
 export const QUEST_EDGE_YOU_MAKE: QuestDef = {
   id: 'the_edge_you_make',
   name: 'The Edge You Make',
+  tier: 'rare',
   steps: [
     { id: 'commission', title: 'A Smith\'s Commission', description: 'Speak with Master Smith Orla at the Emberhold forge.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
     { id: 'first_blood', title: 'Learn the Blade', description: 'Defeat an Ironwood Scavenger on the trail north of the village.', objective: { type: 'kill', enemy: 'scavenger', count: 1 }, marker: 'trail' },

@@ -656,7 +656,10 @@ test('Bench Marks: Orla sends you out, a stone is read where it stands, and the 
     q.stepIndex = 10;
     q.completed = true;
   });
-  await expect(page.getByTestId('objective')).toContainText('Bench Marks · 1/10');
+  // The tracker (quest tiers, Dec 2026): the quest, its tier and how far along it is.
+  await expect(page.getByTestId('objective')).toContainText('Bench Marks');
+  await expect(page.getByTestId('objective')).toContainText('Epic');
+  await expect(page.getByTestId('objective')).toContainText('1/10');
   await call(page, 'teleport', -9, 4.6);
   await expect(async () => {
     await page.keyboard.press('KeyE');
@@ -664,7 +667,7 @@ test('Bench Marks: Orla sends you out, a stone is read where it stands, and the 
   }).toPass({ timeout: 15_000 });
   await page.locator('[data-option="0"]').click();
   await expect.poll(at).toBe('near_marks');
-  await expect(page.getByTestId('objective')).toContainText('○ Frostbit Pass');
+  await expect(page.getByTestId('objective')).toContainText('• Frostbit Pass');
   // Stand in front of one and read it: what it says shows without stopping the game.
   const marks = (await call(page, 'marks')) as Array<{ id: string; place: string; x: number; z: number; yaw: number }>;
   const go = async (id: string) => {
@@ -685,7 +688,7 @@ test('Bench Marks: Orla sends you out, a stone is read where it stands, and the 
   await expect(page.getByTestId('caption')).toContainText(/three fingers low/i);
   expect((await state(page)).modal).toBeNull();
   await expect(page.getByTestId('objective')).toContainText('✓ Frostbit Pass');
-  await expect(page.getByTestId('objective')).toContainText('○ Cinder Steps');
+  await expect(page.getByTestId('objective')).toContainText('• Cinder Steps');
   // One with a boss on it says so until the boss has been beaten.
   await go('root_terrace');
   await page.keyboard.press('KeyE');
@@ -1315,7 +1318,12 @@ test('the contract board: take a delivery, turn it in for coins (docs/contracts.
   await expect.poll(async () => (await state(page)).modal).toBe('contracts');
   // The bar shows diamonds and 0/3; the sentence is its name for screen readers.
   await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 0 of 3');
-  const take = page.locator('[data-testid^="contract-take-d"][data-testid$=".deliver"]');
+  // The day's delivery (quest tiers, Dec 2026: any material the surface gives): bring what it asks for.
+  const card = page.locator('[data-testid^="contract-d"][data-testid$=".dl"]');
+  const material = (await card.getAttribute('data-material'))!;
+  const need = Number(await card.getAttribute('data-need'));
+  await page.evaluate(([m, n]) => (window as unknown as { __alloy: A }).__alloy.give(m, n, 0.6), [material, need] as const);
+  const take = page.locator('[data-testid^="contract-take-d"][data-testid$=".dl"]');
   const id = (await take.getAttribute('data-testid'))!.replace('contract-take-', '');
   await take.click();
   await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 1 of 3');
@@ -1324,6 +1332,39 @@ test('the contract board: take a delivery, turn it in for coins (docs/contracts.
   await expect(page.getByTestId(`contract-${id}`)).toContainText('Turned in');
   expect(await coins()).toBeGreaterThan(before);
   await expect(page.getByTestId('contracts-held')).toHaveAccessibleName('Holding 0 of 3');
+  expect(errors).toEqual([]);
+});
+
+test('the quest log (N) and Ubrella the herb-wife (quest tiers, 9 Dec 2026)', async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => ((window as unknown as { __alloy: A }).__alloy.session() as { data: { quest: { stepIndex: number } } }).data.quest.stepIndex = 1);
+  // The tracker names the story quest's tier.
+  await expect(page.getByTestId('objective')).toContainText('The Edge You Make');
+  await expect(page.getByTestId('objective')).toContainText('Rare');
+  // N opens the log; its tabs show the board's contracts, each with a tier; N closes it again.
+  await page.locator('canvas#game-canvas').click({ position: { x: 700, y: 400 } });
+  await page.keyboard.press('KeyN');
+  await expect.poll(async () => (await state(page)).modal).toBe('quests');
+  await expect(page.getByTestId('quest-story-the_edge_you_make')).toContainText('Learn the Blade');
+  await page.getByTestId('quest-tab-board').click();
+  await expect(page.locator('[data-testid^="quest-contract-w"]')).toHaveCount(3);
+  await expect(page.locator('[data-testid^="quest-contract-w"][data-tier="mythic"]')).toHaveCount(1);
+  await page.getByTestId('quest-tab-titles').click();
+  await expect(page.getByTestId('honour-mythwright')).toContainText('Forge a mythic piece to order.');
+  await page.keyboard.press('KeyN');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  // Ubrella, by the road into the square: her herb lore.
+  await page.evaluate(() => (window as unknown as { __alloy: A }).__alloy.teleport(6, -3.6));
+  await expect(page.getByTestId('prompt')).toContainText('Talk to Ubrella');
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('ubrella')).toBeVisible();
+  await page.getByTestId('ubrella-herbs').click();
+  await expect(page.getByTestId('ubrella-herb-list')).toContainText('Mossbell');
+  await expect(page.getByTestId('ubrella-herb-list')).toContainText('+30 health a minute');
+  await page.getByTestId('ubrella-back').click();
+  await page.getByTestId('ubrella-bye').click();
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
   expect(errors).toEqual([]);
 });
 

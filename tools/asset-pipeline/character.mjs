@@ -6,11 +6,17 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, quantize, meshopt, textureCompress } from '@gltf-transform/functions';
+import { dedup, prune, simplify, weld, quantize, meshopt, textureCompress } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 
-export async function convertCharacter({ src, out, removeMeshes = [], measureProp = null, texSize = 1024 }) {
+/**
+ * flipV: newer Mixamo downloads (Dec 2026: Ubrella, Nightshade, the Pumpkinhulk, the survivor, the vampire, the skeleton
+ * zombie, Ch05, Ch25) embed their textures the other way up from the older ones, so their pictures land on the wrong
+ * parts of the body unless the texture coordinates are turned over. Checked against Blender's import of the same files.
+ */
+export async function convertCharacter({ src, out, removeMeshes = [], measureProp = null, texSize = 1024, flipV = false, joinPrims = false, simplifyRatio = 1 }) {
   const { root } = parseFile(src);
   root.updateMatrixWorld(true);
   const skins = [];
@@ -139,6 +145,35 @@ export async function convertCharacter({ src, out, removeMeshes = [], measurePro
     const g = s.geometry;
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
     g.morphAttributes = {};
+    // Some downloads split one material over hundreds of runs of faces (Ch25: 458), and each run became its own draw
+    // call: put each material's faces together, so there's one run per material.
+    if (joinPrims && g.groups.length > 1 && !g.index) {
+      const byMat = new Map();
+      for (const gr of g.groups) {
+        if (!byMat.has(gr.materialIndex)) byMat.set(gr.materialIndex, []);
+        byMat.get(gr.materialIndex).push(gr);
+      }
+      const order = [...byMat.keys()].sort((a, b) => a - b);
+      const groups = [];
+      const remap = [];
+      for (const mi of order) {
+        const start = remap.length;
+        for (const gr of byMat.get(mi)) for (let i = gr.start; i < gr.start + gr.count; i++) remap.push(i);
+        groups.push({ start, count: remap.length - start, materialIndex: mi });
+      }
+      for (const k of Object.keys(g.attributes)) {
+        const a = g.attributes[k];
+        const arr = new a.array.constructor(remap.length * a.itemSize);
+        remap.forEach((src, i) => { for (let c = 0; c < a.itemSize; c++) arr[i * a.itemSize + c] = a.array[src * a.itemSize + c]; });
+        g.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+      }
+      g.clearGroups();
+      for (const gr of groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+    }
+    if (flipV && g.attributes.uv) {
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    }
     s.castShadow = true;
   }
 
@@ -188,6 +223,8 @@ export async function convertCharacter({ src, out, removeMeshes = [], measurePro
     dedup(),
     prune(),
     weld(),
+    // Very dense downloads (Ch05, Ch25: ~45,000 triangles) are thinned for enemies seen in numbers.
+    ...(simplifyRatio < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: 0.002 })] : []),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [texSize, texSize], quality: 82 }),
     quantize({ quantizeNormal: 10, quantizeTexcoord: 12, quantizePosition: 14 }),
     meshopt({ encoder: MeshoptEncoder, level: 'medium' }),

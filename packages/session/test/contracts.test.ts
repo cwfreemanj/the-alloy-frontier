@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CONTRACT_BOARD } from '@alloy/world';
 import { deserialize, serialize } from '@alloy/save';
-import { CONTRACT_LIMITS, Session, applyAction, contractBoard, contractDay, contractEnds, contractEvent, contractProgress, contractWeek, currentContracts, newSessionData, type Contract } from '../src';
+import { RARITY_ORDER } from '@alloy/item-gen';
+import { HONOURS } from '@alloy/game-rules';
+import { CONTRACT_LIMITS, Session, THREAT, TIER_PAY, applyAction, contractBoard, contractDay, contractEnds, contractEvent, contractProgress, contractTier, contractWeek, currentContracts, materialRarity, newSessionData, type Contract } from '../src';
 
 const at = { pos: { x: CONTRACT_BOARD.x, z: CONTRACT_BOARD.z } };
 const ready = () => {
@@ -15,17 +17,46 @@ const act = (s: Session, op: 'take' | 'turnIn' | 'drop', id: string, ctx: { pos:
 const coins = (s: Session) => s.data.inventory.coins;
 
 describe('the contract board', () => {
-  it('posts a hunt, a delivery and a forge order each day, and one weekly contract, the same for everyone', () => {
+  it('posts a hunt, a bounty, a delivery and a forge order each day, and three weekly contracts, the same for everyone', () => {
     const now = Date.UTC(2026, 11, 1, 12);
     const b = contractBoard(now);
-    expect(b.map((c) => c.goal.type)).toEqual(['hunt', 'deliver', 'forge', 'hunt']);
-    expect(b.map((c) => c.period)).toEqual(['daily', 'daily', 'daily', 'weekly']);
+    expect(b.slice(0, 4).map((c) => c.goal.type)).toEqual(['hunt', 'hunt', 'deliver', 'forge']);
+    expect(b.map((c) => c.period)).toEqual(['daily', 'daily', 'daily', 'daily', 'weekly', 'weekly', 'weekly']);
     expect(contractBoard(now + 3_600_000)).toEqual(b);
-    // A new day posts new dailies; the weekly stays until Monday.
+    // A new day posts new dailies; the weeklies stay until Monday.
     const next = contractBoard(now + 86_400_000);
     expect(next[0].id).not.toBe(b[0].id);
-    expect(next[3].id).toBe(b[3].id);
-    expect(b[3].reward.blueprint).toBe(true);
+    expect(next.slice(4).map((c) => c.id)).toEqual(b.slice(4).map((c) => c.id));
+    // The week's three are epic, legendary and mythic, and pay a blueprint of their tier.
+    expect(b.slice(4).map((c) => c.tier)).toEqual(['epic', 'legendary', 'mythic']);
+    for (const c of b.slice(4)) expect(c.reward).toMatchObject({ blueprint: true, blueprintRarity: c.tier });
+  });
+
+  it('gives every contract a tier from what it asks, and pays more the higher it is', () => {
+    expect(contractTier({ type: 'hunt', enemy: 'scavenger', count: 3 })).toBe('common');
+    expect(contractTier({ type: 'hunt', enemy: 'scavenger', count: 5 })).toBe('uncommon');
+    expect(contractTier({ type: 'hunt', enemy: 'woodwose', count: 1 })).toBe('rare');
+    expect(contractTier({ type: 'hunt', enemy: 'frost_colossus', count: 1 })).toBe('epic');
+    expect(contractTier({ type: 'hunt', enemy: 'knocker', count: 1 })).toBe('legendary');
+    expect(contractTier({ type: 'deliver', material: 'iron_ore', count: 6 })).toBe('common');
+    expect(contractTier({ type: 'deliver', material: 'iron_ore', count: 9 })).toBe('uncommon');
+    expect(contractTier({ type: 'forge', count: 1, masterwork: true })).toBe('uncommon');
+    expect(contractTier({ type: 'forge', count: 1, masterwork: false, rarity: 'mythic' })).toBe('mythic');
+    // Every enemy a hunt asks for has a threat.
+    for (let d = 0; d < 60; d++) for (const c of contractBoard(Date.UTC(2026, 11, 1) + d * 86_400_000)) if (c.goal.type === 'hunt') expect(THREAT[c.goal.enemy]).toBeDefined();
+    const pays = RARITY_ORDER.map((r) => TIER_PAY[r].coins);
+    expect([...pays].sort((a, b) => a - b)).toEqual(pays);
+  });
+
+  it('asks only for materials it can name a source for, at the tier it says', () => {
+    for (let d = 0; d < 90; d++) {
+      for (const c of contractBoard(Date.UTC(2026, 11, 1) + d * 86_400_000)) {
+        expect(c.tier).toBe(contractTier(c.goal));
+        if (c.goal.type !== 'deliver') continue;
+        expect(RARITY_ORDER.indexOf(materialRarity(c.goal.material))).toBeLessThanOrEqual(RARITY_ORDER.indexOf(c.tier));
+        if (c.period === 'daily') expect(RARITY_ORDER.indexOf(c.tier)).toBeLessThanOrEqual(2); // the surface tops out at rare
+      }
+    }
   });
 
   it('starts weeks on Monday (UTC)', () => {
@@ -96,24 +127,56 @@ describe('taking and turning in contracts', () => {
     const f = pick('forge');
     const g = f.goal as Extract<Contract['goal'], { type: 'forge' }>;
     expect(act(s, 'take', f.id).ok).toBe(true);
-    contractEvent(s, { type: 'forge', masterwork: false }, Date.now());
-    const quickCounts = g.masterwork ? 0 : 1;
+    contractEvent(s, { type: 'forge', masterwork: false, rarity: 'common' }, Date.now());
+    const quickCounts = g.masterwork || g.rarity ? 0 : 1;
     expect(contractProgress(s, f, Date.now()).have).toBe(Math.min(g.count, quickCounts));
-    for (let i = 0; i < g.count; i++) contractEvent(s, { type: 'forge', masterwork: true }, Date.now());
+    for (let i = 0; i < g.count; i++) contractEvent(s, { type: 'forge', masterwork: true, rarity: 'mythic' }, Date.now());
     expect(contractProgress(s, f, Date.now()).status).toBe('ready');
   });
 
-  it('gives a blueprint for the weekly contract', () => {
+  it('gives a blueprint of its tier, and materials, for the weekly elite', () => {
     const s = ready();
-    const w = board()[3];
+    const w = board()[4];
     const g = w.goal as Extract<Contract['goal'], { type: 'hunt' }>;
     expect(act(s, 'take', w.id).ok).toBe(true);
     s.recordKill(g.enemy);
-    const known = Object.keys(s.data.inventory.scrolls ?? {}).length;
+    const known = Object.values(s.data.inventory.scrolls ?? {});
     const r = act(s, 'turnIn', w.id);
     expect(r.ok).toBe(true);
-    expect(Object.keys(s.data.inventory.scrolls ?? {}).length).toBe(known + 1);
-    expect(r.events.some((e) => e.type === 'toast' && /blueprint/.test(e.text))).toBe(true);
+    const got = Object.values(s.data.inventory.scrolls ?? {}).filter((b) => !known.includes(b));
+    expect(got.map((b) => b.rarity)).toEqual(['epic']);
+    const m = w.reward.materials![0];
+    expect(s.totals()[m.material]).toBe(m.count);
+    const done = r.events.find((e) => e.type === 'toast' && /contract done/.test(e.text));
+    expect(done).toMatchObject({ rarity: 'epic' });
+  });
+
+  it('gives a legendary or mythic contract’s honour once, and it can be shown as a title', () => {
+    const s = ready();
+    const w = board().find((c) => c.tier === 'mythic')!;
+    expect(w.reward.honour).toBeTruthy();
+    expect(HONOURS.some((h) => h.id === w.reward.honour)).toBe(true);
+    expect(s.earnHonour('mythwright')).toBe('Mythwright');
+    expect(s.earnHonour('mythwright')).toBeNull();
+    expect(s.data.progression.honours).toEqual(['mythwright']);
+    expect(applyAction(s, { k: 'title', title: 'mythwright' }, at).ok).toBe(true);
+    expect(s.data.progression.title).toBe('mythwright');
+    expect(applyAction(s, { k: 'title', title: 'deepfinder' }, at).ok).toBe(false);
+    const back = deserialize(serialize(s.data, 1));
+    expect(back.ok && back.data.progression.honours).toEqual(['mythwright']);
+    expect(deserialize(serialize({ ...s.data, progression: { ...s.data.progression, honours: [5] as unknown as string[] } }, 1))).toMatchObject({ ok: false, reason: 'Honours invalid' });
+  });
+
+  it('counts a forge order that asks for a rarity only for pieces that rare', () => {
+    const s = ready();
+    const w = board().find((c) => c.goal.type === 'forge' && c.goal.rarity === 'mythic') ?? board().find((c) => c.goal.type === 'forge' && !!c.goal.rarity);
+    if (!w) return;
+    const g = w.goal as Extract<Contract['goal'], { type: 'forge' }>;
+    expect(act(s, 'take', w.id).ok).toBe(true);
+    contractEvent(s, { type: 'forge', masterwork: true, rarity: 'common' }, Date.now());
+    expect(contractProgress(s, w, Date.now()).have).toBe(0);
+    contractEvent(s, { type: 'forge', masterwork: true, rarity: g.rarity }, Date.now());
+    expect(contractProgress(s, w, Date.now()).have).toBe(1);
   });
 
   it('forgets contracts from an earlier day', () => {

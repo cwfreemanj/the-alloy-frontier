@@ -101,6 +101,6 @@ export function lootPocket(s: Session, id: PocketId, chestId: string): { ok: tru
   const ex = (s.data.explore ??= {});
   (ex.looted ??= []).push(id);
   s.notify({ type: 'searched', id: chestId, found: true });
-  s.notify({ type: 'toast', text: `Inside: the ${bp.name} pattern, and all it takes to make one.`, tone: 'good' });
+  s.notify({ type: 'toast', text: `Inside: the ${bp.name} pattern, and all it takes to make one.`, tone: 'good', rarity: bp.rarity });
   return { ok: true };
 }

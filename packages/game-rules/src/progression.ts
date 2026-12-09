@@ -30,8 +30,10 @@ export interface ProgressionState {
   perks?: Record<string, string>;
   /** Times each branch's perks were re-picked (the fee doubles). */
   perkRespecs?: Partial<Record<CraftBranch, number>>;
-  /** The title shown above the name (titles.ts), or null. Optional in older saves. */
+  /** The title shown above the name (titles.ts): a branch title or an honour, or null. Optional in older saves. */
   title?: string | null;
+  /** Honours earned (titles.ts HONOURS: legendary and mythic contracts, epic story quests). Optional in older saves. */
+  honours?: string[];
   /**
    * Item branches under the three disciplines (frontier stage 4): level and XP per branch id (BRANCHES in
    * @alloy/frontier, e.g. 'long_sword', 'ring', 'potion'). Optional: older saves start every branch at 1.

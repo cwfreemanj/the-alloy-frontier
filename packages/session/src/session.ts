@@ -111,13 +111,14 @@ import {
   createProgression,
   createQuestState,
   currentStep,
-  type QuestEvent, chooseTitle } from '@alloy/game-rules';
-import { RARITY_LABEL, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
+  type QuestEvent, chooseTitle, earnHonour } from '@alloy/game-rules';
+import { RARITY_LABEL, type Rarity, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
 
 import { contractEvent } from './contracts';
+import { materialRarity } from './rarity';
 import { recordExploreKill } from './pockets';
 import { bramShelves, sellGear, sellMany, sellMaterial, type SalePick, type ShelfEntry } from './shop';
 import { FAVOUR_MARKUP, addReputation, discounted, favouredBlueprints, orlaDiscount, reputationFor, reputationForSale, reputationOf, reputationTier, REPUTATION_TIERS, type ShopStock } from './reputation';
@@ -137,9 +138,11 @@ export type SessionEvent =
   /** A potion was used: the browser applies the heal / stamina (health is client-owned). Its herbs go on working for `seconds`. */
   | { type: 'consumed'; item: string; heal: number; stamina: number; herbs?: string[]; seconds?: number }
   | { type: 'progress'; kind: 'weapon' | 'smith' | 'adventurer' | 'attribute' | 'proficiency'; levels: number; attr?: AttributeId; family?: WeaponFamily; proficiency?: ProficiencyId }
-  | { type: 'quest_step'; title: string; next: string | null }
-  | { type: 'quest_complete' }
-  | { type: 'toast'; text: string; tone?: 'info' | 'good' | 'warn' }
+  /** tier: the quest's (quest tiers, Dec 2026). Optional: older servers send none. */
+  | { type: 'quest_step'; title: string; next: string | null; tier?: Rarity }
+  | { type: 'quest_complete'; name?: string; tier?: Rarity }
+  /** rarity: what it's about, when that has one (the browser colours the toast by it). Older clients ignore it. */
+  | { type: 'toast'; text: string; tone?: 'info' | 'good' | 'warn'; rarity?: Rarity }
   /** A container was searched (the browser opens its lid / plays a sound). */
   | { type: 'searched'; id: string; found: boolean }
   /** The main-hand weapon changed (null: empty hand). */
@@ -413,12 +416,14 @@ export class Session {
     this.setQuest(def, u.state);
     for (const s of u.completedSteps) {
       const next = this.step();
-      this.emit({ type: 'quest_step', title: s.title, next: next?.title ?? null });
+      this.emit({ type: 'quest_step', title: s.title, next: next?.title ?? null, ...(def.tier ? { tier: def.tier } : {}) });
       this.gainAdventurer(s.xp ?? 40);
     }
     if (u.questCompleted) {
       if (def === QUEST_LINE[0]) this.data.stats.completedAt = Date.now();
-      this.emit({ type: 'quest_complete' });
+      this.emit({ type: 'quest_complete', name: def.name, ...(def.tier ? { tier: def.tier } : {}) });
+      // An epic story quest's honour (titles.ts).
+      if (def.honour) this.earnHonour(def.honour);
     }
     // A newly current step may already be satisfied by existing state.
     const s = this.step();
@@ -477,7 +482,7 @@ export class Session {
       if (e.ok) inv = e.inventory;
     }
     this.setInventory(inv);
-    if (!r.duplicate) this.emit({ type: 'toast', text: `Received ${r.item.displayName}`, tone: 'good' });
+    if (!r.duplicate) this.emit({ type: 'toast', text: `Received ${r.item.displayName}`, tone: 'good', rarity: r.item.result.rarity });
     const eq = this.equipped();
     if (eq) this.emit({ type: 'equip', item: eq });
   }
@@ -537,10 +542,10 @@ export class Session {
     this.emit({ type: 'log', text: `${crafting ? 'Crafted' : 'Forged'} ${itemDisplayName(r.item)} (${RARITY_LABEL[r.item.result.rarity]}).` });
     const branch = branchOf(bp);
     const bxp = branch ? Math.round(xp * BRANCH_XP_SCALE) : 0;
-    this.emit({ type: 'toast', text: `+${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good' });
+    this.emit({ type: 'toast', text: `${crafting ? 'Crafted' : 'Forged'} ${itemDisplayName(r.item)} · +${xp} ${crafting ? 'Crafting' : 'blacksmithing'} XP${branch && bxp ? ` · +${bxp} ${branchLabel(branch)}` : ''}`, tone: 'good', rarity: r.item.result.rarity });
     if (branch) this.gainBranch(branch, bxp);
     this.learnByMaking(req.blueprintId);
-    contractEvent(this, { type: 'forge', masterwork: req.mode === 'masterwork' }, Date.now());
+    contractEvent(this, { type: 'forge', masterwork: req.mode === 'masterwork', rarity: r.item.result.rarity }, Date.now());
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
@@ -719,7 +724,7 @@ export class Session {
       insertItem(draft, item);
       applyCarriedWear(draft, item.itemId, goods.wear);
       this.setInventory(draft);
-      this.emit({ type: 'toast', text: `Picked up ${itemDisplayName(item)}.`, tone: 'good' });
+      this.emit({ type: 'toast', text: `Picked up ${itemDisplayName(item)}.`, tone: 'good', rarity: item.result.rarity });
       return true;
     }
     const r = addMaterial(this.data.inventory, { materialId: goods.materialId, quantity: goods.quantity, quality: goods.quality, origin: 'ground', traits: goods.traits });
@@ -728,7 +733,7 @@ export class Session {
       return false;
     }
     this.setInventory(r.inventory);
-    this.emit({ type: 'toast', text: `Picked up ${goods.quantity} ${materialName(goods.materialId)}.`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Picked up ${goods.quantity} ${materialName(goods.materialId)}.`, tone: 'good', rarity: materialRarity(goods.materialId) });
     return true;
   }
 
@@ -741,7 +746,7 @@ export class Session {
     }
     this.setInventory(r.inventory);
     const known = this.data.inventory.learned?.[bp.id] ? ' (already learned)' : '';
-    this.emit({ type: 'toast', text: `Found a blueprint: ${bp.name} (${RARITY_LABEL[bp.rarity]})${known}. Learn it in your inventory (I).`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Found a blueprint: ${bp.name} (${RARITY_LABEL[bp.rarity]})${known}. Learn it in your inventory (I).`, tone: 'good', rarity: bp.rarity });
     return r.scrollId;
   }
 
@@ -753,7 +758,7 @@ export class Session {
       return false;
     }
     this.setInventory(r.inventory);
-    this.emit({ type: 'toast', text: `Learned ${r.blueprint.name}. It is in the forge now.`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Learned ${r.blueprint.name}. It is in the forge now.`, tone: 'good', rarity: (r.blueprint as { rarity?: Rarity }).rarity });
     return true;
   }
 
@@ -788,7 +793,7 @@ export class Session {
     }
     this.setInventory(r.inventory);
     const known = this.data.inventory.learned?.[bp.id] ? ' (already learned)' : '';
-    this.emit({ type: 'toast', text: `${from} gave you a blueprint: ${bp.name}${known}. Learn it in your inventory (I).`, tone: 'good' });
+    this.emit({ type: 'toast', text: `${from} gave you a blueprint: ${bp.name}${known}. Learn it in your inventory (I).`, tone: 'good', rarity: bp.rarity });
     return r.scrollId;
   }
 
@@ -824,7 +829,7 @@ export class Session {
     insertItem(draft, item);
     applyCarriedWear(draft, item.itemId, wear);
     this.setInventory(draft);
-    this.emit({ type: 'toast', text: `${from} gave you ${itemDisplayName(item)}. It is in your inventory (I).`, tone: 'good' });
+    this.emit({ type: 'toast', text: `${from} gave you ${itemDisplayName(item)}. It is in your inventory (I).`, tone: 'good', rarity: item.result.rarity });
     return item.itemId;
   }
 
@@ -930,7 +935,7 @@ export class Session {
     this.data.world.bramBought = { day, ids: [...prev, o.bp.id] };
     if (o.shared && stock) stock.take(day, offer);
     const known = this.data.inventory.learned?.[o.bp.id] ? ' (already learned)' : '';
-    this.emit({ type: 'toast', text: `Bought ${o.bp.name} from Bram for ${o.price} coins${known}. Learn it in your inventory (I).`, tone: 'good' });
+    this.emit({ type: 'toast', text: `Bought ${o.bp.name} from Bram for ${o.price} coins${known}. Learn it in your inventory (I).`, tone: 'good', rarity: o.bp.rarity });
     this.traded('bram', o.price);
     return true;
   }
@@ -946,6 +951,16 @@ export class Session {
     this.emit({ type: 'toast', text: `Sold ${r.name} to Bram for ${r.coins} coins.`, tone: 'good' });
     this.traded('bram', r.coins);
     return true;
+  }
+
+  /** Earn an honour (titles.ts HONOURS), once: a contract or a story quest gives it. Returns its name, or null. */
+  earnHonour(id: string): string | null {
+    const h = earnHonour(this.data.progression, id);
+    if (!h) return null;
+    this.emit({ type: 'stats' });
+    this.emit({ type: 'toast', text: `New title: ${h.name}. Show it above your name from the quest log (N).`, tone: 'good', rarity: h.tier });
+    this.emit({ type: 'log', text: `Earned the title ${h.name}.` });
+    return h.name;
   }
 
   /** Show a title above the name (null: none). */
@@ -1191,7 +1206,7 @@ export class Session {
   gainBranch(id: BranchId, xp: number): void {
     for (const level of addBranchXp(this.data.progression, id, xp)) {
       const opens = branchMilestones().find((m) => m.level === level);
-      this.emit({ type: 'toast', text: `${branchLabel(id)} branch: level ${level}${opens ? ` · ${opens.text} open` : ''}`, tone: 'good' });
+      this.emit({ type: 'toast', text: `${branchLabel(id)} branch: level ${level}${opens ? ` · ${opens.text} open` : ''}`, tone: 'good', ...(opens ? { rarity: opens.rarity } : {}) });
     }
   }
 

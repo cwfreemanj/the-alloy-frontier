@@ -20,6 +20,22 @@ console.warn = (...a) => {
 export const strip = (n) => n.replace(/^.*mixamorig\d*[:_]?/, '');
 export { blobStore };
 
+/** A binary FBX cut after its last top-level node, padded the way FBXLoader expects a file's end to look. */
+function trimFbxFooter(buf) {
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const version = view.getUint32(23, true);
+  const wide = version >= 7500;
+  let at = 27;
+  while (at < buf.byteLength) {
+    const end = wide ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true);
+    if (end === 0 || end <= at || end > buf.byteLength) break;
+    at = end;
+  }
+  const out = new Uint8Array(at + 176);
+  out.set(buf.subarray(0, at));
+  return out;
+}
+
 export function parseFile(path) {
   const buf = fs.readFileSync(path);
   if (path.toLowerCase().endsWith('.dae')) {
@@ -43,7 +59,16 @@ export function parseFile(path) {
     }
     return { root: scene, clip };
   }
-  const root = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  let root;
+  try {
+    root = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+  } catch (e) {
+    // A few downloads (the Creature Pack's two jump attacks) end in a footer three's FBXLoader doesn't recognise, so it
+    // reads the footer as one more node and fails ("Unknown property type"). Cut the file at its last top-level node.
+    if (!/Unknown property type/.test(String(e?.message))) throw e;
+    const trimmed = trimFbxFooter(buf);
+    root = new FBXLoader().parse(trimmed.buffer.slice(trimmed.byteOffset, trimmed.byteOffset + trimmed.byteLength), '');
+  }
   const clip = root.animations.filter((a) => a.tracks.length).sort((a, b) => b.duration - a.duration)[0] ?? null;
   return { root, clip };
 }

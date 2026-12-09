@@ -4,7 +4,7 @@
  * validation on every upload that the game runs on load.
  */
 import { validateInventory, type InventoryState } from '@alloy/crafting';
-import { QUESTS, QUEST_LINE, validItemBranches, validSkillBars, validWeaponChoices, type ProgressionState, type QuestState } from '@alloy/game-rules';
+import { QUESTS, QUEST_LINE, validHonours, validItemBranches, validSkillBars, validWeaponChoices, type ProgressionState, type QuestState } from '@alloy/game-rules';
 import { hashHex, stableStringify } from '@alloy/item-gen';
 
 export interface NodeState {
@@ -173,6 +173,7 @@ export function deserialize(raw: string): LoadResult {
   if (!validItemBranches(p.itemBranches)) return { ok: false, reason: 'Item branches invalid' };
   if (!validSkillBars(p.skillBars)) return { ok: false, reason: 'Skill bars invalid' };
   if (!validWeaponChoices(p.weaponChoices)) return { ok: false, reason: 'Weapon choices invalid' };
+  if (!validHonours(p.honours)) return { ok: false, reason: 'Honours invalid' };
   if (!Number.isFinite(d.player?.x) || !Number.isFinite(d.player?.z)) return { ok: false, reason: 'Player position invalid' };
   if (!validContracts(d.contracts)) return { ok: false, reason: 'Contracts invalid' };
   if (!validReputation(d.reputation)) return { ok: false, reason: 'Reputation invalid' };
