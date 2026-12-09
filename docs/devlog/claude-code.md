@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 18:37 — Main and #152 merged into #155; browser tests, 69 passed
+- **PR:** 155
+- **Asked for:** Neal, 9 Dec: as everything comes back green, keep going until all the pull requests are merged to main. The lead session handed the merges to this session.
+- **Done:** Merged #152's branch (567550f) into leaderboard, then main once #152 was in (56a3037, which changed nothing more): 50aa1ad. Two docs met: this log (both sides kept, newest first) and Neal's NEEDED list, where the forge's hand and the rarity design keep 14 and 15 and the leaderboard's server side becomes 16; the PR description follows. Ran the full browser suite on 50aa1ad on the spare ports 4188 and 2579, with the test browser muted and the database off, and restored docs/multiplayer-view.png and docs/perf-latest.json after.
+- **Not done / deferred:** Not merged yet: that waits for CI's required check on this head.
+- **Verified:** On 50aa1ad: npm run typecheck passed; npm test, 141 files, 1,102 tests passed; npm run build passed. npm run test:e2e: 69 passed in 15.4 minutes, none failed, including #155's records test and #152's two forge's hand tests.
+
 ## 2026-12-09 18:18 — Browser tests for #152, with main merged in
 - **PR:** 152
 - **Asked for:** Neal, 9 Dec, relayed by the lead session: run the browser tests on #152, after merging main (3add653) in and keeping both sides' dev log entries; add the results here and to the pull request. Then Neal: as everything comes back green, keep going until all the pull requests are merged to main.
