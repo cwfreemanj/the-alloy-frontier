@@ -296,6 +296,13 @@ made in the world carry their maker's mark, and players post crafting orders tha
 - Set bonuses for blueprint sets.
 - Masterwork signatures: the maker's mark shows on the item and in the trading post.
 - Crafting orders: players post "make me X" with payment held in escrow.
+- **The forge's hand (9 Dec 2026, Neal: levels should matter at the anvil; [forge-hand.md](forge-hand.md)):** built,
+  waiting for review.
+  - The Masterwork board grows with the piece: a first iron sword is a gentle 5×5; finer pieces are bigger billets, up
+    to 7×7, with squares holding up to 5 stress.
+  - Blacksmithing mastery teaches a new strike every 10 levels: the set hammer, the sledge, drawing out, the flatter and
+    the fuller.
+  - It's the first of four parts. Next come Awakenings: abilities forged into the hidden ways' named pieces.
 
 ## Rules for all of this
 

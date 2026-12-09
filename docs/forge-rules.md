@@ -95,7 +95,8 @@ Those need new combat rules, so nothing here promises them.
 
 ## 7. The anvil screen
 
-The screen's layout is in [menus.md](menus.md).
+The screen's layout is in [menus.md](menus.md). The Masterwork's hammering (how big the board is for each piece, and
+the strikes each level of blacksmithing mastery teaches) is in [forge-hand.md](forge-hand.md).
 
 - **Under the picture, one card per part:** what's in it, and how many you carry of how many it takes. What it adds is in
   its tooltip and in the result. Parts the recipe leaves empty say "Optional".
