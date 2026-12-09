@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 17:53 — Browser tests for #155 (Records)
+- **PR:** 155
+- **Asked for:** Neal, 9 Dec, through the lead session: "Run browser tests" on #155 as it is, on the spare ports 4188 and 2579, with the sound off; restore the two files the tests rewrite; add the results to the log and the PR; don't merge. #152's browser tests use the same ports next.
+- **Done:** Ran npm run test:e2e on fddae24 (the leaderboard branch as pushed) on ports 4188 and 2579, with the test browser muted and the database off, as the config forces. Restored docs/multiplayer-view.png and docs/perf-latest.json after. Added the result to the PR description. The commit after the run only adds this entry, so the run stands for it.
+- **Not done / deferred:** Not merged: that waits on Neal's yes. Neal's review of the server side (NEEDED 14) is still his to do.
+- **Verified:** 67 passed in 15.7 minutes, none failed or retried, including the new one: a signed-in character goes down Wheal Orla and is on the mine's board, and a guest sees the boards but is on none (15.0 s). After the run nothing was listening on 4188 or 2579, so #152's run can use them. CI on fddae24: the required check (typecheck, unit tests, build) passed; the informational browser job stopped at its 30-minute limit, as on earlier pushes.
+
 ## 2026-12-09 15:50 — Records: a prototype leaderboard (/records)
 - **PR:** 155
 - **Asked for:** Neal, 9 Dec, through the lead session: build a small prototype leaderboard as sketched in GDD v0.7 section 5.3 (D46, AF-030): records the server already knows, never what a browser reports; rules in packages; one server module, one message pair and one window, so it can be removed or replaced; a doc page. Propose the record list and where the window lives first. Neal approved the proposal: 'Yes, build it' (ten records, a /records window, the plain name Records).
