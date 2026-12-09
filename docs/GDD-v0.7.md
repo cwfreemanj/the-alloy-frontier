@@ -27,7 +27,7 @@ Checked on 9 Dec 2026 against the live code (`main` at `1ed6df5`), the docs and 
 | §5.4 required slice content (13 items) | **All met**, most of them many times over (section 4) |
 | §5.6 required pieces (novice and master blades from the same steel, the buffer, a puzzle step) and stretch goals (an item ability, ore variation) | **All met** (the Storm Arc; deposit traits) |
 | Gates M0–M3, prototypes A–D, tickets AF-001 to AF-009 | **Passed** (v0.5) |
-| §8.5 M4 quality gate | **Accepted by the owner on 9 Dec** (section 1.1). The `v0.1.0` tag is the last step. |
+| §8.5 M4 quality gate | **Accepted by the owner on 9 Dec** (section 1.1), and released as [`v0.1.0`](https://github.com/cwfreemanj/the-alloy-frontier/releases/tag/v0.1.0) the same day |
 
 ### 1.1 M4: accepted (9 Dec)
 
@@ -220,7 +220,6 @@ Small, finishable work, in this order:
 
 | What | Who |
 | --- | --- |
-| Tag the `v0.1.0` release now that M4 is accepted ([M4.md](M4.md) section 4) | Neal |
 | The Masterwork's rarity rule: should a pattern's rarity set the piece's (with a weaker core able to drop it), or stay skill and luck? Asked 9 Dec. | Both directors |
 | The always-on server (D48) | Neal (paid) |
 | Turning raids on live (`RAIDS=1` in Render) | Neal |
@@ -236,7 +235,7 @@ Small, finishable work, in this order:
 
 | ID | Ticket | Status |
 | --- | --- | --- |
-| AF-010 | M4 close-out | **Accepted** 9 Dec (D42). Left: the `v0.1.0` tag |
+| AF-010 | M4 close-out | **Done** 9 Dec: accepted (D42) and released as `v0.1.0` |
 | AF-011 | Raid on Emberhold | **BUILT** (#34). Off on the live server until `RAIDS=1` is set |
 | AF-012 | Protection fee after a lost raid | Needs the "day" decision |
 | AF-013 | Saved world state | **BUILT** (#31) |

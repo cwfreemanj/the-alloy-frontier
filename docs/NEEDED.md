@@ -138,58 +138,56 @@ Most important first. When an item is done, remove it here in the same pull requ
 
 ## Technical director (git name `Neal`)
 
-1. **Tag the `v0.1.0` release.** M4 was accepted on 9 Dec 2026 ([M4.md](M4.md), section 5), so this is the last
-   step: section 4 of [M4.md](M4.md). About 5 minutes.
-2. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
+1. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
    `isMaterialId` (inventories and saves); armour Masterwork choices now change stats in `generateItem`; and the forge
    and workbench screens only open in range. The protocol and the server's checks are unchanged. See the stage 1 pull
    request and [forge-processes.md](forge-processes.md). About 15 minutes.
-3. **Review frontier stage 2** (your area: the server). The world room now runs 69 more enemies (spawned from
+2. **Review frontier stage 2** (your area: the server). The world room now runs 69 more enemies (spawned from
    `@alloy/frontier`, each with its own level) and builds the colliders with `buildGameColliders()`; enemies that are
    idle at home with nobody near skip their step. The protocol is unchanged. See
    [frontier-stage-2.md](frontier-stage-2.md). About 20 minutes.
-4. **Review frontier stage 3** (your area: saves, protocol and authority). The inventory gains an optional `wear` map
+3. **Review frontier stage 3** (your area: saves, protocol and authority). The inventory gains an optional `wear` map
    (`{ broken }` per item id, validated) and two tool slots (`tool_wood`, `tool_herb`); old saves are moved on load. A
    new `repair` action, an optional `mishap` on `actResult`, and a per-node gather pace in the world room. The server
    rolls the gather risk with a seeded `Rng`. No protocol bump. See [frontier-stage-3.md](frontier-stage-3.md),
    section 2. About 20 minutes.
-5. **Review frontier stage 4** (saves and authority): an optional `progression.itemBranches` map (validated on load by
+4. **Review frontier stage 4** (saves and authority): an optional `progression.itemBranches` map (validated on load by
    `validItemBranches`), a `branch_too_low` refusal in `Session.forge` that skips journal replays, and an optional
    `itemBranch` on blueprint definitions. No protocol change. See [frontier-stage-4.md](frontier-stage-4.md),
    section 2. About 15 minutes.
-6. **Review frontier stage 5** (the blueprint format and authority): `BlueprintArea` gains the three paths, with
+5. **Review frontier stage 5** (the blueprint format and authority): `BlueprintArea` gains the three paths, with
    optional `context.depth` and `brew` (a sealed recipe) on found blueprints; a piece's `branch` may be `'alchemy'`,
    now checked by `validPiece` and refused by `planForge`; `Session.brew` accepts a learned recipe's id. Old blueprints
    still validate. See [frontier-stage-5.md](frontier-stage-5.md), section 2. About 20 minutes.
-7. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
+6. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
    each party, at the same coordinates. Players and enemies are sent only within one place. The position check keeps
    players in their copy and out of shut doors. There's a new `depths` message each way and an optional `mh` on enemy
    states. No protocol bump. See section 3 of [foundry-depths.md](foundry-depths.md), and section 5 for what's worth a
    look. About 30 minutes.
-8. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
+7. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
    one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
    [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.
-9. **Review the weapon choices** (your area: saves, protocol and authority). There's an optional `progression.weaponChoices`
+8. **Review the weapon choices** (your area: saves, protocol and authority). There's an optional `progression.weaponChoices`
    (checked by `validWeaponChoices`), and a new `weaponChoice` action, refused as malformed by older servers (no protocol bump).
    `playerHit` now refuses a skill that isn't chosen (`Session.usableSkills`). Guests' cooldowns are allowed the least any
    choice could give. See section 2 of [weapon-skills.md](weapon-skills.md). About 10 minutes.
-10. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
+9. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
    Foundry, the Depths and the three new paths) and start a fight in each. Fourteen new tracks, made on your Aitubo
    account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
    ([music.md](music.md) has each track's prompt). Also check the licence: the downloads say "made with suno", so what we may
    do with them may depend on Suno's terms as well as Aitubo's ([music.md](music.md), section 4). About 20 minutes.
-11. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
+10. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
    river's deep middle (`inDeepWater`: deep water, with the feet under its surface; on a bridge or a jetty they're above
    it). The browser's colliders stop a player before that point, so it only catches a changed browser. The ground is
    lower along the river (`terrainHeight` carves it), and the walkable area takes in its banks. No protocol change; saved
    positions and the frontier plan's ids are unchanged. See section 4 of [rivers.md](rivers.md). About 10 minutes.
-12. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
+11. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
    `explore` (checked by `validExplore`); a new `{t:'pocket'}` message, which older servers answer as malformed (no
    protocol bump); copies per party like the Depths' (`PocketBook`); and the `search` action opening a `secret` chest
    once. The server checks the sign-in, the condition and the distance, and rolls the chest. Part 2: each Deepwood copy
    runs its own secret boss (`stepPockets`, `spaceOf` for hits and kills), and refuses its chest while the boss stands.
    See sections 2 and 3 of [pockets.md](pockets.md). About 20 minutes.
-13. **Listen to the combat effects' new sounds** (part 4 of [combat-effects.md](combat-effects.md)).
+12. **Listen to the combat effects' new sounds** (part 4 of [combat-effects.md](combat-effects.md)).
    - **What's new:**
      - the Storm Arc thunders;
      - each kind of weapon skill has its own sound: Knell rings like a bell, and Felling Cut shakes the ground;
@@ -201,7 +199,7 @@ Most important first. When an item is done, remove it here in the same pull requ
      1. Play with the sound on, or open the sound board, a private page linked from the pull request.
      2. Say which sounds to change, by name, and how.
    - About 10 minutes.
-14. **Enemies that throw and cast: blows and shields, then the server side** (your areas: server, protocol and
+13. **Enemies that throw and cast: blows and shields, then the server side** (your areas: server, protocol and
    authority).
    - **Blows and shields:** a shield now holds more of a thrown or cast attack than a weapon's guard does (section 2).
      Blows are unchanged, with both stopping 80%. Should shields stop more of a blow too?
