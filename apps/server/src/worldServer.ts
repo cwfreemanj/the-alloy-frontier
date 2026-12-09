@@ -17,6 +17,7 @@ import { WORLD_SAVE_EVERY_MS, WorldStateStore } from './worldState';
 import { GUILDS_KEY } from './guilds';
 import { FRIENDS_KEY } from './friends';
 import { IGNORES_KEY } from './ignores';
+import { RECORDS_KEY, RECORDS_SAVE_EVERY_MS, RecordBook, recordingStore } from './records';
 
 /** Messages already made into text, while they're being sent to several players. */
 const texts = new WeakMap<object, string>();
@@ -119,9 +120,13 @@ function serveStatic(root: string, req: IncomingMessage, res: ServerResponse): v
 
 export async function startWorldServer(opts: WorldServerOptions = {}): Promise<RunningWorldServer> {
   const accounts = opts.accounts ?? null;
-  const store = opts.characters ?? (accounts ? accountCharacterStore(accounts) : null);
+  const saved = opts.characters ?? (accounts ? accountCharacterStore(accounts) : null);
+  // The leaderboard (docs/leaderboard.md) reads every signed-in character as it's loaded and saved.
+  const records = new RecordBook();
+  const store = saved ? recordingStore(saved, records) : null;
   const characters = store ? new CharacterHost(store) : null;
   const room = new WorldRoom(undefined, characters, Math.random, !!opts.allowTeleport);
+  room.records = records;
   room.raids.enabled = !!opts.raids;
   // The world remembers how hard players pushed each area across restarts (AF-013).
   const worldState = accounts ? new WorldStateStore(accounts.kv, room) : null;
@@ -146,7 +151,18 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
     }
     room.friends.persist = (data) => accounts.kv.put(FRIENDS_KEY, data);
     room.ignores.persist = (data) => accounts.kv.put(IGNORES_KEY, data);
-    accounts.onCharacterDeleted = (key) => room.characterDeleted(key);
+    accounts.onCharacterDeleted = (key) => {
+      room.characterDeleted(key);
+      records.forget(key);
+    };
+    // The leaderboard: one row. If it can't be read, the boards aren't written either, so a stored row isn't lost.
+    try {
+      const kept = await accounts.kv.get<unknown>(RECORDS_KEY);
+      if (kept !== null && !records.restore(kept)) console.warn('The saved records were unreadable; starting the boards empty.');
+      records.persist = (data) => accounts.kv.put(RECORDS_KEY, data);
+    } catch (e) {
+      console.error(`Could not load the records: ${String((e as Error).message).split(String.fromCharCode(10))[0].trim()}`);
+    }
     // The trading post (docs/trading-post.md): listings and collection boxes.
     try {
       if (!(await room.market.restore((k) => accounts.kv.get<unknown>(k)))) console.warn(`The saved trading post (${MARKET_INDEX}) was unreadable; starting it empty.`);
@@ -281,6 +297,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
   const net = setInterval(() => room.publish(), 1000 / (opts.netHz ?? 15));
   const saves = setInterval(() => characters?.flushDue(), 1000);
   const worldSaves = setInterval(() => void worldState?.save(), WORLD_SAVE_EVERY_MS);
+  const recordSaves = setInterval(() => void records.write(), RECORDS_SAVE_EVERY_MS);
   return new Promise((resolveStart) => {
     http.listen(opts.port ?? 2568, opts.host ?? '127.0.0.1', () => {
       const addr = http.address();
@@ -296,8 +313,11 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
             clearInterval(heartbeat);
             clearInterval(saves);
             clearInterval(worldSaves);
+            clearInterval(recordSaves);
             for (const c of wss.clients) c.terminate();
-            wss.close(() => http.close(() => void Promise.all([characters?.flushAll(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush(), room.chests.flush()]).then(() => r())));
+            // The records after the characters: their last saves change them.
+            const lastSaves = () => (characters?.flushAll() ?? Promise.resolve()).then(() => records.write());
+            wss.close(() => http.close(() => void Promise.all([lastSaves(), worldState?.save(), room.guilds.flush(), room.friends.flush(), room.market.flush(), room.chests.flush()]).then(() => r())));
           }),
       });
     });

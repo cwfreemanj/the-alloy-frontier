@@ -26,6 +26,7 @@ import { isLfgWhat, type LfgEntry, type LfgOp } from './lfg';
 import type { IgnoreOp, IgnoreView } from './ignore';
 import { GUILD_CHEST_LIMITS, type GuildChestQuery, type GuildChestReply } from './guildChest';
 import type { MarketPick } from '@alloy/session';
+import type { RecordsView } from '@alloy/session';
 import { MAX_SALE_PICKS, TRADE_LIMITS, type SalePick } from '@alloy/session';
 
 export type { CharAction, DropView, InspectView } from '@alloy/session';
@@ -177,6 +178,8 @@ export type WorldClientMsg =
   | ({ t: 'friend' } & FriendOp)
   /** Look at another player (playtest 3 Dec): what they wear and their stats. Older servers answer 'malformed'. */
   | { t: 'inspect'; id: string }
+  /** The leaderboard (docs/leaderboard.md): ask for the boards. Older servers answer 'malformed'. */
+  | { t: 'records' }
   /** Go down into the Foundry Depths at the way down, or back up at the stairs (docs/foundry-depths.md). */
   | { t: 'depths'; op: 'enter' | 'leave' }
   /**
@@ -257,6 +260,8 @@ export type WorldServerMsg =
   | { t: 'drops'; list: DropView[] }
   /** Another player, looked at (null view: a guest, whose things live in their browser). Older clients ignore it. */
   | { t: 'inspect'; id: string; view: InspectView | null }
+  /** The leaderboard's boards (docs/leaderboard.md), in answer to an ask. Older clients ignore it. */
+  | ({ t: 'records' } & RecordsView)
   | ({ t: 'hitResult' } & HitVerdict)
   /**
    * An enemy's blow or shot reached this player (docs/ranged-enemies.md). `attack`: which (how a guard and armour take
@@ -765,6 +770,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       }
     case 'inspect':
       return str(o.id, 32) ? { t: 'inspect', id: o.id as string } : null;
+    case 'records':
+      return { t: 'records' };
     case 'depths':
       return o.op === 'enter' || o.op === 'leave' ? { t: 'depths', op: o.op } : null;
     case 'place':

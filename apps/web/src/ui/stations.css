@@ -445,3 +445,21 @@ button.person:hover { border-color: #6d5232; }
 .found { display: grid; justify-items: center; gap: 12px; padding: 28px 30px; text-align: center; background: rgba(14, 11, 9, 0.8); }
 .cs .found .ico { width: 44px; height: 44px; color: #cf9a58; }
 .found p { margin: 0; line-height: 1.45; color: #d9cdb9; }
+/* Records (docs/leaderboard.md): the boards' buttons on the left, the chosen board on the right. */
+.records-win { width: min(max(760px, 44vw), 96vw); height: min(max(600px, 64vh), 92vh); }
+.records-cols { display: grid; grid-template-columns: clamp(190px, 30%, 250px) minmax(0, 1fr); gap: 10px; min-height: 0; padding: 10px; }
+.records-kinds { display: grid; align-content: start; gap: 3px; padding: 8px; overflow-y: auto; }
+.records-kinds .bag-tab { width: 100%; text-align: left; }
+.records-kind-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.records-board { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding: 10px 12px; }
+.records-board > .fs-h { margin: 2px 0 0; }
+.record-row { gap: 9px; min-height: 36px; padding: 2px 8px; }
+.record-row .disc { width: 28px; height: 28px; font-size: 14px; }
+.record-place { flex: none; width: 24px; text-align: right; font: normal 18px/1 var(--display); color: #8c7a60; }
+.record-row.selected .record-place { color: #ffd59a; }
+.record-row > small, .records-you > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.record-value { flex: none; min-width: 3ch; text-align: right; font: normal 18px/1.1 var(--display); color: #fbeed6; }
+.records-you { display: flex; align-items: center; gap: 9px; padding: 9px 10px 2px; border-top: 1px solid var(--plate-edge); color: #d9cdb9; }
+.records-you > span:first-of-type { flex: 1; }
+.records-you b { font: normal 18px/1 var(--display); color: #ffd59a; }
+.cs .records-you .ico { flex: none; width: 17px; height: 17px; color: #cf9a58; }
