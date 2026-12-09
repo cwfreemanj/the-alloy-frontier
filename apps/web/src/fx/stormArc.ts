@@ -50,6 +50,8 @@ export class EdgeCrackle {
     if (this.wait > 0) return;
     this.wait = 0.55 + Math.random() * 1.1;
     edgeArc(fx, base, tip, rate > 2);
+    // A tick at rest, barely there; louder in the wind-up.
+    fx.sound('edgeTick', tip, rate > 2 ? 0.35 : 0.15);
   }
 }
 
@@ -80,6 +82,7 @@ export function stormWindup(fx: Effects, base: THREE.Vector3, tip: THREE.Vector3
 
 /** The wind-up has begun: a blue glow gathers on the ground under the player. */
 export function windupStart(fx: Effects, at: THREE.Vector3, windup: number): void {
+  fx.sound('stormCharge', at);
   fx.mark({ kind: 'glow', at, radius: 1.6, color: colourOf(STORM.glow).clone().multiplyScalar(0.7), life: windup + 0.25, fadeIn: 0.75, glow: true });
 }
 
@@ -97,6 +100,9 @@ export function stormDischarge(fx: Effects, center: THREE.Vector3, origin: THREE
   fx.flash(v.a.set(c.x, c.y + 3.4, c.z), STORM.light, 24 * s, 13, 0.4);
   fx.flare(o, STORM.core, 0.9 * s, 0.12, 1.3);
   fx.flare(o, STORM.glow, 1.6 * s, 0.2, 0.45, CELL.glow);
+  // Thunder, and the bolts' zap as they strike again.
+  fx.sound('stormCrack', c, lite ? 0.8 : 1);
+  fx.after(0.15, () => fx.sound('stormZap', c, 0.45 * s));
   // The bolts: out all round to the edge, each striking again three times as it fades.
   const n = Math.max(5, Math.round(fx.n(11) * s));
   for (let i = 0; i < n; i++) {
@@ -141,6 +147,7 @@ export function stormStruck(fx: Effects, where: () => THREE.Vector3 | null, heig
     fx.after(b * 0.065, () => {
       const p = where();
       if (!p) return;
+      if (b % 3 === 0) fx.sound('stormZap', p, 0.35);
       for (let k = 0; k < 2; k++) {
         const ang = Math.random() * Math.PI * 2;
         const y = p.y + height * (0.2 + Math.random() * 0.7);

@@ -4,15 +4,19 @@
  * Music: the owner's tracks (apps/web/public/audio/music, see ASSET_PROVENANCE.md), streamed
  * with <audio> elements and crossfaded through Web Audio gains. Which track plays is chosen in
  * music.ts (MusicDirector). Sound effects are synthesized in code (no files): short shaped noise
- * and tones.
+ * and tones (synth.ts). The combat effects' own sounds are in fxSounds.ts.
  *
  * Browsers only allow sound after a user gesture, so nothing plays until `unlock()` is called
  * from a click or key press.
  */
+import { FX_SOUNDS, type FxSound } from './fxSounds';
 import { MUSIC_TRACKS, type MusicTrack } from './music';
+import { Synth, noiseBuffer, type SoundRecipe } from './synth';
 
 export type { MusicTrack } from './music';
-export type Sfx =
+/** Every sound the game can make: its own, and the combat effects'. */
+export type Sfx = CoreSfx | FxSound;
+type CoreSfx =
   | 'swing'
   | 'swingHeavy'
   | 'hit'
@@ -80,10 +84,7 @@ export class GameAudio {
     this.sfxBus = c.createGain();
     this.sfxBus.gain.value = this.sfxVolume;
     this.sfxBus.connect(this.master);
-    // One second of white noise, shared by every noisy sound.
-    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = noiseBuffer(c);
     if (this.wanted) this.music(this.wanted);
   }
 
@@ -200,63 +201,13 @@ export class GameAudio {
     const out = c.createGain();
     out.gain.value = volume;
     out.connect(this.sfxBus);
-    const S = SOUNDS[name];
-    S(new Synth(c, out, this.noise!, t));
+    SOUND_RECIPES[name](new Synth(c, out, this.noise!, t));
   }
 }
 
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 
-/** Small helpers to build a sound from oscillators and filtered noise with envelopes. */
-class Synth {
-  constructor(
-    readonly c: AudioContext,
-    readonly out: AudioNode,
-    private noiseBuf: AudioBuffer,
-    readonly t: number,
-  ) {}
-
-  /** A gain envelope: attack to `peak`, then exponential decay over `decay` seconds. */
-  env(at: number, peak: number, attack: number, decay: number): GainNode {
-    const g = this.c.createGain();
-    const s = this.t + at;
-    g.gain.setValueAtTime(0.0001, s);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), s + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, s + attack + decay);
-    g.connect(this.out);
-    return g;
-  }
-
-  tone(type: OscillatorType, f0: number, f1: number, at: number, peak: number, attack: number, decay: number): void {
-    const o = this.c.createOscillator();
-    o.type = type;
-    const s = this.t + at;
-    o.frequency.setValueAtTime(f0, s);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), s + attack + decay);
-    o.connect(this.env(at, peak, attack, decay));
-    o.start(s);
-    o.stop(s + attack + decay + 0.05);
-  }
-
-  /** Filtered noise; the filter frequency sweeps from f0 to f1. */
-  noise(filter: BiquadFilterType, f0: number, f1: number, q: number, at: number, peak: number, attack: number, decay: number): void {
-    const src = this.c.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const f = this.c.createBiquadFilter();
-    f.type = filter;
-    f.Q.value = q;
-    const s = this.t + at;
-    f.frequency.setValueAtTime(f0, s);
-    if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), s + attack + decay);
-    src.connect(f);
-    f.connect(this.env(at, peak, attack, decay));
-    src.start(s, Math.random() * 0.5);
-    src.stop(s + attack + decay + 0.05);
-  }
-}
-
-const SOUNDS: Record<Sfx, (s: Synth) => void> = {
+const SOUNDS: Record<CoreSfx, SoundRecipe> = {
   // Combat
   swing: (s) => s.noise('bandpass', 700, 2600, 1.4, 0, 0.35, 0.02, 0.16),
   swingHeavy: (s) => {
@@ -356,3 +307,6 @@ const SOUNDS: Record<Sfx, (s: Synth) => void> = {
     s.tone('sine', 880, 1320, 0.4, 0.12, 0.02, 0.4);
   },
 };
+
+/** Every sound: the game's own and the combat effects' (fxSounds.ts). */
+export const SOUND_RECIPES: Record<Sfx, SoundRecipe> = { ...SOUNDS, ...FX_SOUNDS };

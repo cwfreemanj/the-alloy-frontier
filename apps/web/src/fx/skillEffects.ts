@@ -241,6 +241,8 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
   const has = (t: Trait): boolean => l.traits.includes(t);
   /** 1, 1.25, 1.5 by tier. */
   const big = 0.75 + T * 0.25;
+  /** Its sound: louder the later it's learned. */
+  const vol = 0.7 + 0.1 * T;
   if (has('counter')) parryStar(fx, ahead(at, yaw, 0.7, 1.25));
   if (has('charge')) charge(fx, at, yaw, a.lunge, col);
   if (has('leapBack')) dust(fx, onGround(ahead(at, yaw, 0.4), at.y, 0.1), 8, { dir: fwd(yaw).setY(0.3).normalize(), cone: 0.7 });
@@ -251,6 +253,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       const to = ahead(at, yaw, a.range + 0.6, 1.15);
       lance(fx, from, to, col, 0.12 * big);
       airRings(fx, from, to, T + 1, col);
+      fx.sound('skillThrust', at, vol);
       if (T >= 3 || has('finisher')) fx.flash(to, col, 8 * big, 6, 0.22);
       shake = has('finisher') ? 0.15 : 0.04 * T;
       break;
@@ -259,6 +262,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       const p = ahead(at, yaw, a.range * 0.6, 1.1);
       fx.flare(p, col, 0.6 * big, 0.09, 1.3);
       fx.spray({ count: fx.n(6 * T, 3), at: p, dir: fwd(yaw), cone: 0.9, speed: [2, 5], life: [0.15, 0.3], size: [0.025, 0.04], color: col, intensity: 1.6, drag: 2, cell: CELL.streak, stretch: 0.04 });
+      fx.sound('skillCut', at, vol);
       shake = 0.04 * T;
       break;
     }
@@ -267,6 +271,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       const p = onGround(ahead(at, yaw, 0.8), at.y, 0.1);
       dust(fx, p, 14 * big, { dir: fwd(yaw), cone: ((a.arcDeg / 2) * Math.PI) / 180, flat: 0.12, speed: [3, 6] });
       fx.spray({ count: fx.n(10 * T, 4), at: ahead(at, yaw, 1, 1.1), dir: fwd(yaw), cone: ((a.arcDeg / 2) * Math.PI) / 180, flat: 0.2, speed: [4, 8], life: [0.15, 0.35], size: [0.025, 0.04], color: col, intensity: 1.5, drag: 2, cell: CELL.streak, stretch: 0.045 });
+      fx.sound('skillSweep', at, vol);
       shake = 0.15;
       break;
     }
@@ -277,6 +282,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       shatter(fx, p, SKILL_COLOURS.metal, 5 + 3 * T);
       fx.shockwave(onGround(ahead(at, yaw, a.range * 0.65), at.y), col, 1.4 * big, 0.3, 1.1);
       if (a.heavy) fx.flash(p, col, 8, 6, 0.2);
+      fx.sound('skillKnock', p, a.heavy ? 1 : vol);
       shake = a.heavy ? 0.22 : 0.1;
       break;
     }
@@ -287,6 +293,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       const size = (a.heavy ? 1.15 : 1) * big * (huge ? 1.4 : 1);
       fx.after(a.active * 0.7, () => {
         groundBlow(fx, p, size, col, T >= 2 || has('finisher') || huge, a.range);
+        fx.sound(huge ? 'skillQuake' : 'skillSlam', p, huge ? 1 : vol);
         if (has('finisher')) embers(fx, p, 10 + 6 * T);
         if (huge) fx.after(0.08, () => fx.shockwave(p, col, a.range + 0.8, 0.55, 0.8));
       });
@@ -296,6 +303,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
     case 'spin': {
       swirl(fx, at, a.range, col, 10 + 6 * T);
       fx.shockwave(at, col, a.range + 0.3, 0.35, 0.9 + 0.15 * T);
+      fx.sound('skillSpin', at, vol);
       if (T >= 3) fx.flash(at.clone().setY(at.y + 1.6), col, 8, 7, 0.22);
       shake = 0.15;
       break;
@@ -305,10 +313,15 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
         const p = onGround(at.clone(), at.y);
         bellRings(fx, p, a.range);
         groundBlow(fx, p, 1.1 * big, SKILL_COLOURS.finish, true, a.range);
+        fx.sound('skillBell', p, 1);
+        fx.sound('skillSlam', p, 0.45);
       } else {
         // A leap that lands on them (Springboard): the landing.
         const p = onGround(ahead(at, yaw, 1.2), at.y);
-        fx.after(a.active * 0.8, () => groundBlow(fx, p, 1.2 * big, col, true, a.range));
+        fx.after(a.active * 0.8, () => {
+          groundBlow(fx, p, 1.2 * big, col, true, a.range);
+          fx.sound('skillSlam', p, vol);
+        });
       }
       shake = 0.35;
       break;
@@ -323,6 +336,9 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
       // A shot or a cast: the arrow or bolt is the effect (fx/shotEffects.ts).
       break;
   }
+  // The accents' sounds, after the motion's (the same sound twice at once plays once).
+  if (has('counter')) fx.sound('skillParry', at, 0.9);
+  if (has('charge') && l.move !== 'sweep') fx.sound('skillSweep', at, 0.55);
   return shake;
 }
 
@@ -343,5 +359,8 @@ export function skillHit(fx: Effects, a: AttackDefinition, at: THREE.Vector3, r:
   if (has('finisher') && r.killed) {
     embers(fx, at, 18);
     fx.flash(at, SKILL_COLOURS.finish, 10, 7, 0.3);
+    fx.sound('skillShine', at, 1);
   }
+  // A guard broken cracks loudly; armour pierced, more quietly.
+  if (r.guardBroken || has('armour')) fx.sound('skillBreak', at, r.guardBroken ? 1 : 0.4);
 }

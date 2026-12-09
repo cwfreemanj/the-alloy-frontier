@@ -253,6 +253,12 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
   - Part 3 is built: each enemy has an element (fire, ice, glass, grove, stone, the mere) and its blows land in it: swipes
     across exactly their arc, eruptions over exactly their circle, jets, spikes, claw rakes, slag and spore clouds. Heavy
     blows smoulder as they wind up, and enemies fall in a last burst. The ground warnings are unchanged.
+  - Part 4 is built (9 Dec): sounds for all of it.
+    - The Storm Arc thunders.
+    - Each kind of weapon skill has its own sound: Knell rings like a bell, and Felling Cut shakes the ground.
+    - Bows twang, staffs shimmer, and Slow Match explodes.
+    - Enemies' blows sound in their element.
+    - All are made in code, as the game's other sounds are.
 
 ### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.
 - **Player models:** more of them, with hair, armour and colour choices.
