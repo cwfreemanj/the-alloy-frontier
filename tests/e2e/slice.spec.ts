@@ -1179,9 +1179,11 @@ test("the forge's hand: a first iron sword is a gentle billet, and a smith of ma
   await expect(page.locator('.choice.strike.locked')).toHaveCount(4);
   await expect(page.locator('[data-strike="sledge"]')).toContainText('Blacksmithing 20');
   await expect(page.locator('[data-strike="fuller"]')).toContainText('Blacksmithing 50');
-  // A strike still to learn can't be chosen.
-  await page.locator('[data-strike="sledge"]').click();
-  await expect(page.locator('[data-strike="sledge"]')).toHaveAttribute('aria-pressed', 'false');
+  // A strike still to learn can't be chosen: it's marked disabled, and a click (forced past that mark) does nothing.
+  const sledge = page.locator('[data-strike="sledge"]');
+  await expect(sledge).toBeDisabled();
+  await sledge.click({ force: true });
+  await expect(sledge).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 

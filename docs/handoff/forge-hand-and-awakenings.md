@@ -64,15 +64,19 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 
 ## Current state
 
-**Part 1 is built on `forge-hand`.**
-- **Checks:** typecheck, every unit test, and the build pass. That includes the new `forge-hand` tests in crafting,
-  session and the server.
+**Part 1 is built on `forge-hand`, with main (3add653) merged in.**
+- **Checks:** typecheck, every unit test (139 files, 1,077 tests), and the build pass on the merge (2c2cd9e). That
+  includes the new `forge-hand` tests in crafting, session and the server.
+- **Browser tests** (Neal's go, 9 Dec):
+  - the full suite on 2c2cd9e: 67 passed and 1 failed;
+  - the failure was the new mastery-15 test's own mistake: it clicked a locked strike, which carries `aria-disabled`,
+    so Playwright waited for it to be enabled until the test timed out;
+  - the test now checks that the strike is disabled and that a forced click doesn't choose it;
+  - both forge's hand tests then passed on their own. The game's code didn't change.
 - **A muted local check of the screen:**
   - an epic pattern gave a 6×6 billet with squares up to 5, and every strike was offered;
   - the Hint forged it with five kinds of strike and 0 overwork;
   - at mastery 15 the locked strikes showed their levels.
-- **Not yet run:** the browser tests, which wait for Neal's go. That includes the two new ones in
-  `tests/e2e/slice.spec.ts` ("the forge's hand: …").
 - **The pull request:** #152.
 
 ## How to verify

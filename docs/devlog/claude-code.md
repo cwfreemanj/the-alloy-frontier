@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 18:18 — Browser tests for #152, with main merged in
+- **PR:** 152
+- **Asked for:** Neal, 9 Dec, relayed by the lead session: run the browser tests on #152, after merging main (3add653) in and keeping both sides' dev log entries; add the results here and to the pull request. Then Neal: as everything comes back green, keep going until all the pull requests are merged to main.
+- **Done:** Merged main (3add653: the v0.1.0 release, the web client at 0.2.0, GDD v0.7) into forge-hand as 2c2cd9e. The dev log met in one place; both sides kept, newest first. Main had renumbered NEEDED, so this branch's items became the creative director's 25 and 26 and Neal's 14 and 15; the PR description follows. Ran the full browser suite on the spare ports 4188 and 2579, with the test browser muted and the database off, and restored docs/multiplayer-view.png and docs/perf-latest.json after. One test failed: the new mastery-15 test clicked a locked strike, which carries aria-disabled, so Playwright waited for it to be enabled until the 2-minute timeout. The test now checks that the strike is disabled, then forces a click and checks it isn't chosen. Only the test changed. #156 is with the lead session for its N-key fix; the two sessions run one browser suite at a time.
+- **Not done / deferred:** The full suite wasn't run again after the fix: only that test changed, and the other 67 passed on the same game code, so the two forge's hand tests were run again instead. Not merged yet: that waits for the required check on the new head.
+- **Verified:** On 2c2cd9e: npm run typecheck passed; npm test, 139 files, 1,077 tests passed; npm run build passed; CI's required check passed. npm run test:e2e: 67 passed, 1 failed (the test above), in 18.7 minutes. After the fix: typecheck passed, and both forge's hand tests passed (51.5 s).
+
 ## 2026-12-09 15:22 — Released v0.1.0; the web client moves to 0.2.0
 - **Asked for:** Neal (9 Dec): "Yes, tag v0.1.0" (M4 accepted the same day, #153).
 - **Done:** Tagged v0.1.0 (annotated, "The First Forge: M4 accepted") on main at cdc7fad and pushed the tag. Published the GitHub release "v0.1.0: The First Forge" with docs/M4.md as its notes and the three performance reports attached, as M4.md section 4 says. Then, as M4.md asks, moved apps/web to version 0.2.0 (package.json and the lock file) so later builds don't show v0.1.0, and marked the release done in M4.md, NEEDED.md (the tag item removed, Neal's list renumbered) and GDD v0.7.
