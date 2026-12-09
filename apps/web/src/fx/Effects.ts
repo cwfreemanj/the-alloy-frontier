@@ -10,6 +10,7 @@
  * particles, no light flashes and no marks; medium 75%. Telegraphs (below) stay as they were: readability first.
  */
 import * as THREE from 'three';
+import { volleyYaws } from '@alloy/world';
 import { GroundMarks, type MarkSpec } from './Decals';
 import { CELL, markAtlas, particleAtlas } from './fxTextures';
 import { Particles, type ParticleSpec } from './Particles';
@@ -403,10 +404,53 @@ export function trailStyle(color: THREE.ColorRepresentation, life: number, inten
   return s;
 }
 
+/** Flat rectangles on the ground (y = 0), one along each yaw from the origin out to `length`, `width` wide. */
+function laneGeometry(yaws: readonly number[], length: number, width: number, start = 0): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const yaw of yaws) {
+    const dx = Math.sin(yaw);
+    const dz = Math.cos(yaw);
+    // Across the lane: its right-hand side as it points away.
+    const nx = Math.cos(yaw) * (width / 2);
+    const nz = -Math.sin(yaw) * (width / 2);
+    const a = [dx * start - nx, 0, dz * start - nz];
+    const b = [dx * start + nx, 0, dz * start + nz];
+    const c = [dx * length + nx, 0, dz * length + nz];
+    const d = [dx * length - nx, 0, dz * length - nz];
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+/** A lane's edges: a thin strip down each side and across its far end (where a shot stops). */
+function laneEdges(yaws: readonly number[], length: number, width: number, rim: number): THREE.BufferGeometry {
+  const parts: number[] = [];
+  for (const yaw of yaws) {
+    for (const side of [-1, 1]) {
+      // A strip `rim` wide just inside each side.
+      const off = side * (width / 2 - rim / 2);
+      const g = laneGeometry([yaw], length, rim);
+      const arr = g.getAttribute('position').array as Float32Array;
+      for (let i = 0; i < arr.length; i += 3) parts.push(arr[i] + Math.cos(yaw) * off, 0, arr[i + 2] - Math.sin(yaw) * off);
+      g.dispose();
+    }
+    // Across the far end.
+    const end = laneGeometry([yaw], length, width, length - rim);
+    parts.push(...(end.getAttribute('position').array as Float32Array));
+    end.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(parts, 3));
+  return g;
+}
+
 /**
  * Ground telegraph decal: sector or circle, with an inner fill that grows with windup progress. Heavy attacks (the
  * ones to dodge rather than block) are red with a bright edge that pulses faster as the blow nears; light ones are
- * amber, so the two read apart at a glance (roadmap section 7).
+ * amber, so the two read apart at a glance (roadmap section 7). A thrown or cast attack's are lanes, one for each shot,
+ * as wide as what flies and as long as it goes (docs/ranged-enemies.md).
  */
 export class Telegraph {
   readonly group = new THREE.Group();
@@ -422,19 +466,31 @@ export class Telegraph {
   private lastShown = 0;
 
   constructor(
-    shape: 'arc' | 'circle',
+    shape: 'arc' | 'circle' | 'lanes',
     radius: number,
     arcDeg = 360,
     readonly heavy = false,
+    lanes: { count: number; width: number } = { count: 1, width: 0.5 },
   ) {
-    const theta = Math.min(Math.PI * 2, (arcDeg * Math.PI) / 180);
-    const start = shape === 'circle' ? 0 : Math.PI / 2 - theta / 2;
-    const sweep = shape === 'circle' ? Math.PI * 2 : theta;
-    const mk = (r: number) => new THREE.CircleGeometry(r, shape === 'circle' ? 40 : 32, start, sweep);
     const colour = heavy ? '#ff3a1a' : '#ffa23a';
     this.outlineMat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
     this.fillMat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
     this.edgeMat = new THREE.MeshBasicMaterial({ color: heavy ? '#ff6a3a' : '#ffc070', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+    if (shape === 'lanes') {
+      // Built flat on the ground pointing +Z (the enemy's facing): the group turns with it. Its arc is the volley's spread.
+      const yaws = volleyYaws(0, lanes.count, arcDeg);
+      this.outline = new THREE.Mesh(laneGeometry(yaws, radius, lanes.width), this.outlineMat);
+      this.fill = new THREE.Mesh(laneGeometry(yaws, radius, lanes.width), this.fillMat);
+      this.edge = new THREE.Mesh(laneEdges(yaws, radius, lanes.width, heavy ? 0.1 : 0.06), this.edgeMat);
+      for (const m of [this.outline, this.fill, this.edge]) m.renderOrder = 2;
+      this.group.add(this.outline, this.fill, this.edge);
+      this.group.visible = false;
+      return;
+    }
+    const theta = Math.min(Math.PI * 2, (arcDeg * Math.PI) / 180);
+    const start = shape === 'circle' ? 0 : Math.PI / 2 - theta / 2;
+    const sweep = shape === 'circle' ? Math.PI * 2 : theta;
+    const mk = (r: number) => new THREE.CircleGeometry(r, shape === 'circle' ? 40 : 32, start, sweep);
     this.outline = new THREE.Mesh(mk(radius), this.outlineMat);
     this.fill = new THREE.Mesh(mk(radius), this.fillMat);
     // Where the blow reaches: a rim at full radius (thicker for heavy attacks).

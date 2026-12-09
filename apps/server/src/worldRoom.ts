@@ -8,8 +8,8 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf } from '@alloy/game-rules';
-import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
 import { GATHER_SECONDS, RANGE_SLACK, rewardSow, applyAction, characterStats, gatherPlan, nodeDef, damageAgainst, playerHit, rewardHit, rewardHitTaken, rewardKill, rewardRaid, RANGE, captureEvents, wearToCarry } from '@alloy/session';
@@ -27,7 +27,7 @@ import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, crossesClosedDoor, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
@@ -192,6 +192,8 @@ export class WorldRoom {
   readonly depths = new DepthsBook(() => this.now());
   /** The hidden ways: a copy for each party that steps through a portal (docs/pockets.md). */
   readonly pockets = new PocketBook(() => this.now(), worldColliders);
+  /** Enemies' thrown and cast attacks in flight, in every place (docs/ranged-enemies.md): the server decides what they hit. */
+  readonly shots = new EnemyShots(worldColliders());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
 
   constructor(
@@ -846,16 +848,22 @@ export class WorldRoom {
           target = p;
         }
       }
-      e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+      e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
       this.resolveEnemyAttack(e, players);
       this.respawnCheck(e);
     }
+    this.stepShots(dt, everyone);
   }
 
   private resolveEnemyAttack(e: EnemySim, players: Array<{ m: Member; pos: Vec2; y: number }>): void {
     const b = e.brain;
     if (!b.hitWindowOpen() || !b.attack) return;
     const a = b.attack;
+    // Thrown or cast: what flies decides what's hit (stepShots), not the attack's arc.
+    if (a.projectile) {
+      if (b.tryLoose()) this.loose(e, a);
+      return;
+    }
     for (const p of players) {
       let inside: boolean;
       if (a.shape === 'circle') {
@@ -865,10 +873,46 @@ export class WorldRoom {
       if (!inside || !b.swing.tryRegister(p.m.id)) continue;
       this.stats.enemyHitsOnPlayers++;
       // The victim's client applies dodge i-frames and blocking to this raw hit.
-      p.m.send({ t: 'playerHit', enemyId: e.id, damage: a.damage, heavy: !!a.heavy });
+      p.m.send({ t: 'playerHit', enemyId: e.id, damage: a.damage, heavy: !!a.heavy, attack: a.id });
       if (p.m.char) {
         this.pushChar(p.m, rewardHitTaken(p.m.char.session, a.damage), false);
         this.host?.changed(p.m.char);
+      }
+    }
+  }
+
+  /** An enemy's thrown or cast attack goes off: its shots fly, and those who can see the enemy are told. */
+  private loose(e: EnemySim, a: EnemyAttackDef): void {
+    const space = this.spaceOf(e);
+    const list = this.shots.loose(e, a, space).map(shotInfo);
+    if (!list.length) return;
+    const msg: WorldServerMsg = { t: 'shots', list };
+    if (space) return this.toSpace(space, msg);
+    // In the world, those the enemy is sent to (publish: in range, in the same place).
+    for (const m of this.members.values()) if (!m.space && m.enemiesSeen.has(e.id)) m.send(msg);
+  }
+
+  /**
+   * Fly enemies' shots, each among the living players of its own place. A shot that reaches someone is sent to them as
+   * any blow is (their browser applies their dodge and guard), with the attack, so a spell is known for one.
+   */
+  private stepShots(dt: number, everyone: Array<{ m: Member; pos: Vec2; y: number }>): void {
+    if (!this.shots.flying.length) return;
+    const by = new Map<string | null, ShotTarget[]>();
+    for (const p of everyone) {
+      let list = by.get(p.m.space);
+      if (!list) by.set(p.m.space, (list = []));
+      list.push({ id: p.m.id, x: p.pos.x, y: p.y, z: p.pos.z });
+    }
+    for (const end of this.shots.step(dt, (space) => by.get(space) ?? [])) {
+      const m = end.hit ? this.members.get(end.hit) : undefined;
+      if (!m) continue;
+      const a = end.shot.attack;
+      this.stats.enemyHitsOnPlayers++;
+      m.send({ t: 'playerHit', enemyId: end.shot.enemyId, damage: a.damage, heavy: !!a.heavy, attack: a.id });
+      if (m.char) {
+        this.pushChar(m, rewardHitTaken(m.char.session, a.damage), false);
+        this.host?.changed(m.char);
       }
     }
   }
@@ -1114,7 +1158,7 @@ export class WorldRoom {
     for (const c of this.depths.all) {
       if (!c.members.size) continue;
       const players = everyone.filter((p) => p.m.space === c.id);
-      const seen = players.map((p) => ({ id: p.m.id, pos: p.pos }));
+      const seen = players.map((p) => ({ id: p.m.id, pos: p.pos, y: p.y }));
       // The Sow's fight: pigs cast, crawling and taken in (they don't fight, so they don't step like the rest).
       const f = c.stepFight(dt, seen);
       if (f.spawned.length) {
@@ -1126,7 +1170,7 @@ export class WorldRoom {
       for (const e of c.enemies) {
         if (c.isPig(e)) continue;
         const target = c.targetFor(e, seen);
-        e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+        e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
         this.resolveEnemyAttack(e, players);
       }
     }
@@ -1148,7 +1192,7 @@ export class WorldRoom {
             target = p;
           }
         }
-        e.step(dt, target ? { pos: target.pos, alive: true } : { pos: e.home, alive: false });
+        e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
         this.resolveEnemyAttack(e, players);
       }
     }
@@ -1705,6 +1749,12 @@ function changedStates(enemies: readonly EnemySim[], lastSent: Map<string, strin
     }
   }
   return changed;
+}
+
+/** A shot as the browsers are told of it (rounded: they fly it for show; the server's own copy decides). */
+export function shotInfo(s: EnemyShot): EnemyShotInfo {
+  const r = (v: number, k: number) => Math.round(v * k) / k;
+  return { id: s.id, e: s.enemyId, a: s.attack.id, x: r(s.x, 100), y: r(s.y, 100), z: r(s.z, 100), dx: r(s.dx, 1000), dy: r(s.dy, 1000), dz: r(s.dz, 1000) };
 }
 
 export function netState(e: EnemySim): EnemyNetState {

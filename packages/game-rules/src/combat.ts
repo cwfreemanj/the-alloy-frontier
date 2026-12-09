@@ -4,6 +4,7 @@
  * module whether a hit window is open and whether a target may be hit.
  */
 import type { WeaponStats } from '@alloy/item-gen';
+import { incomingContest } from './attributes';
 import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
   STAMINA_CONFIG,
@@ -68,6 +69,11 @@ export const ATTACKS: Record<AttackId, AttackDefinition> = {
 export const DODGE = { duration: 0.45, iframeStart: 0.04, iframeEnd: 0.32, distance: 3.6 };
 export const INPUT_BUFFER_SECONDS = 0.35;
 export const BLOCK_DAMAGE_TAKEN = 0.2;
+/**
+ * Magic finds the gaps (docs/ranged-enemies.md): a raised guard stops only half of an enemy's spell (a blow: 80%), and
+ * armour counts half against it. So spells are dodged rather than blocked.
+ */
+export const SPELL = { guardTaken: 0.5, armour: 0.5 } as const;
 export const BLOCK_FRONT_DOT = Math.cos((75 * Math.PI) / 180);
 
 export type CombatPhase = 'idle' | 'windup' | 'active' | 'recovery' | 'dodge' | 'stagger' | 'dead';
@@ -119,6 +125,8 @@ export interface IncomingHit {
   /** Dot product of defender facing vs direction to attacker (1 = directly in front). */
   facingDot: number;
   heavy: boolean;
+  /** An enemy's spell: a guard stops only half of it (SPELL). */
+  spell?: boolean;
 }
 
 export interface HitOutcome {
@@ -362,7 +370,7 @@ export class PlayerCombat {
       const cost = raw * STAMINA_CONFIG.blockHitCostRatio;
       if (this.stamina.current >= cost) {
         this.stamina = spend(this.stamina, cost);
-        damage = raw * BLOCK_DAMAGE_TAKEN;
+        damage = raw * (hit.spell ? SPELL.guardTaken : BLOCK_DAMAGE_TAKEN);
         out.blocked = true;
       } else {
         this.stamina = spend(this.stamina, this.stamina.current);
@@ -428,4 +436,12 @@ export function computeOutgoingHit(
 export function mitigate(damage: number, defense: number): number {
   const d = Number.isFinite(defense) ? Math.max(0, defense) : 0;
   return (Math.max(0, damage) * 100) / (100 + d);
+}
+
+/**
+ * What an enemy's blow or shot does to a player before their guard: the enemy's Strength against their Vitality, then
+ * their armour, which counts half against a spell (SPELL).
+ */
+export function incomingDamage(raw: number, enemyStrength: number, playerVitality: number, defense: number, spell = false): number {
+  return mitigate(raw * incomingContest(enemyStrength, playerVitality), spell ? defense * SPELL.armour : defense);
 }

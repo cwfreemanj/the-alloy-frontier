@@ -2,6 +2,8 @@ export * from './stamina';
 export * from './geometry';
 export * from './combat';
 export * from './enemy';
+/** The thrown and cast attacks, all in one place (docs/ranged-enemies.md). */
+export { RANGED_ATTACKS } from './frontierEnemies';
 export * from './sow';
 export * from './progression';
 export * from './quest';

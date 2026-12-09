@@ -137,6 +137,23 @@ Most important first. When an item is done, remove it here in the same pull requ
 
    They're a first pass, kept in a few tables so they're easy to change: see [combat-effects.md](combat-effects.md).
    About 10 minutes.
+27. **Enemies that throw and cast** (your areas: names and the look of things). Six enemies now attack from a distance:
+   - the Glass Wisp casts bolts of glass (Cullet);
+   - the Thorn Scavenger slings stones;
+   - the Magma Warden casts a fan of molten gobs (Teeming);
+   - the Frost Colossus hurls a block of ice (Serac);
+   - the Grove Matriarch casts a fan of seeds (Elf-shot);
+   - the Merewife casts a burst of water (Spate).
+
+   Lanes on the ground show where each will fly.
+
+   **What to do:**
+   - Fight a Glass Wisp, a Thorn Scavenger and a boss or two.
+   - Say what the bolts, stones and ice should look like, their colours, and the lanes.
+   - The stone and the block of ice need models, and the throwing and casting need moves (they borrow clips for now).
+   - The names are proposals waiting for the technical director's word: say if you'd like others.
+
+   See [ranged-enemies.md](ranged-enemies.md). About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -192,3 +209,16 @@ Most important first. When an item is done, remove it here in the same pull requ
    once. The server checks the sign-in, the condition and the distance, and rolls the chest. Part 2: each Deepwood copy
    runs its own secret boss (`stepPockets`, `spaceOf` for hits and kills), and refuses its chest while the boss stands.
    See sections 2 and 3 of [pockets.md](pockets.md). About 20 minutes.
+14. **Enemies that throw and cast: the names, then the server side** (your areas: names, server, protocol and
+   authority).
+   - **The names:** approve or change the six attack names in section 3 of [ranged-enemies.md](ranged-enemies.md):
+     Cullet, Slingstone, Teeming, Serac, Elf-shot and Spate. Each is a real word, with its meaning given there.
+   - **The server side** (section 4):
+     - `EnemyShots` flies each shot in the world step and decides whom it hits among the players of its own place.
+     - A hit is the same `playerHit` as a blow, with an optional `attack`.
+     - A new `{t:'shots'}` message tells those who can see the enemy. Older browsers ignore it, so there's no protocol
+       bump.
+     - As for any blow, the victim's browser applies the roll and the guard. It now also applies the spell rule: a
+       guard and armour each stop only half of a spell.
+
+   About 15 minutes.

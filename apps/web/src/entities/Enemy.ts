@@ -66,6 +66,8 @@ const TINTS: Record<string, [THREE.Color, number]> = {
 };
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
+  // Thrown or cast (docs/ranged-enemies.md): an arm driven forward, as it lets go.
+  if (a.projectile) return ENEMY_POSES.thrust;
   if (a.shape === 'circle') return ENEMY_POSES.overhead;
   if (a.id === 'lunge' || a.id === 'piston' || a.id === 'lance' || a.id === 'blast') return ENEMY_POSES.thrust;
   if ((a.arcDeg ?? 90) >= 100) return ENEMY_POSES.sweep;
@@ -165,8 +167,14 @@ export class Enemy {
       this.object.add(post);
     }
     // Its death burst (the Puckfist's spores) is marked like an attack, around where it fell.
+    // A thrown or cast attack's are lanes, one for each shot, as wide as what flies (docs/ranged-enemies.md).
     for (const a of def.deathBurst ? [...def.attacks, def.deathBurst] : def.attacks) {
-      const t = a.shape === 'circle' ? new Telegraph('circle', a.circleRadius ?? 3, 360, a.heavy) : new Telegraph('arc', a.range, a.arcDeg ?? 90, a.heavy);
+      const p = a.projectile;
+      const t = p
+        ? new Telegraph('lanes', a.range, p.spreadDeg ?? 0, a.heavy, { count: p.count ?? 1, width: Math.max(0.35, p.radius * 2) })
+        : a.shape === 'circle'
+          ? new Telegraph('circle', a.circleRadius ?? 3, 360, a.heavy)
+          : new Telegraph('arc', a.range, a.arcDeg ?? 90, a.heavy);
       this.telegraphs.set(a.id, t);
       scene.add(t.group);
     }

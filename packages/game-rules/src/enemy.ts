@@ -23,6 +23,21 @@ export type EnemyState =
   | 'return'
   | 'dead';
 
+/**
+ * A thrown or cast attack (docs/ranged-enemies.md). As it goes off the enemy looses `count` of them (one, unless it's a
+ * volley fanned over `spreadDeg`) along the line it committed to. Each flies straight at `speed` (m/s) for the attack's
+ * `range`, and stops at the first player whose body it crosses (`radius`: its own size), a wall or the ground
+ * (@alloy/world's enemyShots.ts). A 'shot' (a stone, a block of ice) is stopped by a guard as any blow is; a 'spell'
+ * finds the gaps (SPELL in combat.ts).
+ */
+export interface EnemyProjectile {
+  kind: 'shot' | 'spell';
+  speed: number;
+  radius: number;
+  count?: number;
+  spreadDeg?: number;
+}
+
 export interface EnemyAttackDef {
   id: string;
   name: string;
@@ -31,7 +46,7 @@ export interface EnemyAttackDef {
   active: number;
   recovery: number;
   damage: number;
-  /** Max distance at which the AI chooses this attack. */
+  /** Max distance at which the AI chooses this attack (a thrown or cast one's: how far it flies). */
   range: number;
   minRange?: number;
   shape: 'arc' | 'circle';
@@ -43,6 +58,8 @@ export interface EnemyAttackDef {
   lunge?: number;
   heavy: boolean;
   weight: number;
+  /** Thrown or cast: what flies decides what's hit, not the arc (docs/ranged-enemies.md). */
+  projectile?: EnemyProjectile;
 }
 
 export interface EnemyArchetype {
@@ -387,6 +404,14 @@ export class EnemyBrain {
 
   tryHitPlayer(): boolean {
     return this.hitWindowOpen() && this.swing.tryRegister('player');
+  }
+
+  /**
+   * A thrown or cast attack goes off: true once a swing, as its active window opens, for the caller to loose its shots.
+   * What they hit is decided as they fly, not by the attack's arc (docs/ranged-enemies.md).
+   */
+  tryLoose(): boolean {
+    return this.state === 'attack' && !!this.attack?.projectile && this.swing.tryRegister('loose');
   }
 
   private enter(s: EnemyState): void {

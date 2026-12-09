@@ -147,6 +147,7 @@ That's only for show: a shot hits only the target it was loosed at, as before.
 | Ground | quakes, slams, Prism Burst, Shatter, Uproot, the Sow's tap | An eruption over the circle: a ring to its edge, its mark, its bits thrown up, sparks, its haze; light for a heavy blow from an elite or a glowing element |
 | Pour | Slag Fall, the Sow's pour | Molten drops falling, then the splash and a glowing pool |
 | Cloud | Spore Puff, Spore Burst | A green cloud swelling over the circle, glowing spores drifting in it |
+| Cast | Cullet, Slingstone, Teeming, Serac, Elf-shot, Spate (8 Dec, [ranged-enemies.md](ranged-enemies.md)) | A flare at the hand for a spell, a few streaks for a thrown thing. What it lets go is drawn as it flies: a bolt of its element trailing sparkles (fire: flame and smoke), or a tumbling stone or block of ice. It goes off where it lands. |
 
 **Around the blows:**
 - **Heavy blows smoulder as they wind up:** motes of the element rise from the enemy, faster as the blow comes. Elites
@@ -185,7 +186,7 @@ A new setting beside "Reduce camera shake", for anyone bothered by flashing ligh
 | `stormArc.ts` | The Storm Arc's beats: at rest, the wind-up, the discharge, and what it hits. |
 | `skillEffects.ts` | The skills: `skillLook` (motion, tier, colour, traits), `skillEffect` (as it lands), `skillHit` (where it strikes), `skillTrail`, the wind-up charges, and the pieces (lance, air rings, ground blow, dust, debris, embers, shards, swirl, bell rings). Colours: `SKILL_COLOURS`. |
 | `shotEffects.ts` | Arrows and bolts: `shotLook` per attack, the trail in flight, the flash as it's loosed, and what it does where it lands. |
-| `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. |
+| `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. Their shots' looks are `enemyShotLook`, drawn by `game/EnemyShotPlay.ts`. |
 | `combatFx.ts` | Every frame, for each blade in view (the player's, other players'): its trail, an imbued edge's crackle, the Storm Arc's wind-up, a long wind-up's charge. |
 
 **Flashes of real light** come from `world/LightPool.ts`:

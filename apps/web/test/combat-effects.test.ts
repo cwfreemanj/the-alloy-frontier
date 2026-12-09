@@ -4,9 +4,9 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ATTACKS, ENEMIES, PIG, SKILLS, SKILL_ATTACKS, SOW, type EnemyArchetype } from '@alloy/game-rules';
-import { terrainHeight } from '@alloy/world';
-import { POOL, QUALITY_SCALE, Effects, boltStyle, type FlashLights } from '../src/fx/Effects';
+import { ATTACKS, ENEMIES, PIG, RANGED_ATTACKS, SKILLS, SKILL_ATTACKS, SOW, type EnemyArchetype } from '@alloy/game-rules';
+import { ColliderWorld, terrainHeight } from '@alloy/world';
+import { POOL, QUALITY_SCALE, Effects, Telegraph, boltStyle, type FlashLights } from '../src/fx/Effects';
 import { Particles } from '../src/fx/Particles';
 import { Ribbons } from '../src/fx/Ribbons';
 import { GroundMarks } from '../src/fx/Decals';
@@ -14,10 +14,12 @@ import { SWING, swingStyle } from '../src/fx/combatFx';
 import { STORM_TRAIL, stormDischarge, stormStruck } from '../src/fx/stormArc';
 import { SKILL_COLOURS, skillEffect, skillHit, skillLook, skillTrail } from '../src/fx/skillEffects';
 import { shotLook } from '../src/fx/shotEffects';
-import { ENEMY_ELEMENT, PALETTES, attackLook, enemyAttackFx, enemyDeathFx, enemyStrikeFx, enemyWindupFx, type Foe } from '../src/fx/enemyEffects';
+import { ENEMY_ELEMENT, PALETTES, attackLook, elementOf, enemyAttackFx, enemyDeathFx, enemyShotLook, enemyStrikeFx, enemyWindupFx, paletteOf, type Foe } from '../src/fx/enemyEffects';
 import { boltPath, forkedBolt, lichtenberg, seeded } from '../src/fx/shapes';
 import { SKILL_MOVES } from '../src/entities/models/skillMoves';
 import { Projectiles } from '../src/game/Projectiles';
+import { EnemyShotPlay } from '../src/game/EnemyShotPlay';
+import { Enemy } from '../src/entities/Enemy';
 import { LightPool } from '../src/world/LightPool';
 
 const tex = new THREE.Texture();
@@ -431,6 +433,91 @@ describe('enemy attacks (part 3)', () => {
     }
     run(fx, 6);
     expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active).toBe(0);
+  });
+});
+
+describe("enemies' thrown and cast attacks (docs/ranged-enemies.md)", () => {
+  const thrower = Object.values(ENEMIES).flatMap((e) => e.attacks.filter((a) => a.projectile).map((a) => [e.id, a] as const));
+
+  it('every one has a look: a spell a bolt of its element, a thrown thing a stone or a block of ice', () => {
+    expect(thrower).toHaveLength(Object.keys(RANGED_ATTACKS).length);
+    for (const [type, a] of thrower) {
+      const l = enemyShotLook(type, a);
+      expect(attackLook(a, type), a.id).toBe('cast');
+      if (a.projectile!.kind === 'spell') expect(l, a.id).toMatchObject({ model: 'bolt', colour: paletteOf(type).main });
+      else expect(['stone', 'ice'], a.id).toContain(l.model);
+    }
+    // Fire spells trail flame and burst; the Frost Colossus throws ice.
+    expect(enemyShotLook('magma_warden', RANGED_ATTACKS.teeming)).toMatchObject({ trail: 'fire', impact: 'blast' });
+    expect(elementOf('frost_colossus')).toBe('ice');
+    expect(enemyShotLook('frost_colossus', RANGED_ATTACKS.serac).model).toBe('ice');
+  });
+
+  it('a spell gathers its element as it winds up, even a light one', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const f: Foe = { id: 't', type: 'grove_matriarch', position: at, yaw: 0, scale: 1.8, center: null, elite: true };
+    expect(RANGED_ATTACKS.elfshot.heavy).toBe(false);
+    for (let i = 0; i < 30; i++) enemyWindupFx(fx, f, RANGED_ATTACKS.elfshot, 0.9, 1 / 60);
+    expect(fx.glow.count).toBeGreaterThan(0);
+  });
+
+  it('its warning is a lane for each shot, as long as its reach and as wide as what flies', () => {
+    const t = new Telegraph('lanes', 16, 40, false, { count: 5, width: 0.5 });
+    const fill = t.group.children[1] as THREE.Mesh;
+    const pos = fill.geometry.getAttribute('position');
+    // Five lanes of two triangles.
+    expect(pos.count).toBe(5 * 6);
+    let far = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      expect(pos.getY(i)).toBe(0);
+      far = Math.max(far, Math.hypot(x, z));
+      // Within the fan, give or take half a lane's width.
+      if (Math.hypot(x, z) > 1) expect(Math.abs(Math.atan2(x, z))).toBeLessThanOrEqual((20 * Math.PI) / 180 + Math.asin(0.25 / Math.hypot(x, z)) + 1e-5);
+    }
+    expect(far).toBeCloseTo(Math.hypot(16, 0.25), 5);
+    t.dispose();
+  });
+
+  it('offline a bolt that reaches the player hits them once, and goes off; online only the server says it hit', () => {
+    const { fx, at } = rig();
+    fx.setQuality('high');
+    const scene = new THREE.Scene();
+    const open = new ColliderWorld();
+    const wisp = new Enemy({ id: 'w', type: 'glass_wisp', pos: { x: at.x, z: at.z }, yaw: 0 }, open, scene);
+    const me = { id: 'me', x: at.x, y: terrainHeight(at.x, at.z + 8), z: at.z + 8 };
+    wisp.sim.target = { pos: { x: me.x, z: me.z }, alive: true, y: me.y };
+    const hits: string[] = [];
+    const hooks = { enemy: (id: string) => (id === 'w' ? wisp : undefined), targets: () => [me], hit: (_e: Enemy, a: { id: string }) => void hits.push(a.id) };
+    const play = new EnemyShotPlay(scene, fx, open, hooks);
+    const before = scene.children.length;
+    play.loose(wisp, RANGED_ATTACKS.cullet);
+    expect(play.flying).toBe(1);
+    expect(scene.children.length).toBe(before + 1);
+    for (let f = 0; f < 10; f++) {
+      play.update(1 / 60, false);
+      fx.update(1 / 60);
+    }
+    // Sparkles shed behind it as it flies.
+    expect(fx.glow.count).toBeGreaterThan(0);
+    for (let f = 0; f < 90; f++) play.update(1 / 60, false);
+    expect(hits).toEqual(['cullet']);
+    expect(play.flying).toBe(0);
+    expect(scene.children.length).toBe(before);
+    // Online: the server's bolt, heard of, flies the same and stops at them, but doesn't hurt (the server's playerHit does).
+    const online = new EnemyShotPlay(scene, fx, open, hooks);
+    online.heard([{ id: 7, e: 'w', a: 'cullet', x: at.x, y: at.y + 1.2, z: at.z + 0.6, dx: 0, dy: 0, dz: 1 }, { id: 8, e: 'nobody', a: 'cullet', x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1 }]);
+    expect(online.flying).toBe(1);
+    for (let f = 0; f < 90; f++) online.update(1 / 60, true);
+    expect(online.flying).toBe(0);
+    expect(hits).toEqual(['cullet']);
+    expect(scene.children.length).toBe(before);
+    // Paused (a menu open offline): nothing moves.
+    play.loose(wisp, RANGED_ATTACKS.cullet);
+    play.update(0, false);
+    expect(play.flying).toBe(1);
   });
 });
 

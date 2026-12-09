@@ -1563,3 +1563,38 @@ test('Wheal Orla: down the adit in the Ironglass Quarry, gather a seam in the Ol
   expect((await state(page)).pos.x).toBeLessThan(100);
   expect(errors).toEqual([]);
 });
+
+test('enemies cast from afar: a Glass Wisp warns with a lane, its bolt of glass flies, and hurts on landing (docs/ranged-enemies.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  type Shots = { shots: { flying: number; loosed: number } };
+  const shots = async () => ((await page.evaluate(() => (window as unknown as { __alloy: { state: () => Shots } }).__alloy.state())) as Shots).shots;
+  // Stand on open ground 9 m in front of a Glass Wisp: nothing solid between, and no other enemy near.
+  const spot = await page.evaluate(() => {
+    type V = { x: number; y: number; z: number };
+    type E = { id: string; spawn: { type: string }; position: V; def: { scale: number } };
+    const a = (window as unknown as { __alloy: { teleport: (x: number, z: number) => number; game: { enemies: E[]; world: { colliders: { clearLine: (p: V, q: V, slim?: number) => boolean } } } } }).__alloy;
+    const all = a.game.enemies;
+    for (const e of all.filter((x) => x.spawn.type === 'glass_wisp'))
+      for (let k = 0; k < 16; k++) {
+        const t = (k / 16) * Math.PI * 2;
+        const x = e.position.x + Math.sin(t) * 9;
+        const z = e.position.z + Math.cos(t) * 9;
+        if (all.some((o) => o !== e && Math.hypot(o.position.x - x, o.position.z - z) < 16)) continue;
+        const y = a.teleport(x, z);
+        if (!a.game.world.colliders.clearLine({ x: e.position.x, y: e.position.y + 1.25 * e.def.scale, z: e.position.z }, { x, y: y + 1.1, z }, 0.2)) continue;
+        return { id: e.id, x, z, yaw: Math.atan2(e.position.x - x, e.position.z - z) };
+      }
+    return null;
+  });
+  expect(spot).not.toBeNull();
+  await call(page, 'face', spot!.yaw);
+  const hp0 = (await state(page)).health;
+  // It sees them, holds its distance, and casts: the bolt is let go and flies (drawn while it's in the air).
+  await expect.poll(async () => (await shots()).loosed, { timeout: 15_000 }).toBeGreaterThan(0);
+  const wisp = (await state(page)).enemies.find((e) => e.id === spot!.id)!;
+  expect(['attack', 'recover', 'chase']).toContain(wisp.state);
+  // It lands on them: their health drops.
+  await expect.poll(async () => (await state(page)).health, { timeout: 10_000 }).toBeLessThan(hp0);
+  await expect.poll(async () => (await shots()).flying, { timeout: 5_000 }).toBe(0);
+  expect(errors).toEqual([]);
+});

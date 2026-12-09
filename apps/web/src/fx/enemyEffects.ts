@@ -15,6 +15,7 @@ import { boltStyle, colourOf, trailStyle, type Effects } from './Effects';
 import { CELL, type MarkKind } from './fxTextures';
 import { groundNear } from './Decals';
 import type { TrailStyle } from './Ribbons';
+import type { ShotLook } from './shotEffects';
 
 export type Element = 'fire' | 'ice' | 'glass' | 'grove' | 'stone' | 'mere';
 
@@ -79,10 +80,12 @@ export const elementOf = (type: string): Element => ENEMY_ELEMENT[type] ?? 'ston
 export const paletteOf = (type: string): Palette => PALETTES[elementOf(type)];
 
 /** How an attack looks, from its shape and id. */
-export type AttackLook = 'swipe' | 'chop' | 'claw' | 'pounce' | 'charge' | 'spike' | 'jet' | 'gust' | 'ground' | 'cloud' | 'pour';
+export type AttackLook = 'swipe' | 'chop' | 'claw' | 'pounce' | 'charge' | 'spike' | 'jet' | 'gust' | 'ground' | 'cloud' | 'pour' | 'cast';
 
 /** Each enemy attack's look. Ids are shared across enemies (each draws it in its own element). */
 export function attackLook(a: EnemyAttackDef, type: string): AttackLook {
+  // Thrown or cast (docs/ranged-enemies.md): what it lets go is drawn as it flies (EnemyShotPlay).
+  if (a.projectile) return 'cast';
   if (a.id === 'puff' || a.id === 'burst') return 'cloud';
   if (a.id === 'pour' || a.id === 'slagfall') return 'pour';
   if (a.shape === 'circle') return 'ground';
@@ -259,6 +262,14 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       });
       return;
     }
+    case 'cast': {
+      // A shot or a spell let go, at its hand: a spell flares in its element, a thrown thing just leaves a few streaks.
+      const at = f.position.clone().addScaledVector(d, 0.6 * f.scale).setY(f.position.y + 1.25 * f.scale);
+      const spell = a.projectile?.kind === 'spell';
+      fx.flare(at, spell ? p.hot : p.main, (spell ? 0.9 : 0.45) * f.scale, 0.1, spell ? 1.5 : 1.1);
+      fx.spray({ count: fx.n(spell ? 8 : 4, 2), at, dir: d, cone: 0.5, speed: [2, 5], life: [0.15, 0.3], size: [0.025, 0.045], color: p.main, color2: p.hot, intensity: spell ? 1.6 : 1, drag: 3, cell: CELL.streak, stretch: 0.04 });
+      return;
+    }
     case 'cloud': {
       // Spores: a green cloud swelling over the circle, motes drifting in it.
       const c = f.center ?? { x: f.position.x, z: f.position.z };
@@ -277,12 +288,32 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
  * element, faster as the blow comes. It rises from the body, well above the warning on the ground.
  */
 export function enemyWindupFx(fx: Effects, f: Foe, a: EnemyAttackDef, k: number, dt: number): void {
-  if (!a.heavy || fx.far(f.position)) return;
+  // Heavy blows smoulder; spells gather their element too, heavy or not.
+  if ((!a.heavy && a.projectile?.kind !== 'spell') || fx.far(f.position)) return;
   const p = paletteOf(f.type);
   const n = fx.n((f.elite ? 30 : 12) * dt * (0.3 + k * 1.4), 0);
   if (n < 1 && Math.random() > (f.elite ? 30 : 12) * dt * (0.3 + k * 1.4)) return;
   const at = f.position.clone().setY(f.position.y + 1.3 * f.scale);
   fx.spray({ count: Math.max(1, n), at, spread: 0.45 * f.scale, speed: [0.2, 0.8], up: 0.9, life: [0.5, 0.9], size: [0.03, 0.06], color: p.main, color2: p.hot, intensity: 1.4, drag: 1, gravity: -0.6, cell: p.leaves ? CELL.glow : CELL.streak, stretch: p.leaves ? 0 : 0.02, fadeIn: 0.15 });
+}
+
+/** What an enemy's shot looks like in flight and where it lands: drawn from what it is, in the enemy's element. */
+export interface EnemyShotLook extends ShotLook {
+  /** What flies: a bolt of light (a spell), a stone, or a block of ice. */
+  model: 'bolt' | 'stone' | 'ice';
+}
+
+/**
+ * An enemy's thrown or cast attack, as it flies (docs/ranged-enemies.md): a spell is a bolt of its element, trailing
+ * sparkles (fire: flame and smoke) and bursting where it lands; a thrown thing is a stone or a block of ice with a faint
+ * streak, landing with a thump. Sized by what flies.
+ */
+export function enemyShotLook(type: string, a: EnemyAttackDef): EnemyShotLook {
+  const p = paletteOf(type);
+  const el = elementOf(type);
+  const scale = (a.projectile?.radius ?? 0.3) / 0.3;
+  if (a.projectile?.kind === 'spell') return { model: 'bolt', trail: el === 'fire' ? 'fire' : 'spark', colour: p.main, scale, impact: el === 'fire' ? 'blast' : 'burst', release: false };
+  return { model: el === 'ice' ? 'ice' : 'stone', trail: 'arrow', colour: p.bits, scale, impact: 'thump', release: false };
 }
 
 /** An enemy's blow landing on the player: a touch of its element where it struck. */
