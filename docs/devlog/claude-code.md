@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 12:39 — Browser tests for #150, with main and #151 in it
+- **PR:** 150
+- **Asked for:** Neal, 9 Dec: yes to running the browser tests on #150, which now holds main, so one run covers #151 too.
+- **Done:** Ran npm run test:e2e on bbfcd79 (#150 with main merged in), on the spare ports 4188 and 2579, with the test browser muted and the database off, as the config forces. Restored docs/multiplayer-view.png and docs/perf-latest.json after. The names commit pushed during the run (fd4d8a0) changes only docs and one code comment, so the run stands for it.
+- **Not done / deferred:** Not merged: that waits on Neal's yes. Still open for Neal in NEEDED 15: whether shields should stop more of a melee blow, and his review of the server side. Nobody has listened to the sounds yet (NEEDED 14).
+- **Verified:** 66 passed in 14.2 minutes, none failed or retried, including #150's new one: a Glass Wisp warns with a lane, its bolt of glass flies, and it hurts on landing. The test servers stopped after the run.
+
 ## 2026-12-09 12:33 — Thrown and cast attacks: Neal approved the names
 - **PR:** 150
 - **Asked for:** Neal approved the six attack names ("The attack names are good"), relayed by the lead session: keep them as they are, note the approval where the names are recorded, and push. Not to run the browser tests here (another session is running them on #150's code) and not to merge.
