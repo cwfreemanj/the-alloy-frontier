@@ -417,7 +417,8 @@ export class Game {
       },
     });
     this.chat.onSystem = (text) => this.activity.add(text, 'info');
-    const prompts = (this.prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing));
+    // The key that answers a question is used up: N declining an invite doesn't open the quest log too.
+    const prompts = (this.prompts = new Prompts(() => this.modal === null && this.started && !this.chat.typing, (code) => this.input.consume(code)));
     this.party = new PartyFrame({
       prompts,
       send: (op) => (this.online.online ? (this.online.client!.send({ t: 'party', ...op }), true) : false),
@@ -1298,7 +1299,6 @@ export class Game {
     this.benchPanel = p;
   }
 
-  /** The contract board on the square (docs/contracts.md). */
   /** Ubrella, the herb-wife: herbs, brewing and (when it comes) cooking. */
   openUbrella(): void {
     const p = new UbrellaPanel(this.session, () => this.closeModal());
@@ -1313,6 +1313,7 @@ export class Game {
     this.panel = p;
   }
 
+  /** The contract board on the square (docs/contracts.md). */
   openContracts(): void {
     const p = new ContractBoardPanel(this.session, () => this.closeModal(), (op, id) => this.act({ k: 'contract', op, id }));
     this.setModal('contracts', p.el);

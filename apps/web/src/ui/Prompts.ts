@@ -21,7 +21,14 @@ export class Prompts {
   readonly el = h('div', { class: 'prompts' });
   private list: Ask[] = [];
 
-  constructor(private canKey: () => boolean) {
+  /**
+   * canKey: whether Y and N may answer now. tookKey: told the key that answered, so the game can swallow it for this
+   * frame (N also opens the quest log, and the answer shouldn't open it too).
+   */
+  constructor(
+    private canKey: () => boolean,
+    private tookKey: (code: string) => void = () => {},
+  ) {
     setInterval(() => {
       const now = performance.now();
       if (this.list.some((a) => now > a.until)) {
@@ -34,6 +41,7 @@ export class Prompts {
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || !this.canKey()) return;
       this.answer(this.list[0], e.code === 'KeyY');
+      this.tookKey(e.code);
     });
   }
 

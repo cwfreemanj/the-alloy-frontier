@@ -1344,6 +1344,17 @@ test('the quest log (N) and Ubrella the herb-wife (quest tiers, 9 Dec 2026)', as
   await expect(page.getByTestId('objective')).toContainText('Rare');
   // N opens the log; its tabs show the board's contracts, each with a tier; N closes it again.
   await page.locator('canvas#game-canvas').click({ position: { x: 700, y: 400 } });
+  // A waiting question takes N as its "no", and that N doesn't open the log too (review of #156, 9 Dec).
+  await page.evaluate(() => {
+    const game = (window as unknown as { __alloy: { game: { prompts: { ask(a: unknown): void } } } }).__alloy.game;
+    game.prompts.ask({ key: 'test', text: 'A test question', yesLabel: 'Yes', noLabel: 'No', until: performance.now() + 60_000, testid: 'test-ask', yes: () => {}, no: () => {} });
+  });
+  await expect(page.getByTestId('test-ask')).toBeVisible();
+  await page.keyboard.press('KeyN');
+  await expect(page.getByTestId('test-ask')).toHaveCount(0);
+  // Let the game run a few frames, then the log must still be shut.
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
+  expect((await state(page)).modal).toBeNull();
   await page.keyboard.press('KeyN');
   await expect.poll(async () => (await state(page)).modal).toBe('quests');
   await expect(page.getByTestId('quest-story-the_edge_you_make')).toContainText('Learn the Blade');
