@@ -11,10 +11,16 @@
  * Everything shown is computed by the same rules that make the item (@alloy/crafting).
  */
 import {
+  BOARD_TIERS,
   HEAT_LEVELS,
   MERCHANT_STOCK,
+  STRIKES,
+  STRIKE_KINDS,
   applyStrike,
   boardFor,
+  strikeOn,
+  strikesAllowed,
+  tierFor,
   equipInfo,
   forgeableFound,
   knownBlueprint,
@@ -32,6 +38,8 @@ import {
   type HammerBoard,
   type HammerState,
   type InventoryState,
+  type Strike,
+  type StrikeDir,
   type StrikeKind,
 } from '@alloy/crafting';
 import { PERK_EFFECTS, chosenPerks, smithXpToNext } from '@alloy/game-rules';
@@ -87,6 +95,16 @@ const TIPS_KEY = 'alloy-frontier.forge-tips';
 const STEP_ICON = ['forge', 'flame', 'hammer', 'quench'] as const;
 const SPEC_ICON: Record<Specialization, string> = { balanced: 'scales', keen: 'slash', heavy: 'guard', agile: 'feather' };
 const TEMPER_ICON: Record<string, string> = { oil: 'quench', water: 'flask', air: 'feather' };
+/** Each strike's mark on its button (docs/forge-hand.md); a strike that turns shows which way it lies. */
+const STRIKE_GLYPH: Record<StrikeKind, (dir: StrikeDir) => string> = {
+  spread: () => '✚',
+  focused: () => '●',
+  set: () => '•',
+  sledge: () => '◉',
+  draw: (d) => (d === 'v' ? '┃' : '━'),
+  flatter: () => '▦',
+  fuller: (d) => (d === 'v' ? '▮' : '▬'),
+};
 
 /** Which blueprint families each button over the list shows. */
 const CATEGORIES = [
@@ -123,6 +141,10 @@ export class ForgePanel {
   private board: HammerBoard | null = null;
   private hammer: HammerState | null = null;
   private strikeKind: StrikeKind = 'spread';
+  /** Which way a strike that turns (draw out, the fuller) lies: along a row or down a column. */
+  private strikeDir: StrikeDir = 'h';
+  /** The square last pointed at, so turning a strike shows where it now falls. */
+  private lastHover: [number, number] | null = null;
   private cells: HTMLElement[] = [];
   private result: ItemInstance | null = null;
   /** What was worn before the last piece was made, to hold it against. */
@@ -536,7 +558,7 @@ export class ForgePanel {
 
   /** What's done at this step, under its heading. */
   private work(): Array<HTMLElement | null> {
-    if (this.stage === 'heat') return [heading('Forge heat'), this.heatBar(), this.heatChoices()];
+    if (this.stage === 'heat') return [heading('Forge heat'), this.heatBar(), this.heatChoices(), this.billetNote()];
     if (this.stage === 'hammer' && this.board && this.hammer) return [heading('Stress in the metal'), this.renderHammer()];
     if (this.stage === 'temper') return [heading('Finish'), this.finishChoices()];
     return [heading('Forging materials', true), this.parts(), this.picking ? this.tray() : this.mode === 'masterwork' ? this.patternChoices() : null];
@@ -707,7 +729,21 @@ export class ForgePanel {
     return h('div', { class: 'fs-heat-bar', 'aria-hidden': 'true', style: `--at:${at.toFixed(3)}` }, h('i'));
   }
 
+  /** This piece's billet: the size of its board and the most stress in a square, from its tier (docs/forge-hand.md). */
+  private billet(): (typeof BOARD_TIERS)[keyof typeof BOARD_TIERS] {
+    return BOARD_TIERS[tierFor(this.session.inventory, this.blueprintId)];
+  }
+
+  private billetNote(): HTMLElement {
+    const t = this.billet();
+    return tip(
+      h('p', { class: 'billet-note', 'data-testid': 'billet' }, `This billet: ${t.size}×${t.size}, up to ${t.cap} stress in a square.`),
+      'Finer pieces are bigger billets with stronger impurities, and the heats give more strikes to match',
+    );
+  }
+
   private heatChoices(): HTMLElement {
+    const size = this.billet().size;
     return h(
       'div',
       { class: 'choices big' },
@@ -719,7 +755,7 @@ export class ForgePanel {
             { class: `choice heat ${this.heat === k ? 'on' : ''}`, 'data-heat': k, 'aria-pressed': String(this.heat === k), style: `--heat:${HEAT_COLOR[k] ?? HEAT_COLOR.cherry}`, onclick: () => ((this.heat = k), this.render()) },
             icon('flame'),
             h('b', null, lv.name),
-            h('small', null, `${lv.strikes} strikes`),
+            h('small', null, `${strikesAllowed(k, this.mastery, size)} strikes`),
             h('small', { class: lv.overworkPenalty ? 'bad' : 'good' }, lv.overworkPenalty ? `Waste costs ${lv.overworkPenalty}` : 'Waste is free'),
           ),
           () => tipBox(lv.name, lv.description, h('div', { class: 'muted' }, 'Overworking is striking metal that has no stress left')),
@@ -768,7 +804,19 @@ export class ForgePanel {
     const score = scoreState(board, this.heat, st);
     const initial = board.cells.reduce((a, b) => a + b, 0);
     const remaining = st.cells.reduce((a, b) => a + b, 0);
-    const grid = h('div', { class: 'board', style: `--n:${board.size}`, role: 'grid', 'aria-label': `${this.process.workVerb}: stress grid` });
+    const grid = h('div', {
+      class: 'board',
+      style: `--n:${board.size}`,
+      role: 'grid',
+      'aria-label': `${this.process.workVerb}: stress grid`,
+      // R turns a strike that lies in a row or a column (draw out, the fuller).
+      onkeydown: (e: KeyboardEvent) => {
+        if ((e.key === 'r' || e.key === 'R') && STRIKES[this.strikeKind].turns) {
+          e.preventDefault();
+          this.turnStrike();
+        }
+      },
+    });
     this.cells = [];
     const flash = this.flash;
     this.flash = null;
@@ -798,13 +846,39 @@ export class ForgePanel {
       }
     const left = st.strikesAllowed - st.strikesUsed;
     const penalty = HEAT_LEVELS[this.heat].overworkPenalty;
-    const strikeBtn = (kind: StrikeKind, title: string, what: string, text: string, glyph: string) =>
-      tip(h('button', { class: `choice strike ${this.strikeKind === kind ? 'on' : ''}`, 'data-strike': kind, 'aria-pressed': String(this.strikeKind === kind), onclick: () => ((this.strikeKind = kind), this.render()) }, h('span', { class: 'g' }, glyph), h('b', null, title), h('small', null, text)), what);
+    // Every strike, the unlearned ones shown with the mastery that teaches them (docs/forge-hand.md).
+    const strikeBtn = (kind: StrikeKind) => {
+      const d = STRIKES[kind];
+      const known = st.known.includes(kind);
+      const on = this.strikeKind === kind;
+      return tip(
+        h(
+          'button',
+          {
+            class: `choice strike ${on ? 'on' : ''} ${known ? '' : 'locked'}`,
+            'data-strike': kind,
+            ...(d.turns && on ? { 'data-dir': this.strikeDir } : {}),
+            'aria-pressed': String(on),
+            ...(known ? {} : { 'aria-disabled': 'true' }),
+            onclick: () => {
+              if (!known) return;
+              // Choosing a strike that turns, again, turns it.
+              if (on && d.turns) this.turnStrike();
+              else ((this.strikeKind = kind), this.render());
+            },
+          },
+          h('span', { class: 'g' }, STRIKE_GLYPH[kind](on ? this.strikeDir : 'h')),
+          h('b', null, d.name),
+          h('small', null, known ? d.short : `Blacksmithing ${d.level}`),
+        ),
+        known ? (d.turns ? `${d.what}. Choose it again, or press R, to turn it.` : d.what) : `${d.what}. Learned at blacksmithing mastery ${d.level}.`,
+      );
+    };
     const gauge = (label: string, frac: number, value: string, what: string, cls = '') => tip(h('div', { class: `gauge ${cls}` }, h('span', null, label), h('b', null, value), h('span', { class: 'thin-bar' }, h('span', { style: `width:${Math.round(100 * frac)}%` }))), what);
     const side = h(
       'div',
       { class: 'hammer-side' },
-      h('div', { class: 'choices' }, strikeBtn('spread', 'Spread', 'Takes 1 stress from a square and 1 from each of the 4 beside it', '−1 to five', '✚'), strikeBtn('focused', 'Focused', 'Takes 2 stress from one square', '−2 to one', '●')),
+      h('div', { class: 'choices strikes' }, ...STRIKE_KINDS.map(strikeBtn)),
       gauge('Strikes left', left / st.strikesAllowed, `${left}/${st.strikesAllowed}`, 'Take as long as you like. Tab moves between squares, Enter strikes.'),
       gauge('Stress left', initial ? remaining / initial : 0, `${remaining}/${initial}`, 'Tension trapped in the metal (the numbers). What you leave behind lowers the quality.'),
       gauge('Wasted', Math.min(1, st.overworks / 5), String(st.overworks), `Strikes on metal that had no stress left. ${penalty ? `Each counts as ${penalty} more stress at this heat.` : 'They cost nothing at Dull Red.'}`, st.overworks && penalty ? 'wasted bad' : 'wasted'),
@@ -824,12 +898,28 @@ export class ForgePanel {
     if (!this.board || !this.hammer) return;
     for (const c of this.cells) c.classList.remove('hl', 'over');
     if (x < 0) return;
-    for (const [tx, ty] of strikeTargets(this.board.size, { x, y, kind: this.strikeKind })) {
+    this.lastHover = [x, y];
+    for (const [tx, ty] of strikeTargets(this.board.size, this.strikeAt(x, y))) {
       const i = ty * this.board.size + tx;
       const c = this.cells[i];
       c?.classList.add('hl');
-      const v = this.hammer.cells[i];
-      if (v === 0 || (this.strikeKind === 'focused' && v === 1 && tx === x && ty === y)) c?.classList.add('over');
+      if (strikeOn(this.strikeKind, this.hammer.cells[i]).over) c?.classList.add('over');
+    }
+  }
+
+  /** The chosen strike at a square, lying the chosen way if it turns. */
+  private strikeAt(x: number, y: number): Strike {
+    return STRIKES[this.strikeKind].turns ? { x, y, kind: this.strikeKind, dir: this.strikeDir } : { x, y, kind: this.strikeKind };
+  }
+
+  /** Turns a strike that lies in a row or a column, and shows where it now falls. */
+  private turnStrike(): void {
+    this.strikeDir = this.strikeDir === 'h' ? 'v' : 'h';
+    const at = this.lastHover;
+    this.render();
+    if (at) {
+      this.highlight(at[0], at[1]);
+      this.cells[at[1] * (this.board?.size ?? 0) + at[0]]?.focus();
     }
   }
 
@@ -838,6 +928,7 @@ export class ForgePanel {
     const s = suggestStrike(this.hammer, this.board.size, this.heat);
     if (!s) return;
     this.strikeKind = s.kind;
+    if (s.dir) this.strikeDir = s.dir;
     this.render();
     this.highlight(s.x, s.y);
     this.cells[s.y * this.board.size + s.x]?.focus();
@@ -846,11 +937,12 @@ export class ForgePanel {
   private strike(x: number, y: number): void {
     if (!this.board || !this.hammer) return;
     const before = this.hammer.overworks;
-    const r = applyStrike(this.hammer, this.board.size, { x, y, kind: this.strikeKind });
+    const s = this.strikeAt(x, y);
+    const r = applyStrike(this.hammer, this.board.size, s);
     if (!r) return;
     this.hammer = r.state;
     const over = r.state.overworks > before;
-    this.flash = { cells: strikeTargets(this.board.size, { x, y, kind: this.strikeKind }).map(([tx, ty]) => ty * this.board!.size + tx), over };
+    this.flash = { cells: strikeTargets(this.board.size, s).map(([tx, ty]) => ty * this.board!.size + tx), over };
     this.fx(over ? 'overwork' : 'strike');
     this.render();
     // The blow on the stage: after the redraw, which would otherwise start it over.

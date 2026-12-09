@@ -338,6 +338,19 @@ export const WORLD_LIMITS = {
   maxNameLength: 20,
 } as const;
 
+/**
+ * The anvil's strikes a forge's evidence may name (the same list as `STRIKES` in @alloy/crafting, docs/forge-hand.md;
+ * a test keeps the two in step). Whether this smith has learned one is the server's replay to decide, not this check.
+ */
+export const FORGE_STRIKE_KINDS = ['spread', 'focused', 'set', 'sledge', 'draw', 'flatter', 'fuller'] as const;
+/** One strike of a forge's evidence; `dir` says which way a strike that turns lay. */
+export interface ForgeStrike {
+  x: number;
+  y: number;
+  kind: (typeof FORGE_STRIKE_KINDS)[number];
+  dir?: 'h' | 'v';
+}
+
 const num = (v: unknown, bound = 1e6): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= bound;
 const str = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -441,14 +454,15 @@ function charAction(v: unknown): CharAction | null {
       if (!obj(r) || !str(r.txId, 128) || !str(r.blueprintId) || (r.mode !== 'quick' && r.mode !== 'masterwork') || !int(r.bufferQuantity, 0, 1000)) return null;
       if (r.specialization !== undefined && !str(r.specialization, 16)) return null;
       if (r.temper !== undefined && !str(r.temper, 16)) return null;
-      let evidence: { heat: string; strikes: Array<{ x: number; y: number; kind: 'focused' | 'spread' }> } | undefined;
+      let evidence: { heat: string; strikes: ForgeStrike[] } | undefined;
       if (r.evidence !== undefined) {
         const e = r.evidence;
         if (!obj(e) || !str(e.heat, 16) || !Array.isArray(e.strikes) || e.strikes.length > 64) return null;
-        const strikes: Array<{ x: number; y: number; kind: 'focused' | 'spread' }> = [];
+        const strikes: ForgeStrike[] = [];
         for (const k of e.strikes) {
-          if (!obj(k) || !int(k.x, 0, 64) || !int(k.y, 0, 64) || (k.kind !== 'focused' && k.kind !== 'spread')) return null;
-          strikes.push({ x: k.x, y: k.y, kind: k.kind });
+          if (!obj(k) || !int(k.x, 0, 64) || !int(k.y, 0, 64) || typeof k.kind !== 'string' || !FORGE_STRIKE_KINDS.includes(k.kind as ForgeStrike['kind'])) return null;
+          if (k.dir !== undefined && k.dir !== 'h' && k.dir !== 'v') return null;
+          strikes.push({ x: k.x, y: k.y, kind: k.kind as ForgeStrike['kind'], ...(k.dir !== undefined ? { dir: k.dir } : {}) });
         }
         evidence = { heat: e.heat, strikes };
       }

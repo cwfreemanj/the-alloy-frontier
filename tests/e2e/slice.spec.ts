@@ -1092,6 +1092,101 @@ test('found blueprints: forge from the scroll at the anvil, and each forge count
   expect(errors).toEqual([]);
 });
 
+test("the forge's hand: an epic pattern is a bigger billet, and a master smith's new strikes forge it (docs/forge-hand.md)", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  type Scroll = { id: string; rarity: string; piece: { family: string } };
+  // A master smith (blacksmithing 50) past the forge introduction, at the anvil, with an epic breastplate pattern.
+  const bp = (await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; inventory: { scrolls: Record<string, Scroll> }; progression: { professions: { blacksmithing: { mastery: number } }; itemBranches?: Record<string, { level: number; xp: number }> } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 50;
+    s.data.progression.itemBranches = { plate: { level: 30, xp: 0 } };
+    for (const m of ['iron_ore', 'ironwood', 'ironglass', 'binding_flux']) a.give(m, 60, 0.7);
+    const scroll = a.blueprint('foundry', 'p-foundry-1', 30, 3) as string;
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+    return s.data.inventory.scrolls[scroll];
+  })) as Scroll;
+  expect([bp.rarity, bp.piece.family]).toEqual(['epic', 'chest']);
+  await page.locator('[data-category="body"]').click();
+  await page.locator(`[data-blueprint="${bp.id}"]`).click();
+  await page.locator('[data-mode="masterwork"]').click();
+  await page.getByTestId('mw-begin').click();
+  // An epic piece is a tier 4 billet: bigger, with stronger impurities.
+  await expect(page.getByTestId('billet')).toHaveText('This billet: 6×6, up to 5 stress in a square.');
+  await page.locator('[data-heat="bright"]').click();
+  await page.getByTestId('mw-heat-confirm').click();
+  await expect(page.locator('.board .cell')).toHaveCount(36);
+  // Every strike is learned by mastery 50.
+  await expect(page.locator('.choice.strike')).toHaveCount(7);
+  await expect(page.locator('.choice.strike.locked')).toHaveCount(0);
+  // Drawing out lies along a row; chosen again, it turns down a column, and its highlight follows.
+  const draw = page.locator('[data-strike="draw"]');
+  await draw.click();
+  await expect(draw).toHaveAttribute('data-dir', 'h');
+  await draw.click();
+  await expect(draw).toHaveAttribute('data-dir', 'v');
+  await page.locator('.cell[data-x="2"][data-y="2"]').hover();
+  expect(await page.locator('.cell.hl').evaluateAll((els) => els.map((e) => `${(e as HTMLElement).dataset.x},${(e as HTMLElement).dataset.y}`))).toEqual(['2,1', '2,2', '2,3']);
+  // The Hint strikes with whatever does the most, the new strikes included, until the work is done.
+  for (let i = 0; i < 30; i++) {
+    if (!(await page.locator('.board').isVisible())) break;
+    const clicked = await page.getByRole('button', { name: 'Hint' }).click({ timeout: 1500 }).then(() => true, () => false);
+    if (!clicked) break;
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(60);
+  }
+  if (await page.getByTestId('mw-hammer-done').isVisible()) await page.getByTestId('mw-hammer-done').click();
+  await page.locator('[data-temper="oil"]').click();
+  await page.getByTestId('mw-finish').click();
+  await expect(page.getByTestId('forge-result')).toContainText('Masterwork Forge');
+  // The forge's own replay took the strikes: the piece says how the hammering went.
+  const hammered = await page.evaluate((id) => {
+    const inv = ((window as unknown as { __alloy: A }).__alloy.session() as { data: { inventory: { items: Record<string, { blueprintId: string; forge: { stages: Array<{ stage: string; detail?: string }> } }> } } }).data.inventory;
+    return Object.values(inv.items).find((i) => i.blueprintId === id)?.forge.stages.find((st) => st.stage === 'hammering')?.detail ?? null;
+  }, bp.id);
+  expect(hammered).toMatch(/^Relieved \d+\/\d+ stress in \d+\/\d+ strikes/);
+  expect(errors).toEqual([]);
+});
+
+test("the forge's hand: a first iron sword is a gentle billet, and a smith of mastery 15 sees the strikes still to learn", async ({ page }) => {
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } } } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 15;
+    for (const m of ['iron_ore', 'ironwood', 'binding_flux']) a.give(m, 30, 0.6);
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+  });
+  await page.locator('[data-blueprint="iron_longsword"]').click();
+  await page.locator('[data-mode="masterwork"]').click();
+  await page.getByTestId('mw-begin').click();
+  await expect(page.getByTestId('billet')).toHaveText('This billet: 5×5, up to 2 stress in a square.');
+  await page.locator('[data-heat="dull"]').click();
+  await page.getByTestId('mw-heat-confirm').click();
+  const cells = page.locator('.board .cell');
+  await expect(cells).toHaveCount(25);
+  const most = await cells.evaluateAll((els) => Math.max(...els.map((e) => Number(/stress (\d+)/.exec(e.getAttribute('aria-label') ?? '')?.[1] ?? 0))));
+  expect(most).toBeLessThanOrEqual(2);
+  // The set hammer is learned at 10; the sledge, drawing out, the flatter and the fuller wait for 20 to 50.
+  await expect(page.locator('[data-strike="set"]')).not.toHaveClass(/locked/);
+  await expect(page.locator('.choice.strike.locked')).toHaveCount(4);
+  await expect(page.locator('[data-strike="sledge"]')).toContainText('Blacksmithing 20');
+  await expect(page.locator('[data-strike="fuller"]')).toContainText('Blacksmithing 50');
+  // A strike still to learn can't be chosen: it's marked disabled, and a click (forced past that mark) does nothing.
+  const sledge = page.locator('[data-strike="sledge"]');
+  await expect(sledge).toBeDisabled();
+  await sledge.click({ force: true });
+  await expect(sledge).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
 test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next sword carries it', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
