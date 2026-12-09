@@ -283,6 +283,8 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       const spell = a.projectile?.kind === 'spell';
       fx.flare(at, spell ? p.hot : p.main, (spell ? 0.9 : 0.45) * f.scale, 0.1, spell ? 1.5 : 1.1);
       fx.spray({ count: fx.n(spell ? 8 : 4, 2), at, dir: d, cone: 0.5, speed: [2, 5], life: [0.15, 0.3], size: [0.025, 0.045], color: p.main, color2: p.hot, intensity: spell ? 1.6 : 1, drag: 3, cell: CELL.streak, stretch: 0.04 });
+      // Heard as a player's are let go: a spell as a staff's bolt (fire as a whoosh), a thrown thing as a swing.
+      fx.sound(spell ? (elementOf(f.type) === 'fire' ? 'fireWhoosh' : 'castRelease') : a.heavy ? 'swingHeavy' : 'swing', at, spell ? 0.8 : 0.7);
       return;
     }
     case 'cloud': {

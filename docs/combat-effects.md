@@ -206,6 +206,9 @@ made in code like the game's other sounds, from tones and filtered noise, so the
   - a blow that lands on the ground sounds in its element (fire, ice, glass, the grove, stone, the mere's water), with a
     rumble under a heavy one;
   - claws rake, spores puff, a gust blows, and Bellows Blast roars;
+  - a thrown or cast attack ([ranged-enemies.md](ranged-enemies.md)) is heard as it's let go, as a player's would be:
+    a spell as a staff's bolt (a fire one as a whoosh), a thrown stone or block of ice as a swing. It lands as a
+    player's shot does (`shotImpact`), and an area's burst sounds as its element's eruption;
   - each enemy falls with a last sound of its element.
 
 **How loud:** each sound was rendered offline, with nothing played, and weighted the way ears hear (A-weighting). The

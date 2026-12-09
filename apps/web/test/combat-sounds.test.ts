@@ -232,6 +232,22 @@ describe('enemies', () => {
       }
   });
 
+  it('a thrown or cast attack is heard as it is let go: a spell as a staff’s bolt (fire as a whoosh), a thrown thing as a swing', () => {
+    const kinds = new Set<string>();
+    for (const [type, d] of Object.entries(types))
+      for (const a of d.attacks) {
+        if (!a.projectile) continue;
+        const { fx, at, names } = rig();
+        enemyAttackFx(fx, foe(type, at), a);
+        const spell = a.projectile.kind === 'spell';
+        const want: Sfx = spell ? (ENEMY_ELEMENT[type] === 'fire' ? 'fireWhoosh' : 'castRelease') : a.heavy ? 'swingHeavy' : 'swing';
+        expect(names(), `${type} ${a.id}`).toEqual([want]);
+        kinds.add(a.projectile.kind);
+      }
+    // Both kinds are among the enemies (docs/ranged-enemies.md), so both were heard.
+    expect([...kinds].sort()).toEqual(['shot', 'spell']);
+  });
+
   it('each falls with a last sound of its element', () => {
     for (const type of Object.keys(types)) {
       const { fx, at, names } = rig();
