@@ -28,6 +28,10 @@ interface Flying {
 // Built once and cloned (clones share geometry and materials), so shooting leaves nothing behind on the GPU.
 let arrowModel: THREE.Group | null = null;
 const boltModels = new Map<string, THREE.Group>();
+/** An arrow, or a bolt of light in a colour: a clone of one built once (enemies' spells use the bolt too). */
+export function shotModel(kind: 'arrow' | 'bolt', colour: string): THREE.Group {
+  return model(kind, colour);
+}
 function model(kind: 'arrow' | 'bolt', colour: string): THREE.Group {
   if (kind === 'arrow') return (arrowModel ??= arrow()).clone();
   let b = boltModels.get(colour);

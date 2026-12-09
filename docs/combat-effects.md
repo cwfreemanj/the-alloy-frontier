@@ -152,6 +152,7 @@ That's only for show: a shot hits only the target it was loosed at, as before.
 | Ground | quakes, slams, Prism Burst, Shatter, Uproot, the Sow's tap | An eruption over the circle: a ring to its edge, its mark, its bits thrown up, sparks, its haze; light for a heavy blow from an elite or a glowing element |
 | Pour | Slag Fall, the Sow's pour | Molten drops falling, then the splash and a glowing pool |
 | Cloud | Spore Puff, Spore Burst | A green cloud swelling over the circle, glowing spores drifting in it |
+| Cast | Cullet, Slingstone, Teeming, Serac, Elf-shot, Spate (8 Dec, [ranged-enemies.md](ranged-enemies.md)) | A flare at the hand for a spell, a few streaks for a thrown thing. What it lets go is drawn as it flies: a bolt of its element trailing sparkles (fire: flame and smoke), or a tumbling stone or block of ice. It goes off where it lands. An area's (Serac, Spate) is marked by a circle on the ground where it will burst, at the radius it hits, and erupts over exactly that circle (`enemyBurstFx`). |
 
 **Around the blows:**
 - **Heavy blows smoulder as they wind up:** motes of the element rise from the enemy, faster as the blow comes. Elites
@@ -205,6 +206,9 @@ made in code like the game's other sounds, from tones and filtered noise, so the
   - a blow that lands on the ground sounds in its element (fire, ice, glass, the grove, stone, the mere's water), with a
     rumble under a heavy one;
   - claws rake, spores puff, a gust blows, and Bellows Blast roars;
+  - a thrown or cast attack ([ranged-enemies.md](ranged-enemies.md)) is heard as it's let go, as a player's would be:
+    a spell as a staff's bolt (a fire one as a whoosh), a thrown stone or block of ice as a swing. It lands as a
+    player's shot does (`shotImpact`), and an area's burst sounds as its element's eruption;
   - each enemy falls with a last sound of its element.
 
 **How loud:** each sound was rendered offline, with nothing played, and weighted the way ears hear (A-weighting). The
@@ -232,7 +236,7 @@ loudest 50 ms of each was then compared with the game's own "hit":
 | `stormArc.ts` | The Storm Arc's beats: at rest, the wind-up, the discharge, and what it hits. |
 | `skillEffects.ts` | The skills: `skillLook` (motion, tier, colour, traits), `skillEffect` (as it lands), `skillHit` (where it strikes), `skillTrail`, the wind-up charges, and the pieces (lance, air rings, ground blow, dust, debris, embers, shards, swirl, bell rings). Colours: `SKILL_COLOURS`. |
 | `shotEffects.ts` | Arrows and bolts: `shotLook` per attack, the trail in flight, the flash as it's loosed, and what it does where it lands. |
-| `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. |
+| `enemyEffects.ts` | Enemies: each one's element and its palette (`ENEMY_ELEMENT`, `PALETTES`), each attack's look (`attackLook`), and the blows, wind-ups, strikes on the player and falls. `enemyHooks` connects them to `Enemy.fx`. Their shots' looks are `enemyShotLook`, drawn by `game/EnemyShotPlay.ts`. |
 | `combatFx.ts` | Every frame, for each blade in view (the player's, other players'): its trail, an imbued edge's crackle, the Storm Arc's wind-up, a long wind-up's charge. |
 | `../audio/fxSounds.ts` | The effects' sounds (`FX_SOUNDS`), one recipe each. The effects play them through `Effects.sound(name, at, volume)`, which fades them with distance; the game connects that to its audio. |
 | `../audio/synth.ts` | What every sound is made with: tones and filtered noise. It was moved out of `GameAudio.ts` unchanged. |

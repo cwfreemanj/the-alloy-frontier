@@ -571,6 +571,17 @@ export interface CharacterStats {
   damageBonus: number;
   /** The equipped weapon's stats with attribute bonuses applied (crit from Dexterity). */
   weapon: WeaponStats;
+  /**
+   * An unbroken shield in the off-hand: a raised guard holds more of a thrown or cast attack with one (GUARD_TAKEN,
+   * docs/ranged-enemies.md).
+   */
+  shield: boolean;
+}
+
+/** An unbroken shield worn in the off-hand. */
+export function holdsShield(s: Session): boolean {
+  const off = s.gear().find((g) => g.slot === 'offhand');
+  return !!off && !isBroken(s.data.inventory, off.item.itemId) && blueprintOf(off.item)?.family === 'shield';
 }
 
 /** Derived character stats: one implementation for the server, guests and the character screen. */
@@ -607,6 +618,7 @@ export function characterStats(s: Session): CharacterStats {
       staminaCostMultiplier: base.staminaCostMultiplier * (1 - habit.staminaCost),
       critChance: Math.min(1, base.critChance + b.critChance + set.critChance + brew.critChance + habit.critChance),
     },
+    shield: holdsShield(s),
   };
 }
 

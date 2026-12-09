@@ -7,7 +7,7 @@
  *
  * Read-only: it shows what the character already records (the server's copy for a signed-in character).
  */
-import { BRANCH_INFO, DAMAGE_TYPE_NAMES, ENEMIES, type EnemyArchetype } from '@alloy/game-rules';
+import { BRANCH_INFO, DAMAGE_TYPE_NAMES, ENEMIES, type EnemyArchetype, type EnemyAttackDef } from '@alloy/game-rules';
 import { BLUEPRINTS, MATERIALS, MATERIAL_IDS, RARITY_LABEL, RARITY_ORDER, estimateStats, forgeMaterial, materialName, type BlueprintDefinition, type DamageType, type GeneratedBlueprint, type MaterialId, type Rarity } from '@alloy/item-gen';
 import { BIOMES, FRONTIER_SPAWNS, rosterTypes } from '@alloy/frontier';
 import { POCKET_KEEPERS, POCKET_PORTALS } from '@alloy/world';
@@ -20,6 +20,17 @@ import { icon } from './icons';
 import { thumb } from './ItemThumbs';
 import { materialRarity } from './GearDetails';
 import { tip, tipBox } from './Tip';
+
+/**
+ * What kind of attack it is, for its line in the Codex. A thrown or cast one says what it is, whether it hits one target,
+ * comes as a volley of hits or bursts over an area, and how far it reaches (docs/ranged-enemies.md).
+ */
+function attackKind(a: EnemyAttackDef): string {
+  const p = a.projectile;
+  if (!p) return a.heavy ? 'A heavy attack' : 'A quick attack';
+  const how = p.area ? `bursting over ${p.area.radius} m` : (p.count ?? 1) > 1 ? `a volley of ${p.count}` : 'at one target';
+  return `${p.kind === 'spell' ? 'A spell' : 'Thrown'}, ${how}, from ${a.minRange ?? 0} to ${a.range} m`;
+}
 
 export type CodexTab = 'resources' | 'blueprints' | 'bestiary';
 
@@ -326,7 +337,7 @@ export class CodexScreen {
             )
           : null,
         h('h4', { class: 'bag-h' }, 'Attacks'),
-        h('div', { class: 'bag-fxs' }, ...e.attacks.map((a) => effectRow(icon(a.heavy ? 'heavy' : 'slash'), a.name, String(a.damage), `${a.heavy ? 'A heavy attack' : 'A quick attack'}: ${a.windup.toFixed(1)}s to see it coming${vary ? `. Damage at level ${e.level}` : ''}`))),
+        h('div', { class: 'bag-fxs' }, ...e.attacks.map((a) => effectRow(icon(a.heavy ? 'heavy' : 'slash'), a.name, String(a.damage), `${attackKind(a)}: ${a.windup.toFixed(1)}s to see it coming${vary ? `. Damage at level ${e.level}` : ''}`))),
         e.drops?.length ? h('h4', { class: 'bag-h' }, 'Drops') : null,
         e.drops?.length
           ? h(

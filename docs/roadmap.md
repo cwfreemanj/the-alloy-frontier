@@ -259,6 +259,17 @@ enemy types, each asking something new of the player ([enemies.md](enemies.md)),
     - Bows twang, staffs shimmer, and Slow Match explodes.
     - Enemies' blows sound in their element.
     - All are made in code, as the game's other sounds are.
+- **Enemies that throw and cast (8 Dec 2026, Neal: "I would rather the enemies have distance and magic attacks for
+  now"; [ranged-enemies.md](ranged-enemies.md)):** built, waiting for review.
+  - Six existing enemies attack from a distance: the Glass Wisp, the Thorn Scavenger, the three path bosses and the
+    Merewife.
+  - Shots and spells fly down a lane marked on the ground. The server decides what they hit.
+  - Each attack is one of three kinds:
+    - a single target;
+    - several hits (a volley);
+    - an area that bursts where it lands, its circle marked on the ground and its damage falling off toward the rim.
+  - A guard held with a shield stops more of them than a weapon's guard. Armour counts half against a spell.
+  - Player staffs and wands come later.
 
 ### 8. World and art (World 3 → 4). CD leads; Agents build tools and wiring.
 - **Player models:** more of them, with hair, armour and colour choices.

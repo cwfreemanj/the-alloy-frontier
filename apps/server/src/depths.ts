@@ -16,6 +16,8 @@ export const EMPTY_COPY_MS = 5 * 60_000;
 export interface CopyPlayer {
   id: string;
   pos: Vec2;
+  /** Their feet's height (enemies' shots aim at their chest). */
+  y?: number;
 }
 
 /** What the Sow's fight did this step, for the world room to tell the copy's players. */

@@ -21,6 +21,37 @@ type Drop = [material: string, chance: number, min: number, max: number];
 const bite = (damage: number): EnemyAttackDef => ({ id: 'slash', name: 'Bite', windup: 0.45, active: 0.14, recovery: 0.55, damage, range: 2.1, shape: 'arc', arcDeg: 70, lunge: 0.9, heavy: false, weight: 3 });
 const pounce = (damage: number): EnemyAttackDef => ({ id: 'overhead', name: 'Pounce', windup: 0.8, active: 0.25, recovery: 0.9, damage, range: 5.5, minRange: 2.4, shape: 'arc', arcDeg: 60, lunge: 3.2, heavy: true, weight: 1 });
 
+/**
+ * The thrown and cast attacks (docs/ranged-enemies.md): what each loosed thing is, and how it flies. They are all here, in
+ * one place, because the Codex shows their names, which Neal approved on 9 Dec 2026. Each is used only at a distance
+ * (minRange), so the enemy's own blows answer anyone who closes in. First numbers, to tune.
+ *
+ * Their kinds (shotKind): Cullet and Slingstone hit a single target; Teeming (3) and Elf-shot (5) are several hits, one
+ * for each that reaches someone; Serac and Spate burst over an area.
+ */
+export const RANGED_ATTACKS = {
+  // The Glass Wisp flings cullet: the broken glass a glasshouse feeds back into its melt (French collet, "little neck",
+  // the glass left on the blowpipe).
+  cullet: { id: 'cullet', name: 'Cullet', windup: 0.9, active: 0.1, recovery: 0.8, damage: 12, range: 16, minRange: 4, shape: 'arc', arcDeg: 4, heavy: false, weight: 3, projectile: { kind: 'spell', speed: 16, radius: 0.3 } },
+  // The Thorn Scavenger's sling: a plain name.
+  sling: { id: 'sling', name: 'Slingstone', windup: 0.8, active: 0.1, recovery: 0.7, damage: 10, range: 14, minRange: 5, shape: 'arc', arcDeg: 4, heavy: false, weight: 1, projectile: { kind: 'shot', speed: 20, radius: 0.2 } },
+  // The Magma Warden's fan of molten gobs. Teeming is the steelworks' word for pouring molten metal from a ladle into
+  // moulds (Middle English temen, from Old Norse tœma, to empty).
+  teeming: { id: 'teeming', name: 'Teeming', windup: 1.1, active: 0.1, recovery: 1.0, damage: 24, range: 18, minRange: 6, shape: 'arc', arcDeg: 24, heavy: true, weight: 2, projectile: { kind: 'spell', speed: 14, radius: 0.35, count: 3, spreadDeg: 24 } },
+  // The Frost Colossus hurls a serac: a block of glacier ice (from Swiss French sérac, a crumbly whey cheese). It
+  // shatters where it lands, over 2.5 m.
+  serac: { id: 'serac', name: 'Serac', windup: 1.25, active: 0.1, recovery: 1.1, damage: 40, range: 18, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'shot', speed: 12, radius: 0.6, area: { radius: 2.5 } } },
+  // The Grove Matriarch's fan of seeds. Elf-shot (Old English ylfa gescot): a sudden stabbing pain, blamed on elves'
+  // invisible arrows.
+  elfshot: { id: 'elfshot', name: 'Elf-shot', windup: 1.0, active: 0.1, recovery: 1.0, damage: 16, range: 16, minRange: 6, shape: 'arc', arcDeg: 40, heavy: false, weight: 2, projectile: { kind: 'spell', speed: 15, radius: 0.25, count: 5, spreadDeg: 40 } },
+  // The Merewife's burst of mere-water. A spate is a sudden flood (Older Scots and northern English, from 1420). It
+  // splashes over 3 m where it lands.
+  spate: { id: 'spate', name: 'Spate', windup: 1.0, active: 0.1, recovery: 1.0, damage: 34, range: 16, minRange: 6, shape: 'arc', arcDeg: 6, heavy: true, weight: 2, projectile: { kind: 'spell', speed: 13, radius: 0.45, area: { radius: 3 } } },
+} satisfies Record<string, EnemyAttackDef>;
+
+/** An enemy with more attacks (a thrown or cast one). */
+const plus = (e: EnemyArchetype, ...more: EnemyAttackDef[]): EnemyArchetype => ({ ...e, attacks: [...e.attacks, ...more] });
+
 function biped(id: string, name: string, drops: Drop[], resist: EnemyArchetype['resist']): EnemyArchetype {
   return {
     id,
@@ -118,7 +149,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   // Ashfall Rift
   cinder_scavenger: biped('cinder_scavenger', 'Cinder Scavenger', [['scav_leather', 0.6, 1, 2], ['iron_ore', 0.4, 1, 2], ['binding_flux', 0.3, 1, 1]], { pierce: 1.2, blunt: 0.9 }),
   slaghound: hound('slaghound', 'Slaghound', [['slag_hide', 0.7, 1, 2], ['foundry_cinder', 0.35, 1, 2], ['lumen_slag', 0.2, 1, 1]], { slash: 0.9, magic: 1.15 }),
-  magma_warden: elite('magma_warden', 'Magma Warden', [['ember_opal', 1, 2, 3], ['sunstone', 0.8, 1, 2], ['phoenix_mercury', 0.25, 1, 1], ['umbral_salts', 0.15, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }),
+  magma_warden: plus(elite('magma_warden', 'Magma Warden', [['ember_opal', 1, 2, 3], ['sunstone', 0.8, 1, 2], ['phoenix_mercury', 0.25, 1, 1], ['umbral_salts', 0.15, 1, 1]], { pierce: 0.85, blunt: 1.15, magic: 0.9 }), RANGED_ATTACKS.teeming),
   // Rimeglass Hollow
   rime_stalker: hound('rime_stalker', 'Rime Stalker', [['stalker_pelt', 0.55, 1, 1], ['frost_glass', 0.4, 1, 2]], { slash: 1.1, blunt: 0.95 }),
   glass_wisp: {
@@ -136,9 +167,12 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     detectRange: 14,
     leashRange: 28,
     attackCooldown: [1.3, 2.2],
+    // It keeps its distance and casts (docs/ranged-enemies.md); its lance and burst answer anyone who closes in.
+    keepAway: 6,
     attacks: [
       { id: 'piston', name: 'Glass Lance', windup: 0.65, active: 0.16, recovery: 0.7, damage: 14, range: 3.2, shape: 'arc', arcDeg: 40, lunge: 0.8, heavy: false, weight: 2 },
       { id: 'quake', name: 'Prism Burst', windup: 1.0, active: 0.2, recovery: 1.0, damage: 20, range: 2.6, shape: 'circle', circleOffset: 0, circleRadius: 2.6, heavy: true, weight: 1 },
+      RANGED_ATTACKS.cullet,
     ],
     xp: 28,
     coins: [3, 6],
@@ -150,11 +184,11 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     resist: { slash: 0.8, pierce: 0.7, blunt: 1.35, magic: 1.1 },
     drops: [['ironglass', 0.5, 1, 2], ['glowcap', 0.3, 1, 1]],
   },
-  frost_colossus: elite('frost_colossus', 'Frost Colossus', [['stalker_pelt', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['aurora_beryl', 0.25, 1, 1], ['pallid_mithril', 0.15, 1, 1]], { slash: 0.85, blunt: 1.2 }),
+  frost_colossus: plus(elite('frost_colossus', 'Frost Colossus', [['stalker_pelt', 1, 2, 3], ['glacial_heart', 0.8, 1, 2], ['aurora_beryl', 0.25, 1, 1], ['pallid_mithril', 0.15, 1, 1]], { slash: 0.85, blunt: 1.2 }), RANGED_ATTACKS.serac),
   // Thornveil Deepwood
-  thorn_scavenger: biped('thorn_scavenger', 'Thorn Scavenger', [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]], { pierce: 1.2, blunt: 0.9 }),
+  thorn_scavenger: plus(biped('thorn_scavenger', 'Thorn Scavenger', [['scav_leather', 0.6, 1, 2], ['flax_fibre', 0.4, 1, 3], ['trail_berries', 0.3, 1, 2]], { pierce: 1.2, blunt: 0.9 }), RANGED_ATTACKS.sling),
   bramble_beast: hound('bramble_beast', 'Bramble Beast', [['briarwood', 0.5, 1, 2], ['thorn_prism', 0.35, 1, 1], ['verdant_resin', 0.3, 1, 1]], { slash: 1.2, pierce: 0.85 }),
-  grove_matriarch: elite('grove_matriarch', 'Grove Matriarch', [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]], { slash: 1.1, magic: 0.9 }),
+  grove_matriarch: plus(elite('grove_matriarch', 'Grove Matriarch', [['jade_seed', 1, 2, 3], ['starsteel', 0.5, 1, 1], ['purple_shimmer', 0.8, 1, 2]], { slash: 1.1, magic: 0.9 }), RANGED_ATTACKS.elfshot),
   // Wheal Orla (docs/mine.md): the Knocker keeps the sump of the 100-fathom level, at level 32, for a group. Cornish miners
   // said the knockers knocked louder near the richest ore: it guards the mine's legendary and mythic ore, and drops them.
   // The elites' body for now, until the creative director makes its own.
@@ -162,7 +196,7 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   // The Deepwood's hidden way (docs/pockets.md): its secret boss keeps the chest under the mere, at level 30, for a party
   // or a strong player. It belongs to a party's copy of the cave, which comes back whole, so it doesn't respawn. Sodden
   // wood: arrows sink in, blades and blows are soaked up. The elites' body for now; its name is plain until it has one.
-  mere_keeper: { ...elite('mere_keeper', 'The Merewife', [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]], { slash: 0.85, pierce: 1.15, blunt: 0.9, magic: 1.1 }), respawnSeconds: null },
+  mere_keeper: { ...plus(elite('mere_keeper', 'The Merewife', [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]], { slash: 0.85, pierce: 1.15, blunt: 0.9, magic: 1.1 }), RANGED_ATTACKS.spate), respawnSeconds: null },
 
   // ---- The second roster (docs/enemies.md): two more for each path, each asking something new of the player.
 

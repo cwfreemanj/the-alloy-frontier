@@ -92,6 +92,24 @@ export interface EnemyNetState {
   mh?: number;
 }
 
+/**
+ * Shots an enemy loosed (docs/ranged-enemies.md): one volley, from where each left and the way it goes. The browser flies
+ * them for show with the same flight as the server's (@alloy/world's EnemyShots); the server decides what they hit and
+ * sends that as `playerHit`. Older browsers ignore this and take the hit unseen.
+ */
+export interface EnemyShotInfo {
+  id: number;
+  /** The enemy, and its attack (whose projectile says how the shot flies). */
+  e: string;
+  a: string;
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
+}
+
 /** An enemy the server added to the world (raiders, AF-011). The browser creates it. */
 export interface EnemySpawnInfo {
   id: string;
@@ -240,7 +258,13 @@ export type WorldServerMsg =
   /** Another player, looked at (null view: a guest, whose things live in their browser). Older clients ignore it. */
   | { t: 'inspect'; id: string; view: InspectView | null }
   | ({ t: 'hitResult' } & HitVerdict)
-  | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean }
+  /**
+   * An enemy's blow or shot reached this player (docs/ranged-enemies.md). `attack`: which (how a guard and armour take
+   * it). `from`: where it came from, for the guard's facing, when that isn't the enemy (a shot's path, an area's burst).
+   * `damage` is the server's: an area's is already less the further from its burst.
+   */
+  | { t: 'playerHit'; enemyId: string; damage: number; heavy: boolean; attack?: string; from?: { x: number; z: number } }
+  | { t: 'shots'; list: EnemyShotInfo[] }
   | { t: 'kill'; enemyId: string; type: string; contributors: string[] }
   | { t: 'actResult'; id: number; ok: boolean; error?: string; message?: string; item?: ItemInstance; mishap?: 'tool_broke' | 'node_lost' }
   /** The authoritative character (signed-in players), with the events its last changes produced. */

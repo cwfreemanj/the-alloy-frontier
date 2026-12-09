@@ -143,6 +143,14 @@ for (const id of ['magma_warden', 'frost_colossus', 'grove_matriarch', 'knocker'
 // The Woodwose (the second roster, docs/enemies.md): the Scavenger's body, taller and bare-handed; its Rush is the
 // Scavenger's slash carried on a long charge. The rest of the roster are drawn as rigs (Enemy.ts STYLES).
 ENEMY_ANIMS.woodwose = { ...SCAV, heightM: 2.4, attacks: { ...SCAV.attacks, lunge: SCAV.attacks.slash } };
+// Thrown and cast attacks (docs/ranged-enemies.md) borrow clips too, until they have their own: the Thorn Scavenger
+// slings with its overhead chop; the elites cast a fan with their sweep, hurl a serac with their slam, and send a spate
+// with their lunge. (The Glass Wisp is a rig: it thrusts its arm out.)
+ENEMY_ANIMS.thorn_scavenger = { ...SCAV, attacks: { ...SCAV.attacks, sling: SCAV.attacks.overhead } };
+ENEMY_ANIMS.magma_warden = { ...WARDEN, attacks: { ...WARDEN.attacks, teeming: WARDEN.attacks.sweep } };
+ENEMY_ANIMS.frost_colossus = { ...WARDEN, attacks: { ...WARDEN.attacks, serac: WARDEN.attacks.slam } };
+ENEMY_ANIMS.grove_matriarch = { ...WARDEN, attacks: { ...WARDEN.attacks, elfshot: WARDEN.attacks.sweep } };
+ENEMY_ANIMS.mere_keeper = { ...WARDEN, attacks: { ...WARDEN.attacks, spate: WARDEN.attacks.lunge } };
 
 /** NPCs keyed by NPC id. */
 export const NPC_ANIMS: Record<string, { model: CharacterId; heightM: number; idle: string }> = {

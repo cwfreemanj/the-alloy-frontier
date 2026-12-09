@@ -9,7 +9,7 @@ import { ENEMIES } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import type { SessionData } from '@alloy/save';
 import type { SessionEvent } from '@alloy/session';
-import type { AvatarState, CharAction, EnemySpawnInfo, GuildChestQuery, GuildChestReply, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
+import type { AvatarState, CharAction, EnemyShotInfo, EnemySpawnInfo, GuildChestQuery, GuildChestReply, HitVerdict, MarketQuery, MarketReply, RaidInfo, ShopLeft, WorldServerMsg, DropView, InspectView, DepthsView, IgnoreView } from '@alloy/protocol';
 import { DEPTHS_EXIT } from '@alloy/world';
 import { RemotePlayer } from '../entities/RemotePlayer';
 import type { Enemy } from '../entities/Enemy';
@@ -22,7 +22,10 @@ export interface OnlineGameHooks {
   enemies: Enemy[];
   localAvatar(): AvatarState;
   showHitResult(e: Enemy, r: HitVerdict): void;
-  hitLocalPlayer(e: Enemy, damage: number, heavy: boolean): void;
+  /** An enemy's blow or shot reached the player (`attack`: which, and `from`: where it came from, from servers that say). */
+  hitLocalPlayer(e: Enemy, damage: number, heavy: boolean, attack?: string, from?: { x: number; z: number }): void;
+  /** An enemy loosed shots (docs/ranged-enemies.md): fly them for show. */
+  enemyShots?(list: EnemyShotInfo[]): void;
   creditKill(e: Enemy): void;
   remoteSlash(r: RemotePlayer, atk: string): void;
   toast(text: string, tone?: 'info' | 'good' | 'warn'): void;
@@ -379,9 +382,12 @@ export class Online {
       }
       case 'playerHit': {
         const e = this.enemy(m.enemyId);
-        if (e) this.g.hitLocalPlayer(e, m.damage, m.heavy);
+        if (e) this.g.hitLocalPlayer(e, m.damage, m.heavy, m.attack, m.from);
         break;
       }
+      case 'shots':
+        this.g.enemyShots?.(m.list);
+        break;
       case 'actResult': {
         const r = this.waiting.get(m.id);
         this.waiting.delete(m.id);

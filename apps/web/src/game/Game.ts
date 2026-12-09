@@ -14,7 +14,8 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   isSkill,
   type ActionKind,
   STAT_POINTS_PER_RANK,
-  incomingContest,
+  incomingDamage,
+  guardKindOf,
   resistanceMultiplier,
   WEAPON_FAMILIES,
   ATTACKS,
@@ -23,7 +24,6 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   forwardPoint,
   inArc,
   inCircle,
-  mitigate,
   yawTo,
   type AttackDefinition,
   type CombatContext,
@@ -73,6 +73,7 @@ import { ActivityLog } from '../ui/ActivityLog';
 import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
 import { Projectiles } from './Projectiles';
+import { EnemyShotPlay } from './EnemyShotPlay';
 import { TradingPost } from '../ui/TradingPost';
 import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
@@ -180,6 +181,8 @@ export class Game {
   private readonly title = new TitleSequence();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
+  /** Enemies' thrown and cast attacks in flight (docs/ranged-enemies.md). */
+  readonly enemyShots: EnemyShotPlay;
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
@@ -292,6 +295,14 @@ export class Game {
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene, this.effects);
+    this.enemyShots = new EnemyShotPlay(this.scene, this.effects, this.world.colliders, {
+      enemy: (id) => this.enemies.find((e) => e.id === id),
+      targets: () => [
+        ...(this.player.combat.alive ? [{ id: 'me', x: this.player.position.x, y: this.player.position.y, z: this.player.position.z }] : []),
+        ...[...this.online.remotes.values()].filter((r) => r.alive).map((r) => ({ id: r.id, x: r.position.x, y: r.position.y, z: r.position.z })),
+      ],
+      hit: (e, a, damage, from) => this.hitLocalPlayer(e, damage, a.heavy, a.id, from),
+    });
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
     // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
@@ -322,7 +333,8 @@ export class Game {
       enemies: this.enemies,
       localAvatar: () => this.localAvatar(),
       showHitResult: (e, r) => this.showHitResult(e, r),
-      hitLocalPlayer: (e, dmg, heavy) => this.hitLocalPlayer(e, dmg, heavy),
+      hitLocalPlayer: (e, dmg, heavy, attack, from) => this.hitLocalPlayer(e, dmg, heavy, attack, from),
+      enemyShots: (list) => this.enemyShots.heard(list),
       creditKill: (e) => this.onEnemyKilled(e),
       remoteSlash: (r, atk) => this.remoteSlash(r, atk),
       toast: (t, tone) => this.hud.toast(t, tone),
@@ -1406,6 +1418,8 @@ export class Game {
     this.ground.update(rawDt);
     this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
     this.projectiles.update(rawDt);
+    // Enemies' shots: online the world never pauses; offline they wait while a menu is open.
+    this.enemyShots.update(this.started && (this.modal === null || this.online.online) ? rawDt : 0, this.online.online);
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1644,7 +1658,7 @@ export class Game {
   /** Offline: run enemy AI here. Online: the server runs it; mirror (training post stays local). */
   private updateEnemies(dt: number): void {
     const online = this.online.online;
-    const target = { pos: this.player.pos2, alive: this.player.combat.alive };
+    const target = { pos: this.player.pos2, alive: this.player.combat.alive, y: this.player.position.y };
     for (const e of this.enemies) {
       if (FRONTIER_ENEMY.has(e.id)) e.setFar(dist2(e.pos2, this.player.pos2) > FRONTIER_DRAW_DISTANCE);
       if (online && e.def.kind !== 'dummy') e.puppetUpdate(dt);
@@ -1889,6 +1903,11 @@ export class Game {
       const b = e.brain;
       if (!b.hitWindowOpen() || !b.attack) continue;
       const a = b.attack;
+      // Thrown or cast: what flies decides (EnemyShotPlay), not the arc.
+      if (a.projectile) {
+        if (b.tryLoose()) this.enemyShots.loose(e, a);
+        continue;
+      }
       let inside: boolean;
       if (a.shape === 'circle') {
         const center = e.attackCenter ?? forwardPoint(e.pos2, e.yaw, a.circleOffset ?? 0);
@@ -1901,16 +1920,23 @@ export class Game {
     }
   }
 
-  /** An enemy attack reached the local player (decided locally offline, by the server online). */
-  private hitLocalPlayer(e: Enemy, damage: number, heavy: boolean): void {
+  /**
+   * An enemy attack reached the local player (decided locally offline, by the server online). `from`: where it came from
+   * when that isn't the enemy (a shot's path, an area's burst), for the guard's facing.
+   */
+  private hitLocalPlayer(e: Enemy, damage: number, heavy: boolean, attack?: string, from?: { x: number; z: number }): void {
     const c = this.player.combat;
     if (!c.alive) return;
-    const toEnemy = new THREE.Vector2(e.position.x - this.player.position.x, e.position.z - this.player.position.z).normalize();
-    const facingDot = toEnemy.dot(this.player.forward());
-    // The enemy's Strength against your Vitality: how hard the hit lands.
-    // Then armor: mitigate(damage, total defense of equipped gear).
-    const landed = mitigate(damage * incomingContest(e.def.attributes.strength, this.session.attributeTotals().vitality), characterStats(this.session).defense);
-    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy });
+    const src = from ?? e.position;
+    const toward = new THREE.Vector2(src.x - this.player.position.x, src.z - this.player.position.z).normalize();
+    const facingDot = toward.dot(this.player.forward());
+    // The enemy's Strength against your Vitality: how hard the hit lands. Then armour (the defense of the gear worn),
+    // which counts half against a spell; then the guard, by what hits and whether it's held with a shield
+    // (GUARD_TAKEN, docs/ranged-enemies.md).
+    const a = attack ? e.brain.attackById(attack) : null;
+    const stats = characterStats(this.session);
+    const landed = incomingDamage(damage, e.def.attributes.strength, this.session.attributeTotals().vitality, stats.defense, a?.projectile?.kind === 'spell');
+    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy, guard: guardKindOf(a), shield: stats.shield });
     // Signed in, the server grants Vitality XP when it sends the attack.
     if (this.mode !== 'account' && e.def.kind !== 'dummy') rewardHitTaken(this.session, damage);
     const sp = this.hud.project(this.camera, this.player.position, 2, window.innerWidth, window.innerHeight);
@@ -2517,6 +2543,7 @@ export class Game {
           world: { status: this.online.status, id: this.online.myId, name: this.started ? this.characterName : this.playerName, account: this.accounts?.username ?? null, mode: this.mode, others: [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), hp: r.state?.hp ?? null, mdl: r.state?.mdl ?? null, lk: r.state?.wpn?.lk ?? null })) },
           character: this.character,
           enemies: this.enemies.map((e) => ({ id: e.id, type: e.spawn.type, state: e.brain.state, hp: +e.brain.health.toFixed(1), x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1) })),
+          shots: { flying: this.enemyShots.flying, loosed: this.enemyShots.loosed },
         };
       },
       perf: () => {

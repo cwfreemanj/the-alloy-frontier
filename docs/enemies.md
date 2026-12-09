@@ -62,6 +62,10 @@ same thing:
 The other two use what the rules already had: the Clinker guards (60% of the time, taking a tenth while guarding, as
 the Quarry Sentinel does), and the Woodwose has a second phase, as the bosses do.
 
+**Thrown and cast attacks** (8 Dec 2026): the Glass Wisp, the Thorn Scavenger, the three path bosses and the Merewife
+also attack from a distance now. Shots and spells fly, and the server decides what they hit. See
+[ranged-enemies.md](ranged-enemies.md).
+
 ## 4. For the creative director
 
 They borrow bodies until theirs arrive:

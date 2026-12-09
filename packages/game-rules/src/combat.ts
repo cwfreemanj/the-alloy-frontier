@@ -4,6 +4,7 @@
  * module whether a hit window is open and whether a target may be hit.
  */
 import type { WeaponStats } from '@alloy/item-gen';
+import { incomingContest } from './attributes';
 import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
   STAMINA_CONFIG,
@@ -68,6 +69,27 @@ export const ATTACKS: Record<AttackId, AttackDefinition> = {
 export const DODGE = { duration: 0.45, iframeStart: 0.04, iframeEnd: 0.32, distance: 3.6 };
 export const INPUT_BUFFER_SECONDS = 0.35;
 export const BLOCK_DAMAGE_TAKEN = 0.2;
+/** Magic finds the gaps (docs/ranged-enemies.md): armour counts half against an enemy's spell. */
+export const SPELL = { armour: 0.5 } as const;
+
+/**
+ * What hits a raised guard (docs/ranged-enemies.md): a blow, a thrown thing (a stone, a block of ice), a spell, or an
+ * area's burst (the one that bursts on you, and the splash on those near it).
+ */
+export type GuardKind = 'blow' | 'shot' | 'spell' | 'area';
+
+/**
+ * How much of a hit gets through a raised guard, by what hits and what holds the guard (the rest is stopped). A blow is
+ * turned by a weapon or a shield alike, as before. A thrown thing is better caught on a shield than parried; a spell
+ * finds the gaps in both; and a burst can hardly be parried at all, though a shield turned to it takes half. Only while
+ * the guard is held, facing what hit (BLOCK_FRONT_DOT), and each hit of a volley is guarded on its own.
+ */
+export const GUARD_TAKEN: Record<GuardKind, { weapon: number; shield: number }> = {
+  blow: { weapon: BLOCK_DAMAGE_TAKEN, shield: BLOCK_DAMAGE_TAKEN },
+  shot: { weapon: 0.5, shield: 0.15 },
+  spell: { weapon: 0.7, shield: 0.4 },
+  area: { weapon: 0.8, shield: 0.5 },
+};
 export const BLOCK_FRONT_DOT = Math.cos((75 * Math.PI) / 180);
 
 export type CombatPhase = 'idle' | 'windup' | 'active' | 'recovery' | 'dodge' | 'stagger' | 'dead';
@@ -119,6 +141,10 @@ export interface IncomingHit {
   /** Dot product of defender facing vs direction to attacker (1 = directly in front). */
   facingDot: number;
   heavy: boolean;
+  /** What hits, for the guard (GUARD_TAKEN): a blow unless said. */
+  guard?: GuardKind;
+  /** The guard is held with a shield (an unbroken one in the off-hand), not only a weapon. */
+  shield?: boolean;
 }
 
 export interface HitOutcome {
@@ -362,7 +388,7 @@ export class PlayerCombat {
       const cost = raw * STAMINA_CONFIG.blockHitCostRatio;
       if (this.stamina.current >= cost) {
         this.stamina = spend(this.stamina, cost);
-        damage = raw * BLOCK_DAMAGE_TAKEN;
+        damage = raw * GUARD_TAKEN[hit.guard ?? 'blow'][hit.shield ? 'shield' : 'weapon'];
         out.blocked = true;
       } else {
         this.stamina = spend(this.stamina, this.stamina.current);
@@ -428,4 +454,12 @@ export function computeOutgoingHit(
 export function mitigate(damage: number, defense: number): number {
   const d = Number.isFinite(defense) ? Math.max(0, defense) : 0;
   return (Math.max(0, damage) * 100) / (100 + d);
+}
+
+/**
+ * What an enemy's blow or shot does to a player before their guard: the enemy's Strength against their Vitality, then
+ * their armour, which counts half against a spell (SPELL).
+ */
+export function incomingDamage(raw: number, enemyStrength: number, playerVitality: number, defense: number, spell = false): number {
+  return mitigate(raw * incomingContest(enemyStrength, playerVitality), spell ? defense * SPELL.armour : defense);
 }

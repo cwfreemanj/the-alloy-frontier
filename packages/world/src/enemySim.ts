@@ -12,6 +12,8 @@ import { terrainHeight } from './Terrain';
 export interface SimTarget {
   pos: Vec2;
   alive: boolean;
+  /** Their feet's height, where known (shots aim at their chest; enemyShots.ts). */
+  y?: number;
 }
 
 export class EnemySim {
@@ -28,6 +30,8 @@ export class EnemySim {
   attackCenter: Vec2 | null = null;
   /** Seconds since death (for respawn timers). */
   deadFor = 0;
+  /** Whom it went for at its last step (the server's nearest player; offline, the player): its shots aim at them. */
+  target: SimTarget | null = null;
 
   constructor(
     readonly spawn: EnemySpawn,
@@ -68,10 +72,12 @@ export class EnemySim {
     this.speedNow = 0;
     this.attackCenter = null;
     this.deadFor = 0;
+    this.target = null;
   }
 
   step(dt: number, target: SimTarget): void {
     const b = this.brain;
+    this.target = target.alive ? target : null;
     if (!b.alive) this.deadFor += dt;
     const d = dist2(this.pos2, target.pos);
     // Dormant: standing guard at home, unhurt, with nobody anywhere near. Nothing would change this
