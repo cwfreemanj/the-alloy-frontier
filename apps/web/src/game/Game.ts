@@ -286,6 +286,7 @@ export class Game {
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
     this.effects = new Effects(this.scene, { camera: this.camera, lights: this.world.lightPool });
+    this.effects.sounds = (name, volume) => this.audio.sfx(name, volume);
     this.combatFx = new CombatFx(this.effects);
     Enemy.fx = enemyHooks(this.effects);
     this.ground = new GroundItems(this.scene);

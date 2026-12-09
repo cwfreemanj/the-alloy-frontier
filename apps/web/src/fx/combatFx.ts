@@ -52,6 +52,8 @@ interface Owner {
   lastTip: THREE.Vector3;
   hasLast: boolean;
   winding: boolean;
+  /** In a long wind-up that gathers on the weapon (its sound plays once, as it starts). */
+  charging: boolean;
   /** The last frame they were stepped (players who left are forgotten). */
   seen: number;
 }
@@ -85,11 +87,12 @@ export class CombatFx {
   /** One frame of one swinger. */
   step(dt: number, s: Swinger): void {
     let o = this.owners.get(s.key);
-    if (!o) this.owners.set(s.key, (o = { crackle: new EdgeCrackle(), lastTip: new THREE.Vector3(), hasLast: false, winding: false, seen: 0 }));
+    if (!o) this.owners.set(s.key, (o = { crackle: new EdgeCrackle(), lastTip: new THREE.Vector3(), hasLast: false, winding: false, charging: false, seen: 0 }));
     o.seen = this.frame;
     if (!s.sword.group.visible || this.fx.far(s.at)) {
       o.hasLast = false;
       o.winding = false;
+      o.charging = false;
       return;
     }
     bladeEnds(s.sword, this.base, this.tip);
@@ -107,11 +110,18 @@ export class CombatFx {
       o.crackle.update(this.fx, dt, this.base, this.tip, winding ? 14 : 1);
       if (s.sword.glow && storm && (s.phase === 'windup' || s.phase === 'active')) s.sword.glow.emissiveIntensity = s.phase === 'windup' ? 1.6 + s.k * 2.2 : 3.4;
     }
-    if (!a) return;
+    if (!a) {
+      o.charging = false;
+      return;
+    }
     // A long wind-up builds on the weapon: Slow Match's fire, or motes of the skill's colour (Felling Cut, Clout...).
-    if (s.phase === 'windup') {
-      if (a.id === 'slow_match') fireGather(this.fx, this.tip, s.k, dt);
-      else if (a.windup >= 0.5 && SKILLS[a.id]) skillCharge(this.fx, this.base, this.tip, s.k, skillLook(a.id)!.colour, dt);
+    const fire = a.id === 'slow_match';
+    const charging = s.phase === 'windup' && (fire || (a.windup >= 0.5 && !!SKILLS[a.id]));
+    if (charging && !o.charging) this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
+    o.charging = charging;
+    if (charging) {
+      if (fire) fireGather(this.fx, this.tip, s.k, dt);
+      else skillCharge(this.fx, this.base, this.tip, s.k, skillLook(a.id)!.colour, dt);
     }
     const style = swingStyle(a, s.imbued);
     if (!style) return;
