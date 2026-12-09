@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 15:16 — Design for review: a Masterwork's rarity, from the pattern and the core
+- **PR:** 152
+- **Asked for:** The creative director, 9 Dec (relayed by Neal): an epic breastplate pattern, all five slots filled, estimated rare; should a Masterwork make the blueprint's rarity, or must the materials reach it? Neal: before building anything, a plan to send to his partner, who may build it with their own Claude Code.
+- **Done:** Read the roll (generate.ts:257-269): R = 0.45 hammer + 0.20 materials' quality + 0.20 mastery term + 0.15 luck; cut-offs rare 0.58, epic 0.74. Neither the pattern's rarity nor the materials' rarity counts; the estimate assumes 75% hammering and average luck, so an epic pattern mostly shows rare. Wrote docs/masterwork-rarity.md: today's rule with worked numbers, goals, the proposal (a piece is as rare as the lesser of its pattern and its core; R below 0.45 a step down, 0.78 and up a step up; standard blueprints by their core; Quick Forge unchanged), what changes for players, five decisions with recommendations, and a build plan with files, helpers, tests and size. NEEDED: creative director 29, Neal 17. Put on #152's branch, as it is the same Masterwork forge and a branch from main would collide with #152 in NEEDED and this log.
+- **Not done / deferred:** Nothing built: the directors decide first. The worked numbers are from the formula, not from a forge in the game.
+- **Verified:** Docs only. The numbers were worked from the code's formula and checked twice (mastery term 0.35 at 20, 0.55 at 40; the four rows of the table).
+
 ## 2026-12-09 15:07 — The forge's hand: boards by tier, and a strike every 10 levels
 - **PR:** 152
 - **Asked for:** Neal, 9 Dec, on the plan for forge-born abilities: levels should matter at the anvil. A first weapon should be a light board with few impurities; finer pieces bigger boards with stronger ones (4 or 5 in a square, not 3); and every 10 levels of blacksmithing a new strike (more force, less force, more focused), with strikes growing too. Approved as part 1 of four (the forge's hand and Awakenings).

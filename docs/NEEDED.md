@@ -165,6 +165,15 @@ Most important first. When an item is done, remove it here in the same pull requ
    - The strikes have plain marks for now (✚ ● • ◉ ━ ▦ ▬). Draw them their own icons, or say what each should show.
 
    See [forge-hand.md](forge-hand.md). About 10 minutes.
+29. **Agree how a Masterwork's rarity is decided**, with the technical director. This answers your question of 9 Dec
+   (should an epic pattern make epic, or must the materials reach it?).
+   - Today neither counts: the roll is hammering, the materials' quality, mastery and luck.
+   - The proposal: a piece is as rare as the lesser of its pattern and its core, and the forge moves it one step either
+     way.
+   - Five decisions are in section 5 of [masterwork-rarity.md](masterwork-rarity.md), each with a recommendation.
+     Section 6 is a build plan, if you'd like to build it yourself.
+
+   About 15 minutes.
 
 ## Technical director (git name `Neal`)
 
@@ -257,5 +266,11 @@ Most important first. When an item is done, remove it here in the same pull requ
      - the forge's replay refuses a strike the character's own blacksmithing mastery hasn't taught;
      - the forge's evidence carries the new strikes and a way (`h` or `v`). Older browsers only send the two old
        strikes, so there's no protocol bump.
+
+   About 15 minutes.
+17. **Agree how a Masterwork's rarity is decided**, with the creative director (their item 29).
+   - The design is [masterwork-rarity.md](masterwork-rarity.md).
+   - The biggest choice is item 2 in its section 5: whether standard iron and ironglass gear keeps reaching epic, or
+     follows its core.
 
    About 15 minutes.
