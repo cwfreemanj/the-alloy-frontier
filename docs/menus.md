@@ -124,6 +124,8 @@ ember light.
     chosen to begin with, with Leave there. The grave ones (disband, hand over, remove, leave) ask first, in place of the
     buttons.
   - **Friends:** online first, each with Whisper (when online) and Remove, which asks first; add one by name at the foot.
+  - **Records** (`/records`, [leaderboard.md](leaderboard.md), 9 Dec): the ten boards as buttons on the left, with your
+    place on each; the chosen board's top ten on the right, your row lit; and your place at the foot, wherever it is.
   - What's typed in their boxes stays when they redraw on their own, when a member comes online or the other trader
     changes their offer (`Fields.ts`).
 
@@ -135,7 +137,7 @@ ember light.
 - `DetailCard.ts`: the details panel. `Tip.ts`: tooltips. `ItemThumbs.ts`: pictures, now of enemies too.
 - `ForgePanel.ts` and `WorkbenchPanel.ts` (both with `SlotPicker.ts` and `SlotWords.ts`, and `CutPuzzle.ts` for the bench), `Merchant.ts`, `TradingPost.ts`,
   `Trade.ts`: the stations, one each.
-- `ContractBoard.ts`, `Guild.ts`, `Friends.ts` (and `Trade.ts`): the windows over the world. `Fields.ts`: their boxes,
+- `ContractBoard.ts`, `Guild.ts`, `Friends.ts`, `Records.ts` (and `Trade.ts`): the windows over the world. `Fields.ts`: their boxes,
   which keep what's typed through a redraw.
 - Shared by all of them:
   - `Station.ts`: the bar over a station, the frame of a window over the world, and the headings on a gold rule.

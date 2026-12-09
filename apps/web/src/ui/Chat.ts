@@ -60,6 +60,7 @@ const HELP = [
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
   'Ignore: /ignore Name (no chat, invites or requests from them)   /unignore Name   /ignored',
+  'Records: /records (window: the best of every signed-in character)',
   `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
 

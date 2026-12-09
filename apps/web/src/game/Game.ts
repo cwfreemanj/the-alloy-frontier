@@ -67,6 +67,7 @@ import { DuelPlay } from './DuelPlay';
 import { DuelRing } from '../fx/duelRing';
 import { GuildUI } from '../ui/Guild';
 import { FriendsUI } from '../ui/Friends';
+import { RecordsUI } from '../ui/Records';
 import { PlayerMenu } from '../ui/PlayerMenu';
 import { InspectPanel } from '../ui/InspectPanel';
 import { ActivityLog } from '../ui/ActivityLog';
@@ -141,7 +142,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths' | 'mine';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player' | 'records';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -202,6 +203,8 @@ export class Game {
   private ignores!: IgnoreList;
   /** Friends (docs/friends.md), and the menu that opens on a player clicked in the world. */
   readonly friends: FriendsUI;
+  /** The leaderboard (docs/leaderboard.md). */
+  private records!: RecordsUI;
   private playerMenu!: PlayerMenu;
   readonly saves = new SaveSystem(window.localStorage);
   world!: EmberholdWorld;
@@ -375,6 +378,7 @@ export class Game {
       friends: (m) => (m ? this.friends.receive(m) : this.friends.reset()),
       lfg: (m) => this.lfg.receive(m),
       ignores: (v) => this.ignores.receive(v),
+      records: (v) => this.records.receive(v),
       correctPosition: (x, z) => {
         this.player.spawn(x, z, this.player.yaw);
         this.gatherTarget = null;
@@ -399,7 +403,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
-      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.duel.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg),
+      command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.duel.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg) || this.records.command(cmd),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
         can: () => ({
@@ -484,6 +488,13 @@ export class Game {
       isOpen: () => this.modal === 'friends',
       system: (text) => this.chat.system(text),
       whisper: (name) => this.chat.actions.whisper(name),
+    });
+    this.records = new RecordsUI({
+      ask: () => (this.online.online ? (this.online.client!.send({ t: 'records' }), true) : false),
+      show: (el) => this.setModal('records', el),
+      hide: () => this.modal === 'records' && this.closeModal(),
+      isOpen: () => this.modal === 'records',
+      signedIn: () => this.mode === 'account' && !!this.accounts?.username,
     });
     this.playerMenu = new PlayerMenu(this.chat.actions);
     uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el, this.duel.el);

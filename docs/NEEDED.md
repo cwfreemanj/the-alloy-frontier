@@ -214,3 +214,10 @@ Most important first. When an item is done, remove it here in the same pull requ
        thrown thing, a spell, or a burst) and whether a shield is held (`GUARD_TAKEN`).
 
    About 20 minutes.
+14. **The leaderboard's server side** (your areas: the server, saves, protocol and authority). The records are read from
+   signed-in characters as the server loads and saves them: `recordingStore` wraps the character store. The deepest
+   level of Wheal Orla is seen in `placeMove`, as it isn't in a save. The boards are one storage row, `records`, written
+   every 30 seconds while they change and on shutdown, and never written if it couldn't be read at start. There's a new
+   `{t:'records'}` message each way, with no protocol bump. Check the trust note too: a character imported from a guest
+   save keeps the records it brought. See "How the server keeps them" in [leaderboard.md](leaderboard.md). About 10
+   minutes.

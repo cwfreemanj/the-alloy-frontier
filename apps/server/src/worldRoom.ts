@@ -27,6 +27,7 @@ import { FriendBook } from './friends';
 import { DepthsBook, type DepthsCopy } from './depths';
 import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
+import { RecordBook } from './records';
 import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, burstHits, crossesClosedDoor, hitFrom, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
@@ -184,6 +185,8 @@ export class WorldRoom {
   readonly friends = new FriendBook();
   /** Ignore lists (docs/chat.md); saved by the world server when there is storage. */
   readonly ignores = new IgnoreBook();
+  /** The leaderboard (docs/leaderboard.md): the world server gives it the one that reads its characters as they're saved. */
+  records = new RecordBook(() => this.now());
   /** Publishes so far (far players are sent every third). */
   private publishes = 0;
   /** The looking-for-group list as last sent (it's sent again only when it changes). */
@@ -337,6 +340,11 @@ export class WorldRoom {
     else if (msg.t === 'guild') this.guild(me, msg, t);
     else if (msg.t === 'friend') this.friend(me, msg, t);
     else if (msg.t === 'inspect') this.inspect(me, msg.id);
+    else if (msg.t === 'records') {
+      // The leaderboard (docs/leaderboard.md): anyone may look; asking again too soon goes unanswered.
+      const view = this.records.view(me.id, me.char?.accountId ?? null);
+      if (view) me.send({ t: 'records', ...view });
+    }
     else if (msg.t === 'depths') this.depthsMove(me, msg.op);
     else if (msg.t === 'pocket') this.pocketMove(me, msg.op);
     else if (msg.t === 'place') this.placeMove(me, msg.op);
@@ -1263,6 +1271,7 @@ export class WorldRoom {
         const gate = placeGate(me.char.session, to);
         if (!gate.ok) return system(gate.message);
       }
+      if (me.char) this.records.reached(me.char, to.id);
       return this.moveTo(me, to.id, to.arrival);
     }
     const from = me.place ? placeById(me.place) : null;
