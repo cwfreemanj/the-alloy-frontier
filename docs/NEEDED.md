@@ -8,90 +8,71 @@ Most important first. When an item is done, remove it here in the same pull requ
 
 ## Creative director (git name `cwfreemanj`)
 
-1. **Performance report from your own computer. Top priority, about 5 minutes.**
-   - **Why:** performance has only been measured on the technical director's laptop. A second machine
-     shows how the game runs on different hardware, and M4 can't be signed off without it. It also
-     decides whether the performance pass (AF-014) is needed.
-   - **How:**
-     1. Open https://alloy-frontier.onrender.com in a normal Chrome or Edge window, at your usual
-        screen size. The first load can take about a minute while the server wakes.
-     2. Leave the graphics preset on medium (the default) and play for a few minutes.
-     3. Stand still on the Ironwood Trail for 15 seconds.
-     4. Press **Esc**, then **Copy performance report**.
-     5. Optional: switch to the low preset and repeat steps 3 and 4.
-     6. Give the report to your AI agent, or send it to the technical director.
-   - **For the agent:** you can't take this measurement yourself: it has to come from the person's own
-     browser, since headless and automated numbers aren't reliable. Walk them through the steps, then
-     save the report as `docs/perf/<date>-creative-director-<machine>.md`, fill in the creative director's
-     row in section 2 of [M4.md](M4.md), and open a pull request.
-2. **Play the game through once, from a new character to the quest summary**, and answer the five
-   questions (F1–F5) in section 1 of [M4.md](M4.md). M4 needs three playthroughs in all, from anyone.
-3. **Sign off gameplay feel and UI clarity**, after the playthroughs: section 3 of [M4.md](M4.md).
-4. **Review the forge expansion (your area: item generation and looks).** The forge now makes maces, shields,
+1. **Review the forge expansion (your area: item generation and looks).** The forge now makes maces, shields,
    helmets, chestplates and platelegs, and the workbench rings, a pendant and a cloak, all with starter stats; your
    workshop generator makes the forge items' looks.
    Check or change the numbers and looks: [forge-expansion.md](forge-expansion.md) lists what to look at.
    About 15 minutes.
-5. **Review the proficiency tree:** [proficiency-tree.md](proficiency-tree.md). It builds on your three branches
+2. **Review the proficiency tree:** [proficiency-tree.md](proficiency-tree.md). It builds on your three branches
    (Smithing, Crafting, Alchemy). The technical director approved it so building could start (step 1 is built);
    change anything you want, especially the perk list, which is your call. About 10 minutes.
-6. **Agree the blueprint contract:** [blueprint-contract.md](blueprint-contract.md). It turns your blueprint design
+3. **Agree the blueprint contract:** [blueprint-contract.md](blueprint-contract.md). It turns your blueprint design
    into what `generateBlueprint` returns and what the game does with it. The technical director has made the four
    open decisions (section 3: learned and the scroll stays, set pieces one at a time, duplicates, the fixed list
    stays). About 15 minutes. Your real `generateBlueprint` now replaces the stand-in (contract section 6), so the
    contract only needs your sign-off.
-7. **Confirm decisions F1–F3** in [frontier-systems.md](frontier-systems.md) (naming of disciplines and branches, mythic
+4. **Confirm decisions F1–F3** in [frontier-systems.md](frontier-systems.md) (naming of disciplines and branches, mythic
    blueprint levels, first-pass numbers). About 5 minutes.
-8. **Check the forge's per-item steps:** [forge-processes.md](forge-processes.md). Each family now has its own step
+5. **Check the forge's per-item steps:** [forge-processes.md](forge-processes.md). Each family now has its own step
    names and choices (a chest plate is planned, raised and hardened, not sharpened), and armour choices change
    defense, health and stamina. Change any names or numbers. About 10 minutes.
-9. **Enemy models for the new paths:** the nine new enemies borrow the Scavenger's, the Warden's and a construct
+6. **Enemy models for the new paths:** the nine new enemies borrow the Scavenger's, the Warden's and a construct
    rig until theirs arrive (see [frontier-stage-2.md](frontier-stage-2.md), section 3): two scavengers, three
    hounds, a glass wisp and three elites. Each needs a model and moves.
-10. **Walk the three new paths** in the game once stage 2 is merged, and say what to change: zone sizes, enemy levels,
+7. **Walk the three new paths** in the game once stage 2 is merged, and say what to change: zone sizes, enemy levels,
    how many deposits, the look. About 20 minutes.
-11. **Tune the tool numbers** (stage 3): the risks of gathering with a tool below a node's tier, the gather times, the
+8. **Tune the tool numbers** (stage 3): the risks of gathering with a tool below a node's tier, the gather times, the
    repair costs and the ten tool recipes, in [frontier-stage-3.md](frontier-stage-3.md), section 1. Herbs now need a
    sickle: say if you'd rather keep them hand-picked. About 10 minutes.
-12. **Item branches** (stage 4): confirm the screens' new wording ("Disciplines" for Smithing, Crafting and Alchemy, with
+9. **Item branches** (stage 4): confirm the screens' new wording ("Disciplines" for Smithing, Crafting and Alchemy, with
    item branches under them; decision F1), the branch levels found blueprints need (Uncommon 3 … Mythic 35), and
    whether characters who already learned a rarer blueprint should keep making it while their branch catches up. See
    [frontier-stage-4.md](frontier-stage-4.md). About 10 minutes.
-13. **Path blueprints** (stage 5): finds on the new paths are mostly Uncommon to Epic (the design's curve), so with
+10. **Path blueprints** (stage 5): finds on the new paths are mostly Uncommon to Epic (the design's curve), so with
    stage 4 the deep zones' patterns need high item branches. Say whether that's right, and check the names
    ("Thornveil Mace", "Sunken Wood Axe") and the recipe bonuses. See [frontier-stage-5.md](frontier-stage-5.md).
    About 10 minutes.
-14. **Choosing materials at the forge, found patterns and sets** (your design's phases 2 to 4): try it at the anvil, then
+11. **Choosing materials at the forge, found patterns and sets** (your design's phases 2 to 4): try it at the anvil, then
    set the family shares, the effects, the set bonuses and the names. Say too whether the looks are right, and whether a
    better core should do more for epic and rarer materials while gear is capped at level 30, and for pickaxes. See
    section 12 of [forge-rules.md](forge-rules.md). The workbench has the same for rings, necklaces and capes (section 10).
    About 35 minutes.
-15. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
+12. **Look over the new menus:** the bag, the proficiency tree and the Codex (press I), Orla's forge, the workbench, Bram's
    shop and the trading post. Say what still takes too long to find or read, and whether the icons chosen for the perks
    suit them. See [menus.md](menus.md). About 20 minutes.
-16. **Herbs in potions** (the last of your ingredient design): brew a few from the bag, then set what each herb does, how
+13. **Herbs in potions** (the last of your ingredient design): brew a few from the bag, then set what each herb does, how
    strong it is and how long it lasts. See sections 1 and 5 of [alchemy.md](alchemy.md). About 15 minutes.
-17. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
+14. **The second quest, "Bench Marks"**: read its story and words, then change whatever you like. The stones need a model too.
    See sections 2, 3 and 6 of [bench-marks.md](bench-marks.md). About 20 minutes to read, an evening to play.
-18. **Weapon skills** (38 new ones, five for each weapon, and since 7 Dec a choice of two at mastery 6, 9, 12 and 18): their
+15. **Weapon skills** (38 new ones, five for each weapon, and since 7 Dec a choice of two at mastery 6, 9, 12 and 18): their
    names, words and numbers, the second habit of each pair, and the 20-coin fee for changing a choice. See sections 2 to 5 of
    [weapon-skills.md](weapon-skills.md); section 5 says what the name check found. About 25 minutes.
    - **Animations to make** (section 7): every skill borrows a clip for now. Of the 16 added on 7 Dec, these would gain most
      from their own: Springboard (a leap with the axe overhead), Forlorn Hope and Bowl Over (running charges), Half-Sword
      (a hand on the blade) and Quillon (a parry, then the stab). Of the first 22: the bow's and the staff's, then Murder
      Stroke, Beard Hook and Riposte.
-19. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
+16. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
    are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.
-20. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
+17. **Six more enemies, two for each path**: their names (each a real word, with its meaning given), their numbers, and
    then models and moves. They borrow bodies until then. See sections 1, 2 and 4 of [enemies.md](enemies.md). About
    15 minutes to read.
-21. **The new trees on the three paths** (your art area): Quaternius's Stylized Nature MegaKit (CC0) replaced the workshop's
+18. **The new trees on the three paths** (your art area): Quaternius's Stylized Nature MegaKit (CC0) replaced the workshop's
    cone trees, logs and shrubs there: burnt snags in the Ashfall Rift, snowy pines on the Rimeglass pass, broad and great
    twisted trees in the Thornveil, and red-leaved twisted trees for the choppable ironwoods everywhere. Walk the paths and
    say what to change: models, sizes, leaf colours (`FRONTIER_SWAPS` in `apps/web/src/world/AuthoredScenery.ts`). Say too
    whether the first slice should swap its Meshy trees for these (open the game with `?trees=megakit` to see it). About
    15 minutes.
-22. **The stations' new look** (your area: art). The forge, the workbench and Bram's shop (and, since 6 Dec, the contract
+19. **The stations' new look** (your area: art). The forge, the workbench and Bram's shop (and, since 6 Dec, the contract
    board and the guild, friends and trade windows) now look like the technical
    director's picture of the Masterwork's first step: gold-framed panels with carved corners and, at the anvil and the
    bench, the piece live in 3D over a stone pedestal with a rune ring, lit in the colour of each step. The ornaments, the
@@ -99,26 +80,26 @@ Most important first. When an item is done, remove it here in the same pull requ
    workbench, look round Bram's shop, open the contract board, `/guild` and `/friends`, and say what to change: the
    ornaments, the pedestal, the light of each step, the glow of hot metal. See "The stations' look" and "Windows over the
    world" in [menus.md](menus.md). About 20 minutes.
-23. **Wheal Orla, the shared mine** (your area: world art). Its adit opens in the Ironglass Quarry's east cliff (a
+20. **Wheal Orla, the shared mine** (your area: world art). Its adit opens in the Ironglass Quarry's east cliff (a
    timbered portal by the steam pumphouse); inside are rock-walled stopes and tunnels with timber sets, hanging lanterns, a
    ladder at each way up and a windlass over the winze. All of it is plain shapes in the workshop's materials, stand-ins for
    your models. Walk the adit (E at the portal), and say what the mouth, the stopes, the timbering and the lanterns should
    be. The Knocker, the guardian in the 100-fathom level's sump, borrows the elites' body: it needs its own (a spirit of
    the mine, said to knock near rich ore). See [mine.md](mine.md). About 15 minutes.
-24. **The river** (your area: world art). It comes down falls out of the ridge north of the East gate, passes under a
+21. **The river** (your area: world art). It comes down falls out of the ridge north of the East gate, passes under a
    bridge on the Ashfall road, runs below the palisade past a jetty, crosses the trail to the Canopy Ruin at a ford with
    stepping stones, and ends in a mere just east of the Sunken Grove. The water is drawn in a shader (ripples, white water
    on the falls, a sheen of the sky); the bridge, the jetty and the stones are plain shapes in the workshop's timber and
    rock, stand-ins for your models. Walk it from the East gate south, and say what the falls, the water's colour, the
    bridge and the jetty should look like. Also: the river has no name yet; plain "the river" for now. See
    [rivers.md](rivers.md). About 15 minutes.
-25. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who
+22. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who
    has earned them, and lead to small caves with a chest (a blueprint and what it takes to make it). The portal (a shimmer
    in a ring between two standing stones), the caves and the chest are plain shapes, stand-ins for your models. Neal
    named them on 8 Dec: the Hornito (Ashfall), the Moulin (Rimeglass) and the Hrofsele (Deepwood), whose secret boss
    is the Merewife; [pockets.md](pockets.md) says what each name means. The Merewife borrows the elites' body tinted
    the mere's dark green: she needs her own model. About 15 minutes.
-26. **The combat effects** (your area: the look of things). The Storm Arc was rebuilt on 8 Dec as a real discharge:
+23. **The combat effects** (your area: the look of things). The Storm Arc was rebuilt on 8 Dec as a real discharge:
    - forked bolts out to its reach that strike again;
    - a flash of light;
    - a ring across the ground;
@@ -137,7 +118,7 @@ Most important first. When an item is done, remove it here in the same pull requ
 
    They're a first pass, kept in a few tables so they're easy to change: see [combat-effects.md](combat-effects.md).
    About 10 minutes.
-27. **Enemies that throw and cast** (your area: the look of things). Six enemies now attack from a distance:
+24. **Enemies that throw and cast** (your area: the look of things). Six enemies now attack from a distance:
    - the Glass Wisp casts bolts of glass (Cullet);
    - the Thorn Scavenger slings stones;
    - the Magma Warden casts a fan of molten gobs (Teeming);
@@ -157,59 +138,58 @@ Most important first. When an item is done, remove it here in the same pull requ
 
 ## Technical director (git name `Neal`)
 
-1. **Play the game through once, from a new character**, and fill in a row in section 1 of
-   [M4.md](M4.md). Three playthroughs are needed in all.
-2. **Tag the `v0.1.0` release** once the creative director has signed off (yours is done): section 4 of [M4.md](M4.md).
-3. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
+1. **Tag the `v0.1.0` release.** M4 was accepted on 9 Dec 2026 ([M4.md](M4.md), section 5), so this is the last
+   step: section 4 of [M4.md](M4.md). About 5 minutes.
+2. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
    `isMaterialId` (inventories and saves); armour Masterwork choices now change stats in `generateItem`; and the forge
    and workbench screens only open in range. The protocol and the server's checks are unchanged. See the stage 1 pull
    request and [forge-processes.md](forge-processes.md). About 15 minutes.
-4. **Review frontier stage 2** (your area: the server). The world room now runs 69 more enemies (spawned from
+3. **Review frontier stage 2** (your area: the server). The world room now runs 69 more enemies (spawned from
    `@alloy/frontier`, each with its own level) and builds the colliders with `buildGameColliders()`; enemies that are
    idle at home with nobody near skip their step. The protocol is unchanged. See
    [frontier-stage-2.md](frontier-stage-2.md). About 20 minutes.
-5. **Review frontier stage 3** (your area: saves, protocol and authority). The inventory gains an optional `wear` map
+4. **Review frontier stage 3** (your area: saves, protocol and authority). The inventory gains an optional `wear` map
    (`{ broken }` per item id, validated) and two tool slots (`tool_wood`, `tool_herb`); old saves are moved on load. A
    new `repair` action, an optional `mishap` on `actResult`, and a per-node gather pace in the world room. The server
    rolls the gather risk with a seeded `Rng`. No protocol bump. See [frontier-stage-3.md](frontier-stage-3.md),
    section 2. About 20 minutes.
-6. **Review frontier stage 4** (saves and authority): an optional `progression.itemBranches` map (validated on load by
+5. **Review frontier stage 4** (saves and authority): an optional `progression.itemBranches` map (validated on load by
    `validItemBranches`), a `branch_too_low` refusal in `Session.forge` that skips journal replays, and an optional
    `itemBranch` on blueprint definitions. No protocol change. See [frontier-stage-4.md](frontier-stage-4.md),
    section 2. About 15 minutes.
-7. **Review frontier stage 5** (the blueprint format and authority): `BlueprintArea` gains the three paths, with
+6. **Review frontier stage 5** (the blueprint format and authority): `BlueprintArea` gains the three paths, with
    optional `context.depth` and `brew` (a sealed recipe) on found blueprints; a piece's `branch` may be `'alchemy'`,
    now checked by `validPiece` and refused by `planForge`; `Session.brew` accepts a learned recipe's id. Old blueprints
    still validate. See [frontier-stage-5.md](frontier-stage-5.md), section 2. About 20 minutes.
-8. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
+7. **Review the Foundry Depths' server side** (your area: the server, protocol and authority). A copy of the dungeon for
    each party, at the same coordinates. Players and enemies are sent only within one place. The position check keeps
    players in their copy and out of shut doors. There's a new `depths` message each way and an optional `mh` on enemy
    states. No protocol bump. See section 3 of [foundry-depths.md](foundry-depths.md), and section 5 for what's worth a
    look. About 30 minutes.
-9. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
+8. **A performance report from a slower computer** than the two development laptops, if you or the creative director have
    one. On medium: Esc → Copy performance report, once in the village and once on the Ashfall Rift. See
    [perf/2026-12-05-evaluation.md](perf/2026-12-05-evaluation.md), section 5. About 5 minutes.
-10. **Review the weapon choices** (your area: saves, protocol and authority). There's an optional `progression.weaponChoices`
+9. **Review the weapon choices** (your area: saves, protocol and authority). There's an optional `progression.weaponChoices`
    (checked by `validWeaponChoices`), and a new `weaponChoice` action, refused as malformed by older servers (no protocol bump).
    `playerHit` now refuses a skill that isn't chosen (`Session.usableSkills`). Guests' cooldowns are allowed the least any
    choice could give. See section 2 of [weapon-skills.md](weapon-skills.md). About 10 minutes.
-11. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
+10. **Listen to the new area and battle music**, once its pull request is merged: walk through each area (the Quarry, the
    Foundry, the Depths and the three new paths) and start a fight in each. Fourteen new tracks, made on your Aitubo
    account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
    ([music.md](music.md) has each track's prompt). Also check the licence: the downloads say "made with suno", so what we may
    do with them may depend on Suno's terms as well as Aitubo's ([music.md](music.md), section 4). About 20 minutes.
-12. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
+11. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
    river's deep middle (`inDeepWater`: deep water, with the feet under its surface; on a bridge or a jetty they're above
    it). The browser's colliders stop a player before that point, so it only catches a changed browser. The ground is
    lower along the river (`terrainHeight` carves it), and the walkable area takes in its banks. No protocol change; saved
    positions and the frontier plan's ids are unchanged. See section 4 of [rivers.md](rivers.md). About 10 minutes.
-13. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
+12. **Review the hidden ways' server side** (your areas: saves, protocol and authority). A new optional save field
    `explore` (checked by `validExplore`); a new `{t:'pocket'}` message, which older servers answer as malformed (no
    protocol bump); copies per party like the Depths' (`PocketBook`); and the `search` action opening a `secret` chest
    once. The server checks the sign-in, the condition and the distance, and rolls the chest. Part 2: each Deepwood copy
    runs its own secret boss (`stepPockets`, `spaceOf` for hits and kills), and refuses its chest while the boss stands.
    See sections 2 and 3 of [pockets.md](pockets.md). About 20 minutes.
-14. **Listen to the combat effects' new sounds** (part 4 of [combat-effects.md](combat-effects.md)).
+13. **Listen to the combat effects' new sounds** (part 4 of [combat-effects.md](combat-effects.md)).
    - **What's new:**
      - the Storm Arc thunders;
      - each kind of weapon skill has its own sound: Knell rings like a bell, and Felling Cut shakes the ground;
@@ -221,7 +201,7 @@ Most important first. When an item is done, remove it here in the same pull requ
      1. Play with the sound on, or open the sound board, a private page linked from the pull request.
      2. Say which sounds to change, by name, and how.
    - About 10 minutes.
-15. **Enemies that throw and cast: blows and shields, then the server side** (your areas: server, protocol and
+14. **Enemies that throw and cast: blows and shields, then the server side** (your areas: server, protocol and
    authority).
    - **Blows and shields:** a shield now holds more of a thrown or cast attack than a weapon's guard does (section 2).
      Blows are unchanged, with both stopping 80%. Should shields stop more of a blow too?
