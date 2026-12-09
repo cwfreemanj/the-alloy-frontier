@@ -1,5 +1,8 @@
 # Alloy Frontier: Game Design Document v0.6
 
+> **Updated by [GDD v0.7](GDD-v0.7.md)** (9 Dec 2026): the game checked against the original design, M4 accepted,
+> what the game holds now, and the direction. This document stays as the record of v0.6.
+
 **Crafting depth, raids and the proficiency tree.** An update to [GDD v0.5](GDD-v0.5.md) (25 Nov 2026), written
 27 Nov 2026, updated 28 Nov 2026 (the Crafting branch, titles, selling scrolls, and the creative director's notes).
 
