@@ -71,7 +71,9 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - an epic pattern gave a 6×6 billet with squares up to 5, and every strike was offered;
   - the Hint forged it with five kinds of strike and 0 overwork;
   - at mastery 15 the locked strikes showed their levels.
-- **Not yet run:** the browser tests, which wait for Neal's go.
+- **Not yet run:** the browser tests, which wait for Neal's go. That includes the two new ones in
+  `tests/e2e/slice.spec.ts` ("the forge's hand: …").
+- **The pull request:** #152.
 
 ## How to verify
 

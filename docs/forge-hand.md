@@ -140,7 +140,10 @@ better.
 
 - **Level rewards for gathering and enchanting,** from the same note of Neal's. They'll be their own plan.
 - **Upsetting:** a strike that moves stress rather than removing it, for a later level.
-- **The browser tests haven't been run with this.** They wait for Neal's go. The new strikes aren't in a browser test
-  yet; a muted local check of them is in the dev log.
+- **The browser tests haven't been run with this.** They wait for Neal's go. Two new ones are written for it, in
+  `tests/e2e/slice.spec.ts`, but haven't run yet:
+  - an epic pattern's 6×6 billet, every strike at mastery 50, a turned draw, and a forge with the Hint;
+  - a first iron sword's gentle 5×5, and the strikes locked at mastery 15.
+  - A muted local check of the same is in the dev log.
 - **For the creative director:** the strikes' icons (plain marks for now: ✚ ● • ◉ ━ ▦ ▬), and how the bigger boards and
   the stress-4 and stress-5 squares look.
