@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 18:17 — Answering a question with N no longer opens the quest log (#156)
+- **PR:** 156
+- **Asked for:** Neal, 9 Dec, after the review of #156 posted on the PR: 'Wait for the fix, and if you can, you can go ahead and start working on it while it's running the checks, if it's not going to interrupt anything.' The fix is for the review's bug: declining a party, trade or duel question with N also opened the quest log.
+- **Done:** Merged main (3add653) into #156's branch: the only conflict was this dev log, both sides kept (535c534). The fix (8c4ad83): Prompts gets a second constructor argument, told the key that answered a question; Game passes input.consume, so the N that declines a question is used up for that frame and the quest log's N check never sees it. Moved the contract board's doc comment back above openContracts. The quest-log browser test in slice.spec.ts now asks a question through the test hook, declines it with N, lets three frames pass and checks the log is still shut, then opens it with N.
+- **Not done / deferred:** No browser run of my own: the fork session runs the last browser suite on #156 once #152 and #155 are merged and main is merged in again (one more Game.ts line, the Modal type, where #155 adds 'records'). The review's other points are not changed here: the rarity rule (the weekly boss contract pays epic on the surface) is for both directors; contracts held on deploy day are still dropped; Surveyor of the Three Paths isn't given to characters who finished Bench Marks before; the honour names are still stand-ins. Not merged.
+- **Verified:** On 8c4ad83, after #152's browser run had finished: npm run typecheck passed; npm test passed, 1,059 tests in 137 files; npm run build passed (the usual large-chunk warning).
+
 ## 2026-12-09 17:03 — Browser test results for the quest-tiers PR
 - **PR:** 156
 - **Done:** Cached the day's contract board (the tracker reads it several times a second). Ran the browser suites.
