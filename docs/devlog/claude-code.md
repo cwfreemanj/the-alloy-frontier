@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 12:20 — Main merged into #150 after #151 went first; enemy shots heard
+- **PR:** 150
+- **Asked for:** Neal, 9 Dec, passing on the creative director's message: #151 was merged before #150 by accident, so check the pull requests for problems.
+- **Done:** Checked main: after the #151 merge it is exactly the tested #151 head (no difference), and its required check passed; the informational browser job stopped at its 30-minute limit, as on earlier pushes. #150 met main in four places: one import line in Effects.ts and three docs (NEEDED, roadmap, this log), each resolved keeping both; Neal's NEEDED item for #150 is now 15. On the merged code one test failed: #151's every-enemy-blow-is-heard, at magma_warden teeming, because #150's new cast look made no sound. Fixed in enemyEffects: a spell is let go with castRelease (a fire one with fireWhoosh), a thrown thing with swing (heavy: swingHeavy). A new test checks each thrown or cast attack; a line in combat-effects.md.
+- **Not done / deferred:** Browser tests not run: they wait for Neal's go. The six attack names still wait for Neal, so #150 is not ready to merge yet. No resource-management plan or pull request was found to merge.
+- **Verified:** On the merged branch: npm run typecheck passed. npm test: 136 files, 1,052 tests passed (before the fix, 1 of 1,051 failed, the one above). npm run build passed.
+
 ## 2026-12-09 09:52 — Combat effects, part 4: sounds
 - **PR:** 151
 - **Asked for:** Neal, 9 Dec: "Continue developing." Parts 1 to 3 of the combat effects (#146 to #148) were merged, and sounds were first on their "later" list. #150 (ranged enemies, another session) is open, so a new big stage (a third quest chain) waits for it to merge.
