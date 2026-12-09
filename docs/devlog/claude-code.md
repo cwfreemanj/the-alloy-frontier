@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-08 19:51 — Enemies that throw and cast
+- **PR:** 150
+- **Asked for:** Neal: do we have any distance enemies? He would rather enemies have distance and magic attacks for now; player staffs and wands later. He said yes to the plan (relayed by the main session); the attack names are not approved yet.
+- **Done:** Answered from the code: only the Tuyère attacked from a distance (its blast hits a whole lane at once); nothing flew and no enemy used magic. Built thrown and cast attacks for six existing enemies: Glass Wisp (Cullet, spell; now keeps its distance), Thorn Scavenger (Slingstone), Magma Warden (Teeming, fan of 3), Frost Colossus (Serac), Grove Matriarch (Elf-shot, fan of 5), the Merewife (Spate). Rules: EnemyAttackDef.projectile, EnemyBrain.tryLoose, SPELL (guard and armour stop half a spell), incomingDamage. Flight: EnemyShots in @alloy/world, shared by the server and offline play (straight along the committed facing, aimed at the target's chest; first player crossed, a wall, the ground or range; a volley hits anyone once). Server: looses instead of testing an arc, flies shots at 20 Hz per place, playerHit gains an optional attack, new shots message to those who see the enemy; no protocol bump. Browser: EnemyShotPlay, lane warnings, cast and shot looks, Codex line, borrowed clips. Docs: ranged-enemies.md, enemies.md, combat-effects.md, roadmap, NEEDED (Neal 14, creative director 27).
+- **Not done / deferred:** Attack names are proposals waiting for Neal (all in RANGED_ATTACKS). The new Playwright test has not been run: browser tests wait for Neal's go. No look in a live browser: the preview pane served the main checkout's code, and adding a config to the main checkout's launch.json for this worktree was refused by the permission check. Player staffs and wands not built (later, as asked).
+- **Verified:** npm run typecheck passed. npm test: 134 files, 1025 passed (main before: 131 files, 996), with 29 new: 7 rules, 14 flight, 4 server (a Glass Wisp's bolt reaches a player 9 m off after its flight time; a player who steps out of the lane isn't hit; only those who see the enemy are told), 4 browser unit. npm run build passed.
+
 ## 2026-12-08 17:42 — Browser tests for #149 (sell many)
 - **PR:** 149
 - **Asked for:** Neal: yes, run the browser tests.
