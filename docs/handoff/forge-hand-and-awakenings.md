@@ -63,7 +63,7 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - [ ] the protocol's `aw` (others seeing worn abilities): moved to part 3, which needs the same channel for enemy
     conditions;
   - [x] a browser test for the notes and an awakened Hildegicel (`slice.spec.ts`, "awakenings: …");
-  - [ ] the browser suite run on this branch: it waits for Neal's go (PR #160).
+  - [x] the browser suite on this branch (Neal's go, 10 Dec): 71 passed, none failed, on c1131ed.
 - [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), and its chest.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
@@ -85,9 +85,10 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - Hildegicel and Herenet woken through the game's own forge action;
   - the answer naming the hand for a mail whose first blow missed the heart;
   - the HUD: "⚡ Hildegicel" by the weapon, the G slot named Hildegicel, and "Herenet ready".
-- **Not checked yet:** the browser suite, with its new awakenings test (it needs Neal's go), and a fight with
-  Hildegicel and Herenet in the browser.
-- **Next for part 2:** browser tests, Neal's review, merge. **Then part 3:** enemy conditions (chill, scorch, shatter),
+- **Browser tests** (Neal's go, 10 Dec): the full suite on c1131ed, 71 passed and none failed in 14.7 minutes,
+  including the new awakenings test.
+- **Not checked yet:** a fight with Hildegicel and Herenet in the browser (the server and unit tests cover their rules).
+- **Next for part 2:** Neal's review and merge (PR #160). **Then part 3:** enemy conditions (chill, scorch, shatter),
   the avatar's `aw`, and the Moulin's pair (Embâcle, Débâcle) with its chest at version 2.
 
 ## How to verify
