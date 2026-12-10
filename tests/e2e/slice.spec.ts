@@ -1748,3 +1748,98 @@ test('enemies cast from afar: a Glass Wisp warns with a lane, its bolt of glass 
   await expect.poll(async () => (await shots()).flying, { timeout: 5_000 }).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('the map (M): the area you are in, with you on it; not over a waiting question; M and Esc close it (docs/map.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  // With PW_MAP_SHOTS=<folder>, the test also keeps pictures of the map for the pull request (no other use).
+  const shots = process.env.PW_MAP_SHOTS;
+  const shoot = async (name: string) => {
+    if (!shots) return;
+    mkdirSync(shots, { recursive: true });
+    await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  type Map = { area: string; ready?: string; playerU: string; playerV: string; playerInView: string };
+  const map = page.getByTestId('area-map');
+  const mapData = () => map.evaluate((el) => ({ ...(el as HTMLElement).dataset }) as unknown as Map);
+  // The colour of the canvas where the panel says the player's mark is.
+  const markColour = () =>
+    map.evaluate((el) => {
+      const d = (el as HTMLElement).dataset;
+      const c = el.querySelector('canvas') as HTMLCanvasElement;
+      const k = c.width / c.clientWidth;
+      const px = c.getContext('2d')!.getImageData(Math.round(Number(d.playerU) * k), Math.round(Number(d.playerV) * k), 1, 1).data;
+      return [px[0], px[1], px[2]];
+    });
+  const isMark = (rgb: number[]) => rgb[0] < 150 && rgb[1] > 170 && rgb[2] > 200; // the player's cyan, #4fe3ff
+  // The small map is drawn sharp (twice its size).
+  await expect(page.getByTestId('minimap')).toHaveAttribute('width', '340');
+  await page.locator('canvas#game-canvas').click({ position: { x: 700, y: 400 } });
+  await expect.poll(async () => (await state(page)).phase).toBe('idle');
+  // A waiting question comes first: M doesn't open the map over it.
+  await page.evaluate(() => {
+    const game = (window as unknown as { __alloy: { game: { prompts: { ask(a: unknown): void } } } }).__alloy.game;
+    game.prompts.ask({ key: 'test', text: 'A test question', yesLabel: 'Yes', noLabel: 'No', until: performance.now() + 60_000, testid: 'test-ask', yes: () => {}, no: () => {} });
+  });
+  await expect(page.getByTestId('test-ask')).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
+  expect((await state(page)).modal).toBeNull();
+  await page.keyboard.press('KeyN');
+  await expect(page.getByTestId('test-ask')).toHaveCount(0);
+  // M opens the map of the world, with the player's mark drawn where they stand, in view.
+  await page.keyboard.press('KeyM');
+  await expect.poll(async () => (await state(page)).modal).toBe('map');
+  await expect(map).toBeVisible();
+  await expect(map).toHaveAttribute('data-ready', '1', { timeout: 30_000 });
+  await expect(page.getByTestId('map-where')).toHaveText('Emberhold Village');
+  await expect.poll(async () => (await mapData()).area).toBe('world');
+  await expect.poll(async () => (await mapData()).playerInView).toBe('1');
+  await expect.poll(async () => isMark(await markColour())).toBe(true);
+  const village = await mapData();
+  await shoot('map-world');
+  await page.getByTestId('map-find-me').click();
+  await expect.poll(async () => isMark(await markColour())).toBe(true);
+  await shoot('map-village');
+  // M closes it.
+  await page.keyboard.press('KeyM');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await expect(map).toHaveCount(0);
+  // In the Ironglass Quarry (on the trail into it, clear of its sentinels) the mark is further up the map: north (+z) is up.
+  await call(page, 'teleport', 40, 146);
+  await shoot('minimap-quarry');
+  await page.keyboard.press('KeyM');
+  await expect.poll(async () => (await state(page)).modal).toBe('map');
+  await expect(page.getByTestId('map-where')).toHaveText('Ironglass Quarry');
+  await expect.poll(async () => isMark(await markColour())).toBe(true);
+  expect(Number((await mapData()).playerV)).toBeLessThan(Number(village.playerV) - 100);
+  await page.getByTestId('map-find-me').click();
+  await shoot('map-quarry');
+  // Esc closes it too.
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  if (shots) {
+    // At the edge of the Sunken Grove, for the pictures.
+    await call(page, 'teleport', -2, -120);
+    await page.keyboard.press('KeyM');
+    await expect.poll(async () => (await state(page)).modal).toBe('map');
+    await page.getByTestId('map-find-me').click();
+    await shoot('map-grove');
+    await page.keyboard.press('KeyM');
+    await expect.poll(async () => (await state(page)).modal).toBeNull();
+  }
+  // Down Wheal Orla's adit, the map is of the mine's level, not the world above.
+  await call(page, 'teleport', 60.0, 156.4);
+  await call(page, 'face', 2.09);
+  await expect(page.getByTestId('prompt')).toContainText('Go down into Wheal Orla');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).pos.x).toBeGreaterThan(1200);
+  await page.keyboard.press('KeyM');
+  await expect.poll(async () => (await state(page)).modal).toBe('map');
+  await expect.poll(async () => (await mapData()).area).toBe('adit');
+  await expect(page.getByTestId('map-where')).toHaveText('Wheal Orla: the Adit');
+  await expect.poll(async () => isMark(await markColour())).toBe(true);
+  await shoot('map-adit');
+  await page.keyboard.press('KeyM');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  expect(errors).toEqual([]);
+});

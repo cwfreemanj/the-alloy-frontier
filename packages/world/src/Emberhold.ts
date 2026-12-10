@@ -3,7 +3,7 @@
  * plus per-model collision footprints. Pure data + maths (no rendering), so the world server builds
  * exactly the same colliders as the browser.
  */
-import { ColliderWorld } from './Colliders';
+import { ColliderWorld, type Collider } from './Colliders';
 import { FORGE_ANVIL, PATH, RESOURCE_NODES, basePlayableSdf, type NodeDef } from './Layout';
 import { FRONTIER_BIOMES, branchSdf } from './frontierGeometry';
 import { FORGE_HALL, FORGE_SHAPES } from './forge';
@@ -159,10 +159,19 @@ const SHAPES: Partial<Record<EmberholdModel, Shape[]>> = {
   rock_cluster: [['c', 0.05, 0, 1.15, 1.3]],
 };
 
-/** Add one item's colliders (rotation matches three.js: world = Ry(yaw) * local). */
+/** Add one item's colliders. */
 function addItem(world: ColliderWorld, it: WorldItem): void {
+  for (const c of itemColliders(it)) world.add(c);
+}
+
+/**
+ * One item's colliders (rotation matches three.js: world = Ry(yaw) * local): what the world is built of, and what the
+ * map of the area draws (apps/web MapData.ts).
+ */
+export function itemColliders(it: WorldItem): Collider[] {
+  const out: Collider[] = [];
   const shapes = SHAPES[it.model];
-  if (!shapes) return;
+  if (!shapes) return out;
   const a = (it.yaw * Math.PI) / 180;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
@@ -175,7 +184,7 @@ function addItem(world: ColliderWorld, it: WorldItem): void {
     const o = (sh[0] === 'c' ? sh[5] : sh[6]) ?? {};
     const span = { ...(o.bottom !== undefined ? { bottom: base + o.bottom * s } : {}), ...(o.walk ? { walk: true } : {}) };
     if (sh[0] === 'c') {
-      world.add({ type: 'circle', x, z, r: sh[3] * s, top: base + sh[4] * s, ...span });
+      out.push({ type: 'circle', x, z, r: sh[3] * s, top: base + sh[4] * s, ...span });
       continue;
     }
     const hw = sh[3] * s;
@@ -185,9 +194,10 @@ function addItem(world: ColliderWorld, it: WorldItem): void {
       const swap = Math.abs(sin) > 0.5;
       const ex = swap ? hd : hw;
       const ez = swap ? hw : hd;
-      world.add({ type: 'box', minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top, ...span });
-    } else world.add({ type: 'obb', x, z, hw, hd, cos, sin, top, ...span });
+      out.push({ type: 'box', minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top, ...span });
+    } else out.push({ type: 'obb', x, z, hw, hd, cos, sin, top, ...span });
   }
+  return out;
 }
 
 /** Colliders for the whole area. Deterministic: the server and every browser build the same set. */

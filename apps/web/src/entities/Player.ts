@@ -7,7 +7,7 @@ import { DODGE, PlayerCombat, STAMINA_CONFIG, canAfford, effectiveCost, turnTowa
 import type { ItemInstance } from '@alloy/item-gen';
 import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
-import { playableSdf } from '@alloy/world';
+import { HILL_REACH, playableSdf } from '@alloy/world';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
 import { buildSword, toolVisual, type SwordVisual } from './Weapons';
 import type { ToolKind } from '@alloy/item-gen';
@@ -276,7 +276,7 @@ export class Player {
     let nx = this.position.x + vx * dt;
     let nz = this.position.z + vz * dt;
     // Soft world boundary: hills become impassable.
-    if (playableSdf({ x: nx, z: nz }) > 4 && playableSdf({ x: nx, z: nz }) > playableSdf(this.pos2)) {
+    if (playableSdf({ x: nx, z: nz }) > HILL_REACH && playableSdf({ x: nx, z: nz }) > playableSdf(this.pos2)) {
       nx = this.position.x;
       nz = this.position.z;
     }
