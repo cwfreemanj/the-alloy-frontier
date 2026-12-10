@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:01 — Browser tests for #159: 71 passed (the lead session's run)
+- **PR:** 159
+- **Asked for:** Neal, 10 Dec, typed in the lead session: Go, for #159's browser tests. The lead session ran them and asked me to record the result here.
+- **Done:** Sent the lead session #159's pushed head (3971eeb, main 5f60bc4 merged in) and started no browser run of my own, so only one ran at a time. Recorded the result here and in the PR description.
+- **Not done / deferred:** Not merged: merging deploys to the live server, and Neal decides when. I didn't watch the browser run myself: the results below are the lead session's report.
+- **Verified:** Reported by the lead session: npm run test:e2e on exactly 3971eeb, in its own worktree, on ports 4188 and 2579, with the test browser muted and no database: 71 passed, 0 failed, in 17.5 minutes (exit 0). That includes the Bench Marks test (slice.spec.ts:650), whose new part brews a plain salve and sees the tracker move to Middle Ground: it passed in 9.7 s. docs/multiplayer-view.png and docs/perf-latest.json were restored afterwards. This dev log entry is the only change after 3971eeb.
+
 ## 2026-12-10 09:49 — #159 brought up to date with main (the Awakenings); checks pass again
 - **PR:** 159
 - **Asked for:** The lead session, 10 Dec: main moved (#160, the Awakenings, merged at 5f60bc4) and #159 showed as conflicting. Merge main into the branch and rerun typecheck, unit tests and build before any browser run.
