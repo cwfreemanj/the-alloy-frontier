@@ -12,7 +12,7 @@
  * The board is derived from a server/authority seed; the client submits only its strike list as evidence and the
  * authority replays it to compute the score, refusing any strike the smith hasn't learned.
  */
-import { Rng, clamp01, type HeatLevel } from '@alloy/item-gen';
+import { Rng, clamp01, type HandSign, type HeatLevel } from '@alloy/item-gen';
 
 /** The strikes at each heat are for a 5×5 board; a bigger board gets more in proportion (strikesAllowed). */
 export const HEAT_LEVELS: Record<HeatLevel, { name: string; strikes: number; overworkPenalty: number; description: string }> = {
@@ -276,6 +276,58 @@ export function suggestStrike(state: HammerState, size: number, heat: HeatLevel)
           }
         }
   return bestValue > 0 ? best : null;
+}
+
+/** The squares at the heart of a board: the middle one of an odd board, the middle four of an even one. */
+export function heartOf(size: number): Array<[number, number]> {
+  const lo = Math.floor((size - 1) / 2);
+  const hi = Math.ceil((size - 1) / 2);
+  const out: Array<[number, number]> = [];
+  for (let y = lo; y <= hi; y++) for (let x = lo; x <= hi; x++) out.push([x, y]);
+  return out;
+}
+
+/**
+ * How a piece was struck, for a named piece's hand sign (docs/awakenings.md). Read by the authority from the strikes it
+ * replayed and their evaluation, never from what the browser says of them. A billet never struck shows no hand.
+ */
+export function handSigns(board: Pick<HammerBoard, 'size'>, strikes: readonly Strike[], ev: Pick<HammerEvaluation, 'ok' | 'strikesUsed' | 'strikesAllowed' | 'overworks'>): HandSign[] {
+  if (!ev.ok || !strikes.length) return [];
+  const out: HandSign[] = [];
+  if (ev.strikesUsed < ev.strikesAllowed) out.push('stop_short');
+  if (ev.strikesUsed >= ev.strikesAllowed) out.push('every_strike');
+  if (strikes[strikes.length - 1].kind === 'sledge') out.push('final_sledge');
+  if (ev.overworks === 0) out.push('clean');
+  if (strikes.every((s) => s.kind === 'spread')) out.push('spread_only');
+  if (heartOf(board.size).some(([x, y]) => strikes[0].x === x && strikes[0].y === y)) out.push('heart_first');
+  return out;
+}
+
+/**
+ * A clean hand (a test and debug aid, docs/awakenings.md): strike by strike, the most relief from a blow that falls on
+ * no eased metal, until no such blow is left. Not the Hint, which will overwork when that pays.
+ */
+export function cleanStrikes(board: HammerBoard, heat: HeatLevel, mastery: number): Strike[] {
+  let st = startHammering(board, heat, mastery);
+  const out: Strike[] = [];
+  for (;;) {
+    let best: Strike | null = null;
+    let most = 0;
+    for (let y = 0; y < board.size; y++)
+      for (let x = 0; x < board.size; x++)
+        for (const kind of st.known)
+          for (const dir of STRIKES[kind].turns ? (['h', 'v'] as const) : [undefined]) {
+            const s: Strike = dir ? { x, y, kind, dir } : { x, y, kind };
+            const r = applyStrike(st, board.size, s);
+            if (r && !r.overworked && r.relieved > most) {
+              most = r.relieved;
+              best = s;
+            }
+          }
+    if (!best) return out;
+    st = applyStrike(st, board.size, best)!.state;
+    out.push(best);
+  }
 }
 
 /** Authority-side replay of client evidence. Invalid evidence, or a strike the smith hasn't learned, never yields a score. */

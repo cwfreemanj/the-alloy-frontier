@@ -45,7 +45,7 @@ import {
   resolveBlueprint,
 } from './inventory';
 import { PERK_EFFECTS } from '@alloy/game-rules';
-import { HEAT_LEVELS, createHammerBoard, evaluateHammerEvidence, forgeTier, type ForgeTier, type HammerBoard, type HammerEvaluation, type Strike } from './puzzle';
+import { HEAT_LEVELS, createHammerBoard, evaluateHammerEvidence, forgeTier, handSigns, type ForgeTier, type HammerBoard, type HammerEvaluation, type Strike } from './puzzle';
 
 export interface ForgeRequest {
   /** Idempotency key. Repeating the same request returns the original result. */
@@ -221,6 +221,8 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
   const stages: ForgeStageResult[] = [];
   let score = 0.5;
   let hammer: HammerEvaluation | undefined;
+  // How it was heated and struck, for a named piece's signs (docs/awakenings.md): from the replay, never the browser.
+  let signs: { heat: HeatLevel; hand: ReturnType<typeof handSigns> } | undefined;
   if (req.mode === 'masterwork') {
     if (opts.previewScore !== undefined) {
       score = Math.max(0, Math.min(1, opts.previewScore));
@@ -236,6 +238,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
       hammer = evaluateHammerEvidence(board, req.evidence.heat, req.evidence.strikes, mastery);
       if (!hammer.ok) return fail('invalid_evidence', 'Forge evidence could not be replayed');
       score = hammer.score;
+      signs = { heat: req.evidence.heat, hand: handSigns(board, req.evidence.strikes, hammer) };
       const heat = HEAT_LEVELS[req.evidence.heat];
       stages.push({ stage: 'heating', label: heat.name, detail: heat.description });
       stages.push({
@@ -276,6 +279,7 @@ export function planForge(inv: InventoryState, req: ForgeRequest, opts: { previe
       specialization: spec,
       temper,
       stages,
+      ...(signs ? { signs } : {}),
       createdAt: Number.isFinite(req.createdAt) ? req.createdAt : 0,
     });
   } catch (e) {

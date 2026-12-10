@@ -52,32 +52,44 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 
 ## Stages
 
-- [x] **1. The forge's hand** (branch `forge-hand`): tiered boards, the five new strikes, the server's replay, the
-  protocol, the screen, tests, docs.
-- [ ] **2. The Awakenings engine and the Hrofsele pair:**
-  - the registry (`packages/game-rules/src/awakenings.ts`);
-  - signs and `handSigns`, notes, the forge's answer, armour awakening;
-  - worn abilities, the G slot from the registry, the protocol's `aw`;
-  - the chests' hash fix, and the Hrofsele's chest switched to its pair.
+- [x] **1. The forge's hand** (merged as #152 on 9 Dec, live): tiered boards, the five new strikes, the server's replay,
+  the protocol, the screen, tests, docs.
+- [ ] **2. The Awakenings engine and the Hrofsele pair** (branch `awakenings`; built, waiting on browser tests and
+  review; see "Current state"). Design record: [../awakenings.md](../awakenings.md).
+  - [x] the registry, in two halves (below);
+  - [x] signs and `handSigns`, notes, the forge's answer, armour awakening;
+  - [x] Hildegicel and Herenet: rules, server, browser, HUD (the G slot from the registry, the worn line);
+  - [x] the chests' hash fix, the Hrofsele's chest switched to its pair, opening once more;
+  - [ ] the protocol's `aw` (others seeing worn abilities): moved to part 3, which needs the same channel for enemy
+    conditions;
+  - [x] a browser test for the notes and an awakened Hildegicel (`slice.spec.ts`, "awakenings: …");
+  - [x] the browser suite on this branch (Neal's go, 10 Dec): 71 passed, none failed, on c1131ed.
 - [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), and its chest.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
 
-**Part 1 is built on `forge-hand`, with main (3add653) merged in.**
-- **Checks:** typecheck, every unit test (139 files, 1,077 tests), and the build pass on the merge (2c2cd9e). That
-  includes the new `forge-hand` tests in crafting, session and the server.
-- **Browser tests** (Neal's go, 9 Dec):
-  - the full suite on 2c2cd9e: 67 passed and 1 failed;
-  - the failure was the new mastery-15 test's own mistake: it clicked a locked strike, which carries `aria-disabled`,
-    so Playwright waited for it to be enabled until the test timed out;
-  - the test now checks that the strike is disabled and that a forced click doesn't choose it;
-  - both forge's hand tests then passed on their own. The game's code didn't change.
-- **A muted local check of the screen:**
-  - an epic pattern gave a 6×6 billet with squares up to 5, and every strike was offered;
-  - the Hint forged it with five kinds of strike and 0 overwork;
-  - at mastery 15 the locked strikes showed their levels.
-- **The pull request:** #152.
+**Part 1 merged as #152 on 9 Dec and is live. Part 2 is built on `awakenings`, from main 30eb5d3.**
+
+- **A decision changed, and why:** the plan's single registry in `packages/game-rules` couldn't work, because
+  `item-gen` can't import `game-rules` and generation has to check the signs. So it's in two halves: what wakes an
+  ability (`packages/item-gen/src/awakenings.ts`, with `IMBUEMENTS` and the ratings built from it) and what it does in a
+  fight (`packages/game-rules/src/awakenings.ts`).
+- **A bug found and fixed on the way:** picking the named pieces inside `secretBlueprint` also turned the Deepwood's
+  weekly contract rewards into Hrofsele pieces. The pick is now `chestBlueprint`, used only by the hidden ways' chests,
+  and a test keeps contracts' pieces unnamed.
+- **Checks:** typecheck, every unit test (147 files, 1,144 tests) and the build pass, including the new awakening
+  tests in item-gen, crafting, frontier, session, game-rules and the server.
+- **A silent local check** (offline, `?debug`):
+  - the notes at Smithing 25: two legible, the third "A hand too old to read: Smithing 30";
+  - Hildegicel and Herenet woken through the game's own forge action;
+  - the answer naming the hand for a mail whose first blow missed the heart;
+  - the HUD: "⚡ Hildegicel" by the weapon, the G slot named Hildegicel, and "Herenet ready".
+- **Browser tests** (Neal's go, 10 Dec): the full suite on c1131ed, 71 passed and none failed in 14.7 minutes,
+  including the new awakenings test.
+- **Not checked yet:** a fight with Hildegicel and Herenet in the browser (the server and unit tests cover their rules).
+- **Next for part 2:** Neal's review and merge (PR #160). **Then part 3:** enemy conditions (chill, scorch, shatter),
+  the avatar's `aw`, and the Moulin's pair (Embâcle, Débâcle) with its chest at version 2.
 
 ## How to verify
 
