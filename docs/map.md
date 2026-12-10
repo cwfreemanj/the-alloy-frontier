@@ -79,10 +79,19 @@ rim shows where north is as it turns. In the Depths and the mine it shows the pl
 A first pass: the colours, lines and lettering are the creative director's to restyle (`MAP_STYLE` in mapPaint.ts, and
 `apps/web/src/ui/map.css` for the panel, in the quest log's dress).
 
+## North, east and west
+
+North is up, and the world's +x is on the left, because that is how the world looks from above. +x is west
+(`packages/world/src/Layout.ts`), so the map reads as any map does: facing north, toward the Dormant Foundry, west is
+on your left.
+
+Until 10 Dec 2026 the world called +x east, so facing north the "East gate" was on your left: the compass was
+mirrored, and this map, drawn true, showed it. Neal chose to swap the names rather than move north ("Swap them",
+D50 in the GDD). The Ashfall Rift's gate is now the West gate and Rimeglass Hollow's the East gate; the gate
+directions in the dialogue and the mine's East and West rooms swapped with them. Nothing in the world moved.
+
 ## Not done
 
 - No fog of war: the whole map shows from the start (the secrets above excepted).
 - Enemies and gathering spots are not on the big map; the small map still shows those near you.
-- North is up and the world's +x (east, toward the Ashfall Rift) is on the left, because that is how the world looks from
-  above (facing north, the East gate is on your left). The map draws only an N arrow, no east or west, so it never
-  contradicts the gate names.
+- The map draws only an N arrow, no E or W.

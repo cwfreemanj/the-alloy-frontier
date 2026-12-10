@@ -1753,7 +1753,7 @@ test('Wheal Orla: down the adit in the Ironglass Quarry, gather a seam in the Ol
   const errors = await newGame(page);
   type G = { game: { nodes: Array<{ def: { id: string; pos: { x: number; z: number } } }>; mine: { here: string | null } } };
   const mineAt = () => page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.mine.here);
-  // In front of the adit's mouth in the quarry's east cliff, facing it.
+  // In front of the adit's mouth in the quarry's west cliff, facing it.
   await call(page, 'teleport', 60.0, 156.4);
   await call(page, 'face', 2.09);
   await expect(page.getByTestId('prompt')).toContainText('Go down into Wheal Orla');

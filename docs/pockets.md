@@ -10,7 +10,7 @@ Deepwood's is kept by a secret boss. Nothing announces them.
 |---|---|---|---|
 | Ashfall Rift | At the back of the Vent Ridge ledge, off the Slagfall Gorge | defeated 25 of the Rift's enemies in its deeper zones (the Slagfall Gorge, the Ember Caldera and their ledges) | **The Hornito.** A chest: an epic blueprint and what it takes to make it |
 | Rimeglass Hollow | At the back of the Icefall Shelf | defeated the Icefall Shelf's guard (the path's middle ledge) | **The Moulin.** A chest: an epic blueprint and what it takes to make it |
-| Thornveil Deepwood | On the river's bank by the mere, east of the Sunken Grove | defeated the Grove Matriarch (the path's elite) | **The Hrofsele.** A secret boss, the Merewife (level 30, for a party or a strong player), and a chest behind it: a legendary blueprint and what it takes to make it. The chest won't open while the keeper stands |
+| Thornveil Deepwood | On the river's bank by the mere, west of the Sunken Grove | defeated the Grove Matriarch (the path's elite) | **The Hrofsele.** A secret boss, the Merewife (level 30, for a party or a strong player), and a chest behind it: a legendary blueprint and what it takes to make it. The chest won't open while the keeper stands |
 
 **The chest** holds a blueprint for one piece, picked for each character:
 - the kind first, evenly: a weapon, a piece of armour, leg pieces, or an accessory;
@@ -54,7 +54,7 @@ The boss's id stays `mere_keeper` (saves and tests use it); only the name player
 ## 3. How it's made
 
 - **`packages/world/src/places.ts`:** `POCKET_PORTALS` (where each portal stands, and which way it faces) and
-  `POCKET_PLACES`. These are three small places under the world, east of Wheal Orla's levels (x 2200 to 2480), each with
+  `POCKET_PLACES`. These are three small places under the world, west of Wheal Orla's levels (x 2200 to 2480), each with
   a way in and a cave. `pocketChest` gives where each chest stands. Being places, the ground, the walkable area, the
   colliders and the server's position check all know them.
 - **`packages/world/src/containers.ts`:** `POCKET_CHESTS`, containers of a new kind, `secret`. The `search` action opens

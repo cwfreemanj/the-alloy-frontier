@@ -772,7 +772,7 @@ test('a duel: /duel, Y to accept, a countdown, blows the server decides, /yield 
   const hpOf = async (p: Page, side: 'me' | 'them') => Number(((await p.getByTestId(`duel-${side}`).locator('.duel-hp-num').textContent()) ?? '').split('/')[0]);
   const full = await hpOf(b, 'me');
   for (let i = 0; i < 12 && (await hpOf(b, 'me')) >= full; i++) {
-    await hook(a, 'face', Math.PI / 2); // Bea is to the east (+x)
+    await hook(a, 'face', Math.PI / 2); // Bea is to the west (+x)
     await a.keyboard.press('KeyJ');
     await a.waitForTimeout(500);
   }
@@ -892,7 +892,7 @@ test('records: a signed-in character goes down Wheal Orla and is on that board; 
   await expect(p.getByTestId('records-you')).toContainText('You aren’t on this board yet.');
   await p.keyboard.press('Escape');
   await expect.poll(async () => (await state(p)).modal).toBeNull();
-  // Down the adit in the quarry's east cliff: the server lets them down, and the boards see it.
+  // Down the adit in the quarry's west cliff: the server lets them down, and the boards see it.
   await p.evaluate(() => {
     const w = (window as unknown as { __alloy: W }).__alloy;
     w.teleport(60.0, 156.4);

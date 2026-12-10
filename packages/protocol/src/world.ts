@@ -337,7 +337,7 @@ export const WORLD_LIMITS = {
   maxMessagesPerSecond: 60,
   maxHitDamage: 200,
   maxHitsPerSecond: 8,
-  /** How far from the middle a position may be: past Wheal Orla's deepest level (x 1990 to 2090) and any place east of it. */
+  /** How far from the middle a position may be: past Wheal Orla's deepest level (x 1990 to 2090) and any place west of it. */
   worldBound: 4000,
   maxPlayers: 64,
   maxNameLength: 20,

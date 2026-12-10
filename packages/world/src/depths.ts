@@ -1,5 +1,5 @@
 /**
- * The Foundry Depths (docs/foundry-depths.md): a region of its own, east of everything, reached only by the server moving a
+ * The Foundry Depths (docs/foundry-depths.md): a region of its own, west of everything, reached only by the server moving a
  * party there. Every party's copy is at these same coordinates; the server keeps them apart. The ground (`terrainHeight`)
  * and the walls (`playableSdf`) know this region, so movement, the server's height check and the enemies need nothing more.
  *

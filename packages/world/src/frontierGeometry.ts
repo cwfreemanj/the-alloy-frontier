@@ -41,7 +41,7 @@ export interface FrontierBiomeGeom {
   id: 'ashfall' | 'rimeglass' | 'thornveil';
   name: string;
   gate: string;
-  /** Compass bearing of the gate in the palisade (degrees, 0 = +Z north, 90 = +X east). */
+  /** Where the gate is round the palisade, in degrees from north (+Z) toward +X: 90 is due west, as +X is west (Layout.ts). */
   gateBearing: number | null;
   path: Vec2[];
   zones: FrontierZoneGeom[];
@@ -57,7 +57,7 @@ export const FRONTIER_BIOMES: FrontierBiomeGeom[] = [
   {
     id: 'ashfall',
     name: 'Ashfall Rift',
-    gate: 'East gate',
+    gate: 'West gate',
     gateBearing: 79,
     path: [{ x: 29, z: 6 }, { x: 46, z: 4 }, { x: 64, z: 0 }, { x: 80, z: -10 }, { x: 98, z: -18 }, { x: 114, z: -6 }, { x: 130, z: 6 }],
     zones: [
@@ -75,7 +75,7 @@ export const FRONTIER_BIOMES: FrontierBiomeGeom[] = [
   {
     id: 'rimeglass',
     name: 'Rimeglass Hollow',
-    gate: 'West gate',
+    gate: 'East gate',
     gateBearing: 292,
     path: [{ x: -28, z: 12 }, { x: -44, z: 16 }, { x: -60, z: 22 }, { x: -74, z: 34 }, { x: -88, z: 50 }, { x: -98, z: 66 }, { x: -106, z: 86 }],
     zones: [

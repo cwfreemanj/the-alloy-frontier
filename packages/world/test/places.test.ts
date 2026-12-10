@@ -26,7 +26,7 @@ import {
 const overlap = (a: Place['region'], b: Place['region']) => a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
 
 describe('the places under the world', () => {
-  it('each has a region of its own, east of everything walkable above', () => {
+  it('each has a region of its own, west of everything walkable above', () => {
     for (const a of PLACES) {
       expect(a.region.minX, a.id).toBeGreaterThan(WORLD_BOUNDS.maxX + 500);
       for (const r of a.rooms) {

@@ -5,8 +5,8 @@
  * map stays true when the world changes. Nothing here draws (ui/mapPaint.ts does); it is all tested (test/area-map.test.ts).
  *
  * The map is drawn north-up (+z: from Emberhold toward the Dormant Foundry) with +x to the LEFT. That is the world seen
- * from above, not mirrored: facing +z, the camera shows +x on its left, so the map agrees with what players see (facing
- * the Foundry, the East gate is on your left).
+ * from above, not mirrored: facing +z, the camera shows +x on its left, so the map agrees with what players see. +x is
+ * west (packages/world/src/Layout.ts), so it reads as any map does: facing the Foundry, the West gate is on your left.
  *
  * Secrets stay secret: the hidden ways' portals and caves (places.ts) and anything else meant to be found (the caches off
  * the trail, the paths' chests) are never on the world map. A hidden way's own map shows only to someone standing in it.
