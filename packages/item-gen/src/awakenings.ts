@@ -103,7 +103,7 @@ export const AWAKENINGS: Readonly<Record<string, AwakeningDef>> = {
     kind: 'key',
     description: 'An overhead blow. Against an enemy below 30% health the blade melts into it: four times the damage, through its armour. Then it is a bare hilt for 12 seconds, and your other blows deal half. Against a healthier enemy, a heavy blow.',
     element: 'frost',
-    icon: 'frost',
+    icon: 'overhead',
     rating: 120,
     bar: 0.75,
     signs: [
@@ -127,7 +127,7 @@ export const AWAKENINGS: Readonly<Record<string, AwakeningDef>> = {
     kind: 'worn',
     description: 'The first blow that would take you below a quarter of your health is turned aside: you take none of it. It rests 90 seconds before it can again.',
     element: 'ward',
-    icon: 'shield',
+    icon: 'guard',
     rating: 100,
     bar: 0.75,
     signs: [

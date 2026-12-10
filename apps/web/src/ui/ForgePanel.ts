@@ -47,8 +47,10 @@ import {
   ARMOR_FINISH_MODS,
   ARMOR_PATTERN_MODS,
   CRAFTABLE_BLUEPRINTS,
-  IMBUEMENTS,
   MATERIALS,
+  awakeningOf,
+  readNotes,
+  resonanceOf,
   bufferFactor,
   itemDisplayName,
   patternOf,
@@ -561,7 +563,25 @@ export class ForgePanel {
     if (this.stage === 'heat') return [heading('Forge heat'), this.heatBar(), this.heatChoices(), this.billetNote()];
     if (this.stage === 'hammer' && this.board && this.hammer) return [heading('Stress in the metal'), this.renderHammer()];
     if (this.stage === 'temper') return [heading('Finish'), this.finishChoices()];
-    return [heading('Forging materials', true), this.parts(), this.picking ? this.tray() : this.mode === 'masterwork' ? this.patternChoices() : null];
+    return [heading('Forging materials', true), this.parts(), this.mode === 'masterwork' ? this.notes() : null, this.picking ? this.tray() : this.mode === 'masterwork' ? this.patternChoices() : null];
+  }
+
+  /**
+   * A named pattern's notes (docs/awakenings.md), on the Masterwork's first screen: how its smith forged it, one note for
+   * each sign its ability asks. Each can be read from its Smithing level; until then it's in a hand too old to read.
+   */
+  private notes(): HTMLElement | null {
+    const bp = this.bp(this.blueprintId);
+    const def = bp?.potentialImbuements.map((id) => awakeningOf(id)).find((d) => d?.signs);
+    if (!bp || !def) return null;
+    return h(
+      'div',
+      { class: 'pattern-notes', 'data-testid': 'pattern-notes' },
+      h('b', null, `The smith’s notes · ${def.name}`),
+      ...readNotes(def, bp.masteryRequirement, this.mastery).map((n) =>
+        n.text ? h('p', null, `“${n.text}”`) : h('p', { class: 'dim' }, `A hand too old to read: Smithing ${n.level}.`),
+      ),
+    );
   }
 
   /** What Orla would tell you right now, in plain words. */
@@ -790,10 +810,15 @@ export class ForgePanel {
     const imb = bp?.potentialImbuements[0];
     const rows = [effectRow(icon(armor ? 'defense' : 'damage'), armor ? 'Defense' : 'Damage', `×${(0.95 + 0.3 * score).toFixed(2)}`, 'From ×0.95 at a quality of 0% to ×1.25 at 100%')];
     if (imb) {
+      // Resonance (docs/awakenings.md): the Storm Arc wakes on it alone; a named piece's ability also asks its notes' signs.
+      const def = awakeningOf(imb);
+      const bar = def?.bar ?? 0.6;
       const catalyst = this.catalystQuality();
-      const on = score * 0.7 + catalyst * 0.3 >= 0.6;
-      const needed = Math.max(0, Math.min(1, (0.6 - catalyst * 0.3) / 0.7));
-      rows.push(effectRow(icon('storm'), IMBUEMENTS[imb]?.name ?? imb, on ? 'Awakens' : `At ${Math.ceil(needed * 100)}%`, 'It awakens at 60% resonance: structure quality × 0.7 + crystal quality × 0.3', on ? 'power' : 'dormant'));
+      const on = resonanceOf(score, catalyst) >= bar;
+      const needed = Math.max(0, Math.min(1, (bar - catalyst * 0.3) / 0.7));
+      const named = !!def?.signs;
+      const why = `${named ? `It wakes at ${Math.round(bar * 100)}% resonance, and only if the notes are followed` : 'It awakens at 60% resonance'}: structure quality × 0.7 + crystal quality × 0.3`;
+      rows.push(effectRow(icon(def?.icon ?? 'storm'), def?.name ?? imb, on ? (named ? 'Rings true' : 'Awakens') : `At ${Math.ceil(needed * 100)}%`, why, on ? 'power' : 'dormant'));
     }
     return h('div', { class: 'bag-fxs' }, ...rows);
   }
@@ -1118,6 +1143,8 @@ export class ForgePanel {
         gearEffects(item),
         gearMakings(item),
         steps.length ? h('div', { class: 'bag-fxs', 'data-testid': 'forge-steps' }, ...steps.map((s) => effectRow(icon(STEP_ICON[STEP_OF[s.stage] ?? 0]), STEP_OF[s.stage] !== undefined ? proc.steps[STEP_OF[s.stage]!] : s.stage, s.label, s.detail))) : null,
+        // What the forge said of an ability it might wake (docs/awakenings.md), in full: which signs answered.
+        ...steps.filter((s) => s.label === 'Awakening').map((s) => h('p', { class: 'forge-answer', 'data-testid': 'forge-answer' }, s.detail)),
         h('details', { class: 'bag-more' }, h('summary', null, icon('info'), `${sourceLabel(item)}, by ${item.forge.makerName}`), h('div', { class: 'prov' }, provenanceText(item))),
       ],
       [
