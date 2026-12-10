@@ -91,7 +91,7 @@ import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, worldClock, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
 import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
@@ -1449,7 +1449,7 @@ export class Game {
       if (!this.started) {
         // Nothing is simulated behind the title screen; keep the characters breathing.
         this.player.presentIdle(rawDt);
-        for (const n of this.npcs) n.update(rawDt, null);
+        for (const n of this.npcs) n.update(rawDt, worldClock());
         for (const e of this.enemies) e.presentIdle(rawDt);
       }
       this.cam.update(rawDt, this.player.position, null);
@@ -1674,8 +1674,9 @@ export class Game {
     this.resolvePlayerHits();
     this.resolveEnemyHits();
 
-    // NPCs look at the player when near
-    for (const n of this.npcs) n.update(dt, dist2(n.pos2, this.player.pos2) < 6 ? this.player.position : null);
+    // The townsfolk walk their rounds on the world clock, and come back to their posts for anyone near (townsfolk.ts).
+    const people = [this.player.pos2, ...[...this.online.remotes.values()].map((r) => r.pos2)];
+    for (const n of this.npcs) n.update(dt, worldClock(), people);
 
     // Nodes (regrowth is a rule; signed in, the server's copy is what counts)
     regrowNodes(this.session.data);
@@ -2202,7 +2203,8 @@ export class Game {
       if (!best || d < best.d) best = { kind, id, label, d, node };
     };
     for (const n of this.npcs) {
-      const d = dist2(n.pos2, p);
+      // From their post, as the rules measure it (they come back to it when someone is near).
+      const d = dist2(n.home, p);
       if (d < 3) consider('npc', n.id, n.id === 'bram' ? `Trade with ${n.name}` : `Talk to ${n.name}`, d);
     }
     const da = dist2(FORGE_ANVIL, p);

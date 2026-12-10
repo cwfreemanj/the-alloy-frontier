@@ -2,18 +2,32 @@
 import * as THREE from 'three';
 import { Rng, type MaterialId } from '@alloy/item-gen';
 import type { NodeDef } from '@alloy/world';
-import { terrainHeight } from '@alloy/world';
+import { ROUNDS, roundAt, terrainHeight, type NpcId, type Round } from '@alloy/world';
 import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
 import { depositMesh, plantMesh, rarityMark, treeMesh } from '../world/FrontierLooks';
 
+/** How near someone comes before a townsperson leaves their round, comes back to their post and faces them (m). */
+const ATTEND = 6;
+/** How fast they walk back to their post, or catch up with their round (m/s). */
+const CATCH_UP = 1.3;
+
 export class Npc {
   readonly body: Rig | CharacterBody;
-  private readonly idleClip: string | null = null;
   readonly object = new THREE.Group();
+  /** Their post, where they're talked to: the rules measure from here (NPCS), wherever their round has taken them. */
+  readonly home: { x: number; z: number };
+  private readonly homeYaw: number;
+  /** Their round about the post (townsfolk.ts), on the world clock. */
+  private readonly round: Round | null;
   private t = Math.random() * 10;
+  private speedNow = 0;
+  private walkPhase = 0;
+  private placed = false;
+  /** Walking back onto their round (after attending to someone). */
+  private rejoining = false;
   constructor(
     readonly id: string,
     readonly name: string,
@@ -22,14 +36,15 @@ export class Npc {
     style: RigStyle,
   ) {
     const look = NPC_ANIMS[id];
-    const model = look ? createBody(look.model, look.heightM, { idle: look.idle, walk: look.idle, run: look.idle }) : null;
-    if (model && look) {
-      this.body = model;
-      this.idleClip = look.idle;
-    } else this.body = new Rig(style);
+    // Their own idle, and the players' walk.
+    const model = look ? createBody(look.model, look.heightM, { idle: look.idle, walk: 'p_walk', run: 'p_walk' }) : null;
+    this.body = model ?? new Rig(style);
     this.object.add(this.body.root);
     this.object.position.set(pos.x, terrainHeight(pos.x, pos.z), pos.z);
     this.object.rotation.y = yaw;
+    this.home = { x: pos.x, z: pos.z };
+    this.homeYaw = yaw;
+    this.round = ROUNDS[id as NpcId] ?? null;
   }
   get pos2() {
     return { x: this.object.position.x, z: this.object.position.z };
@@ -38,20 +53,63 @@ export class Npc {
   get labelHeight(): number {
     return this.body instanceof CharacterBody ? this.body.heightM + 0.35 : 2.25;
   }
-  update(dt: number, lookAt: THREE.Vector3 | null): void {
+  /**
+   * Per frame. On their round by the world clock (`clock`, seconds; null: they stay where they are), exactly where the
+   * clock has them, unless one of `people` (the player and the others online) comes near: then they come back to their
+   * post and face the nearest, and afterwards walk back onto their round.
+   */
+  update(dt: number, clock: number | null, people: ReadonlyArray<{ x: number; z: number }> = []): void {
     this.t += dt;
-    if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loop', clip: this.idleClip! });
-    else {
-      const p = locomotionPose(0, 0, false);
-      const breath = Math.sin(this.t * 1.4) * 0.04;
-      this.body.apply({ ...POSE_GUARD, ...p, rShoulder: [-0.1, 0, -0.1], rElbow: [-0.3, 0, 0], chest: [breath, 0, 0], head: lookAt ? [0, 0, 0] : [0, Math.sin(this.t * 0.4) * 0.4, 0] }, Math.min(1, dt * 4));
+    const p = this.object.position;
+    let near: { x: number; z: number } | null = null;
+    let nd = ATTEND;
+    for (const q of people) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < nd) {
+        nd = d;
+        near = q;
+      }
     }
-    if (lookAt) {
-      const ty = Math.atan2(lookAt.x - this.object.position.x, lookAt.z - this.object.position.z);
-      let d = ty - this.object.rotation.y;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      this.object.rotation.y += d * Math.min(1, dt * 3);
+    const at = this.round && clock !== null ? roundAt(this.round, clock) : null;
+    // Where their round has them when the game starts.
+    if (!this.placed && at && !near) p.set(at.x, terrainHeight(at.x, at.z), at.z);
+    this.placed = true;
+    let face: number;
+    if (at && !near && !this.rejoining) {
+      p.set(at.x, terrainHeight(at.x, at.z), at.z);
+      this.speedNow = at.speed;
+      face = at.yaw;
+    } else {
+      // Back to their post for someone near; then back onto their round, at a brisk walk.
+      const tx = near ? this.home.x : (at?.x ?? p.x);
+      const tz = near ? this.home.z : (at?.z ?? p.z);
+      const dx = tx - p.x;
+      const dz = tz - p.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(d, CATCH_UP * dt);
+      if (d > 1e-6) {
+        p.x += (dx / d) * step;
+        p.z += (dz / d) * step;
+        p.y = terrainHeight(p.x, p.z);
+      }
+      this.speedNow = step / Math.max(dt, 1e-3);
+      face = step > 1e-3 ? Math.atan2(dx, dz) : near ? Math.atan2(near.x - p.x, near.z - p.z) : (at?.yaw ?? this.homeYaw);
+      this.rejoining = !!near || d - step > 0.05;
+    }
+    let turn = face - this.object.rotation.y;
+    while (turn > Math.PI) turn -= Math.PI * 2;
+    while (turn < -Math.PI) turn += Math.PI * 2;
+    this.object.rotation.y += turn * Math.min(1, dt * 5);
+    if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loco', speed: this.speedNow < 0.05 ? 0 : this.speedNow });
+    else {
+      const walking = this.speedNow > 0.05;
+      this.walkPhase += dt * 7 * Math.min(1.2, this.speedNow / 2.5 + 0.2);
+      const pose = walking ? locomotionPose(this.walkPhase, Math.min(1, this.speedNow / 2.5), false) : locomotionPose(0, 0, false);
+      const breath = Math.sin(this.t * 1.4) * 0.04;
+      this.body.apply(
+        walking ? pose : { ...POSE_GUARD, ...pose, rShoulder: [-0.1, 0, -0.1], rElbow: [-0.3, 0, 0], chest: [breath, 0, 0], head: near ? [0, 0, 0] : [0, Math.sin(this.t * 0.4) * 0.4, 0] },
+        Math.min(1, dt * 4),
+      );
     }
   }
 }
