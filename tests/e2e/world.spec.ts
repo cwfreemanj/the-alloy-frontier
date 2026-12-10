@@ -85,7 +85,7 @@ test('two players share one world: presence, movement, a shared fight and shared
   await ctxA.close();
 });
 
-test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs, and back up (docs/foundry-depths.md)', async ({ browser }) => {
+test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs and falls, no names are left behind, and back up (docs/foundry-depths.md)', async ({ browser }) => {
   test.setTimeout(180_000);
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -114,11 +114,12 @@ test('the Foundry Depths: a party goes down together into its own copy, a gate o
   // In the Pig Bed, the Sow wakes and casts pigs from the moulds.
   for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 92);
   await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 15_000 }).toBeGreaterThan(2);
-  // Their names show over them. With nobody left in the Pig Bed the Sow takes them back, and their names go with them: they
-  // used to stay on screen and follow the player about (as they did when the Sow fell, which clears its pigs the same way).
+  // Their names show over them. The Sow beaten (the test server's shortcut), its fight clears the pigs, and their names go
+  // with them: they used to stay on screen and follow the player about (Neal, 9 Dec).
   const pigNames = a.getByTestId(/^enemy-level-d\d+\.pig-\d+$/);
   await expect.poll(() => pigNames.count(), { timeout: 5_000 }).toBeGreaterThan(0);
-  for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 66);
+  await call(a, 'depthsSkip', true);
+  await expect.poll(async () => (await state(a)).enemies.find((e) => e.type === 'sow')?.state, { timeout: 8_000 }).toBe('dead');
   await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 8_000 }).toBe(0);
   await expect(pigNames).toHaveCount(0);
   // Back up the stairs: in the world again, at the way down, and no names left over from below.

@@ -2641,8 +2641,8 @@ export class Game {
       },
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
-      // Beat the first two rooms of our copy of the Depths (local test servers only).
-      depthsSkip: () => this.online.client?.send({ t: 'debugDepths' }),
+      // Beat the first two rooms of our copy of the Depths, and the Sow too with `boss` (local test servers only).
+      depthsSkip: (boss = false) => this.online.client?.send(boss ? { t: 'debugDepths', boss: true } : { t: 'debugDepths' }),
       hurt: (n: number) => (this.player.combat.health = Math.max(1, this.player.combat.health - n)),
       face: (yaw: number) => {
         this.player.yaw = yaw;
