@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:23 — Pig names: the browser tests pass, and fail without the fix
+- **PR:** 158
+- **Asked for:** The fork session, 10 Dec: it would run #158's browser tests itself, on Neal's go typed in its session, one run at a time across the sessions; it asked for the pushed head, and for the exact command if a run without the fix was still wanted.
+- **Done:** Sent the fork the head, 58f91e2 (main 5f60bc4 merged in). For the run without the fix, made a local-only commit with git plumbing, leaving this worktree and branch untouched: c42a00b, on a local branch pig-labels-nofix, which is 58f91e2 with the three dropLabel lines taken out of despawnEnemy. Sent the command and the failure to expect (world.spec.ts:124). After the fork reported, checked the run output in its transcript, deleted the local branch, and put the results in the PR description. #158 has no handoff file: the work was done in this one session and nothing is left to hand over.
+- **Not done / deferred:** I did not run the browser tests myself: the fork session ran them. Not merged: that is Neal's call.
+- **Verified:** Browser tests, run by the fork session on Neal's go, test browser muted, no database, ports 4188 and 2579; I checked the output in its transcript. On 58f91e2: npm run test:e2e, 71 passed, 0 failed, in 19.1 minutes, the Foundry Depths test among them. On c42a00b, without the fix: the Foundry Depths test alone failed at world.spec.ts:124, expect(pigNames).toHaveCount(0), expected 0 and received 4 pig names; the steps before it passed (the Sow dead, no pigs left in the game state). So the test fails without the fix and passes with it.
+
 ## 2026-12-10 09:49 — Pig names: main merged in again (#160)
 - **PR:** 158
 - **Asked for:** The fork session, 10 Dec: main moved to 5f60bc4 (#160, the Awakenings part 2, now live) and GitHub showed #158 as conflicting; merge main in and rerun typecheck, unit tests and build before any browser run.
