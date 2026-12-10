@@ -135,6 +135,7 @@ The scores against World of Warcraft, Guild Wars 2 and New World are kept in [ro
 | D46 | Records | **A leaderboard, for the prototype and testing:** to keep track of players' records. Neal, 9 Dec: "probably just going to be for prototype and testing purposes, and we'll either remove it or replace it with something more designed." | APPROVED 9 Dec (Neal); BUILT ([leaderboard.md](leaderboard.md)) |
 | D47 | Guilds | **Guild positions and leadership** (named positions with their own permissions, a claim when a leader is long gone): planned 8 Dec. | Back burner (Neal, 8 Dec) |
 | D48 | Hosting | **The always-on server** (about $7 a month on Render) would end the minute-long wake-up. | Deferred (Neal, 30 Nov) |
+| D49 | Rarity | **Contracts pay by tier, epic and up included** (quest tiers, #156): the week's boss contract pays an epic blueprint and epic materials for a path's elite on the surface, and the week's legendary and mythic contracts, which need the mine or a hidden way, pay their own tier every week. This widens D31: the contract board joins the mine and the hidden ways as a source ([first-hour.md](first-hour.md), [contracts.md](contracts.md)). The creative director asked that each reward match the effort its contract takes. | AGREED 9 Dec (the creative director; Neal: "Yes"); BUILT |
 
 ---
 
@@ -269,7 +270,8 @@ Small, finishable work, in this order:
 ## 7. Open decisions (updates v0.6 §7)
 
 - **Resolved since v0.6:** the title (D28); the M4 gate (D42); the hidden ways' names (D38); the six attack names
-  (D39); the forge's hand and the Awakenings (D43, D44); the wider world's shape (D45).
+  (D39); the forge's hand and the Awakenings (D43, D44); the wider world's shape (D45); contract rewards above rare
+  (D49).
 - **Still open:**
   - the Masterwork's rarity rule (section 5.4);
   - the names for the Awakenings' six pieces, the Mansio and its milestone, and the third quest chain: proposals, for
