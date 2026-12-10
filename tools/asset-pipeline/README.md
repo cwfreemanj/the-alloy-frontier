@@ -98,10 +98,12 @@ in `packages/world/src/Layout.ts`; the generator keeps scatter clear of them.
   until a model loads, the code-built or Model Workshop version stays.
 - `meshy.mjs` keeps the kits' entries in `manifest.json` (below) when it rewrites it.
 
-## Trees from Quaternius's Stylized Nature MegaKit
+## Trees and grass from Quaternius's Stylized Nature MegaKit
 
-`megakit.mjs` turns the free Standard pack (CC0) into one kit file the game loads, `apps/web/public/models/authored/megakit.glb`,
-with an entry per model in `manifest.json` (`"kit": "megakit"`):
+`megakit.mjs` turns the free Standard pack (CC0) into two kit files the game loads, with an entry per model in
+`manifest.json`: `apps/web/public/models/authored/megakit.glb` (`"kit": "megakit"`: trees, bushes and a fern) and
+`megakit_grass.glb` (`"kit": "megakit_grass"`: grass, clover, a flower and two low plants). `node megakit.mjs megakit_grass`
+rebuilds one kit and leaves the other alone:
 
 - **Input:** the pack, unzipped so its glTF folder is `source-assets/megakit/standard/glTF` (git-ignored; `MEGAKIT_SRC` to use
   another folder). `ASSET_PROVENANCE.md` says where the zip came from.
@@ -117,6 +119,9 @@ with an entry per model in `manifest.json` (`"kit": "megakit"`):
   - WebP textures (512 px, normal maps 256 px) and meshopt-compressed geometry.
 - **Choosing:** `MEGAKIT_ALL=1 MEGAKIT_OUT=<file.glb> node megakit.mjs` converts every tree, bush and fern into a separate file
   without touching the manifest.
+- **The grass kit** (`GRASS` at the top): the grass's colour is a strip of a small gradient texture, so its lightness is baked
+  into grey vertex colours and the texture dropped (the game colours each patch); the blades and the plants' leaves are thinned
+  (they stand knee-high in the game). `GrassField.ts` scatters them in patches and draws them near the camera.
 - **In the game:** `AuthoredScenery.ts` says which model, size and look (`Foliage.ts`: leaf colour, charred bark, snow) each tree,
   log and shrub of the three paths gets (`FRONTIER_SWAPS`); `EmberholdWorld.upgradeFrontier` draws them. `?trees=megakit` shows
   the first slice with them too (a preview), and `?trees=workshop` keeps the paths' old trees, for comparing.
