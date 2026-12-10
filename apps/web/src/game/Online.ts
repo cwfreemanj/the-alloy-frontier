@@ -461,6 +461,11 @@ export class Online {
     this.client?.send({ t: 'hit', enemyId: e.id, attackId, damage: Math.min(200, damage), stagger, guardBreak, crit });
   }
 
+  /** Herenet turned a blow aside (docs/awakenings.md): with the Hrofsele pair worn, the server readies Hildegicel too. */
+  sendHerenet(): void {
+    this.client?.send({ t: 'herenet' });
+  }
+
   /** Per-frame: publish our avatar and animate other players. */
   update(dt: number): void {
     if (!this.online) return;

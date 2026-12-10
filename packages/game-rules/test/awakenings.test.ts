@@ -66,6 +66,23 @@ describe('Herenet', () => {
     expect(herenetTurns(100, 200, 0)).toBe(false);
     expect(HERENET.restSeconds).toBe(90);
   });
+
+  it('is asked after dodge and guard, and a turned blow does nothing at all', () => {
+    const c = new PlayerCombat(200);
+    c.health = 60;
+    const ward = (dmg: number, hp: number, max: number) => herenetTurns(hp, max, dmg);
+    const turned = c.receiveHit({ rawDamage: 30, facingDot: 0, heavy: true, ward });
+    expect(turned).toMatchObject({ turned: true, damage: 0, staggered: false, killed: false });
+    expect(c.health).toBe(60);
+    expect(c.phase).toBe('idle');
+    // A blow that leaves a quarter or more lands as ever.
+    c.health = 200;
+    expect(c.receiveHit({ rawDamage: 30, facingDot: 0, heavy: false, ward })).toMatchObject({ damage: 30 });
+    expect(c.health).toBe(170);
+    // Without the ward, the same heavy blow lands and staggers.
+    c.health = 60;
+    expect(c.receiveHit({ rawDamage: 30, facingDot: 0, heavy: true })).toMatchObject({ damage: 30, staggered: true });
+  });
 });
 
 describe('what a character carries and wears', () => {

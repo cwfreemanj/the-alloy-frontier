@@ -148,6 +148,11 @@ export interface IncomingHit {
   guard?: GuardKind;
   /** The guard is held with a shield (an unbroken one in the off-hand), not only a weapon. */
   shield?: boolean;
+  /**
+   * A worn ward (Herenet, docs/awakenings.md): asked with what the blow would do once dodge and guard have had their say,
+   * and the health it would land on. True: the blow is turned aside, and does nothing at all.
+   */
+  ward?: (damage: number, health: number, maxHealth: number) => boolean;
 }
 
 export interface HitOutcome {
@@ -157,6 +162,8 @@ export interface HitOutcome {
   guardBroken: boolean;
   staggered: boolean;
   killed: boolean;
+  /** A worn ward turned it aside (IncomingHit.ward). */
+  turned?: boolean;
 }
 
 /** Ensures a single swing can damage each target at most once (M1 acceptance 6). */
@@ -386,6 +393,7 @@ export class PlayerCombat {
     const raw = Number.isFinite(hit.rawDamage) ? Math.max(0, hit.rawDamage) : 0;
     let damage = raw;
     const out: HitOutcome = { ...none };
+    let staggerFor = 0;
 
     if (this.blocking && hit.facingDot >= BLOCK_FRONT_DOT) {
       const cost = raw * STAMINA_CONFIG.blockHitCostRatio;
@@ -397,15 +405,21 @@ export class PlayerCombat {
         this.stamina = spend(this.stamina, this.stamina.current);
         damage = raw * 0.6;
         out.guardBroken = true;
-        this.stagger(0.8);
-        out.staggered = true;
+        staggerFor = 0.8;
       }
     } else if (hit.heavy) {
-      this.stagger(0.45);
+      staggerFor = 0.45;
+    }
+
+    // A worn ward turns the blow aside before it lands: no damage, no stagger.
+    const landing = Math.round(damage * 10) / 10;
+    if (hit.ward && landing > 0 && hit.ward(landing, this.health, this.maxHealth)) return { ...out, staggered: false, turned: true };
+    if (staggerFor) {
+      this.stagger(staggerFor);
       out.staggered = true;
     }
 
-    out.damage = Math.round(damage * 10) / 10;
+    out.damage = landing;
     this.health = Math.max(0, this.health - out.damage);
     if (this.health <= 0) {
       this.phase = 'dead';

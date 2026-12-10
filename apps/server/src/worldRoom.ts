@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, ENEMIES, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, ENEMIES, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, wornAwakenings, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -72,6 +72,16 @@ interface Member {
   lastCorrectAt: number;
   /** When each cooldown attack was last used (server time, ms), and the enemies that use has hit. */
   lastUse: Map<string, { at: number; hit: Set<string> }>;
+  /**
+   * Awakened abilities (docs/awakenings.md), signed-in players only. When an enemy's blow was last sent to them; until
+   * when a melted Hildegicel leaves them a bare hilt; when Herenet last turned a blow; and the Hildegicel use Herenet made
+   * ready, which leaves the blade whole (`freeBlade`: from when; `freeUse`: that use's start).
+   */
+  lastBlowAt: number;
+  hiltUntil: number;
+  herenetAt: number;
+  freeBlade: number | null;
+  freeUse: number | null;
   /** Shots: the time (ms) their attacks add up to, and where the player stood lately (a shot lands after they move). */
   shotsUntil: number;
   trail: Array<{ t: number; x: number; y: number; z: number }>;
@@ -107,6 +117,8 @@ interface Mark {
 const USE_WINDOW_MS = 1200;
 /** Latency slack on cooldowns. */
 const COOLDOWN_SLACK_MS = 1000;
+/** Herenet's report (docs/awakenings.md) counts only this soon after a blow the server sent: the blow it turned. */
+const HERENET_REPORT_MS = 1500;
 /**
  * Shots land after a flight, so a later, closer one can arrive right behind an earlier, farther one: they may run this
  * far ahead of the time their attacks take (about the longest flight, and some latency).
@@ -330,6 +342,7 @@ export class WorldRoom {
     }
     else if (msg.t === 'hit') this.hit(me, msg.enemyId, msg.attackId, msg.damage, msg.stagger, msg.guardBreak, msg.crit);
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
+    else if (msg.t === 'herenet') this.herenet(me);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
     else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
@@ -603,7 +616,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, place: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), lastBlowAt: -Infinity, hiltUntil: 0, herenetAt: -Infinity, freeBlade: null, freeUse: null, shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, place: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // Their ignore list (signed-in players keep theirs).
@@ -740,16 +753,20 @@ export class WorldRoom {
       // Signed in: the damage comes from the server's copy of the weapon, not the report.
       const out = playerHit(me.char.session, attackId, this.rng, e.def.attributes);
       if (!out) return reject();
-      // Defense, then the enemy's resistance to the weapon's damage type.
-      const landed = damageAgainst(me.char.session, out.damage, e.def, attackId);
-      // Finishers hit harder on staggered or badly wounded enemies, a riposte on one that's attacking.
-      damage = landed.damage * targetMultiplier(attackId, e.brain);
+      // Defense, then the enemy's resistance to the weapon's damage type (Hildegicel melting into it goes through it all).
+      const landed = damageAgainst(me.char.session, out.damage, e.def, attackId, e.brain);
+      // Finishers hit harder on staggered or badly wounded enemies, a riposte on one that's attacking, Hildegicel on one
+      // nearly beaten; a bare hilt halves every other blow (docs/awakenings.md).
+      damage = landed.damage * targetMultiplier(attackId, e.brain) * hiltMultiplier(attackId, me.hiltUntil > this.now());
       dealtType = landed.type;
       stagger = out.stagger;
       crit = out.crit;
       guardBreak = out.guardBreak;
     }
+    // Hildegicel melting into a badly hurt enemy leaves a bare hilt, unless Herenet made this use ready.
+    const melt = !!me.char && meltsInto(attackId, e.brain);
     used(); // only now: a hit that was refused isn't a use
+    if (melt) this.melted(me);
     // Only an attack that breaks guards may (Guardbreaker, and some weapon skills).
     const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak });
     this.stats.acceptedHits++;
@@ -766,6 +783,34 @@ export class WorldRoom {
     }
     me.send({ t: 'hitResult', enemyId, damage: res.damage, guarded: res.guarded, staggered: res.staggered, guardBroken: res.guardBroken, killed: res.killed, ignored: res.ignored, crit });
     if (res.killed) this.kill(e);
+  }
+
+  /** A melted Hildegicel: a bare hilt for a while, unless this is the use Herenet made ready (docs/awakenings.md). */
+  private melted(me: Member): void {
+    const use = me.lastUse.get('hildegicel');
+    if (!use) return;
+    if (me.freeBlade !== null && use.at >= me.freeBlade) {
+      me.freeUse = use.at;
+      me.freeBlade = null;
+    }
+    if (use.at === me.freeUse) return;
+    me.hiltUntil = Math.max(me.hiltUntil, this.now() + HILDEGICEL.hiltSeconds * 1000);
+  }
+
+  /**
+   * Herenet turned a blow aside (docs/awakenings.md). The browser decides that, as it does armour and the guard. The
+   * server only readies Hildegicel for a signed-in character wearing both of the awakened Hrofsele pieces, just after a
+   * blow it sent them, and no more often than Herenet rests.
+   */
+  private herenet(me: Member): void {
+    const s = me.char?.session;
+    const t = this.now();
+    if (!s || t - me.lastBlowAt > HERENET_REPORT_MS || t - me.herenetAt < HERENET.restSeconds * 1000 - COOLDOWN_SLACK_MS) return;
+    const awake = [...wornAwakenings(s.gear().map((g) => g.item)), keyAwakeningOf(s.equipped()) ?? ''];
+    if (!pairJoined('herenet', awake)) return;
+    me.herenetAt = t;
+    me.lastUse.delete('hildegicel');
+    me.freeBlade = t;
   }
 
   private credit(enemyId: string, playerId: string): void {
@@ -882,6 +927,7 @@ export class WorldRoom {
       this.stats.enemyHitsOnPlayers++;
       // The victim's client applies dodge i-frames and blocking to this raw hit.
       p.m.send({ t: 'playerHit', enemyId: e.id, damage: a.damage, heavy: !!a.heavy, attack: a.id });
+      p.m.lastBlowAt = this.now();
       if (p.m.char) {
         this.pushChar(p.m, rewardHitTaken(p.m.char.session, a.damage), false);
         this.host?.changed(p.m.char);
@@ -923,6 +969,7 @@ export class WorldRoom {
         this.stats.enemyHitsOnPlayers++;
         const from = hitFrom(end, h.id);
         m.send({ t: 'playerHit', enemyId: end.shot.enemyId, damage: h.damage, heavy: !!a.heavy, attack: a.id, from: { x: Math.round(from.x * 100) / 100, z: Math.round(from.z * 100) / 100 } });
+        m.lastBlowAt = this.now();
         if (m.char) {
           this.pushChar(m, rewardHitTaken(m.char.session, h.damage), false);
           this.host?.changed(m.char);
