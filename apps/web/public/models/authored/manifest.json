@@ -413,5 +413,82 @@
     "kit": "megakit",
     "bytes": 1045996,
     "hash": "d8e37cb214"
+  },
+  "mk_grass_short": {
+    "size": [
+      0.639,
+      1.334,
+      0.737
+    ],
+    "tris": 108,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_grass_tall": {
+    "size": [
+      0.895,
+      1.873,
+      0.993
+    ],
+    "tris": 163,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_grass_wispy": {
+    "size": [
+      1.322,
+      1.072,
+      1.21
+    ],
+    "tris": 229,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_clover": {
+    "size": [
+      0.796,
+      1.145,
+      0.764
+    ],
+    "tris": 189,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_flower": {
+    "size": [
+      0.907,
+      2.068,
+      0.878
+    ],
+    "tris": 176,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_plant": {
+    "size": [
+      1.273,
+      1.014,
+      1.386
+    ],
+    "tris": 120,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
+  },
+  "mk_plant_low": {
+    "size": [
+      1.048,
+      0.25,
+      0.962
+    ],
+    "tris": 48,
+    "kit": "megakit_grass",
+    "bytes": 133252,
+    "hash": "c5f4bc408a"
   }
 }
