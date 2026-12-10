@@ -35,7 +35,7 @@ So there's no regional pricing at all: one trader, one price list, in one place.
 ### 3.1 A trader in each region
 
 - **Emberhold:** Bram, as today.
-- **One trader at the first camp of each path:** Ashfall Rift (east), Rimeglass Hollow (west) and Thornveil
+- **One trader at the first camp of each path:** Ashfall Rift (west), Rimeglass Hollow (east) and Thornveil
   Deepwood (south). Names, looks and lore are the creative director's.
 - Each trader **buys materials** (new) and **sells a small stock** that fits the place: for example, Ashfall sells
   heat-hardened flux and Rimeglass sells cold-forging salts.

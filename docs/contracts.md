@@ -112,7 +112,7 @@ Their rewards are as they were, plus the Surveyor title for "Bench Marks".
 
 ## Ubrella, the herb-wife (9 Dec 2026)
 
-A new person in Emberhold (the creative director's Peasant Girl model), south-east of the square by the road in. She
+A new person in Emberhold (the creative director's Peasant Girl model), south-west of the square by the road in. She
 specialises in herbs and cooking. Talking to her: what every herb adds to a potion, its rarity, the Alchemy it needs and
 how many you carry; how to brew with them; and cooking, which she says isn't ready yet (it isn't in the game). Nothing
 she does changes the character, so there's nothing new for the server to check.

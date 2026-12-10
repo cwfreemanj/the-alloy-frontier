@@ -18,7 +18,7 @@ technical director's area (server, protocol, persistence, authority) is marked *
   prices and a single `materialInfo` lookup. `src/data.ts` is generated from the workshop so the two can't drift.
 - **Tools and gathering:** a tool's tier is its rarity + 1. One tier short risks breaking the tool (it's kept) and
   losing the node; two tiers short more; three won't bite. Better tools and a higher gathering root are faster.
-- **The three paths:** Ashfall Rift (east gate), Rimeglass Hollow (west gate), Thornveil Deepwood (south gate), each with
+- **The three paths:** Ashfall Rift (west gate), Rimeglass Hollow (east gate), Thornveil Deepwood (south gate), each with
   three zones, three side trails up to ledges or down to hollows, and the walkable area (`playableSdfX`, built on
   `@alloy/world`'s own `playableSdf`). `planFrontier(seed)` places ore sites (seams of related ores along each zone's
   rim, grades cascading along each resource's palette), patches, chests, camps, enemies (guards by rare seams, the elite

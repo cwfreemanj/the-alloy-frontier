@@ -80,17 +80,17 @@ Most important first. When an item is done, remove it here in the same pull requ
    workbench, look round Bram's shop, open the contract board, `/guild` and `/friends`, and say what to change: the
    ornaments, the pedestal, the light of each step, the glow of hot metal. See "The stations' look" and "Windows over the
    world" in [menus.md](menus.md). About 20 minutes.
-20. **Wheal Orla, the shared mine** (your area: world art). Its adit opens in the Ironglass Quarry's east cliff (a
+20. **Wheal Orla, the shared mine** (your area: world art). Its adit opens in the Ironglass Quarry's west cliff (a
    timbered portal by the steam pumphouse); inside are rock-walled stopes and tunnels with timber sets, hanging lanterns, a
    ladder at each way up and a windlass over the winze. All of it is plain shapes in the workshop's materials, stand-ins for
    your models. Walk the adit (E at the portal), and say what the mouth, the stopes, the timbering and the lanterns should
    be. The Knocker, the guardian in the 100-fathom level's sump, borrows the elites' body: it needs its own (a spirit of
    the mine, said to knock near rich ore). See [mine.md](mine.md). About 15 minutes.
-21. **The river** (your area: world art). It comes down falls out of the ridge north of the East gate, passes under a
+21. **The river** (your area: world art). It comes down falls out of the ridge north of the West gate, passes under a
    bridge on the Ashfall road, runs below the palisade past a jetty, crosses the trail to the Canopy Ruin at a ford with
-   stepping stones, and ends in a mere just east of the Sunken Grove. The water is drawn in a shader (ripples, white water
+   stepping stones, and ends in a mere just west of the Sunken Grove. The water is drawn in a shader (ripples, white water
    on the falls, a sheen of the sky); the bridge, the jetty and the stones are plain shapes in the workshop's timber and
-   rock, stand-ins for your models. Walk it from the East gate south, and say what the falls, the water's colour, the
+   rock, stand-ins for your models. Walk it from the West gate south, and say what the falls, the water's colour, the
    bridge and the jetty should look like. Also: the river has no name yet; plain "the river" for now. See
    [rivers.md](rivers.md). About 15 minutes.
 22. **The hidden ways** (your areas: world art and names). Three portals, one per path, show only to a character who

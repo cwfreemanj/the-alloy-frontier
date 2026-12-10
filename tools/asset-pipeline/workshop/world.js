@@ -1063,7 +1063,7 @@ export async function createWorld(ctx) {
     return `<div class="section"><h3>${esc(ctx.nameOf(ref.model))} <span class="row"><button class="btn icon" id="w-dup">Duplicate</button><button class="btn icon danger" id="w-del">Delete</button></span></h3>
         <label class="field"><span>Model</span><select id="w-model">${modelOptions(ref.model)}</select></label>
         <div class="grid2">
-          <label class="field"><span>X (east)</span><input type="number" id="w-x" step="0.5" value="${ref.x}"></label>
+          <label class="field"><span>X (west)</span><input type="number" id="w-x" step="0.5" value="${ref.x}"></label>
           <label class="field"><span>Z (north)</span><input type="number" id="w-z" step="0.5" value="${ref.z}"></label>
           <label class="field"><span>Turn (°)</span><input type="number" id="w-yaw" step="5" value="${ref.yaw}"></label>
           <label class="field"><span>Scale</span><input type="number" id="w-scale" step="0.05" min="0.05" value="${ref.scale}"></label>

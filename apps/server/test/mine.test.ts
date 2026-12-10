@@ -158,7 +158,7 @@ describe('Wheal Orla on the server', () => {
     // To the far end of the old workings: the nearest the adit comes to the 10-fathom level.
     for (const [x, z] of [[1240, 20], [1240, 30], [1250, 36], [1262, 36], [1276, 36], [1290, 36]]) upper.at(x, z);
     const { p: lower } = await deepCharacter(ctx, 'acct-lower');
-    // West along the drift to the west stope: about 110 m from the upper player, inside the range players are sent at.
+    // East along the drift to the east stope: about 110 m from the upper player, inside the range players are sent at.
     for (const x of [1436, 1430, 1424, 1418, 1412, 1406, 1400]) lower.at(x, 6);
     upper.inbox.length = 0;
     lower.inbox.length = 0;

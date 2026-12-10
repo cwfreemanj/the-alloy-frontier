@@ -9,20 +9,20 @@ From its source down:
 
 | Stretch | Where | What's there |
 |---|---|---|
-| The falls | Out of a cleft in the ridge north of the East gate (x 44, z 29) | 16 m of white water down to a plunge pool, with mist |
-| The East gate | South past the gate, 10 m outside it | **A bridge** carries the Ashfall road over it |
+| The falls | Out of a cleft in the ridge north of the West gate (x 44, z 29) | 16 m of white water down to a plunge pool, with mist |
+| The West gate | South past the gate, 10 m outside it | **A bridge** carries the Ashfall road over it |
 | The riverfront | Below the palisade, south of the gate | **A jetty** on the village bank |
-| Round the village | Round the south-east, below the palisade, to the Thornveil road's start | A walkable bank between the wall and the water; the far side rises steeply |
-| East of the Deepwood | In a valley of its own, east of Briar Gate and Thornveil Deep | Walkable banks; the hills fall away from it as they do from a path |
+| Round the village | Round the south-west, below the palisade, to the Thornveil road's start | A walkable bank between the wall and the water; the far side rises steeply |
+| West of the Deepwood | In a valley of its own, west of Briar Gate and Thornveil Deep | Walkable banks; the hills fall away from it as they do from a path |
 | The ford | Where the trail to the Canopy Ruin crosses (x 34.5, z -99.4) | **Stepping stones**, in water shallow enough to wade |
-| The mere | Rapids, then a mere just east of the Sunken Grove (x 21.8, z -135) | Mist on the rapids |
+| The mere | Rapids, then a mere just west of the Sunken Grove (x 21.8, z -135) | Mist on the rapids |
 
 It's about 190 m long. The water is 3 to 4 m across (half-width 3 to 3.4 m), 1.5 m deep in the middle and shallow at
 the edges; the ford is 0.32 m deep, the mere 1.9 m.
 
 **Why it ends beside the Sunken Grove, not in its pool.** The plan was for the river to feed the grove's still pool. The
 grove's middle holds an ore site, two herb patches, a chest and five enemies the frontier plan placed there, and saves
-refer to their ids (section 3). A river through it would have moved them all. So it ends in a mere of its own just east
+refer to their ids (section 3). A river through it would have moved them all. So it ends in a mere of its own just west
 of the grove's rim, and the grove's pool stays as it was. (The story can say it sinks into the ground there and wells up
 in the pool.)
 

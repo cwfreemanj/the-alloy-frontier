@@ -92,7 +92,7 @@ What a new character does, using what's in the game now. The numbers are checked
 | Minutes | What | Where |
 |---|---|---|
 | 0–5 | Talk to Master Smith Orla: "The Edge You Make" begins, and she gives a worn longsword. Starter pickaxe, hatchet and sickle (tier 1). | The forge, Emberhold |
-| 5–20 | Gather the commons: iron ore and ironglass seams, ironwood. Kill a scavenger. | The Ironwood Trail and the quarry (48 nodes, 40–90 m out), or the adit of Wheal Orla, the mine in the quarry's east cliff (20 seams of common ore; [mine.md](mine.md)) |
+| 5–20 | Gather the commons: iron ore and ironglass seams, ironwood. Kill a scavenger. | The Ironwood Trail and the quarry (48 nodes, 40–90 m out), or the adit of Wheal Orla, the mine in the quarry's west cliff (20 seams of common ore; [mine.md](mine.md)) |
 | 20–35 | Quick-forge, then masterwork a longsword; equip one you made. Sell spares to Bram. | The anvil, Bram's stall |
 | 35–55 | Fight zone-1 enemies (level 3–8) and work zone 1's common and uncommon sites. Read Bench Marks' near stones. Kill the Foundry Warden (level 4). | Cinder Steps, Frostbit Pass, Briar Gate; the Dormant Foundry |
 | 55–60 | Report to Orla. Forge an iron piece or two of armour for the next zones. | The forge |
