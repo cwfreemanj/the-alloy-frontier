@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 09:49 — Pig names: main merged in again (#160)
+- **PR:** 158
+- **Asked for:** The fork session, 10 Dec: main moved to 5f60bc4 (#160, the Awakenings part 2, now live) and GitHub showed #158 as conflicting; merge main in and rerun typecheck, unit tests and build before any browser run.
+- **Done:** Merged origin/main (5f60bc4) into pig-labels as fa4a08d. Only the dev log conflicted: both sides kept, #160's two entries first, newest first by time. The code files both sides changed (worldRoom.ts, Game.ts, Hud.ts, protocol world.ts) merged on their own. Checked that the fix, the boss shortcut and its protocol check all came through, that despawnEnemy is still the only place the browser takes an enemy out of its list, and that #160 adds no floating labels that could be left behind.
+- **Not done / deferred:** Browser tests still not run: they wait for Neal's go, one run at a time across sessions. The plan is unchanged: two runs of the Depths test on ports 4218 and 2609, one with the fix taken out (it should fail on the pigs' names) and one with it. Not merged: that is Neal's call.
+- **Verified:** On fa4a08d: npm run typecheck passed; npm test, 147 files, 1,145 tests passed; npm run build passed (the usual large-chunk warning).
+
 ## 2026-12-10 07:30 — Browser tests for #160: 71 passed
 - **PR:** 160
 - **Asked for:** Neal, 10 Dec: Run them (the full browser suite on PR #160, Awakenings part 2).
