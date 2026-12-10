@@ -14,6 +14,8 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
   targetMultiplier,
+  DEBACLE,
+  EMBACLE,
   HERENET,
   HILDEGICEL,
   herenetTurns,
@@ -21,6 +23,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   keyAwakeningOf,
   meltsInto,
   pairJoined,
+  shatters,
   wornAwakenings,
   isSkill,
   type ActionKind,
@@ -58,6 +61,7 @@ import { CombatFx, bladeEnds } from '../fx/combatFx';
 import { enemyHooks, enemyStrikeFx } from '../fx/enemyEffects';
 import { skillEffect, skillHit } from '../fx/skillEffects';
 import { stormDischarge, stormStruck } from '../fx/stormArc';
+import { chillPuff, debacleLane, rimeMotes, shatterBurst } from '../fx/moulin';
 import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
 import { SaveSystem } from '../state/Save';
@@ -252,6 +256,9 @@ export class Game {
   private freeBlade = false;
   /** The Hildegicel being swung now is that free one. */
   private bladeFree = false;
+  /** Seconds left of Embâcle's rest; and the clock for rime drifting off chilled enemies (docs/awakenings.md). */
+  private embacleRest = 0;
+  private rimeClock = 0;
   private deathTimer = 0;
   private autosaveTimer = 0;
   private gatherTarget: ResourceNode | null = null;
@@ -842,7 +849,15 @@ export class Game {
       gr: this.wornGear(),
       ...(this.wornArmour().length ? { ar: this.wornArmour() } : {}),
       ...(shownTitle(this.session.data.progression) ? { ttl: shownTitle(this.session.data.progression)!.id } : {}),
+      // What's awake on us, for others to see (docs/awakenings.md); the server counts a signed-in player's for itself.
+      ...(this.awakeNow().length ? { aw: this.awakeNow() } : {}),
     };
+  }
+
+  /** The awakened abilities on what we have on: the weapon's (G), then the worn ones. */
+  private awakeNow(): string[] {
+    const key = keyAwakeningOf(this.weapon());
+    return [...(key ? [key] : []), ...wornAwakenings(this.session.gear().map((g) => g.item))];
   }
 
   /** Other players within `r` metres (for giving scrolls). */
@@ -877,6 +892,7 @@ export class Game {
       stormDischarge(this.effects, r.position, tip, a.range, true);
       return;
     }
+    if (a.id === 'debacle') return debacleLane(this.effects, r.position, r.yaw, a.range, true);
     if (isSkill(a.id)) skillEffect(this.effects, a, r.position, r.yaw);
     if (a.projectile) {
       // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
@@ -1657,6 +1673,7 @@ export class Game {
     const events = c.update(dt, ctx, { sprinting: this.player.sprinting });
     this.hiltLeft = Math.max(0, this.hiltLeft - dt);
     this.herenetRest = Math.max(0, this.herenetRest - dt);
+    this.embacleRest = Math.max(0, this.embacleRest - dt);
     for (const e of events) this.onCombatEvent(e, dir);
 
     // Movement
@@ -1717,7 +1734,7 @@ export class Game {
     this.audio.river(riverVolume(this.player.pos2));
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
-    const awake = { worn: wornAwakenings(this.session.gear().map((g) => g.item)).map((id) => ({ id, rest: id === 'herenet' ? this.herenetRest : 0 })), hilt: this.hiltLeft };
+    const awake = { worn: wornAwakenings(this.session.gear().map((g) => g.item)).map((id) => ({ id, rest: id === 'herenet' ? this.herenetRest : id === 'embacle' ? this.embacleRest : 0 })), hilt: this.hiltLeft };
     this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone), c.alive && c.health < c.maxHealth * 0.25, awake);
     this.drawMinimap();
   }
@@ -1732,6 +1749,15 @@ export class Game {
       else {
         e.update(dt, target);
         this.respawnCheck(e);
+      }
+    }
+    // Rime drifting off chilled enemies near enough to see (docs/awakenings.md).
+    this.rimeClock -= dt;
+    if (this.rimeClock <= 0) {
+      this.rimeClock = 0.3;
+      for (const e of this.enemies) {
+        if (!e.brain.chilled || !e.object.visible || dist2(e.pos2, this.player.pos2) > 30) continue;
+        rimeMotes(this.effects, e.position.clone().setY(e.position.y + 1.1 * e.def.scale), e.def.scale);
       }
     }
   }
@@ -1755,6 +1781,9 @@ export class Game {
         if (shake) this.cam.addShake(shakeFor(shake, this.settings.reducedShake));
       } else if (a.id === 'hildegicel') {
         this.cam.addShake(shakeFor(0.25, this.settings.reducedShake));
+      } else if (a.id === 'debacle') {
+        debacleLane(this.effects, this.player.position, this.player.yaw, a.range);
+        this.cam.addShake(shakeFor(0.2, this.settings.reducedShake));
       } else if (a.id === 'storm_arc') {
         const base = new THREE.Vector3();
         const tip = new THREE.Vector3();
@@ -1901,6 +1930,8 @@ export class Game {
     {
       // Hildegicel melts into a badly hurt enemy, through its armour; a bare hilt halves every other blow (docs/awakenings.md).
       const melt = meltsInto(a.id, e.brain);
+      // Débâcle shatters a chilled enemy (online, the chill the server sent with its state).
+      const shatter = shatters(a.id, e.brain);
       const out = hitAgainst(this.session, a, Math.random(), e.def.attributes);
       const landed = damageAgainst(this.session, out.damage, e.def, a.id, e.brain);
       const dmg = landed.damage * targetMultiplier(a.id, e.brain) * hiltMultiplier(a.id, this.hiltLeft > 0);
@@ -1914,11 +1945,15 @@ export class Game {
         this.effects.impact(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12, a.heavy || out.crit);
         if (a.id === 'storm_arc') this.stormStruck(e);
         else if (isSkill(a.id)) skillHit(this.effects, a, hp);
+        if (shatter) this.shattered(e);
         this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
         return;
       }
-      const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak });
+      const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak, shatter });
       if (res.ignored) return;
+      if (shatter) this.shattered(e);
+      // With the Moulin's pair awake, Débâcle chills what it didn't shatter (the server does this online).
+      else if (a.id === 'debacle' && !res.killed && this.moulinPair()) e.brain.chill(DEBACLE.pairChillSeconds);
       e.hitFlash = 0.12;
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;
@@ -1938,6 +1973,21 @@ export class Game {
       if (this.mode !== 'account') rewardHit(this.session, e.spawn.type, res.damage, a.id, out.crit);
       if (res.killed) this.onEnemyKilled(e);
     }
+  }
+
+  /** Débâcle shattered a chilled enemy: its ice bursts off it (docs/awakenings.md). */
+  private shattered(e: Enemy): void {
+    const p = e.position.clone();
+    p.y += 1.1 * e.def.scale;
+    shatterBurst(this.effects, p, e.def.scale);
+    this.cam.addShake(shakeFor(0.2, this.settings.reducedShake));
+    const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
+    if (sp.visible) this.hud.damageNumber(sp.x, sp.y - 44, 'SHATTERED', 'info');
+  }
+
+  /** The Moulin's pair awake: the staff in hand and the sabatons on (docs/awakenings.md). */
+  private moulinPair(): boolean {
+    return pairJoined('debacle', [keyAwakeningOf(this.weapon()) ?? '', ...wornAwakenings(this.session.gear().map((g) => g.item))]);
   }
 
   /** An enemy the Storm Arc hit crackles for a moment, following it as it reels. */
@@ -2023,6 +2073,10 @@ export class Game {
     if (out.turned) return this.herenetTurned(worn, sp);
     if (out.dodged) {
       if (sp.visible) this.hud.damageNumber(sp.x, sp.y, 'DODGED', 'info');
+      // Embâcle, awake and rested: the enemy whose blow (not a shot) the roll carried you through is chilled. Online the
+      // server sets the chill, and only for a signed-in character: it can't see a guest's gear (docs/awakenings.md).
+      const blow = !from && !a?.projectile && e.def.kind !== 'dummy';
+      if (blow && worn.includes('embacle') && this.embacleRest <= 0 && (!this.online.online || this.mode === 'account')) this.embacle(e);
       return;
     }
     this.audio.sfx(out.blocked ? 'block' : 'hurt');
@@ -2050,6 +2104,19 @@ export class Game {
     p.y += 1.2 * e.def.scale;
     this.effects.impact(p, '#d8f3ff', 24, true);
     this.effects.impact(p, '#8fd8ff', 14, true);
+  }
+
+  /** Embâcle: the roll carried you through this enemy's blow, so it's chilled; then Embâcle rests (docs/awakenings.md). */
+  private embacle(e: Enemy): void {
+    this.embacleRest = EMBACLE.restSeconds;
+    const p = e.position.clone();
+    p.y += 1.1 * e.def.scale;
+    chillPuff(this.effects, p, e.def.scale);
+    // Offline the chill is ours to set; online the server sets it and sends it with the enemy's state.
+    if (this.online.online) this.online.sendEmbacle(e.id);
+    else e.brain.chill(EMBACLE.chillSeconds);
+    const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
+    if (sp.visible) this.hud.damageNumber(sp.x, sp.y - 24, 'CHILLED', 'info');
   }
 
   /** Herenet turned a blow aside: it rests, and with the Hrofsele pair worn Hildegicel is ready at once. */

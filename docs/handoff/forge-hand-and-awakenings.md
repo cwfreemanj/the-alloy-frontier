@@ -72,9 +72,11 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - [x] the Moulin's named pieces (the staff and the sabatons) and its chest at version 2;
   - [x] the protocol (`cd` on enemies, `aw` on avatars, `{t:'embacle'}`) and the server (shatter, the pair's chill,
     Embâcle's report, `aw` from its own copy);
-  - [ ] the browser: the mirror's chill clock and rime, Débâcle's lane and shatter, Embâcle on a dodge, the HUD,
-    others' `aw`;
-  - [ ] docs (awakenings.md, NEEDED for the names and the looks), checks, the browser suite on Neal's go.
+  - [x] the browser: the mirror's chill clock and rime (`Enemy.ts`), Débâcle's lane and shatter, Embâcle on a dodge
+    (`Game.ts`, `fx/moulin.ts`), the HUD (from the registry), and the browser's own `aw`;
+  - [x] docs (awakenings.md: the pair, the chill, who decides, the names, the balance; NEEDED: CD 28, TD 18), and a
+    browser test (`slice.spec.ts`, "awakenings: the Moulin's pair …");
+  - [ ] the browser suite on Neal's go, then the pull request's merge on his word.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
@@ -83,9 +85,15 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 on Neal's go ("Yes, start part 3"), on `moulin` from main d3185e1 (#162, the submission plan, merged first). It's a
 stretch for posting on 16 Dec ([submission.md](../submission.md)): live by Sun 13 or it waits.**
 
-Part 3 so far (10 Dec): the rules, the registry, the named pieces, the chest, the protocol and the server are done, with
-tests (rules, item-gen, frontier, session, and `apps/server/test/moulin.test.ts`); typecheck passes. The browser is
-next. Decisions on the way:
+Part 3 so far (10 Dec): built, with unit tests, docs and a browser test; the browser suite hasn't run yet.
+- **Checks:** typecheck, every unit test (150 files, 1,188 tests) and the build pass.
+- **A silent local check** (offline, `?debug&world=off&noaudio`, the browser pane): with the abilities on a worn staff
+  and boots, G read "Débâcle", the worn line "Embâcle ready"; G on a chilled scavenger showed SHATTERED (46 damage, the
+  chill spent, staggered); a blow taken in a roll's i-frames did no harm, chilled it for 5 s and set "Embâcle rests 8s";
+  a chilled scavenger shows pale blue. No console errors from the change.
+- **Balance, measured:** both of the Moulin's pieces can be woken from the Smithing that makes them (awakenings.md).
+
+Decisions on the way:
 - **The lane is a narrow arc** (24°, 9 m): `inArc` widens by the target's body near the caster, so it's a lane close in
   too, and the browser's hit code and the server's reach check need nothing new.
 - **Each Moulin chest holds the other piece's shard** (rime flint with the sabatons, frostglass with the staff): neither

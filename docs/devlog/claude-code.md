@@ -3,6 +3,19 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 15:52 — Awakenings part 3: the Moulin's pair (Débâcle, Embâcle) and the chill
+- **Asked for:** Neal, 10 Dec: "Yes, start part 3" (enemy conditions and the Moulin pair, a stretch for posting on the 16th).
+- **Done:** The chill in the enemy brain (40% slower wind-up, strike and recovery, 30% slower feet; refreshes; half for elites and bosses) and Débâcle's shatter (2.5 times the weapon's damage, staggered, the chill spent). Débâcle (the Moulin Staff, G: a 9 m lane, a narrow 24 degree arc) and Embâcle (the Moulin Sabatons, worn: a roll through a blow chills that enemy, rests 8 s) in the registry with signs and notes; together, Débâcle chills what it doesn't shatter. The Moulin's chest at version 2 gives one of the two, each with the other's shard. Protocol: cd on enemies, aw on avatars, the embacle message; the server checks it like Herenet's. Browser: the mirror's chill clock and rime, the lane, shatter and frost effects (fx/moulin.ts), Embâcle on a dodge, the HUD. Docs: awakenings.md, NEEDED (CD 28, TD 18), the handoff; a browser test.
+- **Not done / deferred:** Scorch stays with part 4. The browser suite has not run (it needs Neal's go). Others see aw but nothing draws it yet beyond the abilities' own effects. The names and numbers are proposals; the looks are a first pass for the creative director.
+- **Verified:** Typecheck, every unit test (150 files, 1,188 tests) and the build pass. A silent local check in the browser pane: G read Débâcle and shattered a chilled scavenger (SHATTERED, 46 damage, chill spent); a blow in a roll's i-frames did no harm, chilled it 5 s and set Embâcle's 8 s rest; the rime shows; no console errors from the change. Balance measured: Embâcle wakes on 33 of 60 boards at Smithing 16 and all from 40; Débâcle (spreads only) on 48 of 60 at dull heat from 16.
+
+## 2026-12-10 15:52 — Merged #162: the plan to the 16th is on main
+- **PR:** 162
+- **Asked for:** Neal: "Yes, merge it" (the submission plan).
+- **Done:** Checked that main (f91aa4f) was inside the head and that "Typecheck, unit tests, build" passed on fd8e98b, then merged as d3185e1 at 15:12. Sessions branched from main now see docs/submission.md, the dated section of NEEDED.md and "The deadline" in AGENTS.md.
+- **Not done / deferred:** The creative director has not reviewed the plan yet: it says draft.
+- **Verified:** gh shows #162 merged at d3185e1. The live server restarted for it and answered ok at 15:15 with accounts on Postgres; its new bundle (index-Dt7jVM--.js) still has the map, the pig-name and quest fixes, the Awakenings and the swapped gate names.
+
 ## 2026-12-10 14:41 — #162: main (#163, the compass) merged in; the plan drops the settled gate question
 - **PR:** 162
 - **Asked for:** The lead session: #163 merged first (f91aa4f, on Neal's word), so merge main into #162 and keep both sides of the dev log and #163's wording in NEEDED.md.
