@@ -4,7 +4,7 @@
  * from the server's copy of the character; characters are saved and reloaded by the server.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ENEMIES, mitigate } from '@alloy/game-rules';
+import { ENEMIES, QUEST_BENCH_MARKS, QUEST_EDGE_YOU_MAKE, mitigate } from '@alloy/game-rules';
 import { WORLD_PROTOCOL, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
 import { equipItem, grantItem, itemSeedFor } from '@alloy/crafting';
 import { Session, brewBoardFor, brewQualityBonus, characterStats, cutBoardFor, newSessionData, playerHit } from '@alloy/session';
@@ -427,6 +427,37 @@ describe('server-owned characters', () => {
     p.act({ k: 'brew', recipe: 'healing_salve', qty: 1, herbs: [1] } as never);
     p.act({ k: 'consume', item: 'healing_salve', mix: 7 } as never);
     expect(ctx.room.stats.malformed).toBe(malformed + 3);
+  });
+
+  it('finishes “Something for the Road” when the server brews any potion, and for a stored character stuck at it when it loads (docs/bench-marks.md)', async () => {
+    const ctx = setup();
+    /** A character stored at the brew step of the second quest, with Alchemy if it has brewed. */
+    const store = (id: string, alchemy?: { level: number; xp: number }) => {
+      const d = newSessionData(1000);
+      d.quest = { questId: QUEST_EDGE_YOU_MAKE.id, stepIndex: QUEST_EDGE_YOU_MAKE.steps.length, progress: {}, completed: true, log: [] };
+      d.quests = { bench_marks: { questId: QUEST_BENCH_MARKS.id, stepIndex: QUEST_BENCH_MARKS.steps.findIndex((s) => s.id === 'brew'), progress: {}, completed: false, log: [] } };
+      if (alchemy) d.progression.professions.alchemy = alchemy;
+      ctx.store.saved.set(id, d);
+    };
+    // Saved at the step after brewing many potions it didn't count (the owner's, 9 Dec 2026): past it as the server loads it.
+    store('acct-stuck', { level: 4, xp: 30 });
+    const stuck = await signedIn(ctx, 'acct-stuck');
+    expect(stuck.char.session.step()?.id).toBe('middle_marks');
+    // One that hasn't brewed: a plain Healing Salve, which the server makes, does it.
+    store('acct-road');
+    const p = await signedIn(ctx, 'acct-road');
+    expect(p.char.session.step()?.id).toBe('brew');
+    p.char.session.gather('test', 'emberleaf', 2, 0.5, {});
+    expect(p.act({ k: 'brew', recipe: 'healing_salve', qty: 1 }).ok).toBe(true);
+    expect(p.lastChar()!.data.quests!.bench_marks.stepIndex).toBe(QUEST_BENCH_MARKS.steps.findIndex((s) => s.id === 'middle_marks'));
+    expect(p.lastChar()!.events).toContainEqual(expect.objectContaining({ type: 'quest_step', title: 'Something for the Road' }));
+    // A browser can't say the step is done: the only quest event it may send is opening Bram's shop.
+    store('acct-claim');
+    const claim = await signedIn(ctx, 'acct-claim');
+    const malformed = ctx.room.stats.malformed;
+    claim.act({ k: 'event', ev: 'brew_herbs' });
+    expect(ctx.room.stats.malformed).toBe(malformed + 1);
+    expect(claim.char.session.step()?.id).toBe('brew');
   });
 
   it('reads a bench mark only for a player standing at it, and only once its boss is beaten (docs/bench-marks.md)', async () => {

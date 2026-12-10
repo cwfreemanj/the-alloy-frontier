@@ -163,8 +163,8 @@ export type WorldClientMsg =
   | { t: 'herenet' }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
-  /** Local test servers only: beat the first two rooms of this player's copy of the Depths. */
-  | { t: 'debugDepths' }
+  /** Local test servers only: beat the first two rooms of this player's copy of the Depths (`boss`: and the Sow). */
+  | { t: 'debugDepths'; boss?: true }
   /** Local test servers only: count every hidden way as earned for this character (docs/pockets.md). */
   | { t: 'debugPocket' }
   /** The trading post at Bram's stall (docs/trading-post.md). Older servers answer 'malformed'. */
@@ -668,7 +668,7 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
     case 'debugRaid':
       return int(o.warn, 1, 60) ? { t: 'debugRaid', warn: o.warn } : null;
     case 'debugDepths':
-      return { t: 'debugDepths' };
+      return o.boss === true ? { t: 'debugDepths', boss: true } : { t: 'debugDepths' };
     case 'debugPocket':
       return { t: 'debugPocket' };
     case 'herenet':

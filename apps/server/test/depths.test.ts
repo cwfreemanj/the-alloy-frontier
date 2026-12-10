@@ -369,4 +369,32 @@ describe("the Sow's fight", () => {
     expect(sow.brain.alive).toBe(false);
     expect(Object.keys(char.session.data.inventory.scrolls ?? {}).length).toBe(scrolls + 1);
   });
+
+  it("a test server's shortcut beats the Sow too, and its fight then takes the living pigs away (the browser drops their names)", () => {
+    let t = 1_000_000;
+    const room = new WorldRoom(() => t, new CharacterHost(new MemoryCharacterStore(), () => t), () => 0.99, true);
+    const inbox: WorldServerMsg[] = [];
+    const id = room.join('Delver (guest)', (m) => inbox.push(m), null, () => {})!;
+    const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 20; i++) {
+        t += 50;
+        room.step(0.05);
+      }
+    };
+    send({ t: 'state', s: avatar(DEPTHS_WAY_DOWN.x, DEPTHS_WAY_DOWN.z) });
+    send({ t: 'depths', op: 'enter' });
+    send({ t: 'debugDepths' });
+    const copy = room.depths.copyOf(id)!;
+    expect(copy.sow!.brain.alive).toBe(true); // without `boss`, the Sow is left
+    send({ t: 'state', s: avatar(1000, 92) });
+    run(SOW_FIGHT.firstCast + 1);
+    const pigs = copy.enemies.filter((e) => copy.isPig(e)).map((e) => e.id);
+    expect(pigs.length).toBe(SOW_FIGHT.pigs(1));
+    send({ t: 'debugDepths', boss: true });
+    expect(copy.sow!.brain.alive).toBe(false);
+    run(0.1);
+    expect(inbox.flatMap((m) => (m.t === 'despawn' ? m.ids : []))).toEqual(expect.arrayContaining(pigs));
+    expect(copy.enemies.some((e) => copy.isPig(e))).toBe(false);
+  });
 });

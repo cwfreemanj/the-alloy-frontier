@@ -34,7 +34,7 @@ It opens by itself when the first quest is done, for characters who finished it 
 | 2. Near Ground | Read the marks at the Cinder Steps, Frostbit Pass and Briar Gate, in any order | 120 XP |
 | 3. Three Fingers Low | Tell Orla | 60 coins, and enough flax, mossbell and the rest for the next two steps |
 | 4. Against the Weather | Make a ring, necklace or cape with a material you choose | 60 XP |
-| 5. Something for the Road | Brew a potion with a herb in it | 60 XP |
+| 5. Something for the Road | Brew a potion with a herb in it: any potion, since Emberleaf is a herb | 60 XP |
 | 6. Middle Ground | Read the marks at Slagfall Gorge, the Glasswake Caves and Thornveil Deep | 280 XP |
 | 7. Six Stones, One Mistake | Tell Orla | 150 coins and a found pattern |
 | 8. Harder Metal | Forge a weapon, shield or armor with a core you choose | 80 XP |
@@ -46,6 +46,12 @@ Steps without XP above give the usual 40.
 - **The paths are done a third at a time,** because that's how their levels go: 3 to 8, 9 to 16, and 17 to 28 with the bosses.
 - **Each part of making something uses what's new** there: choosing materials at the workbench, herbs in potions, and choosing
   a core at the anvil.
+- **The potion step takes any potion** (since 10 Dec 2026). It used to count only a herb added under "Add herbs", which its
+  words never said. Every potion is made of Emberleaf, which the game calls a herb everywhere else: its kind, the patches it's
+  cut from with a sickle, Herbalism, and the careful brew's "Add at least one herb". So the owner brewed about 60 potions and
+  the step never finished, and nothing after it could start. Orla still suggests adding mossbell.
+- **Potions brewed before count,** as stones read before do: a character who has brewed (any Alchemy) passes the step when
+  it's reached. A character saved at it passes when it next loads.
 
 ## 4. The stones
 
@@ -62,6 +68,9 @@ Steps without XP above give the usual 40.
 
 - **The quest:** `packages/game-rules/src/benchMarks.ts`. `QUEST_LINE` in `quest.ts` is every quest in order, and each opens when
   the one before is done. To add a third, add it there and give its steps ids no other quest has.
+- **The potion step:** `Session.brew` sends `brew_herbs` when what went in has a herb (`hasHerb` in `@alloy/crafting`, which
+  counts Emberleaf). `Session.settleStep` checks whether the current step is already done, both when it's reached and when a
+  character loads. Only the server brews for a signed-in player, and no action lets a browser send `brew_herbs`.
 - **The stones:** `packages/frontier/src/marks.ts` works out their places, the same on the server and in every browser. They block
   nothing, so no enemy, deposit or path moved.
 - **The authority:** the action `{ k: 'mark', id }`. The server checks the player is within 2.6 m and, for the last three, that the

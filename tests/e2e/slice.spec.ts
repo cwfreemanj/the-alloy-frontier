@@ -647,7 +647,7 @@ test('herbs in a potion: add two, choose which key 5 drinks, and they work until
   expect(errors).toEqual([]);
 });
 
-test('Bench Marks: Orla sends you out, a stone is read where it stands, and the tracker counts them in any order', async ({ page }) => {
+test('Bench Marks: Orla sends you out, a stone is read where it stands, the tracker counts them in any order, and a plain salve is something for the road', async ({ page }) => {
   const errors = await newGame(page);
   type S = { data: { quest: { stepIndex: number; completed: boolean }; marks?: string[]; stats: { kills: Record<string, number> } }; step: () => { id: string } | null };
   const at = () => page.evaluate(() => (window as unknown as { __alloy: { session: () => S } }).__alloy.session().step()?.id ?? 'done');
@@ -699,6 +699,28 @@ test('Bench Marks: Orla sends you out, a stone is read where it stands, and the 
   await readIt('briar_gate');
   await expect.poll(at).toBe('near_report');
   await expect(page.getByTestId('objective')).toContainText('Three Fingers Low');
+  // Orla's flax and mossbell; then, past the workbench (its own test), "Something for the Road": a plain salve brewed in
+  // the bag does it, for Emberleaf is a herb. (Until 10 Dec 2026 only a herb added under "Add herbs" counted.)
+  await call(page, 'teleport', -9, 4.6);
+  await expect(async () => {
+    await page.keyboard.press('KeyE');
+    await expect(page.locator('[data-option="0"]')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await page.locator('[data-option="0"]').click();
+  await expect.poll(at).toBe('bench');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await page.evaluate(() => ((window as unknown as { __alloy: { session: () => { data: { quests: Record<string, { stepIndex: number }> } } } }).__alloy.session().data.quests.bench_marks.stepIndex += 1));
+  await expect.poll(at).toBe('brew');
+  await expect(page.getByTestId('objective')).toContainText('Something for the Road');
+  await page.keyboard.press('KeyI');
+  await page.getByTestId('tab-inventory').click();
+  await page.locator('[data-brew="healing_salve"]').click();
+  await page.getByTestId('brew-healing_salve-1').click();
+  await expect(page.getByTestId('have-healing_salve')).toHaveText('×1');
+  await expect.poll(at).toBe('middle_marks');
+  await page.keyboard.press('KeyI');
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await expect(page.getByTestId('objective')).toContainText('Middle Ground');
   expect(errors).toEqual([]);
 });
 

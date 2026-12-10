@@ -1,7 +1,7 @@
 /** Herbs in potions (docs/alchemy.md): what each adds, and that a potion keeps what it was brewed with. */
 import { describe, expect, it } from 'vitest';
 import { MATERIALS, MATERIAL_IDS, RARITY_ORDER, FRONTIER_MATERIALS, type MaterialId } from '@alloy/item-gen';
-import { HERBS, HERB_IDS, MIX_MAX_SECONDS, addMaterial, brew, brewRecipe, consume, consumableEffect, createInventory, herbLevel, herbText, herbsOf, lasts, materialTotal, mixEffects, mixKey, mixSeconds, mixText, potionStacks, recipeHerbs, validateInventory, type InventoryState } from '../src';
+import { BREWS, HERBS, HERB_IDS, MIX_MAX_SECONDS, addMaterial, brew, brewRecipe, consume, consumableEffect, createInventory, hasHerb, herbLevel, herbText, herbsOf, lasts, materialTotal, mixEffects, mixKey, mixSeconds, mixText, potionStacks, recipeHerbs, validateInventory, type InventoryState } from '../src';
 
 const bag = (mats: Array<[MaterialId, number, number?]>): InventoryState => {
   let inv = createInventory('p');
@@ -28,6 +28,16 @@ describe('what herbs do', () => {
     expect(herbText('duskroot')).toBe('+8% damage, −6% defense');
     expect(herbText('ironwood_honey')).toBe('+10 health, lasts 50% longer');
     expect(new Set(HERB_IDS.map(herbText)).size).toBe(HERB_IDS.length); // no two the same
+  });
+
+  it('counts Emberleaf as a herb in a potion, though it adds nothing: every recipe has one (Something for the Road)', () => {
+    expect(hasHerb(['emberleaf'])).toBe(true);
+    expect(hasHerb(['emberleaf', 'mossbell'])).toBe(true);
+    expect(hasHerb(['trail_berries'])).toBe(true); // berries and honey go in as herbs
+    expect(hasHerb(['frostbloom', 'arc_oil'])).toBe(true); // a found recipe's own
+    expect(hasHerb(['iron_ore', 'binding_flux'])).toBe(false);
+    expect(hasHerb([])).toBe(false);
+    for (const r of Object.values(BREWS)) expect(hasHerb(Object.keys(r.inputs) as MaterialId[]), r.id).toBe(true);
   });
 
   it('asks for more Alchemy for a rarer one', () => {
