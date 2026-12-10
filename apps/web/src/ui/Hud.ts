@@ -1,7 +1,7 @@
 /** Main HUD (GDD 7.2): vitals upper-left, minimap + objective upper-right, abilities bottom-centre. */
 import { POTION_COOLDOWN } from '@alloy/crafting';
 import * as THREE from 'three';
-import { ATTACKS, STAMINA_CONFIG, weaponXpToNext, type AttackId, type PlayerCombat, WEAPON_FAMILIES } from '@alloy/game-rules';
+import { ATTACKS, STAMINA_CONFIG, keyAwakeningOf, weaponXpToNext, type AttackId, type PlayerCombat, type StaminaAction, WEAPON_FAMILIES } from '@alloy/game-rules';
 import { IMBUEMENTS, itemDisplayName, type ItemInstance, type Rarity } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
@@ -31,6 +31,12 @@ const MINIMAP_RES = 2;
 /** Names are letters, spaces, ' and - only, but escape anyway (guest names are freer). */
 const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** The awakened abilities the HUD shows (docs/awakenings.md): worn ones with their rest (s), and a melted blade's hilt (s). */
+export interface AwakeView {
+  worn: Array<{ id: string; rest: number }>;
+  hilt: number;
+}
+
 export class Hud {
   readonly root: HTMLElement;
   private hpFill: HTMLElement;
@@ -44,6 +50,8 @@ export class Hud {
   private trackedAt = -1e9;
   private zoneLabel: HTMLElement;
   private weaponLine: HTMLElement;
+  /** Worn abilities (Herenet) and a melted blade's hilt, beside the weapon line (docs/awakenings.md). */
+  private wornLine: HTMLElement;
   private slots: Record<string, SlotRefs> = {};
   /** Skill bar slots (keys 1-4). */
   private skillSlots: Array<SlotRefs & { name: HTMLElement }> = [];
@@ -92,6 +100,7 @@ export class Hud {
     this.zoneLabel = h('div', { class: 'zone-label' });
     this.objective = h('div', { class: 'objective', 'data-testid': 'objective' });
     this.weaponLine = h('div', { class: 'weapon-line', 'data-testid': 'weapon-line' });
+    this.wornLine = h('div', { class: 'weapon-line worn-line', 'data-testid': 'worn-line' });
     const abilities = h('div', { class: 'abilities' });
     const slotDefs: Array<[string, string, string]> = [
       ['light', 'LMB', 'Light combo'],
@@ -153,7 +162,7 @@ export class Hud {
       h('div', { class: 'crosshair' }),
       h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery),
       h('div', { class: 'hud-objective' }, this.minimap, this.zoneLabel, this.objective),
-      h('div', { class: 'hud-bottom' }, this.brew.el, this.weaponLine, abilities),
+      h('div', { class: 'hud-bottom' }, this.brew.el, this.weaponLine, this.wornLine, abilities),
       this.prompt,
       this.gatherBar,
       this.toasts,
@@ -271,7 +280,7 @@ export class Hud {
     if (progress !== null) this.gatherFill.style.width = `${Math.round(progress * 100)}%`;
   }
 
-  update(dt: number, combat: PlayerCombat, session: Session, weapon: ItemInstance | null, zone: Zone, lowHpFlash: boolean): void {
+  update(dt: number, combat: PlayerCombat, session: Session, weapon: ItemInstance | null, zone: Zone, lowHpFlash: boolean, awake: AwakeView = { worn: [], hilt: 0 }): void {
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) this.banner.classList.remove('show');
@@ -310,13 +319,22 @@ export class Hud {
     if (weapon) {
       this.weaponLine.innerHTML = `<b style="color:${RARITY_COLORS[weapon.result.rarity]}">${itemDisplayName(weapon)}</b> · ${weapon.result.damage} dmg · rating ${weapon.result.rating}${weapon.result.imbuements.length ? ` · <span class="cyan">⚡ ${weapon.result.imbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}</span>` : ''}`;
     } else this.weaponLine.textContent = 'Unarmed — speak with Orla';
+    // Worn abilities and their rest, and the hilt a melted blade leaves (docs/awakenings.md).
+    const worn = [
+      ...awake.worn.map((w) => `<span class="${w.rest > 0 ? 'dim' : 'cyan'}">${IMBUEMENTS[w.id]?.name ?? w.id}${w.rest > 0 ? ` rests ${Math.ceil(w.rest)}s` : ' ready'}</span>`),
+      ...(awake.hilt > 0 ? [`<span class="warn">Bare hilt ${Math.ceil(awake.hilt)}s: blows deal half</span>`] : []),
+    ].join(' · ');
+    if (this.wornLine.innerHTML !== worn) this.wornLine.innerHTML = worn;
+    this.wornLine.style.display = worn ? '' : 'none';
+    // G: the ability the weapon in hand has woken (the Storm Arc, Hildegicel), if any.
+    const key = keyAwakeningOf(weapon);
     const mult = (weapon?.result.staminaCostMultiplier ?? 1) * (1 - session.habits().staminaCost);
     const costs: Record<string, number> = {
       light: STAMINA_CONFIG.costs.light * mult,
       heavy: STAMINA_CONFIG.costs.heavy * mult,
       dodge: STAMINA_CONFIG.costs.dodge,
       guardbreaker: STAMINA_CONFIG.costs.guardbreaker * mult,
-      storm_arc: STAMINA_CONFIG.costs.storm_arc * mult,
+      storm_arc: STAMINA_CONFIG.costs[(key ?? 'storm_arc') as StaminaAction] * mult,
       block: STAMINA_CONFIG.blockHoldDrainPerSec,
     };
     // Potions
@@ -350,17 +368,20 @@ export class Hud {
     for (const [id, s] of Object.entries(this.slots)) {
       if (id.startsWith('skill')) continue;
       s.cost.textContent = id === 'block' ? `${costs.block}/s` : costs[id].toFixed(1);
-      const total = id === 'guardbreaker' ? (ATTACKS.guardbreaker.cooldown ?? 8) : id === 'storm_arc' ? (IMBUEMENTS.storm_arc.cooldown ?? 12) : 0;
-      const remaining = combat.cooldowns[id] ?? 0;
+      const total = id === 'guardbreaker' ? (ATTACKS.guardbreaker.cooldown ?? 8) : id === 'storm_arc' ? (IMBUEMENTS[key ?? 'storm_arc']?.cooldown ?? 12) : 0;
+      const remaining = combat.cooldowns[id === 'storm_arc' ? (key ?? 'storm_arc') : id] ?? 0;
       s.cd.style.height = total > 0 ? `${(remaining / total) * 100}%` : '0';
       s.cdText.textContent = remaining > 0 ? remaining.toFixed(1) : '';
       if (id === 'storm_arc') {
-        const has = weapon?.result.imbuements.includes('storm_arc') ?? false;
-        s.el.classList.toggle('locked', !has);
-        s.el.classList.toggle('imbued', has);
-        s.el.title = has ? IMBUEMENTS.storm_arc.description : 'Requires a weapon imbued with Storm Arc';
+        const def = key ? IMBUEMENTS[key] : undefined;
+        s.el.classList.toggle('locked', !def);
+        s.el.classList.toggle('imbued', !!def);
+        s.el.title = def ? `${def.name}: ${def.description}` : 'Needs a weapon with an awakened ability: a strong ironglass masterwork may wake the Storm Arc';
+        const name = this.slotNames.storm_arc?.el;
+        const label = def?.name ?? 'Storm Arc';
+        if (name && name.textContent !== label) name.textContent = label;
       }
-      const active = combat.attack && (combat.attack.id.startsWith(id) || (id === 'light' && combat.attack.id.startsWith('light')));
+      const active = combat.attack && (combat.attack.id.startsWith(id) || (id === 'light' && combat.attack.id.startsWith('light')) || (id === 'storm_arc' && combat.attack.id === key));
       s.el.style.borderColor = active ? 'var(--ember)' : '';
       if (id === 'block') s.el.style.borderColor = combat.blocking ? 'var(--cyan)' : '';
       if (id === 'dodge') s.el.style.borderColor = combat.phase === 'dodge' ? 'var(--cyan)' : '';

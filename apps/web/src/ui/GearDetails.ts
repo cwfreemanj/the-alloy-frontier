@@ -8,6 +8,7 @@ import { BRANCH_INFO, WEAPON_FAMILIES, branchLevel } from '@alloy/game-rules';
 import {
   BLUEPRINTS,
   IMBUEMENTS,
+  awakeningOf,
   MATERIALS,
   MATERIAL_LEVEL,
   RARITY_LABEL,
@@ -138,11 +139,16 @@ export function gearEffects(it: ItemInstance): HTMLElement | null {
       'slot-effect',
     );
   }
+  // Awakened abilities (docs/awakenings.md): pressed with G, or worn.
   for (const id of it.result.imbuements) {
-    const d = IMBUEMENTS[id];
-    if (d) row(icon('storm'), d.name, `Key G · ${d.staminaCost} stamina · ${d.cooldown}s`, d.description, 'power');
+    const d = awakeningOf(id);
+    if (d) row(icon(d.icon), d.name, d.kind === 'key' ? `Key G · ${d.staminaCost} stamina · ${d.cooldown}s` : `Worn · rests ${d.cooldown}s`, d.description, 'power');
   }
-  if (it.potentialImbuements.length && !it.result.imbuements.length) row(icon('storm'), it.potentialImbuements.map((i) => IMBUEMENTS[i]?.name ?? i).join(', '), 'Dormant', 'A strong Masterwork awakens it.', 'dormant');
+  if (it.potentialImbuements.length && !it.result.imbuements.length) {
+    const named = it.potentialImbuements.map((i) => awakeningOf(i)).find((d) => d?.signs);
+    if (named) row(icon(named.icon), named.name, 'Dormant', `${named.description} It wakes only in a Masterwork forged as its pattern's notes say, at ${Math.round(named.bar * 100)}% resonance.`, 'dormant');
+    else row(icon('storm'), it.potentialImbuements.map((i) => IMBUEMENTS[i]?.name ?? i).join(', '), 'Dormant', 'A strong Masterwork awakens it.', 'dormant');
+  }
   return rows.length ? h('div', { class: 'bag-fxs' }, ...rows) : null;
 }
 

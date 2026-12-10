@@ -5,6 +5,7 @@
  * caller-supplied itemId/createdAt, which are also inputs). Final stats are
  * snapshotted into `result` so later balance changes never silently alter items.
  */
+import { AWAKENINGS, awakeningOf, checkAwakening, resonanceOf, type HandSign } from './awakenings';
 import { ARMOR_FINISH_MODS, ARMOR_PATTERN_MODS, applyArmorModifier } from './processes';
 import { getBlueprint, type BlueprintDefinition } from './blueprints';
 import { validPiece } from './found';
@@ -27,13 +28,14 @@ import {
 import { MATERIALS } from './materials';
 import { RARITY_AFFIX_COUNT, armorRating, equipmentRating, minRarity, rarityFromScore } from './rating';
 import { Rng, hashHex, stableStringify } from './rng';
-import { patternOf, pieceEffects, pieceName, powerOf, type FilledSlot, type SlotEffects } from './slots';
+import { patternOf, pieceEffects, pieceName, powerOf, slotMaterial, type FilledSlot, type SlotEffects } from './slots';
 import type {
   Affix,
   ConsumedMaterial,
   ForgeMode,
   GearBonuses,
   ForgeStageResult,
+  HeatLevel,
   ItemInstance,
   ItemSource,
   Rarity,
@@ -55,19 +57,13 @@ export interface ImbuementDefinition {
   staggerMultiplier: number;
 }
 
-export const IMBUEMENTS: Record<string, ImbuementDefinition> = {
-  storm_arc: {
-    id: 'storm_arc',
-    name: 'Storm Arc',
-    description: 'Material-born ability: discharge the ironglass edge in a ring of lightning around you.',
-    active: true,
-    staminaCost: 5,
-    cooldown: 12,
-    radius: 4.5,
-    damageMultiplier: 1.3,
-    staggerMultiplier: 2.2,
-  },
-};
+/** Every ability a piece can wake, in the shape the menus have always read (built from AWAKENINGS, docs/awakenings.md). */
+export const IMBUEMENTS: Record<string, ImbuementDefinition> = Object.fromEntries(
+  Object.values(AWAKENINGS).map((a) => [
+    a.id,
+    { id: a.id, name: a.name, description: a.description, active: a.kind === 'key', staminaCost: a.staminaCost, cooldown: a.cooldown, radius: a.radius, damageMultiplier: a.damageMultiplier, staggerMultiplier: a.staggerMultiplier },
+  ]),
+);
 
 interface AffixDefinition extends Affix {
   mod: StatModifier;
@@ -170,6 +166,11 @@ export interface GenerationInput {
    * defense (armor) and a rarity bonus added to the roll's score. `perks` names them for the record.
    */
   bonus?: { damage?: number; defense?: number; rarity?: number; perks?: string[]; affixes?: number; maxStamina?: number };
+  /**
+   * How a masterwork was heated and struck, for a named piece's signs (docs/awakenings.md). The authority reads these
+   * from the evidence it replayed, never from the browser. The shard and the quench come from `slots` and `temper`.
+   */
+  signs?: { heat?: HeatLevel; hand?: readonly HandSign[] };
 }
 
 function weightedQuality(mats: ConsumedMaterial[], filter: (m: ConsumedMaterial) => boolean): number | undefined {
@@ -294,6 +295,8 @@ export function generateItem(input: GenerationInput): ItemInstance {
     }
     defense = bp.baseDefense ? Math.max(1, Math.min(LIMITS.maxStat, Math.round(defense + extra.flat))) : 0;
     const neutral = finalizeStats({ damage: 1, attackSpeed: 1, stagger: 0, staminaCostMultiplier: 1, critChance: 0 });
+    // A named piece of armour can wake its ability too (docs/awakenings.md); no other armour names one.
+    const woke = awaken(bp, input, mode, score, catalystQuality, temper);
     return seal(bp, input, {
       mode,
       mastery,
@@ -306,10 +309,10 @@ export function generateItem(input: GenerationInput): ItemInstance {
       specialization,
       temper,
       fDamage: defense,
-      stages: [...(input.stages ?? [])],
+      stages: [...(input.stages ?? []), ...woke.stages],
       materialQuality,
       bufferQty,
-      result: { ...neutral, rating: armorRating(defense, bonuses), rarity, affixes: [...extra.affixes, ...defs.map(({ id, name, description }) => ({ id, name, description }))], imbuements: [], ...(bp.baseDefense !== undefined ? { defense } : {}), ...(Object.keys(bonuses).length ? { bonuses } : {}) },
+      result: { ...neutral, rating: armorRating(defense, bonuses, woke.imbuements), rarity, affixes: [...extra.affixes, ...defs.map(({ id, name, description }) => ({ id, name, description }))], imbuements: woke.imbuements, ...(bp.baseDefense !== undefined ? { defense } : {}), ...(Object.keys(bonuses).length ? { bonuses } : {}) },
     });
   }
 
@@ -324,27 +327,9 @@ export function generateItem(input: GenerationInput): ItemInstance {
   const finalStats = finalizeStats(stats);
 
   // Material-born imbuement (GDD 4.15): needs a masterwork forge and conductive catalyst.
-  const stages: ForgeStageResult[] = [...(input.stages ?? [])];
-  const imbuements: string[] = [];
-  for (const imb of bp.potentialImbuements) {
-    const awaken = mode === 'masterwork' ? score * 0.7 + clamp01(catalystQuality) * 0.3 : 0;
-    if (mode === 'masterwork' && awaken >= 0.6) {
-      imbuements.push(imb);
-      stages.push({
-        stage: 'finishing',
-        label: 'Awakening',
-        quality: round(awaken, 3),
-        detail: `${IMBUEMENTS[imb]?.name ?? imb} awakened (${Math.round(awaken * 100)}% resonance, needs 60%).`,
-      });
-    } else if (mode === 'masterwork') {
-      stages.push({
-        stage: 'finishing',
-        label: 'Awakening',
-        quality: round(awaken, 3),
-        detail: `${IMBUEMENTS[imb]?.name ?? imb} stayed dormant (${Math.round(awaken * 100)}% resonance, needs 60%).`,
-      });
-    }
-  }
+  const woke = awaken(bp, input, mode, score, catalystQuality, temper);
+  const stages: ForgeStageResult[] = [...(input.stages ?? []), ...woke.stages];
+  const imbuements = woke.imbuements;
 
   const affixes: Affix[] = [...extra.affixes, ...affixDefs.map(({ id, name, description }) => ({ id, name, description }))];
   const rating = equipmentRating(finalStats, imbuements);
@@ -365,6 +350,34 @@ export function generateItem(input: GenerationInput): ItemInstance {
     bufferQty,
     result: { ...finalStats, rating, rarity, affixes, imbuements },
   });
+}
+
+/**
+ * The abilities a masterwork wakes (docs/awakenings.md), and what the forge says of each. The Storm Arc keeps its rule
+ * and its words: 60% resonance, nothing else asked. A named piece's ability needs its three signs and its bar, and the
+ * forge says which signs answered. A Quick Forge wakes nothing and says nothing.
+ */
+function awaken(bp: BlueprintDefinition, input: GenerationInput, mode: GenerationInput['mode'], score: number, catalystQuality: number, temper: TemperStrategy): { imbuements: string[]; stages: ForgeStageResult[] } {
+  const imbuements: string[] = [];
+  const stages: ForgeStageResult[] = [];
+  if (mode !== 'masterwork') return { imbuements, stages };
+  const resonance = resonanceOf(score, catalystQuality);
+  const shard = input.slots?.find((f) => f.slot === 'shards');
+  const signs = { shard: shard ? slotMaterial(shard.materialId)?.lead : undefined, heat: input.signs?.heat, quench: temper, hand: input.signs?.hand };
+  for (const imb of bp.potentialImbuements) {
+    const def = awakeningOf(imb);
+    if (def?.signs) {
+      const c = checkAwakening(def, resonance, signs);
+      if (c.awakened) imbuements.push(imb);
+      stages.push({ stage: 'finishing', label: 'Awakening', quality: round(resonance, 3), detail: c.detail });
+      continue;
+    }
+    const name = def?.name ?? imb;
+    const woke = resonance >= 0.6;
+    if (woke) imbuements.push(imb);
+    stages.push({ stage: 'finishing', label: 'Awakening', quality: round(resonance, 3), detail: `${name} ${woke ? 'awakened' : 'stayed dormant'} (${Math.round(resonance * 100)}% resonance, needs 60%).` });
+  }
+  return { imbuements, stages };
 }
 
 interface Sealed {

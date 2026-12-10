@@ -156,6 +156,19 @@ Most important first. When an item is done, remove it here in the same pull requ
 
    About 15 minutes.
 
+27. **The Hrofsele's named pieces and their abilities** (your areas: names, words, models and the look of things). The
+   Deepwood's hidden way now gives one of two named pieces, the Hrofsele Greatsword or the Hrofsele Mail. Each can wake
+   an ability (Hildegicel, pressed with G, and Herenet, worn) only in a Masterwork forged as its pattern's three notes
+   tell.
+
+   **What to do:**
+   - The notes' words are placeholders ("Ice in the edge", "Begin at the heart"): rewrite them as the smith would have.
+   - The two pieces' looks and models: the mail borrows the lamellar chest plate for now.
+   - The abilities' looks: Hildegicel borrows the leaping overhead and melts in an icy burst; Herenet is a white flash.
+   - The lore lines on the two patterns.
+
+   See [awakenings.md](awakenings.md). About 20 minutes to read, longer for models.
+
 ## Technical director (git name `Neal`)
 
 1. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
@@ -259,3 +272,17 @@ Most important first. When an item is done, remove it here in the same pull requ
    `{t:'records'}` message each way, with no protocol bump. Check the trust note too: a character imported from a guest
    save keeps the records it brought. See "How the server keeps them" in [leaderboard.md](leaderboard.md). About 10
    minutes.
+17. **Awakenings: the names, the numbers, then the server side** (your areas: names, numbers, protocol and authority).
+   - **The names** Hildegicel and Herenet are proposals from *Beowulf*, with their sources in
+     [awakenings.md](awakenings.md): keep them or choose others.
+   - **The numbers:** a 75% bar for legendary pieces; Hildegicel's melt below 30% health at 4 times the weapon's damage,
+     its 12-second hilt at half damage, its 40-second wait and 6 stamina; Herenet's quarter of your health and its
+     90-second rest.
+   - **The server side:**
+     - the server decides Hildegicel from its own copy and enforces the hilt;
+     - a new `{t:'herenet'}` message readies Hildegicel only for the awakened pair, within 1.5 s of a blow the server
+       sent, once per rest;
+     - the Hrofsele's chest opens once more (`pocket_thornveil@2` in `explore.looted`);
+     - the chests' pick has a mixed hash, so new contracts' secret pieces change.
+
+   About 15 minutes.

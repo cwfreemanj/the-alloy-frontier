@@ -14,6 +14,14 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
   SKILLS,
   targetMultiplier,
+  HERENET,
+  HILDEGICEL,
+  herenetTurns,
+  hiltMultiplier,
+  keyAwakeningOf,
+  meltsInto,
+  pairJoined,
+  wornAwakenings,
   isSkill,
   type ActionKind,
   STAT_POINTS_PER_RANK,
@@ -35,9 +43,9 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleName, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
-import { IMBUEMENTS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
-import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint } from '@alloy/frontier';
+import { TOOL_SLOT, boardFor, cleanStrikes, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
+import { IMBUEMENTS, KEY_AWAKENINGS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
+import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint, namedBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
@@ -237,6 +245,13 @@ export class Game {
   private zone: Zone = ZONES[0];
   private time = 0;
   private sinceDamage = 99;
+  /** Awakened abilities (docs/awakenings.md): seconds left of Hildegicel's bare hilt, and of Herenet's rest. */
+  private hiltLeft = 0;
+  private herenetRest = 0;
+  /** Herenet turned a blow with the Hrofsele pair worn: the next Hildegicel is ready and leaves the blade whole. */
+  private freeBlade = false;
+  /** The Hildegicel being swung now is that free one. */
+  private bladeFree = false;
   private deathTimer = 0;
   private autosaveTimer = 0;
   private gatherTarget: ResourceNode | null = null;
@@ -1568,7 +1583,7 @@ export class Game {
       weapon: characterStats(this.session).weapon,
       // Imbued abilities plus learned skills usable with the weapon in hand.
       abilities: [...(w?.result.imbuements ?? []), ...usable],
-      abilityCooldowns: { storm_arc: IMBUEMENTS.storm_arc.cooldown, ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])) },
+      abilityCooldowns: { ...Object.fromEntries(KEY_AWAKENINGS.map((id) => [id, IMBUEMENTS[id].cooldown])), ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])) },
       // A bow or staff shoots instead of swinging (playtest 3 Dec).
       ranged: rangedOf(this.session.weaponFamily),
     };
@@ -1609,14 +1624,15 @@ export class Game {
         const r = c.request(kind, ctx);
         if (r === 'no_stamina' || r === 'cooldown' || r === 'unavailable') {
           this.hud.flashSlot(slot);
-          if (r === 'unavailable' && kind === 'storm_arc') this.hud.toast('This weapon has no active ability. A strong ironglass masterwork may awaken Storm Arc.', 'info');
+          if (r === 'unavailable' && slot === 'storm_arc') this.hud.toast('This weapon has no awakened ability. A strong ironglass masterwork may wake the Storm Arc.', 'info');
         }
       };
       if (this.player.grounded) {
         if (inp.pressed('light')) tryAct('light', 'light');
         if (inp.pressed('heavy')) tryAct('heavy', 'heavy');
         if (inp.pressed('guardbreaker')) tryAct('guardbreaker', 'guardbreaker');
-        if (inp.pressed('ability')) tryAct('storm_arc', 'storm_arc');
+        // G: whatever the weapon in hand has woken (the Storm Arc, Hildegicel).
+        if (inp.pressed('ability')) tryAct((keyAwakeningOf(this.weapon()) ?? 'storm_arc') as ActionKind, 'storm_arc');
         // Skill bar: keys 1-4
         const bar = this.session.skillBar;
         if (inp.pressed('potion1')) this.usePotion('healing_salve');
@@ -1636,6 +1652,8 @@ export class Game {
     } else c.setBlock(false);
 
     const events = c.update(dt, ctx, { sprinting: this.player.sprinting });
+    this.hiltLeft = Math.max(0, this.hiltLeft - dt);
+    this.herenetRest = Math.max(0, this.herenetRest - dt);
     for (const e of events) this.onCombatEvent(e, dir);
 
     // Movement
@@ -1696,7 +1714,8 @@ export class Game {
     this.audio.river(riverVolume(this.player.pos2));
 
     this.cam.update(rawDt, this.player.position, this.lockTarget ? this.lockTarget.position : null);
-    this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone), c.alive && c.health < c.maxHealth * 0.25);
+    const awake = { worn: wornAwakenings(this.session.gear().map((g) => g.item)).map((id) => ({ id, rest: id === 'herenet' ? this.herenetRest : 0 })), hilt: this.hiltLeft };
+    this.hud.update(rawDt, c, this.session, this.weapon(), this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone), c.alive && c.health < c.maxHealth * 0.25, awake);
     this.drawMinimap();
   }
 
@@ -1717,6 +1736,11 @@ export class Game {
   private onCombatEvent(e: CombatEvent, dir: THREE.Vector2): void {
     if (e.type === 'attack_start') {
       this.aimAttack(dir, e.attack.range + 2);
+      // Hildegicel: the swing Herenet made ready leaves the blade whole.
+      if (e.attack.id === 'hildegicel') {
+        this.bladeFree = this.freeBlade;
+        this.freeBlade = false;
+      }
       // A shot with nothing locked on goes where the camera looks (playtest 3 Dec).
       if (e.attack.projectile && !this.lockTarget) this.player.yaw = this.cam.yaw;
       this.player.beginLunge(e.attack.lunge);
@@ -1726,6 +1750,8 @@ export class Game {
       if (isSkill(a.id)) {
         const shake = skillEffect(this.effects, a, this.player.position, this.player.yaw);
         if (shake) this.cam.addShake(shakeFor(shake, this.settings.reducedShake));
+      } else if (a.id === 'hildegicel') {
+        this.cam.addShake(shakeFor(0.25, this.settings.reducedShake));
       } else if (a.id === 'storm_arc') {
         const base = new THREE.Vector3();
         const tip = new THREE.Vector3();
@@ -1870,9 +1896,12 @@ export class Game {
   /** One enemy struck by an attack (a swing or a shot that arrived): the rules' damage, shown and sent. */
   private landHit(e: Enemy, a: AttackDefinition): void {
     {
+      // Hildegicel melts into a badly hurt enemy, through its armour; a bare hilt halves every other blow (docs/awakenings.md).
+      const melt = meltsInto(a.id, e.brain);
       const out = hitAgainst(this.session, a, Math.random(), e.def.attributes);
-      const landed = damageAgainst(this.session, out.damage, e.def, a.id);
-      const dmg = landed.damage * targetMultiplier(a.id, e.brain);
+      const landed = damageAgainst(this.session, out.damage, e.def, a.id, e.brain);
+      const dmg = landed.damage * targetMultiplier(a.id, e.brain) * hiltMultiplier(a.id, this.hiltLeft > 0);
+      if (melt) this.melted(e);
       if (this.online.online && e.def.kind !== 'dummy') {
         // The server decides the outcome; show impact now, numbers when it answers.
         this.online.sendHit(e, a.id, dmg, out.stagger, a.guardBreak, out.crit);
@@ -1981,10 +2010,14 @@ export class Game {
     const a = attack ? e.brain.attackById(attack) : null;
     const stats = characterStats(this.session);
     const landed = incomingDamage(damage, e.def.attributes.strength, this.session.attributeTotals().vitality, stats.defense, a?.projectile?.kind === 'spell');
-    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy, guard: guardKindOf(a), shield: stats.shield });
+    // Herenet, awake and rested, turns aside a blow that would leave you under a quarter of your health (docs/awakenings.md).
+    const worn = wornAwakenings(this.session.gear().map((g) => g.item));
+    const ward = worn.includes('herenet') && this.herenetRest <= 0 ? (dmg: number, hp: number, max: number) => herenetTurns(hp, max, dmg) : undefined;
+    const out = c.receiveHit({ rawDamage: landed, facingDot, heavy, guard: guardKindOf(a), shield: stats.shield, ...(ward ? { ward } : {}) });
     // Signed in, the server grants Vitality XP when it sends the attack.
     if (this.mode !== 'account' && e.def.kind !== 'dummy') rewardHitTaken(this.session, damage);
     const sp = this.hud.project(this.camera, this.player.position, 2, window.innerWidth, window.innerHeight);
+    if (out.turned) return this.herenetTurned(worn, sp);
     if (out.dodged) {
       if (sp.visible) this.hud.damageNumber(sp.x, sp.y, 'DODGED', 'info');
       return;
@@ -2005,6 +2038,31 @@ export class Game {
       if (this.mode !== 'account') this.session.data.stats.deaths++; // the server counts these for accounts
       this.lockTarget = null;
     }
+  }
+
+  /** Hildegicel melted into an enemy: the blade is a bare hilt for a while, unless Herenet made this swing ready. */
+  private melted(e: Enemy): void {
+    if (!this.bladeFree) this.hiltLeft = HILDEGICEL.hiltSeconds;
+    const p = e.position.clone();
+    p.y += 1.2 * e.def.scale;
+    this.effects.impact(p, '#d8f3ff', 24, true);
+    this.effects.impact(p, '#8fd8ff', 14, true);
+  }
+
+  /** Herenet turned a blow aside: it rests, and with the Hrofsele pair worn Hildegicel is ready at once. */
+  private herenetTurned(worn: readonly string[], sp: { x: number; y: number; visible: boolean }): void {
+    this.herenetRest = HERENET.restSeconds;
+    const p = this.player.position.clone();
+    p.y += 1.2;
+    this.effects.impact(p, '#e9f7ff', 20, true);
+    this.audio.sfx('block');
+    if (sp.visible) this.hud.damageNumber(sp.x, sp.y, 'TURNED ASIDE', 'info');
+    if (pairJoined('herenet', [...worn, keyAwakeningOf(this.weapon()) ?? ''])) {
+      this.player.combat.cooldowns.hildegicel = 0;
+      this.freeBlade = true;
+      this.hud.toast('Herenet turned the blow aside. Hildegicel is ready.', 'good');
+    }
+    if (this.online.online) this.online.sendHerenet();
   }
 
   private respawnCheck(e: Enemy): void {
@@ -2671,6 +2729,12 @@ export class Game {
       },
       session: () => this.session,
       game: this,
+      // Awakenings (docs/awakenings.md): a hidden way's named pattern as a scroll, and a clean hand for a pattern's next board.
+      named: (id: string) => {
+        const bp = namedBlueprint(id);
+        return bp && this.mode !== 'account' ? this.session.addBlueprint(bp) && bp.id : null;
+      },
+      cleanStrikes: (blueprintId: string, heat: 'dull' | 'cherry' | 'bright') => cleanStrikes(boardFor(this.session.inventory, blueprintId), heat, this.session.data.progression.professions.blacksmithing?.mastery ?? 0),
     };
     (window as unknown as { __alloy: unknown }).__alloy = this.debug ? { ...api, ...dev } : api;
   }

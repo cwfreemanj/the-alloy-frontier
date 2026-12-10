@@ -1,9 +1,10 @@
+import { AWAKENINGS } from './awakenings';
 import { LIMITS } from './formulas';
 import type { GearBonuses, Rarity, WeaponStats } from './types';
 import { RARITY_ORDER } from './types';
 
-/** Rating value an imbuement contributes. */
-export const IMBUEMENT_RATING: Record<string, number> = { storm_arc: 80 };
+/** Rating value an imbuement contributes (docs/awakenings.md: each ability says its own). */
+export const IMBUEMENT_RATING: Record<string, number> = Object.fromEntries(Object.values(AWAKENINGS).map((a) => [a.id, a.rating]));
 
 /**
  * PROPOSED equipment rating (GDD 2.6, 4.6): derived from actual combat value
@@ -19,10 +20,11 @@ export function equipmentRating(stats: WeaponStats, imbuements: readonly string[
   return Math.max(1, Math.min(LIMITS.maxStat, Math.round(raw)));
 }
 
-/** PROPOSED rating of armor and shields: their defense plus what their bonuses are worth. */
-export function armorRating(defense: number, bonuses: GearBonuses = {}): number {
+/** PROPOSED rating of armor and shields: their defense plus what their bonuses, and any awakened ability, are worth. */
+export function armorRating(defense: number, bonuses: GearBonuses = {}, imbuements: readonly string[] = []): number {
   const attrs = Object.values(bonuses.attributes ?? {}).reduce((a, b) => a + b, 0);
-  const raw = defense * 12 + (bonuses.maxHealth ?? 0) * 2 + (bonuses.maxStamina ?? 0) * 2 + attrs * 25;
+  const abilities = imbuements.reduce((s, id) => s + (IMBUEMENT_RATING[id] ?? 40), 0);
+  const raw = defense * 12 + (bonuses.maxHealth ?? 0) * 2 + (bonuses.maxStamina ?? 0) * 2 + attrs * 25 + abilities;
   if (!Number.isFinite(raw)) return LIMITS.maxStat;
   return Math.max(1, Math.min(LIMITS.maxStat, Math.round(raw)));
 }
