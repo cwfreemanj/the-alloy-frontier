@@ -72,8 +72,10 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 
 **Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 hasn't
 started: it waits only for Neal's go now, since #158, #159 and #161 all merged on 10 Dec (main c814ef0). The
-submission is due 18 Dec and is to be posted by 16 Dec, so part 3 is a stretch: only if it can be live by 13 Dec. Its
-branch, `moulin`, from main 5f60bc4, holds only dev log records so far: merge main into it before starting.**
+submission is due 18 Dec and is to be posted by 16 Dec, so part 3 is a stretch: only if it can be live by 13 Dec
+([submission.md](../submission.md)). Its branch, `moulin`, has main c814ef0 in it and first carries a docs-only pull
+request: the submission plan, and the dev log of today's runs and merges. Part 3 starts on it from main once that
+merges.**
 
 Part 2's notes, as merged:
 

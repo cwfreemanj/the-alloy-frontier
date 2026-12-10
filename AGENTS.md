@@ -3,6 +3,12 @@
 Instructions for AI coding agents (Codex, Claude Code, others) working in this repo.
 Read this file first, then `docs/NEEDED.md` and `docs/handoff/README.md`.
 
+## The deadline
+
+Alloy is entered in a contest: it is posted on **Wed 16 Dec 2026**, and due Fri 18 Dec. Until then, work to
+[`docs/submission.md`](docs/submission.md). Its benchmarks come first, and after the feature freeze at the end of Mon 14
+Dec only fixes go in, unless Neal says otherwise.
+
 ## Before you start: things people need to do
 
 The project is waiting on some things only a person can do, such as a performance report from their

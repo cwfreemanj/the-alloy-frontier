@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 14:22 — The plan to the 16th: the submission benchmarks in the repo
+- **Asked for:** Neal, 10 Dec: draft benchmarks to hit by 16 Dec (his partner asked for them on Discord: due 18 Dec, posted by 16 Dec). Then "Yes for now, we can adjust after they review it", to adding them to the repo for every session to follow.
+- **Done:** Drafted the benchmarks for Neal to send (1,615 characters, one Discord message). Wrote docs/submission.md: six things that must be true when we post (the first hour, no blockers, all tests, 30+ FPS on a slow computer, a 3-4 player session, asset licences), each with a check and an owner, then the dates: by Sat 12, the freeze at the end of Mon 14, fixes only on Tue 15, post on Wed 16. Added a dated section at the top of NEEDED.md and a short "The deadline" section in AGENTS.md pointing to it. Merged main (c814ef0) into moulin first; only the dev log conflicted, and every entry from both sides is kept, newest first.
+- **Not done / deferred:** The creative director has not reviewed the plan: it says draft. The contest's rules are not read yet (the first dated item). Nothing is decided on the always-on server, the music licence or the open names; those are listed for Neal.
+- **Verified:** Against main, the dev log only gains this branch's entries, and against moulin only main's (no line removed either way). The files the plan links to exist. No test reads NEEDED.md, AGENTS.md or the new page.
+
 ## 2026-12-10 13:40 — Tested #161's last change, merged it; all three PRs live
 - **PR:** 161
 - **Asked for:** Neal: "Yes, merge #161 then", once caught up with main with its check passed. When the head also carried a one-line code change made after the browser run, I asked him and he chose "test then merge". He also asked for benchmarks to hit by 16 Dec.
