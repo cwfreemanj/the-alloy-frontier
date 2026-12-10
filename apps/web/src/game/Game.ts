@@ -1731,6 +1731,7 @@ export class Game {
       if (online && e.def.kind !== 'dummy') e.puppetUpdate(dt);
       else {
         e.update(dt, target);
+        if (e.brain.burnedOut) this.onEnemyKilled(e);
         this.respawnCheck(e);
       }
     }
@@ -1919,6 +1920,8 @@ export class Game {
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak });
       if (res.ignored) return;
+      // Its element, as the server would (elements.ts): offline, and at the training post.
+      if (a.element && !res.killed && !res.guarded) e.brain.applyElement(a.element, res.damage, this.player.pos2, e.pos2);
       e.hitFlash = 0.12;
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;

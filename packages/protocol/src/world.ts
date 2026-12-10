@@ -91,6 +91,8 @@ export interface EnemyNetState {
   cz?: number;
   /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */
   mh?: number;
+  /** What a player's element left on it (@alloy/game-rules statusFlags): b burning, c chilled, s shocked. Missing: nothing. Older browsers ignore it. */
+  fx?: string;
 }
 
 /**

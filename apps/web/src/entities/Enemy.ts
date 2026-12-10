@@ -126,6 +126,8 @@ export interface EnemyFxHooks {
   attack(e: Enemy, a: EnemyAttackDef): void;
   windup(e: Enemy, a: EnemyAttackDef, k: number, dt: number): void;
   died(e: Enemy): void;
+  /** What a player's element left on it, each frame it shows (elements.ts): burning, chilled, shocked. */
+  status(e: Enemy, dt: number): void;
 }
 
 export class Enemy {
@@ -260,6 +262,7 @@ export class Enemy {
       if (b.attack && ((b.state === 'attack' && this.lastState !== 'attack') || (burst && !this.lastBurst))) fx.attack(this, b.attack);
       if (b.attack && b.state === 'telegraph') fx.windup(this, b.attack, b.telegraphProgress(), dt);
       if (b.state === 'dead' && this.lastState !== 'dead') fx.died(this);
+      if (b.alive && (b.burn > 0 || b.chill > 0 || b.shock > 0)) fx.status(this, dt);
     }
     this.lastState = b.state;
     this.lastBurst = burst;
@@ -283,6 +286,11 @@ export class Enemy {
     } else if (Math.abs(b.stateTime - s.st) > 0.25) b.stateTime = s.st;
     b.health = s.hp;
     b.phase2 = s.p2;
+    // Its elements, as the server has them: on or off is all the looks need.
+    const fx = s.fx ?? '';
+    b.burn = fx.includes('b') ? 1 : 0;
+    b.chill = fx.includes('c') ? 1 : 0;
+    b.shock = fx.includes('s') ? 1 : 0;
     this.sim.attackCenter = s.cx !== undefined && s.cz !== undefined ? { x: s.cx, z: s.cz } : null;
     if (wasDead && b.alive) {
       // Respawned on the server.
@@ -367,7 +375,8 @@ export class Enemy {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
       }
-      this.body.update(dt, this.animRequest(this.anims));
+      // Chilled, it moves slower, and so does its animation.
+      this.body.update(dt * b.tempo(), this.animRequest(this.anims));
       this.applyTint(dt);
       return;
     }

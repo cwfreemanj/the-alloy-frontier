@@ -336,6 +336,8 @@ loudest 50 ms of each was then compared with the game's own "hit":
   - the skills' colours: `SKILL_COLOURS` in `skillEffects.ts`;
   - the shots': `shotLook` in `shotEffects.ts`;
   - the enemies' elements and colours: `ENEMY_ELEMENT` and `PALETTES` in `enemyEffects.ts`.
+  - what a player's element leaves on an enemy (burning, chilled, shocked): `STATUS_LOOK` in `statusEffects.ts`
+    ([elements.md](elements.md)).
 - **For Neal and the creative director:** listen to the sounds, and say which to change by name (an entry in
   `FX_SOUNDS`), and how: too loud, too long, too thin, or not what it should be. Which sound each element's blows make
   is `burst` in `PALETTES`.

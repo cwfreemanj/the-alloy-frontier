@@ -10,6 +10,7 @@ import {
   ATTACKS,
   CHOICE_FEE,
   DAMAGE_TYPE_NAMES,
+  ELEMENT_WORDS,
   SKILLS,
   SKILL_BAR_SIZE,
   WEAPON_FAMILIES,
@@ -78,6 +79,7 @@ export function skillFacts(sk: SkillDef): string[] {
   if (a.projectile) out.push(`Reaches ${a.range} m`);
   if (sk.damageType && sk.damageType !== WEAPON_FAMILIES[sk.family].damageType) out.push(`${DAMAGE_TYPE_NAMES[sk.damageType]} damage`);
   if (a.staggerMult >= 3.5) out.push('Staggers hard');
+  if (a.element) out.push(ELEMENT_WORDS[a.element]);
   return out;
 }
 

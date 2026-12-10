@@ -3,7 +3,7 @@
  * terrain following. The server runs these for the shared world; the browser runs one
  * for offline play and for the local training post.
  */
-import { ENEMIES, EnemyBrain, scaledArchetype, angleDelta, dist2, forwardPoint, turnToward, yawTo, type Vec2 } from '@alloy/game-rules';
+import { ELEMENT, ENEMIES, EnemyBrain, scaledArchetype, angleDelta, dist2, forwardPoint, turnToward, yawTo, type Vec2 } from '@alloy/game-rules';
 import { Rng } from '@alloy/item-gen';
 import type { ColliderWorld } from './Colliders';
 import type { EnemySpawn } from './Layout';
@@ -75,6 +75,33 @@ export class EnemySim {
     this.target = null;
   }
 
+  /**
+   * A knock-back from a wind blow (elements.ts): it travels away at the wind's speed, through the same collision as
+   * walking, and stops where a wall or rock stops it.
+   */
+  private pushStep(dt: number): void {
+    const p = this.brain.push;
+    if (!p) return;
+    const step = Math.min(p.left, ELEMENT.wind.speed * dt);
+    // In pieces no longer than half its radius, so a fast push can't pass through a thin wall between two steps.
+    const pieces = Math.max(1, Math.ceil(step / Math.max(0.05, this.def.radius * 0.5)));
+    const piece = step / pieces;
+    for (let i = 0; i < pieces; i++) {
+      const r = this.colliders.resolve({ x: this.x + p.x * piece, z: this.z + p.z * piece }, this.def.radius, this.y);
+      const moved = Math.hypot(r.x - this.x, r.z - this.z);
+      this.x = r.x;
+      this.z = r.z;
+      this.y = terrainHeight(this.x, this.z);
+      p.left -= piece;
+      // Held by a wall (or a rock): the push is spent.
+      if (moved < piece * 0.3) {
+        this.brain.push = null;
+        return;
+      }
+    }
+    if (p.left <= 1e-3) this.brain.push = null;
+  }
+
   step(dt: number, target: SimTarget): void {
     const b = this.brain;
     this.target = target.alive ? target : null;
@@ -126,6 +153,7 @@ export class EnemySim {
         this.z = r.z;
       }
       this.y = terrainHeight(this.x, this.z);
+      this.pushStep(dt);
     }
 
     // Commit circle-attack centre at the start of the active window.

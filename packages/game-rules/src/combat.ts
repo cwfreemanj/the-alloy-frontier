@@ -5,6 +5,7 @@
  */
 import type { WeaponStats } from '@alloy/item-gen';
 import { incomingContest } from './attributes';
+import type { SkillElement } from './elements';
 import { HILDEGICEL, isKeyAwakening } from './awakenings';
 import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
@@ -49,6 +50,8 @@ export interface AttackDefinition {
    * up to `range` away; the world server checks the range and that the weapon in hand shoots it.
    */
   projectile?: { kind: 'arrow' | 'bolt'; speed: number; weapon: RangedKind };
+  /** The element it carries, and what that does to an enemy it lands on (elements.ts). */
+  element?: SkillElement;
 }
 
 export const ATTACKS: Record<AttackId, AttackDefinition> = {
