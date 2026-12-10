@@ -3,6 +3,9 @@
 **Status:** built, 4 Dec 2026. Item 3 of the roadmap ([roadmap.md](roadmap.md)): every kind of weapon has skills of its own.
 Before this, only the longsword had any. **Choices built 7 Dec 2026** (section 2): from mastery 6, each lesson is one of two,
 so two players with the same weapon can play it differently.
+**Plain words, 10 Dec 2026** (Neal's notes): every skill's description says what it does in one line, the facts under its
+name say "Double damage to a staggered enemy" rather than "×2 on one staggered", and habits show as **Passive**. New names
+for some melee skills were proposed for Neal and the creative director to approve; none is changed until they do.
 
 **The names, the numbers and the looks are placeholders for the creative director.**
 
@@ -14,11 +17,12 @@ so two players with the same weapon can play it differently.
 
   | Mastery | 3 | 6 | 9 | 12 | 18 |
   | --- | --- | --- | --- | --- | --- |
-  | Teaches | a skill | one of two skills | one of two habits | one of two skills | one of two habits |
+  | Teaches | a skill | one of two skills | one of two passives | one of two skills | one of two passives |
 
 - **Skills** are used with keys 1 to 4. **Each weapon has its own bar,** so changing weapon changes what the keys do, and back.
   A new skill goes on the first free key. The Skills screen (I, then Skills) moves them.
-- **Habits** are small, always on, and only with that kind of weapon in hand.
+- **Passives** (habits, in the code) are small, always on, and only with that kind of weapon in hand. The Skills screen
+  labels each one "Passive".
 - **The Skills screen** shows any of the eight, whatever you're holding: its bar, what it has taught you, what comes next, and
   the choices.
 
@@ -39,7 +43,7 @@ with the same weapon played the same. That kept Builds at 4 when the target was 
 
 **The rules.**
 - **Mastery 3 teaches everyone the same first skill,** so the first hour is the same for everyone ([first-hour.md](first-hour.md)).
-- **At 6 and 12 you take one of two skills; at 9 and 18, one of two habits.**
+- **At 6 and 12 you take one of two skills; at 9 and 18, one of two passives.**
   - The two skills at a level do different jobs: a finisher or a guard-breaker, a crowd or armour, a counter or a charge.
     Whichever you take, no two of your skills do the same job (a test in `skills.test.ts` checks all four sets of each weapon).
   - The two habits at a level are the weapon's own, or a plain one. At 9 the plain one is "attacks cost 10% less stamina",
@@ -147,7 +151,7 @@ In a simulated 20 seconds at mastery 12, against one enemy that never guards, st
 first line as it's ready adds 2% (mace) to 13% (greatsword) for melee weapons, 17% for a bow and 25% for a staff. Over 40 seconds
 both ways run out of stamina and come out about even.
 
-## 4. The habits
+## 4. The passives (habits)
 
 At mastery 9 and 18, one of two. The first of each pair is the weapon's own (what everyone had before choices).
 

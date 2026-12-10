@@ -127,7 +127,7 @@ export class FriendsUI {
             icon: 'users',
             name: 'Friends',
             how: () => tipBox('Friends see each other come online', 'Add a player who is in the world: they press Y to accept.', h('div', { class: 'muted' }, 'Or press Alt and click a player in the world.')),
-            right: all ? [tip(h('span', { class: 'held', tabindex: '0' }, h('b', null, `${all.length}/${FRIEND_LIMITS.maxFriends}`)), `${all.length} of at most ${FRIEND_LIMITS.maxFriends} friends`)] : [],
+            right: all ? [tip(h('span', { class: 'count-pill', tabindex: '0' }, h('b', null, `${all.length}/${FRIEND_LIMITS.maxFriends}`)), `${all.length} of at most ${FRIEND_LIMITS.maxFriends} friends`)] : [],
             onClose: () => this.hooks.hide(),
             cls: 'friends-win',
           },
