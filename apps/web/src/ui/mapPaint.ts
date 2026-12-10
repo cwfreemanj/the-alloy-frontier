@@ -14,7 +14,7 @@ import {
   arrowAngle,
   cellAt,
   cellColor,
-  contours,
+  contourLines,
   scaleBar,
   toScreen,
   walkEdge,
@@ -149,13 +149,13 @@ function strokeSegments(ctx: CanvasRenderingContext2D, segs: number[]): void {
 
 // ---------------------------------------------------------------- the kept image
 
-/** The ground, one pixel a cell, in the map's own colours (north up, +x to the left). */
-function groundRaster(g: GroundGrid): HTMLCanvasElement {
+/** The ground, one pixel a cell, in the map's own colours (north up, +x to the left); it yields every few rows. */
+function* groundRaster(g: GroundGrid): Generator<void, HTMLCanvasElement, void> {
   const c = makeCanvas(g.cols, g.rows);
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(g.cols, g.rows);
   const out = [0, 0, 0];
-  for (let j = 0; j < g.rows; j++)
+  for (let j = 0; j < g.rows; j++) {
     for (let i = 0; i < g.cols; i++) {
       cellColor(g, i, j, out);
       const p = ((g.rows - 1 - j) * g.cols + (g.cols - 1 - i)) * 4;
@@ -164,6 +164,8 @@ function groundRaster(g: GroundGrid): HTMLCanvasElement {
       img.data[p + 2] = out[2];
       img.data[p + 3] = 255;
     }
+    if (j % 24 === 23) yield;
+  }
   ctx.putImageData(img, 0, 0);
   return c;
 }
@@ -307,19 +309,23 @@ export function* bakeMap(data: AreaMapData, grid: GroundGrid | null, k = MAP_PX)
   const px = (n: number) => n / k;
   let focus: Bounds = { ...b };
   if (grid) {
+    const raster = groundRaster(grid);
+    let r = raster.next();
+    for (; !r.done; r = raster.next()) yield 0.1;
     // A little blur, so the samples (MAP_CELL apart) don't show as squares where the hills are steep.
     ctx.filter = `blur(${(k * MAP_CELL * 0.35).toFixed(1)}px)`;
-    ctx.drawImage(groundRaster(grid), 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(r.value, 0, 0, canvas.width, canvas.height);
     ctx.filter = 'none';
     focus = walkBounds(grid, 10);
     yield 0.25;
     world();
     ctx.lineCap = 'round';
-    for (const [height, segs] of contours(grid, 1)) {
+    for (const [height, segs] of contourLines(grid, 1)) {
       const index = Math.round(height) % 5 === 0;
       ctx.lineWidth = px(index ? 1.1 : 0.8);
       ctx.strokeStyle = index ? MAP_STYLE.contourIndex : MAP_STYLE.contour;
       strokeSegments(ctx, segs);
+      yield 0.35;
     }
     yield 0.45;
     // The edge of the walkable ground: a dark line with a light lip on the inside.

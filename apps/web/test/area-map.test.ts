@@ -298,7 +298,8 @@ describe('looking at the map', () => {
   });
 
   it('samples a little at a time', () => {
-    const gen = sampleGround({ minX: 0, maxX: 10, minZ: 0, maxZ: 6 }, 2, WORLD_SAMPLER);
+    // 15 cells, 5 at a go: three steps for the heights, three for the colours.
+    const gen = sampleGround({ minX: 0, maxX: 10, minZ: 0, maxZ: 6 }, 2, WORLD_SAMPLER, 5);
     const seen: number[] = [];
     for (;;) {
       const r = gen.next();

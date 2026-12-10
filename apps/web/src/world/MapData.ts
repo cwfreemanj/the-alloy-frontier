@@ -140,38 +140,37 @@ export function gradientAt(g: GroundGrid, i: number, j: number): [number, number
   return [gx, gz];
 }
 
+/** Cells sampled between yields: about a millisecond's work on a development laptop. */
+export const SAMPLE_STEP = 64;
+
 /**
- * Sample the ground of a rectangle, a row at a time: it yields how far along it is (0..1) so the browser can do it in
- * spare moments (AreaMaps), and returns the grid. Heights, the walkable area and water first; then colours, which need
- * the slope.
+ * Sample the ground of a rectangle, a few cells at a time: it yields how far along it is (0..1) so the browser can do it
+ * in spare moments (AreaMaps), and returns the grid. Heights, the walkable area and water first; then colours, which
+ * need the slope.
  */
-export function* sampleGround(bounds: Bounds, cell: number, s: GroundSampler): Generator<number, GroundGrid, void> {
+export function* sampleGround(bounds: Bounds, cell: number, s: GroundSampler, step = SAMPLE_STEP): Generator<number, GroundGrid, void> {
   const cols = Math.max(1, Math.round((bounds.maxX - bounds.minX) / cell));
   const rows = Math.max(1, Math.round((bounds.maxZ - bounds.minZ) / cell));
-  const g: GroundGrid = { bounds, cell, cols, rows, height: new Float32Array(cols * rows), walk: new Float32Array(cols * rows), water: new Float32Array(cols * rows), rgb: new Uint8ClampedArray(cols * rows * 3) };
-  for (let j = 0; j < rows; j++) {
-    const z = bounds.minZ + (j + 0.5) * cell;
-    for (let i = 0; i < cols; i++) {
-      const x = bounds.minX + (i + 0.5) * cell;
-      const k = cellAt(g, i, j);
-      g.height[k] = s.height(x, z);
-      g.walk[k] = s.walk(x, z);
-      g.water[k] = s.water(x, z);
-    }
-    yield (j + 1) / (rows * 2);
+  const n = cols * rows;
+  const g: GroundGrid = { bounds, cell, cols, rows, height: new Float32Array(n), walk: new Float32Array(n), water: new Float32Array(n), rgb: new Uint8ClampedArray(n * 3) };
+  for (let k = 0; k < n; k++) {
+    const x = bounds.minX + ((k % cols) + 0.5) * cell;
+    const z = bounds.minZ + (Math.floor(k / cols) + 0.5) * cell;
+    g.height[k] = s.height(x, z);
+    g.walk[k] = s.walk(x, z);
+    g.water[k] = s.water(x, z);
+    if ((k + 1) % step === 0 || k === n - 1) yield (k + 1) / (n * 2);
   }
   const c: [number, number, number] = [0, 0, 0];
-  for (let j = 0; j < rows; j++) {
-    const z = bounds.minZ + (j + 0.5) * cell;
-    for (let i = 0; i < cols; i++) {
-      const [gx, gz] = gradientAt(g, i, j);
-      s.color(bounds.minX + (i + 0.5) * cell, z, slopeOf(gx, gz), c);
-      const k = cellAt(g, i, j) * 3;
-      g.rgb[k] = c[0] * 255;
-      g.rgb[k + 1] = c[1] * 255;
-      g.rgb[k + 2] = c[2] * 255;
-    }
-    yield 0.5 + (j + 1) / (rows * 2);
+  for (let k = 0; k < n; k++) {
+    const i = k % cols;
+    const j = Math.floor(k / cols);
+    const [gx, gz] = gradientAt(g, i, j);
+    s.color(bounds.minX + (i + 0.5) * cell, bounds.minZ + (j + 0.5) * cell, slopeOf(gx, gz), c);
+    g.rgb[k * 3] = c[0] * 255;
+    g.rgb[k * 3 + 1] = c[1] * 255;
+    g.rgb[k * 3 + 2] = c[2] * 255;
+    if ((k + 1) % step === 0 || k === n - 1) yield 0.5 + (k + 1) / (n * 2);
   }
   return g;
 }
@@ -298,9 +297,8 @@ export function isoSegments(g: Pick<GroundGrid, 'bounds' | 'cell' | 'cols' | 'ro
 /** The edge of the ground players can walk on: where the hills stop them (`HILL_REACH` past the playable area's edge). */
 export const walkEdge = (g: GroundGrid): number[] => isoSegments(g, g.walk, HILL_REACH);
 
-/** Contour lines every `step` metres of height over the walkable ground (and just past it), keyed by height. */
-export function contours(g: GroundGrid, step = 1): Map<number, number[]> {
-  const out = new Map<number, number[]>();
+/** Contour lines every `step` metres of height over the walkable ground (and just past it), a height at a time. */
+export function* contourLines(g: GroundGrid, step = 1): Generator<[number, number[]], void, void> {
   let lo = Infinity;
   let hi = -Infinity;
   for (let k = 0; k < g.height.length; k++)
@@ -308,14 +306,16 @@ export function contours(g: GroundGrid, step = 1): Map<number, number[]> {
       lo = Math.min(lo, g.height[k]);
       hi = Math.max(hi, g.height[k]);
     }
-  if (!Number.isFinite(lo)) return out;
+  if (!Number.isFinite(lo)) return;
   const near = (i: number, j: number) => g.walk[cellAt(g, i, j)] <= HILL_REACH + 1 && g.walk[cellAt(g, i + 1, j + 1)] <= HILL_REACH + 1;
   for (let lv = Math.ceil(lo / step) * step; lv <= hi; lv += step) {
     const segs = isoSegments(g, g.height, lv, near);
-    if (segs.length) out.set(Math.round(lv * 100) / 100, segs);
+    if (segs.length) yield [Math.round(lv * 100) / 100, segs];
   }
-  return out;
 }
+
+/** All the contour lines, keyed by height. */
+export const contours = (g: GroundGrid, step = 1): Map<number, number[]> => new Map(contourLines(g, step));
 
 // ---------------------------------------------------------------- what blocks, and what's built
 
@@ -458,7 +458,8 @@ function deepHalf(x: number, z: number, nx: number, nz: number, w: number): numb
   if (!inDeepWater({ x, z })) return 0;
   let lo = 0;
   let hi = w;
-  for (let n = 0; n < 12; n++) {
+  // To a centimetre or so.
+  for (let n = 0; n < 9; n++) {
     const m = (lo + hi) / 2;
     if (inDeepWater({ x: x + nx * m, z: z + nz * m })) lo = m;
     else hi = m;
@@ -613,24 +614,20 @@ export interface AreaMapData {
 }
 
 let world: AreaMapData | null = null;
-/** The world above: everything players can walk on, from the Sunken Grove to the Dormant Foundry. */
-export function worldMapData(): AreaMapData {
-  world ??= {
-    id: 'world',
-    title: 'Emberhold',
-    bounds: { ...WORLD_BOUNDS },
-    obstacles: surfaceObstacles(),
-    roads: roads(),
-    rivers: riverShapes(),
-    crossings: crossings(),
-    pools: pools(),
-    halls: [forgeFloor()],
-    rooms: [],
-    doors: [],
-    labels: worldLabels(),
-  };
+
+/** The world's map data, a part at a time (it yields between them, for AreaMaps), kept once made. */
+export function* buildWorldMapData(): Generator<number, AreaMapData, void> {
+  if (world) return world;
+  const obstacles = surfaceObstacles();
+  yield 0.5;
+  const rivers = riverShapes();
+  yield 0.9;
+  world = { id: 'world', title: 'Emberhold', bounds: { ...WORLD_BOUNDS }, obstacles, roads: roads(), rivers, crossings: crossings(), pools: pools(), halls: [forgeFloor()], rooms: [], doors: [], labels: worldLabels() };
   return world;
 }
+
+/** The world above: everything players can walk on, from the Sunken Grove to the Dormant Foundry. */
+export const worldMapData = (): AreaMapData => world ?? runAll(buildWorldMapData());
 
 /** A level's name without the mine's: "the 10-Fathom Level" (as Mine.ts says it). */
 const shortName = (p: Place): string => p.name.replace(/^Wheal Orla: /, '');

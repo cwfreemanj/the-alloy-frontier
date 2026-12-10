@@ -8,7 +8,7 @@
  */
 import type { Vec2 } from '@alloy/game-rules';
 import { placeAt } from '@alloy/world';
-import { MAP_CELL, WORLD_SAMPLER, fitView, mapAt, panBy, placeMapData, runAll, sampleGround, toScreen, worldMapData, zoomAbout, type AreaMapData, type MapView } from '../world/MapData';
+import { MAP_CELL, WORLD_SAMPLER, buildWorldMapData, fitView, mapAt, panBy, placeMapData, runAll, sampleGround, toScreen, zoomAbout, type AreaMapData, type MapView } from '../world/MapData';
 import { bakeMap, drawMap, type MapImage } from './mapPaint';
 import { h } from './dom';
 import { icon } from './icons';
@@ -23,7 +23,7 @@ function* within<T>(gen: Generator<number, T, void>, a: number, b: number): Gene
   }
 }
 
-type Idle = (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number;
+type Idle = (cb: (d: { timeRemaining(): number; didTimeout: boolean }) => void, o?: { timeout: number }) => number;
 
 export class AreaMaps {
   private world: MapImage | null = null;
@@ -41,9 +41,9 @@ export class AreaMaps {
   }
 
   private *drawWorld(): Generator<number, MapImage, void> {
-    const data = worldMapData();
-    yield 0.02;
-    const grid = yield* within(sampleGround(data.bounds, MAP_CELL, WORLD_SAMPLER), 0.02, 0.85);
+    const data = yield* within(buildWorldMapData(), 0, 0.03);
+    yield 0.03;
+    const grid = yield* within(sampleGround(data.bounds, MAP_CELL, WORLD_SAMPLER), 0.03, 0.85);
     return yield* within(bakeMap(data, grid), 0.85, 1);
   }
 
@@ -72,8 +72,9 @@ export class AreaMaps {
       this.scheduled = false;
       if (!this.work(ms)) this.schedule();
     };
-    if (idle) idle((d) => go(Math.max(3, Math.min(10, d.timeRemaining()))), { timeout: 300 });
-    else window.setTimeout(() => go(6), 30);
+    // In the browser's spare time; and when it has none (a slow machine, a busy scene), a little at least every 120 ms.
+    if (idle) idle((d) => go(d.didTimeout ? 4 : Math.max(2, Math.min(10, d.timeRemaining()))), { timeout: 120 });
+    else window.setTimeout(() => go(5), 30);
   }
 
   get ready(): boolean {
