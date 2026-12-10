@@ -41,9 +41,8 @@ Owners, as in the [roadmap](roadmap.md):
 **By Sat 12 Dec**
 - Both: read the contest's rules and judging criteria, and change this page to match.
 - CD: play the live build and send notes.
-- Both: settle the open names.
-  - Hildegicel and Herenet (TD item 17).
-  - The East and West gates: with north at the top, the map shows the East gate on the west side.
+- Both: settle the open names: Hildegicel and Herenet (TD item 17). The gates were settled on 10 Dec (#163): +x is
+  west, so the Ashfall Rift's gate is the West gate.
 
 **By Mon 14 Dec: the feature freeze, at the end of the day**
 - Agents: the fixes from the playtests.

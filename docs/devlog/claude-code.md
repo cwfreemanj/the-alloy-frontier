@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 14:41 — #162: main (#163, the compass) merged in; the plan drops the settled gate question
+- **PR:** 162
+- **Asked for:** The lead session: #163 merged first (f91aa4f, on Neal's word), so merge main into #162 and keep both sides of the dev log and #163's wording in NEEDED.md.
+- **Done:** Merged main f91aa4f into moulin. Only the dev log conflicted: every entry from both sides is kept, newest first. NEEDED.md merged on its own, with #163's items 20 and 21 (the west cliff, the West gate) beside the new submission section. docs/submission.md no longer lists the gates as an open name: #163 settled them (+x is west; the Ashfall Rift's gate is the West gate).
+- **Not done / deferred:** #162 is not merged: that waits for Neal's word and the check on this head.
+- **Verified:** Against main the dev log only gains this branch's four entries, and against moulin only #163's (no line removed either way). The handoff and AGENTS.md name no gate.
+
 ## 2026-12-10 14:33 — The compass: +x is west; the East and West gates swap names (#163)
 - **PR:** 163
 - **Asked for:** The map (#161) showed the world's compass was mirrored: facing north, the East gate was on your left. I offered two fixes (swap east and west, or move north); Neal: "Swap them".
