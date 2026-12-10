@@ -1,5 +1,5 @@
 /** Shared item presentation: stat tables with comparison, provenance, sword preview drawing. */
-import { IMBUEMENTS, RARITY_LABEL, SLOT_IDS, blueprintOf, processFor, getBlueprint, itemDisplayName, materialName, patternOf, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
+import { IMBUEMENTS, RARITY_LABEL, awakeningOf, SLOT_IDS, blueprintOf, processFor, getBlueprint, itemDisplayName, materialName, patternOf, type BlueprintDefinition, type ItemInstance } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { icon } from './icons';
@@ -117,11 +117,14 @@ export function traitsBlock(item: ItemInstance): HTMLElement {
   if (used) parts.push(h('div', { class: 'small muted', 'data-testid': 'made-of' }, `Made of ${SLOT_IDS.flatMap((s) => (used[s] ? [materialName(used[s]!)] : [])).join(', ')}`));
   for (const a of item.result.affixes) parts.push(h('div', { class: 'small' }, h('span', { class: 'ember' }, '◆ '), h('b', null, a.name), h('span', { class: 'muted' }, ` ${a.description}`)));
   for (const id of item.result.imbuements) {
-    const d = IMBUEMENTS[id];
-    parts.push(h('div', { class: 'small cyan' }, '⚡ ', h('b', null, d?.name ?? id), h('span', { class: 'muted' }, ` — ${d?.description ?? ''} [G] · ${d?.staminaCost} stamina · ${d?.cooldown}s`)));
+    const d = awakeningOf(id);
+    const how = d?.kind === 'worn' ? `worn · rests ${d.cooldown}s` : `[G] · ${d?.staminaCost} stamina · ${d?.cooldown}s`;
+    parts.push(h('div', { class: 'small cyan' }, '⚡ ', h('b', null, d?.name ?? id), h('span', { class: 'muted' }, ` — ${d?.description ?? ''} ${how}`)));
   }
   if (item.potentialImbuements.length > 0 && item.result.imbuements.length === 0) {
-    parts.push(h('div', { class: 'small dim' }, `Dormant potential: ${item.potentialImbuements.map((i) => IMBUEMENTS[i]?.name ?? i).join(', ')} (needs a strong masterwork)`));
+    // A named piece's ability wakes only as its pattern's notes say (docs/awakenings.md).
+    const named = item.potentialImbuements.some((i) => awakeningOf(i)?.signs);
+    parts.push(h('div', { class: 'small dim' }, `Dormant potential: ${item.potentialImbuements.map((i) => IMBUEMENTS[i]?.name ?? i).join(', ')} (${named ? 'needs a masterwork forged as its pattern’s notes say' : 'needs a strong masterwork'})`));
   }
   return h('div', { style: 'display:grid;gap:3px;margin-top:6px' }, ...parts);
 }

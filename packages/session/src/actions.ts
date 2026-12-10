@@ -6,7 +6,7 @@
  * only ever send the action (an intent), never its result.
  */
 import { EQUIP_SLOTS, isBroken, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
-import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
+import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk, awakeningIgnoresDefense, isKeyAwakening, type AwakeningTarget } from '@alloy/game-rules';
 import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, type MaterialId, blueprintOf, itemDisplayName, lookCode, lookOfPiece, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
@@ -516,7 +516,8 @@ export function playerHit(s: Session, attackId: string, rng: () => number, targe
   const atk = (ATTACKS as Record<string, (typeof ATTACKS)[AttackId] | undefined>)[attackId];
   if (!atk) return null;
   const w = s.equipped();
-  if (atk.id === 'storm_arc' && !w?.result.imbuements.includes('storm_arc')) return null;
+  // An awakened ability (the Storm Arc, Hildegicel): only with a weapon that has woken it in hand.
+  if (isKeyAwakening(atk.id) && !w?.result.imbuements.includes(atk.id)) return null;
   // Skills: learned, and their weapon family in hand.
   if (isSkill(atk.id) && !s.usableSkills().includes(atk.id)) return null;
   return { ...hitAgainst(s, atk, rng(), target), guardBreak: !!atk.guardBreak };
@@ -651,12 +652,14 @@ export function weaponDamageType(s: Session): DamageType {
  * Damage that lands on an enemy: defense first (mitigate), then its resistance to the
  * weapon's damage type. The same function runs on the server and for guests.
  */
-export function damageAgainst(s: Session, rawDamage: number, enemy: { defense: number; resist?: Partial<Record<DamageType, number>> }, attackId?: string): { damage: number; type: DamageType; multiplier: number } {
+export function damageAgainst(s: Session, rawDamage: number, enemy: { defense: number; resist?: Partial<Record<DamageType, number>> }, attackId?: string, target?: AwakeningTarget): { damage: number; type: DamageType; multiplier: number } {
   // A skill may deal its own damage type (Lunging Thrust pierces) and go past some of the armor (Bodkin).
   const skill = attackId ? SKILLS[attackId] : undefined;
   const type = skill?.damageType ?? weaponDamageType(s);
   const multiplier = resistanceMultiplier(enemy.resist, type);
-  const defense = enemy.defense * (1 - (skill?.ignoreDefense ?? 0)) * (1 - s.habits().ignoreDefense);
+  // An awakened ability may go through it all (Hildegicel melting into a badly hurt enemy: `target` is its state).
+  const through = attackId && target ? awakeningIgnoresDefense(attackId, target) : 0;
+  const defense = enemy.defense * (1 - (skill?.ignoreDefense ?? 0)) * (1 - s.habits().ignoreDefense) * (1 - through);
   return { damage: mitigate(rawDamage, defense) * multiplier, type, multiplier };
 }
 

@@ -5,6 +5,7 @@ export * from './slots';
 export * from './blueprints';
 export * from './formulas';
 export * from './rating';
+export * from './awakenings';
 export * from './generate';
 export * from './looks';
 export * from './found';

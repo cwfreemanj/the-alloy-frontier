@@ -1212,6 +1212,54 @@ test("the forge's hand: a first iron sword is a gentle billet, and a smith of ma
   expect(errors).toEqual([]);
 });
 
+test('awakenings: a named pattern’s notes, and the greatsword forged as they say wakes Hildegicel on G (docs/awakenings.md)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await newGame(page);
+  type A = Record<string, (...x: unknown[]) => unknown>;
+  type Made = { ok: boolean; message?: string; item?: { itemId: string; result: { imbuements: string[] }; forge: { stages: Array<{ detail?: string }> } } };
+  // A smith of Smithing 25 past the forge introduction, at the anvil, with the Hrofsele Greatsword's pattern and what it takes.
+  const id = (await page.evaluate(() => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as {
+      data: { quest: { stepIndex: number }; progression: { professions: { blacksmithing: { mastery: number } }; itemBranches?: Record<string, { level: number; xp: number }> } };
+      gather: (from: string, material: string, qty: number, quality: number, o: object) => unknown;
+    };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.professions.blacksmithing.mastery = 25;
+    s.data.progression.itemBranches = { greatsword: { level: 25, xp: 0 } };
+    for (const [m, q] of [['aurorium_gold', 6], ['sunburst_shards', 2], ['frost_glass', 2], ['violet_fluorite', 2], ['luminous_gold', 3], ['scav_leather', 1], ['binding_flux', 20]] as const) s.gather('debug', m, q, 0.9, {});
+    const bp = a.named('hrofsele_greatsword') as string;
+    a.teleport(-14, 13.5);
+    (a.game as unknown as { openForge: () => void }).openForge();
+    return bp;
+  })) as string;
+  await page.locator('[data-category="swords"]').click();
+  await page.locator(`[data-blueprint="${id}"]`).click();
+  await page.locator('[data-mode="masterwork"]').click();
+  // Its smith's notes, on the Masterwork's first screen: two can be read at Smithing 25, the third needs 30.
+  const notes = page.getByTestId('pattern-notes');
+  await expect(notes).toContainText('Hildegicel');
+  await expect(notes).toContainText('“Ice in the edge.”');
+  await expect(notes).toContainText('“Quench it in what runs thick.”');
+  await expect(notes).toContainText('A hand too old to read: Smithing 30.');
+  // Forged as they say, through the game's own forge action: a cold shard, an oil quench, not one blow on eased metal.
+  const made = (await page.evaluate(async (bpId) => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    const s = a.session() as { nextTxId: (k: string) => string };
+    const strikes = a.cleanStrikes(bpId, 'bright');
+    return a.act({ k: 'forge', req: { txId: s.nextTxId('forge'), blueprintId: bpId, mode: 'masterwork', temper: 'oil', bufferQuantity: 7, slots: { shards: 'frost_glass' }, evidence: { heat: 'bright', strikes } } });
+  }, id)) as Made;
+  expect(made.message ?? null).toBeNull();
+  expect(made.item?.result.imbuements).toEqual(['hildegicel']);
+  expect(made.item?.forge.stages.at(-1)?.detail).toMatch(/^Hildegicel awakened: every sign answered/);
+  // In hand, G is Hildegicel.
+  await page.evaluate((itemId) => (window as unknown as { __alloy: A }).__alloy.act({ k: 'equip', item: itemId, slot: 'weapon' }), made.item!.itemId);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-slot="storm_arc"]')).toContainText('Hildegicel');
+  await expect(page.getByTestId('weapon-line')).toContainText('Hildegicel');
+  expect(errors).toEqual([]);
+});
+
 test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next sword carries it', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;
