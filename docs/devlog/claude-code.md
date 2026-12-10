@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 19:07 — Contract rewards above rare: the decision recorded
+- **Asked for:** After the review of #156 raised that the weekly boss contract pays epic on the surface (against docs/first-hour.md), the creative director said, through Neal, that they're fine with the higher-tier contracts and rewards and had asked their Claude to make rewards match the effort. Neal, 9 Dec: 'Yes' to recording it after #156 merged.
+- **Done:** docs/first-hour.md section 2: the contract board's weekly contracts are the third source of epic and up, beside the mine and the hidden ways; what each pays and what it takes; dailies pay rare at most; the surface test still covers ore, herbs, drops, chests and found blueprints, not contracts. docs/contracts.md: a paragraph under the tier table on the rarity rule. GDD v0.7: decision D49 (widens D31), and D49 added to the resolved list in section 7.
+- **Not done / deferred:** No code change: the rewards are as #156 built them, and their amounts stay the creative director's to tune. The surface test is not extended to contract rewards. Not merged.
+- **Verified:** Docs only. Checked the docs against packages/session/src/contracts.ts on main at 30eb5d3 (the weekly elites, the legendary and mythic contracts, the dailies' tiers). npm test on this branch: 1,109 tests in 142 files passed.
+
 ## 2026-12-09 19:02 — #152 and #155 merged into #156; its Ubrella test fixed
 - **PR:** 156
 - **Asked for:** Neal, 9 Dec: as everything comes back green, keep going until all the pull requests are merged to main. The lead session made the N-key fix on #156 (Neal: wait for the fix) and handed it back for the merges.
