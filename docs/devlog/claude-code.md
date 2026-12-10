@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 18:31 — #171: Pasco, Loveday and Jory walk the village (names approved), drawn once they have bodies
+- **PR:** 171
+- **Asked for:** Neal approved the three townsfolk names proposed for PR F (Pasco, Loveday, Jory). Bodies: none fits, so per my recommendation they wait for the creative director's models.
+- **Done:** TOWNSFOLK in packages/world/src/townsfolk.ts with each name's meaning: Pasco the lamplighter tends four lamps round the square; Loveday the water-carrier goes from the well to two cottages' doors; Jory the carter between the south road and the forge's yard. Routes go round the well's benches, the contract board, the stall and the monument (pass-through stops). They aren't talkable: someone within 6 m stops them where they are, facing them (Npc.talkable; Orla, Bram and Ubrella still go back to their posts). townsfolk() in WorldObjects.ts draws each once NPC_ANIMS has a body for it, none yet; HUD labels take their name and job; no talk prompt. NEEDED.md: the creative director's item 28, bodies for the three.
+- **Not done / deferred:** No bodies, so they're not visible yet. No local full test run or browser run: two other sessions' browser runs (#168, then #164) were going, and unit tests load the CPU their timing depends on. Not merged.
+- **Verified:** Locally: npm run typecheck passed; packages/world/test/townsfolk.test.ts (5 tests: same clock same place, no jumps, near their posts, townsfolk inside the village with the approved names, no round through any collider) and apps/web/test/townsfolk-walk.test.ts (4 tests: the Npc stands where the clock has them, Orla comes back to her post and faces you then rejoins, Pasco stops in place facing you, none drawn without bodies) passed. GitHub CI's typecheck, unit tests and build job passed on daf5e8b.
+- **Notes:** NEEDED.md item 28 here and #170's item 28 clash in number: renumber whichever merges second.
+
 ## 2026-12-10 17:56 — The town's light and people: windows by the time of day, townsfolk who walk (#171)
 - **PR:** 171
 - **Asked for:** PR F of Neal's plan (10 Dec notes: the town needs life): windows that don't glare in daylight (follow the time of day), check houses and cliffs cast shadows in the low sun, leave the east-standing sun and note it's the creative director's call, Orla/Bram/Ubrella walking short routes off the world clock that stop and face a player in talking range, and 2-3 more townsfolk with checked real names, proposed to Neal before they ship.
