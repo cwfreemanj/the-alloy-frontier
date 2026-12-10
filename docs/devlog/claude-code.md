@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 19:08 — Merged #152, #155 and #156; all three live
+- **Asked for:** Neal, 9 Dec, in the fork session: 'As everything comes back green, keep going until we have everything, all the PRs merged to main.' This is the fork session's work, logged here at its request so its entry doesn't clash with this docs PR in this file.
+- **Done:** The fork merged #152 at 56a3037 (18:20 ET), #155 at f8c0317 (18:39) and #156 at 30eb5d3 (19:05), each with --match-head-commit after the required check passed on its latest head, and each after a full browser run on its code with main and the earlier PRs merged in. #152: 67 passed, 1 failed (its new test clicked an aria-disabled button; test fixed, both forge tests then passed). #155: 69 passed. #156: 69 passed, 1 failed (the Ubrella test raced its own swing; test fixed, then 3 of 3 passed). No pull requests were left open.
+- **Not done / deferred:** The contract rewards' docs: this PR (#157).
+- **Verified:** Checked in this session after the merges: gh shows all three merged at those commits. The live site serves index-BBh2o7V6.js, which contains 'This billet' (#152), 'Nobody holds this record yet' (#155) and 'Tell me about herbs' (#156); /world-info answers ok, with accounts on Postgres. The browser results above are the fork session's report.
+
 ## 2026-12-09 19:07 — Contract rewards above rare: the decision recorded
 - **Asked for:** After the review of #156 raised that the weekly boss contract pays epic on the surface (against docs/first-hour.md), the creative director said, through Neal, that they're fine with the higher-tier contracts and rewards and had asked their Claude to make rewards match the effort. Neal, 9 Dec: 'Yes' to recording it after #156 merged.
 - **Done:** docs/first-hour.md section 2: the contract board's weekly contracts are the third source of epic and up, beside the mine and the hidden ways; what each pays and what it takes; dailies pay rare at most; the surface test still covers ore, herbs, drops, chests and found blueprints, not contracts. docs/contracts.md: a paragraph under the tier table on the rarity rule. GDD v0.7: decision D49 (widens D31), and D49 added to the resolved list in section 7.
