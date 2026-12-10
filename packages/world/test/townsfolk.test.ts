@@ -5,9 +5,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildGameColliders } from '@alloy/frontier';
-import { NPCS, ROUNDS, roundAt, roundLength, terrainHeight, worldClock, type NpcId } from '../src';
+import { NPCS, ROUNDS, TOWNSFOLK, roundAt, roundLength, terrainHeight, worldClock, type NpcId, type Round } from '../src';
 
 const ids = Object.keys(ROUNDS) as NpcId[];
+/** Every round: the three at their posts, and the townsfolk who go about the village. */
+const all: Array<[string, Round]> = [...ids.map((id) => [id, ROUNDS[id]] as [string, Round]), ...Object.entries(TOWNSFOLK).map(([id, t]) => [id, t.round] as [string, Round])];
 
 describe("the townsfolk's rounds", () => {
   it('give the same place for the same clock, on any computer', () => {
@@ -26,8 +28,7 @@ describe("the townsfolk's rounds", () => {
   });
 
   it('walk without jumping, waiting at each stop, and set off at different times', () => {
-    for (const id of ids) {
-      const r = ROUNDS[id];
+    for (const [id, r] of all) {
       const len = roundLength(r);
       const t0 = worldClock(Date.UTC(2026, 11, 14));
       let prev = roundAt(r, t0);
@@ -39,11 +40,11 @@ describe("the townsfolk's rounds", () => {
         if (p.speed === 0) waited += dt;
         prev = p;
       }
-      // They spend most of a round waiting at their stops.
-      expect(waited / (len + 1)).toBeGreaterThan(0.5);
+      // Those at their posts spend most of a round waiting at their stops; the others some of it.
+      expect(waited / (len + 1)).toBeGreaterThan(id in ROUNDS ? 0.5 : 0.15);
     }
     // Each with their own phase, so they don't all set off together.
-    expect(new Set(ids.map((id) => ROUNDS[id].phase)).size).toBe(ids.length);
+    expect(new Set(all.map(([, r]) => r.phase)).size).toBe(all.length);
   });
 
   it('stay within a few steps of their posts, and start from them', () => {
@@ -54,10 +55,20 @@ describe("the townsfolk's rounds", () => {
     }
   });
 
+  it('keep the townsfolk inside the village, with the names Neal approved', () => {
+    expect(Object.entries(TOWNSFOLK).map(([id, t]) => [id, t.name, t.role])).toEqual([
+      ['pasco', 'Pasco', 'Lamplighter'],
+      ['loveday', 'Loveday', 'Water-carrier'],
+      ['jory', 'Jory', 'Carter'],
+    ]);
+    // Inside the palisade (about 31 m from the square's middle).
+    for (const t of Object.values(TOWNSFOLK)) for (const s of t.round.stops) expect(Math.hypot(s.x, s.z), t.name).toBeLessThan(27);
+  });
+
   it('never walk through anything', () => {
     const world = buildGameColliders();
-    for (const id of ids) {
-      const stops = ROUNDS[id].stops;
+    for (const [id, r] of all) {
+      const stops = r.stops;
       stops.forEach((a, i) => {
         const b = stops[(i + 1) % stops.length];
         const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25);

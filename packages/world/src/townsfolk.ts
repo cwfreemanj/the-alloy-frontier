@@ -6,6 +6,9 @@
  *
  * Where they can be talked to doesn't move: the rules (and the server) measure from their posts (NPCS), and someone
  * coming near brings them back to it (the browser's Npc). So a round stays within a few steps of its post.
+ *
+ * The other townsfolk (TOWNSFOLK) aren't anyone to talk to: they go about the village on longer rounds, and stop where
+ * they are to face someone who comes near.
  */
 import { NPCS, type NpcId } from './Layout';
 
@@ -57,6 +60,91 @@ export const ROUNDS: Record<NpcId, Round> = {
     stops: [post('ubrella', 8), { x: 4.4, z: -3.9, yaw: -1.9, wait: 6 }, post('ubrella', 5), { x: 7.3, z: -6.4, yaw: -0.4, wait: 6 }],
   },
 };
+
+/** A stop on the way that isn't one: they walk through it, round something in their way. */
+const via = (x: number, z: number): RoundStop => ({ x, z, yaw: 0, wait: 0 });
+
+/**
+ * The townsfolk who go about the village. Their names are Cornish, like the mine's (Wheal Orla) and its Knocker, and
+ * Neal approved them on 10 Dec 2026. They're drawn once they have bodies: the creative director's models, given in
+ * NPC_ANIMS (the browser's animSets.ts). Until then they walk only here.
+ */
+export const TOWNSFOLK = {
+  /**
+   * The lamplighter, tending the square's lamps at the golden hour. Pasco: Cornish *Pask*, "Easter" (from Latin
+   * *Pascha*), a name for an Easter child; the Easter fire is the first light of the year.
+   */
+  pasco: {
+    name: 'Pasco',
+    role: 'Lamplighter',
+    round: {
+      speed: 1,
+      phase: 5,
+      stops: [
+        { x: 5.25, z: 1.5, yaw: 2.16, wait: 5 },
+        { x: -4.48, z: -1.27, yaw: -2.52, wait: 5 },
+        { x: -6.41, z: 12.32, yaw: -0.71, wait: 5 },
+        { x: -1.65, z: 15.11, yaw: -0.17, wait: 5 },
+        // East of the well and its benches, west of the contract board.
+        via(5.3, 12.8),
+        via(5.4, 7.6),
+      ],
+    },
+  },
+  /**
+   * The water-carrier, from the well to two cottages' doors and back. Loveday: Old English *Lēofdæg*, "dear day"; a
+   * medieval love-day was the day set for settling a quarrel. It lasted longest as a name in Devon and Cornwall.
+   */
+  loveday: {
+    name: 'Loveday',
+    role: 'Water-carrier',
+    round: {
+      speed: 0.9,
+      phase: 17,
+      stops: [
+        { x: 0, z: 8.2, yaw: 0, wait: 7 },
+        // Round the bench, south of the contract board, past Bram's stall, to the cottage by the watchtower.
+        via(5.6, 8),
+        via(10, 9),
+        via(12, 12.6),
+        { x: 17.9, z: 13, yaw: Math.PI / 2, wait: 6 },
+        via(12, 12.6),
+        via(10, 9),
+        via(5.6, 8),
+        { x: 0, z: 8.2, yaw: 0, wait: 7 },
+        // Across the square to the cottage by the south road.
+        via(2.5, 3.5),
+        via(9.5, -8.5),
+        { x: 13.8, z: -11.2, yaw: Math.PI / 2, wait: 6 },
+        via(9.5, -8.5),
+        via(2.5, 3.5),
+      ],
+    },
+  },
+  /**
+   * The carter, between the south road (watching for the carts) and the forge's yard (where they unload). Jory: the
+   * Cornish form of George, from Greek *geōrgos*, "earth-worker, farmer".
+   */
+  jory: {
+    name: 'Jory',
+    role: 'Carter',
+    round: {
+      speed: 1.1,
+      phase: 31,
+      stops: [
+        { x: 1.2, z: -24, yaw: Math.PI, wait: 6 },
+        via(-1.2, -15),
+        via(-4.5, -4.5),
+        via(-12.5, 2.5),
+        { x: -15.5, z: 8, yaw: -Math.PI / 2, wait: 7 },
+        via(-12.5, 2.5),
+        via(-4.5, -4.5),
+        via(-1.2, -15),
+      ],
+    },
+  },
+} as const satisfies Record<string, { name: string; role: string; round: Round }>;
+export type TownsfolkId = keyof typeof TOWNSFOLK;
 
 /** How long one round takes (seconds). */
 export function roundLength(r: Round): number {

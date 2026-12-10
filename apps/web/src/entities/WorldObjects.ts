@@ -2,14 +2,17 @@
 import * as THREE from 'three';
 import { Rng, type MaterialId } from '@alloy/item-gen';
 import type { NodeDef } from '@alloy/world';
-import { ROUNDS, roundAt, terrainHeight, type NpcId, type Round } from '@alloy/world';
+import { NPCS, ROUNDS, TOWNSFOLK, roundAt, terrainHeight, type NpcId, type Round, type TownsfolkId } from '@alloy/world';
 import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
 import { depositMesh, plantMesh, rarityMark, treeMesh } from '../world/FrontierLooks';
 
-/** How near someone comes before a townsperson leaves their round, comes back to their post and faces them (m). */
+/**
+ * How near someone comes before a townsperson stops their round and faces them (m). Those who can be talked to come
+ * back to their post first.
+ */
 const ATTEND = 6;
 /** How fast they walk back to their post, or catch up with their round (m/s). */
 const CATCH_UP = 1.3;
@@ -20,8 +23,10 @@ export class Npc {
   /** Their post, where they're talked to: the rules measure from here (NPCS), wherever their round has taken them. */
   readonly home: { x: number; z: number };
   private readonly homeYaw: number;
-  /** Their round about the post (townsfolk.ts), on the world clock. */
+  /** Their round (townsfolk.ts), on the world clock. */
   private readonly round: Round | null;
+  /** Someone to talk to (NPCS): they keep a post. The other townsfolk only go about the village. */
+  readonly talkable: boolean;
   private t = Math.random() * 10;
   private speedNow = 0;
   private walkPhase = 0;
@@ -44,7 +49,8 @@ export class Npc {
     this.object.rotation.y = yaw;
     this.home = { x: pos.x, z: pos.z };
     this.homeYaw = yaw;
-    this.round = ROUNDS[id as NpcId] ?? null;
+    this.talkable = id in NPCS;
+    this.round = ROUNDS[id as NpcId] ?? TOWNSFOLK[id as TownsfolkId]?.round ?? null;
   }
   get pos2() {
     return { x: this.object.position.x, z: this.object.position.z };
@@ -80,9 +86,10 @@ export class Npc {
       this.speedNow = at.speed;
       face = at.yaw;
     } else {
-      // Back to their post for someone near; then back onto their round, at a brisk walk.
-      const tx = near ? this.home.x : (at?.x ?? p.x);
-      const tz = near ? this.home.z : (at?.z ?? p.z);
+      // Back to their post for someone near (the townsfolk stop where they are); then back onto their round, at a
+      // brisk walk.
+      const tx = near ? (this.talkable ? this.home.x : p.x) : (at?.x ?? p.x);
+      const tz = near ? (this.talkable ? this.home.z : p.z) : (at?.z ?? p.z);
       const dx = tx - p.x;
       const dz = tz - p.z;
       const d = Math.hypot(dx, dz);
@@ -116,6 +123,20 @@ export class Npc {
 
 export { NODE_MAX_CHARGES, NODE_RESPAWN_SECONDS, nodeTraits, nodeYield, type NodeRuntime } from '@alloy/session';
 import { NODE_MAX_CHARGES, nodeTraits, type NodeRuntime } from '@alloy/session';
+
+/**
+ * The townsfolk who go about the village (townsfolk.ts), each once they have a body (NPC_ANIMS: the creative director's
+ * models). None have one yet, so none are drawn.
+ */
+export function townsfolk(): Npc[] {
+  const out: Npc[] = [];
+  for (const [id, t] of Object.entries(TOWNSFOLK)) {
+    if (!NPC_ANIMS[id]) continue;
+    const s = t.round.stops[0];
+    out.push(new Npc(id, t.name, s, s.yaw, { kind: 'organic', skin: '#c99a78', body: '#5a4a3a', armor: '#4a3a2a', legs: '#3a3026', boots: '#241c16', accent: '#e0b060', scale: 1 }));
+  }
+  return out;
+}
 
 /** Workshop model, size and ground offset per node material (matches the World view). */
 const NODE_MODELS: Partial<Record<MaterialId, { model: string; scale: number; y: number }>> = {
