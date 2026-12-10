@@ -17,6 +17,19 @@ export const HILDEGICEL = { blow: 1.4, meltBelow: 0.3, meltMultiplier: 4, hiltSe
 /** Herenet (the Hrofsele Mail): a blow that would leave you under a quarter of your health is turned aside; then it rests. */
 export const HERENET = { below: 0.25, restSeconds: 90 } as const;
 
+/**
+ * Débâcle (the Moulin Staff): a lane of breaking ice 9 m ahead, at 1.3 times the weapon's damage. A chilled enemy in it
+ * shatters: 2.5 times the weapon's damage, staggered, and the chill spent (CHILL in enemy.ts). With Embâcle worn too, it
+ * chills what it doesn't shatter, so the next one does.
+ */
+export const DEBACLE = { blow: 1.3, shatterMultiplier: 2.5, pairChillSeconds: 5 } as const;
+
+/**
+ * Embâcle (the Moulin Sabatons): when your dodge carries you through an enemy's blow, that enemy is chilled for 5 s
+ * (CHILL). Then it rests 8 s.
+ */
+export const EMBACLE = { chillSeconds: 5, restSeconds: 8 } as const;
+
 /** Is this attack an ability a weapon carries, pressed with G (the Storm Arc, Hildegicel)? */
 export const isKeyAwakening = (id: string): boolean => KEY_AWAKENINGS.includes(id);
 
@@ -44,6 +57,8 @@ export function pairJoined(id: string, awake: readonly string[]): boolean {
 export interface AwakeningTarget {
   health: number;
   def: { maxHealth: number };
+  /** Chilled now (EnemyBrain's): Débâcle shatters it. Missing: not chilled. */
+  chilled?: boolean;
 }
 
 /** Does Hildegicel melt into this enemy (below 30% of its health)? */
@@ -51,12 +66,20 @@ export function meltsInto(attackId: string, target: AwakeningTarget): boolean {
   return attackId === 'hildegicel' && target.def.maxHealth > 0 && target.health / target.def.maxHealth < HILDEGICEL.meltBelow;
 }
 
+/** Does Débâcle shatter this enemy (a chilled one)? */
+export function shatters(attackId: string, target: AwakeningTarget): boolean {
+  return attackId === 'debacle' && !!target.chilled;
+}
+
 /**
  * How much harder an awakened ability hits this enemy for its state, on top of the attack's own multiplier: Hildegicel's
- * melt takes the blow from its 1.4 to 4 times the weapon's damage. 1 for anything else.
+ * melt takes the blow from its 1.4 to 4 times the weapon's damage, and Débâcle shattering a chilled enemy from its 1.3
+ * to 2.5. 1 for anything else.
  */
 export function awakeningMultiplier(attackId: string, target: AwakeningTarget): number {
-  return meltsInto(attackId, target) ? HILDEGICEL.meltMultiplier / HILDEGICEL.blow : 1;
+  if (meltsInto(attackId, target)) return HILDEGICEL.meltMultiplier / HILDEGICEL.blow;
+  if (shatters(attackId, target)) return DEBACLE.shatterMultiplier / DEBACLE.blow;
+  return 1;
 }
 
 /** The share of an enemy's defense an awakened ability ignores (Hildegicel's melt: all of it). */

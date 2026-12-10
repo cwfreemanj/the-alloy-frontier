@@ -65,17 +65,34 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - [x] a browser test for the notes and an awakened Hildegicel (`slice.spec.ts`, "awakenings: …");
   - [x] the browser suite on this branch (Neal's go, 10 Dec): 71 passed, none failed, on c1131ed.
 - [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), the protocol's `aw`, and its
-  chest. Not started; branch `moulin`.
+  chest. Started 10 Dec on Neal's go, on branch `moulin`; a stretch for posting on 16 Dec, so live by Sun 13 or after.
+  - [x] the chill and shatter in the enemy's brain (`CHILL`, `chill`, `clockStep`, `receiveHit`'s `shatter`); scorch
+    stays with part 4, which uses it;
+  - [x] Débâcle and Embâcle: the registry (signs, notes), the rules (`DEBACLE`, `EMBACLE`, `shatters`), the attack;
+  - [x] the Moulin's named pieces (the staff and the sabatons) and its chest at version 2;
+  - [x] the protocol (`cd` on enemies, `aw` on avatars, `{t:'embacle'}`) and the server (shatter, the pair's chill,
+    Embâcle's report, `aw` from its own copy);
+  - [ ] the browser: the mirror's chill clock and rime, Débâcle's lane and shatter, Embâcle on a dodge, the HUD,
+    others' `aw`;
+  - [ ] docs (awakenings.md, NEEDED for the names and the looks), checks, the browser suite on Neal's go.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
 
-**Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 hasn't
-started: it waits only for Neal's go now, since #158, #159 and #161 all merged on 10 Dec (main c814ef0). The
-submission is due 18 Dec and is to be posted by 16 Dec, so part 3 is a stretch: only if it can be live by 13 Dec
-([submission.md](../submission.md)). Its branch, `moulin`, has main c814ef0 in it and first carries a docs-only pull
-request: the submission plan, and the dev log of today's runs and merges. Part 3 starts on it from main once that
-merges.**
+**Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 started on 10 Dec
+on Neal's go ("Yes, start part 3"), on `moulin` from main d3185e1 (#162, the submission plan, merged first). It's a
+stretch for posting on 16 Dec ([submission.md](../submission.md)): live by Sun 13 or it waits.**
+
+Part 3 so far (10 Dec): the rules, the registry, the named pieces, the chest, the protocol and the server are done, with
+tests (rules, item-gen, frontier, session, and `apps/server/test/moulin.test.ts`); typecheck passes. The browser is
+next. Decisions on the way:
+- **The lane is a narrow arc** (24°, 9 m): `inArc` widens by the target's body near the caster, so it's a lane close in
+  too, and the browser's hit code and the server's reach check need nothing new.
+- **Each Moulin chest holds the other piece's shard** (rime flint with the sabatons, frostglass with the staff): neither
+  answers its own piece, and the pair is worth trading for.
+- **Embâcle is signed-in only online**, like Herenet's report: the server can't see a guest's gear. Offline, the browser
+  runs it by the same rules.
+- **The chill is sent in half-second steps** (`cd.ch`), so a refreshed chill reaches browsers within half a second.
 
 Part 2's notes, as merged:
 
