@@ -401,6 +401,12 @@ export class Hud {
     if (el) el.style.display = 'none';
   }
 
+  /** Remove one label for good: its owner is gone (an enemy the server took away). */
+  dropLabel(id: string): void {
+    this.labelPool.get(id)?.remove();
+    this.labelPool.delete(id);
+  }
+
   damageNumber(x: number, y: number, text: string, cls: string): void {
     const el = h('div', { class: `dmg ${cls}`, style: `left:${x}px;top:${y}px` }, text);
     this.labels.append(el);

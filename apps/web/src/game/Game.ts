@@ -364,6 +364,9 @@ export class Game {
         if (i < 0) return;
         if (this.lockTarget === this.enemies[i]) this.lockTarget = null;
         this.enemies.splice(i, 1)[0].dispose(this.scene);
+        // Its name and bar go too. Labels are only moved or hidden for enemies in the list, so a left-over one stayed where it
+        // was on screen: the Sow's pigs, taken back in or cleared when it fell, seemed to follow the player.
+        this.hud.dropLabel(`e:${id}`);
       },
       raid: (r) => this.hud.raid(r),
       depths: (view, at) => this.depthsChanged(view, at),

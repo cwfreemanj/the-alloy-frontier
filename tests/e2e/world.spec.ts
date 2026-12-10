@@ -114,11 +114,21 @@ test('the Foundry Depths: a party goes down together into its own copy, a gate o
   // In the Pig Bed, the Sow wakes and casts pigs from the moulds.
   for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 92);
   await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 15_000 }).toBeGreaterThan(2);
-  // Back up the stairs: in the world again, at the way down.
+  // Their names show over them. With nobody left in the Pig Bed the Sow takes them back, and their names go with them: they
+  // used to stay on screen and follow the player about (as they did when the Sow fell, which clears its pigs the same way).
+  const pigNames = a.getByTestId(/^enemy-level-d\d+\.pig-\d+$/);
+  await expect.poll(() => pigNames.count(), { timeout: 5_000 }).toBeGreaterThan(0);
+  for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 66);
+  await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 8_000 }).toBe(0);
+  await expect(pigNames).toHaveCount(0);
+  // Back up the stairs: in the world again, at the way down, and no names left over from below.
+  const belowNames = c.getByTestId(/^enemy-level-d\d+\./);
   await call(c, 'teleport', 1000, 1.5);
   await expect(c.getByTestId('prompt')).toContainText('Climb back up');
+  await expect.poll(() => belowNames.count(), { timeout: 5_000 }).toBeGreaterThan(0);
   await c.keyboard.press('e');
   await expect.poll(async () => (await state(c)).pos.x, { timeout: 8_000 }).toBeLessThan(100);
+  await expect(belowNames).toHaveCount(0);
   await ctxA.close();
   await ctxB.close();
   await ctxC.close();
