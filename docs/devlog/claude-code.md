@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 09:49 — #159 brought up to date with main (the Awakenings); checks pass again
+- **PR:** 159
+- **Asked for:** The lead session, 10 Dec: main moved (#160, the Awakenings, merged at 5f60bc4) and #159 showed as conflicting. Merge main into the branch and rerun typecheck, unit tests and build before any browser run.
+- **Done:** Merged main 5f60bc4 into potion-quest-step (027549f). Only this dev log conflicted: kept both sides, newest first. The browser test file merged on its own and has both the new awakenings test and this PR's Bench Marks changes. Checked main's changes against the fix: they touch nothing in brewing, the quest, how a character loads, or the actions a browser may send.
+- **Not done / deferred:** Browser tests still not run: they wait for Neal's go. Not merged: that's Neal's call.
+- **Verified:** After the merge: npm run typecheck passed; npm test, 147 of 147 files and 1151 of 1151 tests passed; npm run build passed (with the usual chunk-size warning).
+
 ## 2026-12-10 07:30 — Browser tests for #160: 71 passed
 - **PR:** 160
 - **Asked for:** Neal, 10 Dec: Run them (the full browser suite on PR #160, Awakenings part 2).
