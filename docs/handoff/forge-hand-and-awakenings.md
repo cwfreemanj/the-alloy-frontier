@@ -54,8 +54,8 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 
 - [x] **1. The forge's hand** (merged as #152 on 9 Dec, live): tiered boards, the five new strikes, the server's replay,
   the protocol, the screen, tests, docs.
-- [ ] **2. The Awakenings engine and the Hrofsele pair** (branch `awakenings`; built, waiting on browser tests and
-  review; see "Current state"). Design record: [../awakenings.md](../awakenings.md).
+- [x] **2. The Awakenings engine and the Hrofsele pair** (merged as #160 on 10 Dec, live). Design record:
+  [../awakenings.md](../awakenings.md).
   - [x] the registry, in two halves (below);
   - [x] signs and `handSigns`, notes, the forge's answer, armour awakening;
   - [x] Hildegicel and Herenet: rules, server, browser, HUD (the G slot from the registry, the worn line);
@@ -64,12 +64,20 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
     conditions;
   - [x] a browser test for the notes and an awakened Hildegicel (`slice.spec.ts`, "awakenings: …");
   - [x] the browser suite on this branch (Neal's go, 10 Dec): 71 passed, none failed, on c1131ed.
-- [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), and its chest.
+- [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), the protocol's `aw`, and its
+  chest. Not started; branch `moulin`.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
 
-**Part 1 merged as #152 on 9 Dec and is live. Part 2 is built on `awakenings`, from main 30eb5d3.**
+**Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 hasn't
+started: it waits only for Neal's go now, since #158, #159 and #161 all merged on 10 Dec (main c814ef0). The
+submission is due 18 Dec and is to be posted by 16 Dec, so part 3 is a stretch: only if it can be live by 13 Dec
+([submission.md](../submission.md)). Its branch, `moulin`, has main c814ef0 in it and first carries a docs-only pull
+request: the submission plan, and the dev log of today's runs and merges. Part 3 starts on it from main once that
+merges.**
+
+Part 2's notes, as merged:
 
 - **A decision changed, and why:** the plan's single registry in `packages/game-rules` couldn't work, because
   `item-gen` can't import `game-rules` and generation has to check the signs. So it's in two halves: what wakes an
@@ -87,9 +95,12 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - the HUD: "⚡ Hildegicel" by the weapon, the G slot named Hildegicel, and "Herenet ready".
 - **Browser tests** (Neal's go, 10 Dec): the full suite on c1131ed, 71 passed and none failed in 14.7 minutes,
   including the new awakenings test.
-- **Not checked yet:** a fight with Hildegicel and Herenet in the browser (the server and unit tests cover their rules).
-- **Next for part 2:** Neal's review and merge (PR #160). **Then part 3:** enemy conditions (chill, scorch, shatter),
-  the avatar's `aw`, and the Moulin's pair (Embâcle, Débâcle) with its chest at version 2.
+- **Live** (10 Dec, 09:45 ET): the site serves index-KcauEzWm.js, which contains Hildegicel, Herenet, Hrofsele and the
+  forge screen's notes and answer; `/world-info` answers ok, with accounts on Postgres.
+- **Not checked yet:** a fight with Hildegicel and Herenet in the browser or on the live server (the server and unit
+  tests cover their rules).
+- **Next: part 3,** on Neal's go: enemy conditions (chill, scorch, shatter), the avatar's `aw`, and the Moulin's pair
+  (Embâcle, Débâcle) with its chest at version 2.
 
 ## How to verify
 

@@ -6,6 +6,27 @@ every session, before any other work, and tell the person you're working with ab
 
 Most important first. When an item is done, remove it here in the same pull request as its result.
 
+## First: the submission (posted Wed 16 Dec, due Fri 18 Dec)
+
+The plan and its benchmarks are in [submission.md](submission.md). It's a draft until the creative director has
+reviewed it. These dated items come before everything below.
+
+- **Creative director:**
+  - review the plan, and change what you'd change;
+  - by Sat 12: play the live build and send notes;
+  - by Mon 14: your most visible model or effect, and the Hrofsele notes' words (your item 27);
+  - by Tue 15: 6 to 8 screenshots, and a video of 60 to 90 seconds.
+- **Technical director:**
+  - by Sat 12: with the creative director, read the contest's rules and settle the open names;
+  - the music's licence (your item 9);
+  - by Mon 14: the always-on server for judging, yes or no;
+  - by Tue 15: the description, the controls, the known issues and the credits;
+  - on Wed 16: post it.
+- **Both:**
+  - by Sun 13: two people who've never played try the first hour;
+  - by Sun 13: a session of 3 or 4 players on the live server;
+  - a performance report from the slowest computer you can find (Neal's item 7).
+
 ## Creative director (git name `cwfreemanj`)
 
 1. **Review the forge expansion (your area: item generation and looks).** The forge now makes maces, shields,

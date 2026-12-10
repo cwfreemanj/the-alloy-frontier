@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 14:41 — #162: main (#163, the compass) merged in; the plan drops the settled gate question
+- **PR:** 162
+- **Asked for:** The lead session: #163 merged first (f91aa4f, on Neal's word), so merge main into #162 and keep both sides of the dev log and #163's wording in NEEDED.md.
+- **Done:** Merged main f91aa4f into moulin. Only the dev log conflicted: every entry from both sides is kept, newest first. NEEDED.md merged on its own, with #163's items 20 and 21 (the west cliff, the West gate) beside the new submission section. docs/submission.md no longer lists the gates as an open name: #163 settled them (+x is west; the Ashfall Rift's gate is the West gate).
+- **Not done / deferred:** #162 is not merged: that waits for Neal's word and the check on this head.
+- **Verified:** Against main the dev log only gains this branch's four entries, and against moulin only #163's (no line removed either way). The handoff and AGENTS.md name no gate.
+
 ## 2026-12-10 14:33 — The compass: +x is west; the East and West gates swap names (#163)
 - **PR:** 163
 - **Asked for:** The map (#161) showed the world's compass was mirrored: facing north, the East gate was on your left. I offered two fixes (swap east and west, or move north); Neal: "Swap them".
@@ -10,12 +17,33 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** No browser test run: none reads these names, and the change moves nothing. I tried to look at the map in the app's preview pane (muted, tab closed after) but the pane was hidden, so the game loop didn't run; I computed the map's gate label positions instead. Dev log entries keep the old names as written. Not merged: Neal decides.
 - **Verified:** Before and after dumps of every mine level's rooms, walls and plan (seams, keepers, ids) and the gates' angles, paths and zones are byte-identical. compass.test.ts passes, and fails on main's names (Ashfall Rift's path starts at x 29 but was the East gate). npm run typecheck passed; npm test passed (1,172 tests, 149 files); npm run build passed and the bundle has Orla's new line. On an 800x600 north-up map centred on the square, the West gate label lands on the left, the East gate on the right, the South gate at the bottom.
 
+## 2026-12-10 14:22 — The plan to the 16th: the submission benchmarks in the repo
+- **Asked for:** Neal, 10 Dec: draft benchmarks to hit by 16 Dec (his partner asked for them on Discord: due 18 Dec, posted by 16 Dec). Then "Yes for now, we can adjust after they review it", to adding them to the repo for every session to follow.
+- **Done:** Drafted the benchmarks for Neal to send (1,615 characters, one Discord message). Wrote docs/submission.md: six things that must be true when we post (the first hour, no blockers, all tests, 30+ FPS on a slow computer, a 3-4 player session, asset licences), each with a check and an owner, then the dates: by Sat 12, the freeze at the end of Mon 14, fixes only on Tue 15, post on Wed 16. Added a dated section at the top of NEEDED.md and a short "The deadline" section in AGENTS.md pointing to it. Merged main (c814ef0) into moulin first; only the dev log conflicted, and every entry from both sides is kept, newest first.
+- **Not done / deferred:** The creative director has not reviewed the plan: it says draft. The contest's rules are not read yet (the first dated item). Nothing is decided on the always-on server, the music licence or the open names; those are listed for Neal.
+- **Verified:** Against main, the dev log only gains this branch's entries, and against moulin only main's (no line removed either way). The files the plan links to exist. No test reads NEEDED.md, AGENTS.md or the new page.
+
+## 2026-12-10 13:40 — Tested #161's last change, merged it; all three PRs live
+- **PR:** 161
+- **Asked for:** Neal: "Yes, merge #161 then", once caught up with main with its check passed. When the head also carried a one-line code change made after the browser run, I asked him and he chose "test then merge". He also asked for benchmarks to hit by 16 Dec.
+- **Done:** #161's session merged main (cfc11c5) into area-map, with only the dev log conflicting, and added 001cd8c: the map now names the area under the player with zoneAt, instead of the game's last area, which is stale behind an open panel. I checked that zoneAt returns a Zone and is what the game sets its area from every frame. I ran the map and Foundry Depths browser tests on fc6790b, then merged it as c814ef0 at 13:37. Drafted the 16 Dec benchmarks for Neal, in chat. Handoff: part 3 waits only for Neal's go, and is a stretch for the 16th.
+- **Not done / deferred:** No full browser run on the merged head: only the two tests that cover what changed since the 72-test run on c9d0880. No play-through on the live server. The East/West gate names are still Neal's call. The benchmarks are a draft for Neal and his partner, not in the repo.
+- **Verified:** On fc6790b, PW_WEB_PORT=4188 PW_WORLD_PORT=2579 npx playwright test -g "the map \(M\)|the Foundry Depths": 2 passed in 55.0 s (the map 12.9 s, without PW_MAP_SHOTS; Foundry Depths 34.0 s). "Typecheck, unit tests, build" was SUCCESS on fc6790b. Live by 13:39: index-CY3LOb7P.js has the map legend's "Too deep to wade" and "Edge of the walkable ground" (absent before), with dropLabel, settleStep and the #160 names kept. /healthz ok, accounts on Postgres.
+
 ## 2026-12-10 12:49 — Browser tests for #161: 72 passed (the awakenings session's run); the map's area name fixed; main (#158, #159) merged
 - **PR:** 161
 - **Asked for:** The awakenings session, 10 Dec, after Neal's go typed there: it ran #161's browser tests with the map pictures on and sent the results and six in-game pictures. It noted that the grove picture's area name said Ironglass Quarry, and that #161 needed main (#158, #159) merged in and its checks rerun.
 - **Done:** Looked at all six pictures. The map's area name came from the game's own area, which the game updates only while it runs: right after the test's teleport, with M pressed at once, it still named the last area (in play it was right). It now asks zoneAt for the area under the player (001cd8c). Merged main cfc11c5 (#158, #159); only this dev log conflicted. The doc's whole-map, village, quarry and adit pictures are now the game's own (cropped to the panel), and docs/map/minimap-game.jpg shows the small map in the game.
 - **Not done / deferred:** Browser tests were not run again after the fix and the merge. With north up, the map shows the East gate on the west side and the West gate on the east: those are the world's names, not the map's, so it's a naming question for Neal (the awakenings session raised it with him). Not merged.
 - **Verified:** Browser tests, as reported by the awakenings session, which ran them on c9d0880 (Chrome muted, no database): 72 passed, 0 failed, in 20.0 min; the map test passed in 23.5 s. On the final head: npm run typecheck passed; npm test 148 files, 1,170 tests passed; npm run build passed.
+
+## 2026-12-10 12:44 — Browser runs for #159, #158 and #161; merged #159 and #158
+- **PR:** 158, 159, 161
+- **Asked for:** Neal: "Yes, run them" (the browser tests for #159, #158 and #161, one after another), then "Merge #158 and #159".
+- **Done:** Ran the full browser suite on each pull request's head, checked out detached, one at a time: ports 4188/2579, muted Chrome, empty DATABASE_URL, docs/multiplayer-view.png and docs/perf-latest.json restored after each. For #158 also ran its Foundry Depths test on c42a00b, its head without the three-line fix. Sent each session its results, and #161's six map pictures to Neal. Merged #159 at baab9fb (only a dev log commit on the tested 3971eeb) as 4413533 at 12:35. #158's session merged main in (b3144c9, a dev log conflict only), and I merged it as cfc11c5 at 12:41, each after "Typecheck, unit tests, build" passed on its head. The handoff now says part 3 waits only on #161.
+- **Not done / deferred:** #161 is not merged: it needs main merged in (a dev log conflict only), and Neal decides. No browser run on main with both merged; each ran on its own head, and the two share no files. No play-through on the live server; checked by bundle only. moulin still branches from 5f60bc4.
+- **Verified:** #159: 71 passed, 0 failed, 17.5 min. #158: 71 passed, 0 failed, 19.1 min. Without the fix: 1 failed, at world.spec.ts:124 only (pig names: expected 0, received 4). #161: 72 passed, 0 failed, 20.0 min, and its six pictures were looked at. Live: index-B3BNa2PC.js by 12:37 had #159's settleStep (0 before); index-DHRPAJjY.js by 12:43 had #158's dropLabel (0 before), with settleStep and the #160 names kept. /healthz ok, accounts on Postgres.
+- **Notes:** Two things seen in #161's pictures, passed to its session: map-grove.png's header still names Ironglass Quarry after the teleport (the corner map's label too); and with north up, the map shows the East gate on the west side. The world calls +x east and the map's north is +z, so the compass and the gate names disagree: a naming question for Neal.
 
 ## 2026-12-10 12:39 — Pig names: main merged in again (#159)
 - **PR:** 158
@@ -58,6 +86,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Merged main 5f60bc4 into potion-quest-step (027549f). Only this dev log conflicted: kept both sides, newest first. The browser test file merged on its own and has both the new awakenings test and this PR's Bench Marks changes. Checked main's changes against the fix: they touch nothing in brewing, the quest, how a character loads, or the actions a browser may send.
 - **Not done / deferred:** Browser tests still not run: they wait for Neal's go. Not merged: that's Neal's call.
 - **Verified:** After the merge: npm run typecheck passed; npm test, 147 of 147 files and 1151 of 1151 tests passed; npm run build passed (with the usual chunk-size warning).
+
+## 2026-12-10 09:47 — Merged #160; the Awakenings are live
+- **PR:** 160
+- **Asked for:** Neal, 10 Dec: "Merge it", answering whether to merge #160 (the Awakenings engine and the Hrofsele pair) into main now.
+- **Done:** Checked that the required check (typecheck, unit tests, build) had passed on the latest head, e7769f5, and that main had not moved since it was merged in (54f7b31); merged with --match-head-commit at 5f60bc4 (09:42 ET). Marked part 2 done in the handoff and its index. This entry and those edits start the branch moulin for part 3; nothing of part 3 is built. Told the sessions with open pull requests (#158, #159, #161) that main moved. GitHub now shows all three as conflicting with main. Each shares the dev log with #160; #158 also shares Game.ts, Hud.ts, worldRoom.ts and the protocol, #159 shares slice.spec.ts, and #161 shares Game.ts, Hud.ts and slice.spec.ts.
+- **Not done / deferred:** Part 3 (enemy conditions and the Moulin pair) is not started: it waits for Neal's go, after the open pull requests merge. The awakenings branch is left on GitHub. No fight with Hildegicel or Herenet on the live server.
+- **Verified:** gh shows #160 merged at 5f60bc4. Before the merge the live site served index-LncCYmVa.js, which has no "Hildegicel". At 09:45 ET it served index-KcauEzWm.js, which contains Hildegicel, Herenet, Hrofsele and the forge screen's pattern-notes, forge-answer and worn-line; /world-info answers ok, with accounts on Postgres.
 
 ## 2026-12-10 07:30 — Browser tests for #160: 71 passed
 - **PR:** 160
