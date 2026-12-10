@@ -192,6 +192,12 @@ export const ENEMY_SPAWNS: EnemySpawn[] = [
   { id: 'warden', type: 'warden', pos: { x: 2, z: 252 }, yaw: Math.PI },
 ];
 
+/**
+ * How far past the playable area's edge (`playableSdf` 0) a player still climbs before the hills stop them: the ground
+ * players can walk on is where `playableSdf` is at most this (Player.ts; the map of the area draws its edge here).
+ */
+export const HILL_REACH = 4;
+
 /** Everything walkable fits inside (the new paths reach x -137..158, z -162..140). */
 export const WORLD_BOUNDS = { minX: -170, maxX: 190, minZ: -190, maxZ: 300 };
 

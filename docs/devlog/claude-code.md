@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:49 — Browser tests for #161: 72 passed (the awakenings session's run); the map's area name fixed; main (#158, #159) merged
+- **PR:** 161
+- **Asked for:** The awakenings session, 10 Dec, after Neal's go typed there: it ran #161's browser tests with the map pictures on and sent the results and six in-game pictures. It noted that the grove picture's area name said Ironglass Quarry, and that #161 needed main (#158, #159) merged in and its checks rerun.
+- **Done:** Looked at all six pictures. The map's area name came from the game's own area, which the game updates only while it runs: right after the test's teleport, with M pressed at once, it still named the last area (in play it was right). It now asks zoneAt for the area under the player (001cd8c). Merged main cfc11c5 (#158, #159); only this dev log conflicted. The doc's whole-map, village, quarry and adit pictures are now the game's own (cropped to the panel), and docs/map/minimap-game.jpg shows the small map in the game.
+- **Not done / deferred:** Browser tests were not run again after the fix and the merge. With north up, the map shows the East gate on the west side and the West gate on the east: those are the world's names, not the map's, so it's a naming question for Neal (the awakenings session raised it with him). Not merged.
+- **Verified:** Browser tests, as reported by the awakenings session, which ran them on c9d0880 (Chrome muted, no database): 72 passed, 0 failed, in 20.0 min; the map test passed in 23.5 s. On the final head: npm run typecheck passed; npm test 148 files, 1,170 tests passed; npm run build passed.
+
 ## 2026-12-10 12:39 — Pig names: main merged in again (#159)
 - **PR:** 158
 - **Asked for:** The fork session, 10 Dec: Neal told it to merge #158 and #159. #159 is in (main 4413533), and #158 conflicted with it in the dev log only. Merge main in, keep both sides' entries, rerun typecheck, unit tests and build, push without force and send it the new head; it merges #158 once GitHub's checks pass, and I don't merge it myself.
@@ -24,6 +31,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Not merged: merging deploys to the live server, and Neal decides when. I didn't watch the browser run myself: the results below are the lead session's report.
 - **Verified:** Reported by the lead session: npm run test:e2e on exactly 3971eeb, in its own worktree, on ports 4188 and 2579, with the test browser muted and no database: 71 passed, 0 failed, in 17.5 minutes (exit 0). That includes the Bench Marks test (slice.spec.ts:650), whose new part brews a plain salve and sees the tracker move to Middle Ground: it passed in 9.7 s. docs/multiplayer-view.png and docs/perf-latest.json were restored afterwards. This dev log entry is the only change after 3971eeb.
 
+## 2026-12-10 09:50 — Main (#160) merged into the map branch (#161)
+- **PR:** 161
+- **Asked for:** The lead session, 10 Dec: #160 merged into main and GitHub showed #161 as conflicting; merge main in and rerun typecheck, unit tests and build before the browser run.
+- **Done:** Merged main 5f60bc4 into area-map (f8885cd). Only this dev log conflicted; its three entries are now in time order. Game.ts, Hud.ts and slice.spec.ts merged on their own: the map sits beside the G key's awakening, the worn-abilities line and the new awakenings browser test, and nothing else uses M.
+- **Not done / deferred:** Browser tests still not run: they wait for Neal's go, one run at a time across sessions. Not merged.
+- **Verified:** After the merge: npm run typecheck passed; npm test 148 files, 1,162 tests passed (the map's 18 among them, also run on their own); npm run build passed.
+
 ## 2026-12-10 09:49 — Pig names: main merged in again (#160)
 - **PR:** 158
 - **Asked for:** The fork session, 10 Dec: main moved to 5f60bc4 (#160, the Awakenings part 2, now live) and GitHub showed #158 as conflicting; merge main in and rerun typecheck, unit tests and build before any browser run.
@@ -44,6 +58,13 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Told the lead session and the three other sessions (#158, #159, #161) that a run was starting, so only one ran at a time. Ran the full browser suite on the spare ports 4188 and 2579 with the test browser muted and the database off, then restored docs/multiplayer-view.png and docs/perf-latest.json and told the sessions the browser was free.
 - **Not done / deferred:** Not merged: merging deploys, and that waits for Neal. The names Hildegicel and Herenet, and the numbers, are still proposals for Neal (his NEEDED item 17).
 - **Verified:** On c1131ed (the code as of 10cc724, plus docs): npm run test:e2e, 71 passed and none failed, in 14.7 minutes. That includes the new awakenings test: the Hrofsele Greatsword notes at Smithing 25, then the greatsword forged as they say wakes Hildegicel, and G shows it. Before the run: typecheck, the full unit suite (147 files, 1,144 tests) and the build passed.
+
+## 2026-12-09 22:25 — The map (M): the area you're in, from the world's own data; the small map shows terrain
+- **PR:** 161
+- **Asked for:** Neal, 9 Dec, relayed by the lead session: if nothing is on M, make M bring up a map of the area (the small map's circles made it hard to tell where you are); enhance the map visibly, and make it depict the land players can actually walk on. Keep the hidden ways secret; in a place with its own space show that place; cache the drawing; tests; screenshots; a PR, not merged.
+- **Done:** M was free (no binding, handler or screen used it). M opens a map panel (Modal 'map', same rules as N: not while typing, over a waiting question or another window; M or Esc closes; wheel zoom, drag, Find me, Whole map). apps/web/src/world/MapData.ts turns the shared world into the map: the ground sampled every 2 m (terrainHeight, playableSdf, the river's depth, groundColor), relief and contours, the walkable edge at HILL_REACH (the limit Player.ts uses, now a named constant in Layout.ts), the river and its deep middle (inDeepWater), pools, roads, crossings, every surface collider by kind (Emberhold.ts now exports itemColliders), the game's own names, and each place's rooms, doors and ways. ui/mapPaint.ts draws a map once into a kept image (3 px a metre); ui/AreaMap.ts builds the world's in idle moments from the title screen on. The small map draws the same image under its markers instead of a circle per area, at twice its size, with an N on its rim. docs/map.md, with pictures in docs/map/. A browser test in slice.spec.ts (and PW_MAP_SHOTS to save in-game pictures).
+- **Not done / deferred:** Browser tests not run: they wait for Neal's go. The PR's pictures are the map's own code and the real panel run in a local page in the app's browser, not the whole game: the preview tool reads only the main checkout's launch settings, and the safety check refused a temporary entry there; in-game pictures come with the browser run. No fog of war; enemies and gathering spots stay on the small map only. The look is a first pass for the creative director. Not merged.
+- **Verified:** npm run typecheck passed. npm test: 143 files, 1,127 tests passed (18 new in apps/web/test/area-map.test.ts, including: the map's obstacles equal the world's 1,206 surface colliders, and nothing marks a hidden way or a cache). npm run build passed (the usual large-chunk warning). Looked at every view in the app's browser pane (silent, tabs closed after): the whole map, Emberhold close in, the quarry, Thornveil, the adit, the Depths and the small map. On this laptop the world's ground takes 0.6-0.7 s to sample in all (done in idle slices) and 45-70 ms to draw.
 
 ## 2026-12-09 22:19 — Awakenings, part 2: the engine and the Hrofsele pair
 - **Asked for:** Neal, 9 Dec: start part 2 of the forge plan (the Awakenings engine and the Hrofsele pair, Hildegicel and Herenet).

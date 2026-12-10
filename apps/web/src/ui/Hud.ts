@@ -5,11 +5,12 @@ import { ATTACKS, STAMINA_CONFIG, keyAwakeningOf, weaponXpToNext, type AttackId,
 import { IMBUEMENTS, itemDisplayName, type ItemInstance, type Rarity } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
 import type { Session } from '../state/Session';
-import { PATH, RIVERS, ZONES, riverSamples, type Zone } from '@alloy/world';
+import { PATH, RIVERS, riverSamples, type Zone } from '@alloy/world';
 import { h } from './dom';
 import { trackerHtml } from './Quests';
 import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
+import { drawMinimapGround, type MapImage } from './mapPaint';
 
 interface SlotRefs {
   el: HTMLElement;
@@ -23,6 +24,9 @@ export interface WorldMarker {
   pos: THREE.Vector3;
   kind: 'enemy' | 'elite' | 'npc' | 'objective';
 }
+
+/** The small map's canvas is this many pixels to each of its CSS pixels. */
+const MINIMAP_RES = 2;
 
 /** Names are letters, spaces, ' and - only, but escape anyway (guest names are freer). */
 const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -90,7 +94,8 @@ export class Hud {
     this.stLabel = st.label;
     this.stBar = st.el;
     this.mastery = h('div', { class: 'hud-mastery' });
-    this.minimap = h('canvas', { class: 'minimap', width: 170, height: 170, 'aria-label': 'Minimap' });
+    // Drawn at twice its size, so it stays sharp on high-density screens.
+    this.minimap = h('canvas', { class: 'minimap', width: 170 * MINIMAP_RES, height: 170 * MINIMAP_RES, 'aria-label': 'Minimap', 'data-testid': 'minimap' });
     this.mapCtx = this.minimap.getContext('2d')!;
     this.zoneLabel = h('div', { class: 'zone-label' });
     this.objective = h('div', { class: 'objective', 'data-testid': 'objective' });
@@ -166,7 +171,7 @@ export class Hud {
       this.raidEl,
       this.perf,
       this.death,
-      h('div', { class: 'hint-line' }, 'Esc: menu · I: character · Alt: click a player · F3: performance'),
+      h('div', { class: 'hint-line' }, 'Esc: menu · I: character · M: map · Alt: click a player · F3: performance'),
     );
     parent.append(this.root);
   }
@@ -444,17 +449,22 @@ export class Hud {
     this.reticle.style.top = `${p.y}px`;
   }
 
-  /** rooms: draw these instead of the world's areas and path (the Foundry Depths). */
-  drawMinimap(player: { x: number; z: number; yaw: number }, camYaw: number, markers: Array<{ x: number; z: number; color: string; r?: number }>, objective: { x: number; z: number } | null, rooms?: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number }>): void {
+  /**
+   * The small map, turned with the camera: the ground as the map of the area draws it (`ground`: the world's, or the place
+   * the player is in; docs/map.md), the markers, the way to go and the player. Until the world's map is drawn (a few
+   * seconds after the game loads), just the trail and the river.
+   */
+  drawMinimap(player: { x: number; z: number; yaw: number }, camYaw: number, markers: Array<{ x: number; z: number; color: string; r?: number }>, objective: { x: number; z: number } | null, ground: MapImage | null): void {
     const c = this.mapCtx;
     const W = 170;
     const scale = 1.2; // px per metre
+    c.setTransform(MINIMAP_RES, 0, 0, MINIMAP_RES, 0, 0);
     c.save();
     c.clearRect(0, 0, W, W);
     c.beginPath();
     c.arc(W / 2, W / 2, W / 2 - 1, 0, Math.PI * 2);
     c.clip();
-    c.fillStyle = '#121410';
+    c.fillStyle = '#15161a';
     c.fillRect(0, 0, W, W);
     c.translate(W / 2, W / 2);
     // Rotate so that the camera's forward is up.
@@ -462,23 +472,9 @@ export class Hud {
     c.scale(-1, -1);
     const tx = (x: number) => (x - player.x) * scale;
     const tz = (z: number) => (z - player.z) * scale;
-    if (rooms) {
-      c.fillStyle = 'rgba(200,90,40,0.25)';
-      c.strokeStyle = 'rgba(220,150,90,0.8)';
-      c.lineWidth = 2;
-      for (const r of rooms) {
-        c.fillRect(tx(r.minX), tz(r.minZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale);
-        c.strokeRect(tx(r.minX), tz(r.minZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale);
-      }
-    }
-    for (const z of rooms ? [] : ZONES) {
-      c.fillStyle = z.id === 'village' ? 'rgba(120,90,60,0.35)' : z.id === 'quarry' ? 'rgba(90,150,180,0.25)' : z.id === 'foundry' ? 'rgba(200,90,40,0.22)' : 'rgba(70,90,50,0.3)';
-      c.beginPath();
-      c.arc(tx(z.center.x), tz(z.center.z), z.radius * scale, 0, Math.PI * 2);
-      c.fill();
-    }
-    // The river (below the falls: they're in the ridge), as wide as its water.
-    if (!rooms) {
+    if (ground) drawMinimapGround(c, ground, player.x, player.z, scale, W / 2);
+    else {
+      // The river (below the falls: they're in the ridge), as wide as its water, and the trail.
       c.strokeStyle = 'rgba(70,130,160,0.85)';
       c.fillStyle = 'rgba(70,130,160,0.85)';
       c.lineCap = 'round';
@@ -491,23 +487,22 @@ export class Hud {
           c.lineTo(tx(S[i].x), tz(S[i].z));
           c.stroke();
         }
-        const end = S[S.length - 1];
-        c.beginPath();
-        c.arc(tx(end.x), tz(end.z), end.w * scale, 0, Math.PI * 2);
-        c.fill();
       }
       c.lineCap = 'butt';
+      c.strokeStyle = 'rgba(160,130,90,0.7)';
+      c.lineWidth = 3;
+      c.beginPath();
+      PATH.forEach((p, i) => (i === 0 ? c.moveTo(tx(p.x), tz(p.z)) : c.lineTo(tx(p.x), tz(p.z))));
+      c.stroke();
     }
-    c.strokeStyle = 'rgba(160,130,90,0.7)';
-    c.lineWidth = 3;
-    c.beginPath();
-    PATH.forEach((p, i) => (i === 0 ? c.moveTo(tx(p.x), tz(p.z)) : c.lineTo(tx(p.x), tz(p.z))));
-    c.stroke();
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(8,6,4,0.8)';
     for (const m of markers) {
       c.fillStyle = m.color;
       c.beginPath();
       c.arc(tx(m.x), tz(m.z), m.r ?? 2.5, 0, Math.PI * 2);
       c.fill();
+      c.stroke();
     }
     if (objective) {
       const ox = tx(objective.x);
@@ -542,5 +537,20 @@ export class Hud {
     c.beginPath();
     c.arc(W / 2, W / 2, W / 2 - 1, 0, Math.PI * 2);
     c.stroke();
+    // North (+z) on the rim, where it is as the map turns (the map of the area has it up).
+    const nx = W / 2 + Math.sin(camYaw) * (W / 2 - 11);
+    const ny = W / 2 - Math.cos(camYaw) * (W / 2 - 11);
+    c.beginPath();
+    c.arc(nx, ny, 8, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(14,11,9,0.85)';
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(201,151,79,0.8)';
+    c.stroke();
+    c.fillStyle = '#f3d49b';
+    c.font = '600 10px Georgia, serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('N', nx, ny + 0.5);
   }
 }
