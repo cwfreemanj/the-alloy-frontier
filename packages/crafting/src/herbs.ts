@@ -8,7 +8,7 @@
  *
  * The effects and numbers are STAND-INS for the creative director to set.
  */
-import { FRONTIER_MATERIALS, MATERIAL_LEVEL, materialName, type MaterialId } from '@alloy/item-gen';
+import { FRONTIER_MATERIALS, MATERIALS, MATERIAL_LEVEL, materialName, type MaterialId } from '@alloy/item-gen';
 
 export interface HerbEffects {
   /** At once. */
@@ -45,6 +45,13 @@ export const HERB_IDS = Object.keys(HERBS) as MaterialId[];
 export const MAX_HERBS = 2;
 
 export const isHerb = (id: string): id is MaterialId => Object.prototype.hasOwnProperty.call(HERBS, id);
+
+/**
+ * Whether a potion made of these (its recipe's materials and the herbs added) has a herb in it, as "Something for the Road"
+ * asks. Emberleaf counts: it adds no effect, being the base, but it's a herb all the same (its kind, the patches it's cut
+ * from with a sickle, Herbalism). So every Healing Salve and Stamina Tonic has one. So do berries and honey added as herbs.
+ */
+export const hasHerb = (ids: readonly MaterialId[]): boolean => ids.some((id) => MATERIALS[id]?.kind === 'herb' || isHerb(id));
 
 /** The Alchemy level to choose a herb, by its rarity, as Smithing and Crafting have for their materials. */
 export const herbLevel = (id: MaterialId): number => MATERIAL_LEVEL[FRONTIER_MATERIALS[id as keyof typeof FRONTIER_MATERIALS]?.rarity ?? 'common'];

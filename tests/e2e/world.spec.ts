@@ -85,7 +85,7 @@ test('two players share one world: presence, movement, a shared fight and shared
   await ctxA.close();
 });
 
-test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs, and back up (docs/foundry-depths.md)', async ({ browser }) => {
+test('the Foundry Depths: a party goes down together into its own copy, a gate opens, the Sow casts pigs and falls, no names are left behind, and back up (docs/foundry-depths.md)', async ({ browser }) => {
   test.setTimeout(180_000);
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -114,11 +114,22 @@ test('the Foundry Depths: a party goes down together into its own copy, a gate o
   // In the Pig Bed, the Sow wakes and casts pigs from the moulds.
   for (const [p, x] of [[a, 997], [b, 1003]] as const) await call(p, 'teleport', x, 92);
   await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 15_000 }).toBeGreaterThan(2);
-  // Back up the stairs: in the world again, at the way down.
+  // Their names show over them. The Sow beaten (the test server's shortcut), its fight clears the pigs, and their names go
+  // with them: they used to stay on screen and follow the player about (Neal, 9 Dec).
+  const pigNames = a.getByTestId(/^enemy-level-d\d+\.pig-\d+$/);
+  await expect.poll(() => pigNames.count(), { timeout: 5_000 }).toBeGreaterThan(0);
+  await call(a, 'depthsSkip', true);
+  await expect.poll(async () => (await state(a)).enemies.find((e) => e.type === 'sow')?.state, { timeout: 8_000 }).toBe('dead');
+  await expect.poll(async () => (await state(a)).enemies.filter((e) => e.type === 'pig').length, { timeout: 8_000 }).toBe(0);
+  await expect(pigNames).toHaveCount(0);
+  // Back up the stairs: in the world again, at the way down, and no names left over from below.
+  const belowNames = c.getByTestId(/^enemy-level-d\d+\./);
   await call(c, 'teleport', 1000, 1.5);
   await expect(c.getByTestId('prompt')).toContainText('Climb back up');
+  await expect.poll(() => belowNames.count(), { timeout: 5_000 }).toBeGreaterThan(0);
   await c.keyboard.press('e');
   await expect.poll(async () => (await state(c)).pos.x, { timeout: 8_000 }).toBeLessThan(100);
+  await expect(belowNames).toHaveCount(0);
   await ctxA.close();
   await ctxB.close();
   await ctxC.close();

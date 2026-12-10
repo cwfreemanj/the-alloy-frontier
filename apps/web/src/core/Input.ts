@@ -29,6 +29,8 @@ export type Action =
   | 'log'
   /** The quest log (Dec 2026). */
   | 'quests'
+  /** The map of the area (docs/map.md). */
+  | 'map'
   | 'camLeft'
   | 'camRight'
   | 'camUp'
@@ -67,6 +69,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   log: ['KeyH'],
   /** N also answers "no" to a waiting question (Prompts), which then comes first. */
   quests: ['KeyN'],
+  map: ['KeyM'],
   camLeft: ['ArrowLeft'],
   camRight: ['ArrowRight'],
   camUp: ['ArrowUp'],
@@ -186,7 +189,7 @@ export class Input {
   }
 
   pressed(a: Action): boolean {
-    if (!this.enabled && a !== 'pause' && a !== 'inventory' && a !== 'perf' && a !== 'quests') return false;
+    if (!this.enabled && a !== 'pause' && a !== 'inventory' && a !== 'perf' && a !== 'quests' && a !== 'map') return false;
     return this.bindings[a].some((c) => this.pressedThisFrame.has(c));
   }
 

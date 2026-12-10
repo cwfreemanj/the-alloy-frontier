@@ -8,6 +8,7 @@ import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
 import { QuestLogPanel } from '../ui/Quests';
 import { UbrellaPanel } from '../ui/Ubrella';
+import { AreaMapPanel, AreaMaps, type MapState } from '../ui/AreaMap';
 import * as THREE from 'three';
 import { AIM_HEIGHT, SHOT_HEIGHT,
   ATTRIBUTES,
@@ -91,7 +92,7 @@ import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
 import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
-import { DEPTHS_ROOMS, outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
+import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
 import { MineClient, type MineOp } from './Mine';
@@ -152,7 +153,7 @@ function levelColor(diff: number): string {
 }
 
 type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'board' | 'mark' | 'player' | 'pickup' | 'depths' | 'mine';
-type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player' | 'quests' | 'records';
+type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player' | 'quests' | 'records' | 'map';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
@@ -223,6 +224,8 @@ export class Game {
   private depths!: DepthsClient;
   /** Wheal Orla, the mine everyone shares (docs/mine.md). */
   private mine!: MineClient;
+  /** The map of the area (M) and the small map's ground, drawn in spare moments (docs/map.md). */
+  private readonly maps = new AreaMaps();
   session!: Session;
   player!: Player;
   enemies: Enemy[] = [];
@@ -326,6 +329,7 @@ export class Game {
     });
     this.perf = new PerfMonitor(this.renderer);
     this.hud = new Hud(uiRoot);
+    this.maps.start();
     // The activity log (playtest 3 Dec): everything the game tells the player, kept per character. H toggles it.
     this.activity = new ActivityLog();
     uiRoot.append(this.activity.el);
@@ -379,6 +383,9 @@ export class Game {
         if (i < 0) return;
         if (this.lockTarget === this.enemies[i]) this.lockTarget = null;
         this.enemies.splice(i, 1)[0].dispose(this.scene);
+        // Its name and bar go too. Labels are only moved or hidden for enemies in the list, so a left-over one stayed where it
+        // was on screen: the Sow's pigs, taken back in or cleared when it fell, seemed to follow the player.
+        this.hud.dropLabel(`e:${id}`);
       },
       raid: (r) => this.hud.raid(r),
       depths: (view, at) => this.depthsChanged(view, at),
@@ -715,7 +722,7 @@ export class Game {
     this.closeModal();
     this.hud.zoneBanner(banner === 'new' ? ZONES[0] : this.zone);
     if (banner === 'new') {
-      this.hud.toast('Find Master Smith Orla at the forge (orange marker on the minimap).', 'info');
+      this.hud.toast('Find Master Smith Orla at the forge (the orange marker on the small map; M opens the map).', 'info');
       this.hud.toast('Click the view to capture the mouse. Esc for menu and controls.', 'info');
     }
     this.connectWorld();
@@ -1516,6 +1523,11 @@ export class Game {
     if (this.input.pressed('quests') && this.started && !this.chat?.typing) {
       if (this.modal === 'quests') this.closeModal();
       else if (this.modal === null && !this.prompts?.open) this.openQuestLog();
+    }
+    // M: the map of the area (docs/map.md), by the same rules.
+    if (this.input.pressed('map') && this.started && !this.chat?.typing) {
+      if (this.modal === 'map') this.closeModal();
+      else if (this.modal === null && !this.prompts?.open) this.setModal('map', new AreaMapPanel(this.maps, () => this.mapState(), () => this.closeModal()).el);
     }
     if (this.input.pressed('inventory') && this.started) {
       if (this.modal === 'inventory') this.closeModal();
@@ -2482,6 +2494,23 @@ export class Game {
     }
   }
 
+  /** What the map of the area shows that moves (ui/AreaMap.ts). */
+  private mapState(): MapState {
+    const p = this.player.position;
+    const here = placeAt(this.player.pos2)?.id ?? null;
+    return {
+      x: p.x,
+      z: p.z,
+      yaw: this.player.yaw,
+      objective: here ? null : this.objectivePos(),
+      party: [...this.online.remotes.values()].filter((r) => r.state && this.party.has(r.id) && (placeAt(r.pos2)?.id ?? null) === here).map((r) => ({ name: r.name, x: r.position.x, z: r.position.z })),
+      doors: this.depths.view ? new Set(this.depths.view.open) : null,
+      // The area under the player now, not this.zone: that is only updated while the game runs, so behind the map, just
+      // after a jump (a teleport), it can still name the last area.
+      where: (this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? zoneAt(this.player.pos2))).name,
+    };
+  }
+
   private drawMinimap(): void {
     const markers: Array<{ x: number; z: number; color: string; r?: number }> = [];
     for (const e of this.enemies) if (e.brain.alive && e.def.kind !== 'dummy' && dist2(e.pos2, this.player.pos2) < 80) markers.push({ x: e.position.x, z: e.position.z, color: e.def.kind === 'elite' ? '#ff5a3a' : '#d24a3a', r: e.def.kind === 'elite' ? 4 : 2.5 });
@@ -2491,7 +2520,7 @@ export class Game {
     markers.push({ x: FORGE_ANVIL.x, z: FORGE_ANVIL.z, color: '#ff8a3d', r: 2 });
     // Other players in blue, party members in green.
     for (const r of this.online.remotes.values()) if (r.state) markers.push({ x: r.position.x, z: r.position.z, color: this.party.has(r.id) ? '#8ad67a' : '#5ad1ff', r: 3 });
-    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside || this.mine.inside ? null : this.objectivePos(), this.depths.inside ? DEPTHS_ROOMS : (this.mine.rooms ?? undefined));
+    this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside || this.mine.inside ? null : this.objectivePos(), this.maps.imageAt(this.player.pos2));
   }
 
   private updateLabels(): void {
@@ -2696,8 +2725,8 @@ export class Game {
       },
       // Start a raid now, with a short warning (local test servers only).
       raid: (warn = 3) => this.online.client?.send({ t: 'debugRaid', warn }),
-      // Beat the first two rooms of our copy of the Depths (local test servers only).
-      depthsSkip: () => this.online.client?.send({ t: 'debugDepths' }),
+      // Beat the first two rooms of our copy of the Depths, and the Sow too with `boss` (local test servers only).
+      depthsSkip: (boss = false) => this.online.client?.send(boss ? { t: 'debugDepths', boss: true } : { t: 'debugDepths' }),
       hurt: (n: number) => (this.player.combat.health = Math.max(1, this.player.combat.health - n)),
       face: (yaw: number) => {
         this.player.yaw = yaw;
