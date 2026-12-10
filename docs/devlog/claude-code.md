@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 09:50 — Main (#160) merged into the map branch (#161)
+- **PR:** 161
+- **Asked for:** The lead session, 10 Dec: #160 merged into main and GitHub showed #161 as conflicting; merge main in and rerun typecheck, unit tests and build before the browser run.
+- **Done:** Merged main 5f60bc4 into area-map (f8885cd). Only this dev log conflicted; its three entries are now in time order. Game.ts, Hud.ts and slice.spec.ts merged on their own: the map sits beside the G key's awakening, the worn-abilities line and the new awakenings browser test, and nothing else uses M.
+- **Not done / deferred:** Browser tests still not run: they wait for Neal's go, one run at a time across sessions. Not merged.
+- **Verified:** After the merge: npm run typecheck passed; npm test 148 files, 1,162 tests passed (the map's 18 among them, also run on their own); npm run build passed.
+
 ## 2026-12-10 07:30 — Browser tests for #160: 71 passed
 - **PR:** 160
 - **Asked for:** Neal, 10 Dec: Run them (the full browser suite on PR #160, Awakenings part 2).
