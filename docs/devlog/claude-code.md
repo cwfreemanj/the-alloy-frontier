@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 13:40 — Tested #161's last change, merged it; all three PRs live
+- **PR:** 161
+- **Asked for:** Neal: "Yes, merge #161 then", once caught up with main with its check passed. When the head also carried a one-line code change made after the browser run, I asked him and he chose "test then merge". He also asked for benchmarks to hit by 16 Dec.
+- **Done:** #161's session merged main (cfc11c5) into area-map, with only the dev log conflicting, and added 001cd8c: the map now names the area under the player with zoneAt, instead of the game's last area, which is stale behind an open panel. I checked that zoneAt returns a Zone and is what the game sets its area from every frame. I ran the map and Foundry Depths browser tests on fc6790b, then merged it as c814ef0 at 13:37. Drafted the 16 Dec benchmarks for Neal, in chat. Handoff: part 3 waits only for Neal's go, and is a stretch for the 16th.
+- **Not done / deferred:** No full browser run on the merged head: only the two tests that cover what changed since the 72-test run on c9d0880. No play-through on the live server. The East/West gate names are still Neal's call. The benchmarks are a draft for Neal and his partner, not in the repo.
+- **Verified:** On fc6790b, PW_WEB_PORT=4188 PW_WORLD_PORT=2579 npx playwright test -g "the map \(M\)|the Foundry Depths": 2 passed in 55.0 s (the map 12.9 s, without PW_MAP_SHOTS; Foundry Depths 34.0 s). "Typecheck, unit tests, build" was SUCCESS on fc6790b. Live by 13:39: index-CY3LOb7P.js has the map legend's "Too deep to wade" and "Edge of the walkable ground" (absent before), with dropLabel, settleStep and the #160 names kept. /healthz ok, accounts on Postgres.
+
 ## 2026-12-10 12:44 — Browser runs for #159, #158 and #161; merged #159 and #158
 - **PR:** 158, 159, 161
 - **Asked for:** Neal: "Yes, run them" (the browser tests for #159, #158 and #161, one after another), then "Merge #158 and #159".
