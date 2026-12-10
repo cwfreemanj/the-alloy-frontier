@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 19:02 — #152 and #155 merged into #156; its Ubrella test fixed
+- **PR:** 156
+- **Asked for:** Neal, 9 Dec: as everything comes back green, keep going until all the pull requests are merged to main. The lead session made the N-key fix on #156 (Neal: wait for the fix) and handed it back for the merges.
+- **Done:** Merged #155's final head (cfe7960, which carries main and #152) into #156 at 0dab92f, then main once #155 was in (f8c0317, which changed nothing more). Game.ts met on the Modal type: both quests and records kept; N opens the quest log only when no other window is open, so never over the records. The dev log met too: every entry from both sides kept, in time order. Ran the full browser suite with the test browser muted and the database off. One test failed, #156's quest log and Ubrella test: pressing E at Ubrella opened nothing. The cause was in the test: its click on the canvas also swings a light blow, which is held in its wind-up while the quest log is open and finishes about 0.4 s after it closes, and E is ignored mid-swing. On this machine the test reached E first. It failed the same way on 2efe75e and 0dab92f, so neither the N-key fix nor the merge caused it. The test now waits for the swing to finish. Restored docs/multiplayer-view.png and docs/perf-latest.json after each run.
+- **Not done / deferred:** The full suite wasn't run again after the fix: only that test changed, and the other 69 passed on the same game code, so the fixed test was run three times instead. docs/first-hour.md, docs/contracts.md and the GDD's decision log are left for the lead session's docs PR on the contract rewards. Not merged yet: that waits for CI's required check on this head.
+- **Verified:** On 4c5caa9 (#156 with #155, #152 and main): npm run typecheck passed; npm test, 142 files, 1,109 tests passed; npm run build passed. npm run test:e2e: 69 passed and 1 failed (the Ubrella test above), in 15.4 minutes. The Ubrella test alone failed 3 of 3 there, 2 of 2 on 0dab92f and 1 of 1 on 2efe75e; a logging run showed the player still in recovery when E was pressed, and idle 394 ms after the log closed. After the fix: typecheck passed, and the test passed 3 of 3.
+
 ## 2026-12-09 18:37 — Main and #152 merged into #155; browser tests, 69 passed
 - **PR:** 155
 - **Asked for:** Neal, 9 Dec: as everything comes back green, keep going until all the pull requests are merged to main. The lead session handed the merges to this session.
