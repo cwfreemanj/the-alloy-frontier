@@ -1461,6 +1461,9 @@ test('the quest log (N) and Ubrella the herb-wife (quest tiers, 9 Dec 2026)', as
   await page.keyboard.press('KeyN');
   await expect.poll(async () => (await state(page)).modal).toBeNull();
   // Ubrella, by the road into the square: her herb lore.
+  // The click on the canvas above also swung a blow, held while the log was open. E does nothing until the swing has
+  // finished, and a fast machine gets here before it has.
+  await expect.poll(async () => (await state(page)).phase).toBe('idle');
   await page.evaluate(() => (window as unknown as { __alloy: A }).__alloy.teleport(6, -3.6));
   await expect(page.getByTestId('prompt')).toContainText('Talk to Ubrella');
   await page.keyboard.press('KeyE');
