@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:44 — Browser runs for #159, #158 and #161; merged #159 and #158
+- **PR:** 158, 159, 161
+- **Asked for:** Neal: "Yes, run them" (the browser tests for #159, #158 and #161, one after another), then "Merge #158 and #159".
+- **Done:** Ran the full browser suite on each pull request's head, checked out detached, one at a time: ports 4188/2579, muted Chrome, empty DATABASE_URL, docs/multiplayer-view.png and docs/perf-latest.json restored after each. For #158 also ran its Foundry Depths test on c42a00b, its head without the three-line fix. Sent each session its results, and #161's six map pictures to Neal. Merged #159 at baab9fb (only a dev log commit on the tested 3971eeb) as 4413533 at 12:35. #158's session merged main in (b3144c9, a dev log conflict only), and I merged it as cfc11c5 at 12:41, each after "Typecheck, unit tests, build" passed on its head. The handoff now says part 3 waits only on #161.
+- **Not done / deferred:** #161 is not merged: it needs main merged in (a dev log conflict only), and Neal decides. No browser run on main with both merged; each ran on its own head, and the two share no files. No play-through on the live server; checked by bundle only. moulin still branches from 5f60bc4.
+- **Verified:** #159: 71 passed, 0 failed, 17.5 min. #158: 71 passed, 0 failed, 19.1 min. Without the fix: 1 failed, at world.spec.ts:124 only (pig names: expected 0, received 4). #161: 72 passed, 0 failed, 20.0 min, and its six pictures were looked at. Live: index-B3BNa2PC.js by 12:37 had #159's settleStep (0 before); index-DHRPAJjY.js by 12:43 had #158's dropLabel (0 before), with settleStep and the #160 names kept. /healthz ok, accounts on Postgres.
+- **Notes:** Two things seen in #161's pictures, passed to its session: map-grove.png's header still names Ironglass Quarry after the teleport (the corner map's label too); and with north up, the map shows the East gate on the west side. The world calls +x east and the map's north is +z, so the compass and the gate names disagree: a naming question for Neal.
+
 ## 2026-12-10 09:47 — Merged #160; the Awakenings are live
 - **PR:** 160
 - **Asked for:** Neal, 10 Dec: "Merge it", answering whether to merge #160 (the Awakenings engine and the Hrofsele pair) into main now.

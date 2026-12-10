@@ -71,8 +71,9 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 ## Current state
 
 **Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 hasn't
-started: it waits for Neal's go, after the open pull requests (#158, #159, #161) merge. Its branch, `moulin`, from main
-5f60bc4, holds only the record of #160's merge so far.**
+started: it waits for Neal's go, after the last open pull request, #161 (the map), merges. #158 and #159 merged on
+10 Dec (cfc11c5). Its branch, `moulin`, from main 5f60bc4, holds only dev log records so far: merge main into it before
+starting.**
 
 Part 2's notes, as merged:
 
