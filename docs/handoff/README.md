@@ -4,7 +4,8 @@ Tasks that are partly done, so another agent can continue them. See "Handoffs be
 
 In progress:
 - **The forge's hand and Awakenings** (approved by Neal on 9 Dec 2026; four pull requests, one after another). Part 1
-  merged as #152. Part 2 is on the branch `awakenings`. Handoff: [forge-hand-and-awakenings.md](forge-hand-and-awakenings.md).
+  merged as #152 and part 2 as #160; both are live. Part 3 waits for Neal's go; its branch is `moulin`. Handoff:
+  [forge-hand-and-awakenings.md](forge-hand-and-awakenings.md).
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).

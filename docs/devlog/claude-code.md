@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 09:47 — Merged #160; the Awakenings are live
+- **PR:** 160
+- **Asked for:** Neal, 10 Dec: "Merge it", answering whether to merge #160 (the Awakenings engine and the Hrofsele pair) into main now.
+- **Done:** Checked that the required check (typecheck, unit tests, build) had passed on the latest head, e7769f5, and that main had not moved since it was merged in (54f7b31); merged with --match-head-commit at 5f60bc4 (09:42 ET). Marked part 2 done in the handoff and its index. This entry and those edits start the branch moulin for part 3; nothing of part 3 is built. Told the sessions with open pull requests (#158, #159, #161) that main moved. GitHub now shows all three as conflicting with main. Each shares the dev log with #160; #158 also shares Game.ts, Hud.ts, worldRoom.ts and the protocol, #159 shares slice.spec.ts, and #161 shares Game.ts, Hud.ts and slice.spec.ts.
+- **Not done / deferred:** Part 3 (enemy conditions and the Moulin pair) is not started: it waits for Neal's go, after the open pull requests merge. The awakenings branch is left on GitHub. No fight with Hildegicel or Herenet on the live server.
+- **Verified:** gh shows #160 merged at 5f60bc4. Before the merge the live site served index-LncCYmVa.js, which has no "Hildegicel". At 09:45 ET it served index-KcauEzWm.js, which contains Hildegicel, Herenet, Hrofsele and the forge screen's pattern-notes, forge-answer and worn-line; /world-info answers ok, with accounts on Postgres.
+
 ## 2026-12-10 07:30 — Browser tests for #160: 71 passed
 - **PR:** 160
 - **Asked for:** Neal, 10 Dec: Run them (the full browser suite on PR #160, Awakenings part 2).
