@@ -345,7 +345,7 @@ export class WorldRoom {
     else if (msg.t === 'herenet') this.herenet(me);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
-    else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me);
+    else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me, msg.boss === true);
     else if (msg.t === 'debugPocket' && this.allowTeleport) this.debugPocket(me);
     else if (msg.t === 'chat') this.chat(me, msg, t);
     else if (msg.t === 'emote') this.emote(me, msg.e, t);
@@ -1416,11 +1416,12 @@ export class WorldRoom {
     this.sendChar(me);
   }
 
-  /** Local test servers only: beat the rooms before the Pig Bed of this player's copy. */
-  private debugDepths(me: Member): void {
+  /** Local test servers only: beat the rooms before the Pig Bed of this player's copy (`boss`: and the Sow, whose fight then clears its pigs). */
+  private debugDepths(me: Member, boss = false): void {
     const copy = this.depths.byId(me.space);
     if (!copy) return;
-    for (const e of copy.enemies) if (copy.roomOf(e) !== 'pig_bed' && e.brain.alive) e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
+    const beat = (e: EnemySim) => copy.roomOf(e) !== 'pig_bed' || (boss && e === copy.sow);
+    for (const e of copy.enemies) if (beat(e) && e.brain.alive) e.brain.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
     copy.openDoors();
     this.sendDepths(copy);
   }
