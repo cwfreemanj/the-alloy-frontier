@@ -2502,7 +2502,9 @@ export class Game {
       objective: here ? null : this.objectivePos(),
       party: [...this.online.remotes.values()].filter((r) => r.state && this.party.has(r.id) && (placeAt(r.pos2)?.id ?? null) === here).map((r) => ({ name: r.name, x: r.position.x, z: r.position.z })),
       doors: this.depths.view ? new Set(this.depths.view.open) : null,
-      where: (this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? this.zone)).name,
+      // The area under the player now, not this.zone: that is only updated while the game runs, so behind the map, just
+      // after a jump (a teleport), it can still name the last area.
+      where: (this.depths.inside ? DEPTHS_ZONE : (this.mine.zone() ?? zoneAt(this.player.pos2))).name,
     };
   }
 
