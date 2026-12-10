@@ -63,11 +63,11 @@ export const AREA_MUSIC: Record<MusicArea, AreaMusic> = {
   quarry: { calm: 'quarry', battle: 'combat', boss: 'boss' },
   foundry: { calm: 'foundry', battle: 'combat', boss: 'boss' },
   depths: { calm: 'depths', battle: 'depthsBattle', boss: 'sow' },
-  // Ashfall Rift (east gate)
+  // Ashfall Rift (west gate)
   cinder_steps: ASHFALL,
   slagfall_gorge: ASHFALL,
   ember_caldera: ASHFALL,
-  // Rimeglass Hollow (west gate)
+  // Rimeglass Hollow (east gate)
   frostbit_pass: RIMEGLASS,
   rimeglass_hollow: RIMEGLASS,
   glacier_heart: RIMEGLASS,

@@ -58,7 +58,7 @@ function sample(minX: number, maxX: number, minZ: number, maxZ: number): GroundG
 
 describe('the map shows what blocks', () => {
   it('has every solid thing on the surface, exactly as the world builds its colliders', () => {
-    // The surface (the places under the world are far east, x > 900).
+    // The surface (the places under the world are far west, x > 900).
     const world = buildGameColliders().near(10, 60, 420);
     const map = worldMapData().obstacles.map((o) => o.shape);
     expect(map.length).toBe(world.length);
@@ -96,12 +96,12 @@ describe('the ground players can walk on', () => {
     const g = sample(-40, 60, -50, 50);
     expect(g.cols).toBe(50);
     expect(g.rows).toBe(50);
-    // The village square: walkable, dry. Far out on the hills south-west: not.
+    // The village square: walkable, dry. Far out on the hills south-east: not.
     const at = (x: number, z: number) => cellAt(g, Math.floor((x - g.bounds.minX) / 2), Math.floor((z - g.bounds.minZ) / 2));
     expect(g.walk[at(0, 0)]).toBeLessThan(0);
     expect(g.water[at(0, 0)]).toBe(0);
     expect(g.walk[at(-39, -49)]).toBeGreaterThan(HILL_REACH);
-    // The river runs past the village's south-east, below the palisade (rivers.ts: knot 35.1, -17.9).
+    // The river runs past the village's south-west, below the palisade (rivers.ts: knot 35.1, -17.9).
     expect(g.water[at(35.1, -17.9)]).toBeGreaterThan(0.5);
   });
 

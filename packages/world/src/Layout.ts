@@ -1,7 +1,9 @@
 /**
  * Emberhold Frontier region layout (GDD 5.2). One continuous map; zones are
  * labels on a single terrain, not separately loaded levels.
- * Coordinates are metres. +Z is north (village -> foundry).
+ * Coordinates are metres. +Z is north (village -> foundry) and +X is west: seen from above with north up, +X is on
+ * the left, as the camera shows it (facing north, west is on your left). Until 10 Dec 2026 the names had +X as east,
+ * a mirrored compass; the East and West gates' names were swapped then (docs/map.md).
  */
 import type { BlueprintArea, MaterialId } from '@alloy/item-gen';
 import type { Vec2 } from '@alloy/game-rules';
@@ -75,7 +77,7 @@ export const RESPAWN_POINT: Vec2 = { x: -2, z: 2 };
 export const NPCS = {
   orla: { id: 'orla', name: 'Master Smith Orla', role: 'Blacksmith · Quest giver', pos: { x: -9, z: 7 }, yaw: 0.9 },
   bram: { id: 'bram', name: 'Bram the Trader', role: 'Merchant', pos: { x: 11, z: 5 }, yaw: -1.2 },
-  // The herb-wife (9 Dec 2026, the creative director's): herbs and cooking. South-east of the square, by the road in.
+  // The herb-wife (9 Dec 2026, the creative director's): herbs and cooking. South-west of the square, by the road in.
   ubrella: { id: 'ubrella', name: 'Ubrella', role: 'Herb-wife · Herbs and cooking', pos: { x: 6, z: -5 }, yaw: -0.9 },
 } as const;
 export type NpcId = keyof typeof NPCS;

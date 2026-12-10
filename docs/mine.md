@@ -11,7 +11,7 @@ entrance). Its levels are named as Cornish mines named theirs, by depth below th
 
 ## Getting there
 
-- **The adit's mouth** is a timbered portal in the Ironglass Quarry's east cliff, beside the steam pumphouse. Press E there
+- **The adit's mouth** is a timbered portal in the Ironglass Quarry's west cliff, beside the steam pumphouse. Press E there
   to go down.
 - **The adit** is a shallow cave of common ore, part of the first hour:
   - the entrance tunnel;
@@ -53,7 +53,7 @@ generator can't fit enough mythic materials to make one): it comes as ore, and f
 ## How it works
 
 - **Places under the world** (`packages/world/src/places.ts`).
-  - Each place is a region of its own far east of the world, like the Foundry Depths. The Depths are now the table's
+  - Each place is a region of its own far west of the world, like the Foundry Depths. The Depths are now the table's
     first entry, unchanged.
   - Each place has its floor, rooms and tunnels, walls, roof, ways down and up, the area it counts as (the quarry, for
     levels and finds), its gate, and whether everyone shares it.

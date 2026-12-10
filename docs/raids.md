@@ -11,7 +11,7 @@ tallies, saved across restarts (AF-013). The protection fee after a lost raid is
 
 ## How a raid plays (recommended)
 
-1. **Warning.** The lookout on the watchtower (north-east of the village, by the trail) sounds the horn.
+1. **Warning.** The lookout on the watchtower (north-west of the village, by the trail) sounds the horn.
    Everyone online gets a notice: *"The lookout's horn! Raiders on the Ironwood Trail, coming for
    Emberhold."* A 60-second countdown shows on the HUD, so players can get back to the village and gear up.
 2. **First wave.** When the countdown ends, about half the raiders come down the trail into the village and

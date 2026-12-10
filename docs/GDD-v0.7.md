@@ -87,7 +87,7 @@ Pull requests #54 to #151 merged between 28 Nov and 9 Dec (v0.6 covered up to #5
 | The world | Three new paths (Ashfall Rift, Rimeglass Hollow, Thornveil Deepwood), three zones each, with ore sites, camps and ruins | [frontier-systems.md](frontier-systems.md), [frontier-stage-2.md](frontier-stage-2.md) |
 | | The first hour, and ore in sites on the zone rims; the surface tops out at rare | [first-hour.md](first-hour.md) |
 | | Wheal Orla, the mine everyone shares, from its adit down to the 100-fathom level and the Knocker | [mine.md](mine.md) |
-| | The river, from falls by the East gate to a mere by the Sunken Grove | [rivers.md](rivers.md) |
+| | The river, from falls by the West gate to a mere by the Sunken Grove | [rivers.md](rivers.md) |
 | | The hidden ways: the Hornito, the Moulin and the Hrofsele, whose secret boss is the Merewife | [pockets.md](pockets.md) |
 | Content | A second quest chain, "Bench Marks" | [bench-marks.md](bench-marks.md) |
 | | The contract board: three daily contracts and a weekly elite | [contracts.md](contracts.md) |
@@ -136,6 +136,7 @@ The scores against World of Warcraft, Guild Wars 2 and New World are kept in [ro
 | D47 | Guilds | **Guild positions and leadership** (named positions with their own permissions, a claim when a leader is long gone): planned 8 Dec. | Back burner (Neal, 8 Dec) |
 | D48 | Hosting | **The always-on server** (about $7 a month on Render) would end the minute-long wake-up. | Deferred (Neal, 30 Nov) |
 | D49 | Rarity | **Contracts pay by tier, epic and up included** (quest tiers, #156): the week's boss contract pays an epic blueprint and epic materials for a path's elite on the surface, and the week's legendary and mythic contracts, which need the mine or a hidden way, pay their own tier every week. This widens D31: the contract board joins the mine and the hidden ways as a source ([first-hour.md](first-hour.md), [contracts.md](contracts.md)). The creative director asked that each reward match the effort its contract takes. | AGREED 9 Dec (the creative director; Neal: "Yes"); BUILT |
+| D50 | World | **+x is west: the East and West gates' names swapped.** The map (#161) showed the compass was mirrored: facing north, the "East gate" was on your left. The Ashfall Rift's gate is now the West gate and Rimeglass Hollow's the East gate; the gate directions in the dialogue and the mine's East and West rooms swapped with them, and nothing in the world moved ([map.md](map.md)). | DECIDED 10 Dec (Neal: "Swap them"); BUILT |
 
 ---
 
@@ -147,7 +148,7 @@ A snapshot on 9 Dec 2026 (`main` at `1ed6df5`).
 - **Emberhold**, with Orla (blacksmith, quest giver) and Bram (trader, the trading post, the guild chest), the
   watchtower and the contract board.
 - **The first slice's areas:** the Ironwood Trail, the Ironglass Quarry and the Dormant Foundry.
-- **Three frontier paths:** the Ashfall Rift (east), Rimeglass Hollow (west) and Thornveil Deepwood (south), three zones
+- **Three frontier paths:** the Ashfall Rift (west), Rimeglass Hollow (east) and Thornveil Deepwood (south), three zones
   each, with side trails, ore sites, camps, chests and ruins.
 - **The river**, with falls, a bridge, a jetty, a ford and a mere.
 - **Under the world:** Wheal Orla (shared, down to the 100-fathom level and the Knocker), the Foundry Depths (per
@@ -271,7 +272,7 @@ Small, finishable work, in this order:
 
 - **Resolved since v0.6:** the title (D28); the M4 gate (D42); the hidden ways' names (D38); the six attack names
   (D39); the forge's hand and the Awakenings (D43, D44); the wider world's shape (D45); contract rewards above rare
-  (D49).
+  (D49); the compass names (D50).
 - **Still open:**
   - the Masterwork's rarity rule (section 5.4);
   - the names for the Awakenings' six pieces, the Mansio and its milestone, and the third quest chain: proposals, for

@@ -91,7 +91,7 @@ export function orlaDialogue(s: Session): DialogueSpec {
       };
     case 'near_marks':
       return {
-        lines: ['"East gate for the Cinder Steps, west for Frostbit Pass, south past the last house for Briar Gate. Each stone is at the far side of its ground. Any order you like."'],
+        lines: ['"West gate for the Cinder Steps, east for Frostbit Pass, south past the last house for Briar Gate. Each stone is at the far side of its ground. Any order you like."'],
         options: [{ label: 'On my way', kind: 'close', primary: true }],
       };
     case 'near_report':

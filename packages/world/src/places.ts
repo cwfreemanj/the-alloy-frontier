@@ -1,5 +1,5 @@
 /**
- * Places under the world (docs/mine.md): regions of their own, far east of everything, that the server moves players
+ * Places under the world (docs/mine.md): regions of their own, far west of everything, that the server moves players
  * into and out of. The Foundry Depths (depths.ts) is one, a copy for each party; the levels of Wheal Orla, the mine under
  * the Ironglass Quarry, are the others, one copy that everyone shares.
  *
@@ -157,7 +157,7 @@ const DEPTHS: Place = {
 
 /*
  * Wheal Orla (Cornish hwel, "mine, workings"), under the Ironglass Quarry, named for the smith its ore goes to. Its adit
- * (Latin aditus, "an entrance") opens in the quarry's east cliff; its levels are named, as Cornish mines' were, by
+ * (Latin aditus, "an entrance") opens in the quarry's west cliff; its levels are named, as Cornish mines' were, by
  * their depth in fathoms below the adit.
  */
 const MINE_HEIGHT = 6;
@@ -176,16 +176,16 @@ const ADIT_ROOMS: readonly PlaceRoom[] = [
 /** The 10-fathom level: drifts east and west to two stopes, and north to the lode. */
 const FATHOM10_ROOMS: readonly PlaceRoom[] = [
   rect('plat', 'The Plat', 1434, 1446, 0, 12),
-  rect('west_drift', 'The West Drift', 1410, 1434, 4, 8),
-  rect('west_stope', 'The West Stope', 1388, 1410, 0, 26),
-  rect('east_drift', 'The East Drift', 1446, 1470, 4, 8),
-  rect('east_stope', 'The East Stope', 1470, 1492, 0, 26),
+  rect('east_drift', 'The East Drift', 1410, 1434, 4, 8),
+  rect('east_stope', 'The East Stope', 1388, 1410, 0, 26),
+  rect('west_drift', 'The West Drift', 1446, 1470, 4, 8),
+  rect('west_stope', 'The West Stope', 1470, 1492, 0, 26),
   rect('north_drift', 'The North Drift', 1438, 1442, 12, 40),
   rect('lode', 'The Lode', 1424, 1456, 40, 66),
 ];
 
 /**
- * Where the adit opens: in the quarry's east cliff (its cliff wall at 120 degrees round the pit), beside the steam pumphouse,
+ * Where the adit opens: in the quarry's west cliff (its cliff wall at 120 degrees round the pit), beside the steam pumphouse,
  * facing into the pit (quarry centre 40, 168; radius 32), 25 m out, just in front of the cliff's face. Clear of
  * the watchtower, the lamps and the ore.
  */
@@ -230,7 +230,7 @@ const FATHOM10: Place = {
 };
 
 /*
- * The deeper levels, each 200 m east of the one above, so nobody on one is ever near anybody on another. Each is reached by
+ * The deeper levels, each 200 m west of the one above, so nobody on one is ever near anybody on another. Each is reached by
  * a winze in the middle of the level above's lode, clear of its seams; each asks for a better pickaxe and more Mining. The
  * names of their rooms are the Cornish mines' own words: a plat is the landing at a shaft, a drift a level tunnel, a
  * crosscut one driven across the lodes, a stope where ore is cut, a caunter lode one that crosses the others, and the sump
@@ -259,10 +259,10 @@ const level = (id: PlaceId, name: string, x0: number, rooms: readonly PlaceRoom[
 const FATHOM30_ROOMS: readonly PlaceRoom[] = [
   rect('plat', 'The Plat', 1634, 1646, 0, 12),
   rect('main_drift', 'The Main Drift', 1638, 1642, 12, 44),
-  rect('west_crosscut', 'The West Crosscut', 1606, 1638, 26, 30),
-  rect('west_stope', 'The West Stope', 1586, 1606, 14, 42),
-  rect('east_crosscut', 'The East Crosscut', 1642, 1674, 26, 30),
-  rect('east_stope', 'The East Stope', 1674, 1694, 14, 42),
+  rect('east_crosscut', 'The East Crosscut', 1606, 1638, 26, 30),
+  rect('east_stope', 'The East Stope', 1586, 1606, 14, 42),
+  rect('west_crosscut', 'The West Crosscut', 1642, 1674, 26, 30),
+  rect('west_stope', 'The West Stope', 1674, 1694, 14, 42),
   rect('caunter_lode', 'The Caunter Lode', 1620, 1660, 44, 76),
 ];
 
@@ -271,10 +271,10 @@ const FATHOM60_ROOMS: readonly PlaceRoom[] = [
   rect('plat', 'The Plat', 1834, 1846, 0, 12),
   rect('incline', 'The Incline', 1838, 1842, 12, 30),
   rect('crossing', 'The Crossing', 1826, 1854, 30, 46),
-  rect('west_drift', 'The West Drift', 1804, 1826, 36, 40),
-  rect('west_stope', 'The West Stope', 1784, 1804, 24, 58),
-  rect('east_drift', 'The East Drift', 1854, 1876, 36, 40),
-  rect('east_stope', 'The East Stope', 1876, 1896, 24, 58),
+  rect('east_drift', 'The East Drift', 1804, 1826, 36, 40),
+  rect('east_stope', 'The East Stope', 1784, 1804, 24, 58),
+  rect('west_drift', 'The West Drift', 1854, 1876, 36, 40),
+  rect('west_stope', 'The West Stope', 1876, 1896, 24, 58),
   rect('north_drift', 'The North Drift', 1838, 1842, 46, 70),
   rect('great_lode', 'The Great Lode', 1820, 1860, 70, 100),
 ];
@@ -283,10 +283,10 @@ const FATHOM60_ROOMS: readonly PlaceRoom[] = [
 const FATHOM100_ROOMS: readonly PlaceRoom[] = [
   rect('plat', 'The Plat', 2034, 2046, 0, 12),
   rect('deep_drift', 'The Deep Drift', 2038, 2042, 12, 36),
-  rect('west_crosscut', 'The West Crosscut', 2010, 2038, 22, 26),
-  rect('west_stope', 'The West Stope', 1990, 2010, 12, 40),
-  rect('east_crosscut', 'The East Crosscut', 2042, 2070, 22, 26),
-  rect('east_stope', 'The East Stope', 2070, 2090, 12, 40),
+  rect('east_crosscut', 'The East Crosscut', 2010, 2038, 22, 26),
+  rect('east_stope', 'The East Stope', 1990, 2010, 12, 40),
+  rect('west_crosscut', 'The West Crosscut', 2042, 2070, 22, 26),
+  rect('west_stope', 'The West Stope', 2070, 2090, 12, 40),
   rect('sump', 'The Sump', 2016, 2064, 36, 84),
 ];
 
@@ -314,7 +314,7 @@ export const POCKET_PORTALS: readonly PocketPortal[] = [
   portal('pocket_ashfall', 'ashfall', 117.5, -47, 108, -46),
   // At the back of the Icefall Shelf, past its seam.
   portal('pocket_rimeglass', 'rimeglass', -134.5, 28, -127, 34),
-  // On the bank of the river's mere, east of the Sunken Grove.
+  // On the bank of the river's mere, west of the Sunken Grove.
   portal('pocket_thornveil', 'thornveil', 31.3, -127, 35, -118),
 ];
 export const pocketPortal = (id: PocketId): PocketPortal => POCKET_PORTALS.find((p) => p.id === id)!;
@@ -344,7 +344,7 @@ function pocket(id: PocketId, name: string, x0: number, zone: FrontierZoneId, bi
   };
 }
 
-/** Each hidden way's place, east of Wheal Orla's levels. */
+/** Each hidden way's place, west of Wheal Orla's levels. */
 export const POCKET_PLACES: readonly Place[] = [
   pocket('pocket_ashfall', 'The Hornito', 2240, 'slagfall_gorge', false),
   pocket('pocket_rimeglass', 'The Moulin', 2340, 'rimeglass_hollow', false),

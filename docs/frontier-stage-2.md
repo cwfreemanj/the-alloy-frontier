@@ -10,8 +10,8 @@ Leave Emberhold by one of three gates and explore a path of three zones, each zo
 
 | Path | Gate | Zones (enemy levels) | Side trails |
 | --- | --- | --- | --- |
-| **Ashfall Rift** | East gate (new) | Cinder Steps (3–8), Slagfall Gorge (9–16), Ember Caldera (17–26) | Slag Terraces, Vent Ridge, Caldera Rim |
-| **Rimeglass Hollow** | West gate (new) | Frostbit Pass (3–8), Glasswake Caves (9–16), Glacier Heart (17–26) | Windscour Ledge, Icefall Shelf, Glacier Crown |
+| **Ashfall Rift** | West gate (new) | Cinder Steps (3–8), Slagfall Gorge (9–16), Ember Caldera (17–26) | Slag Terraces, Vent Ridge, Caldera Rim |
+| **Rimeglass Hollow** | East gate (new) | Frostbit Pass (3–8), Glasswake Caves (9–16), Glacier Heart (17–26) | Windscour Ledge, Icefall Shelf, Glacier Crown |
 | **Thornveil Deepwood** | South (the village's open south side) | Briar Gate (3–8), Thornveil Deep (9–16), Sunken Grove (17–26) | Mossy Hollow, Canopy Ruin, Root Terrace |
 
 What's out there:

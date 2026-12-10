@@ -65,10 +65,10 @@ export interface RiverDef {
 const K = (x: number, z: number, w: number, level: number, depth = 1.5): RiverKnot => ({ x, z, w, level, depth });
 
 /**
- * The river of the first area: it comes down falls out of the ridge north of the East gate, passes under the bridge on
- * the Ashfall road, and runs round the village's south-east below the palisade (the riverfront, with a jetty). Past the
- * Thornveil road's start it keeps east of the Deepwood's zones, in a valley of its own, crosses the trail to the Canopy
- * Ruin at a ford with stepping stones, and ends in a mere just east of the Sunken Grove (where, they say, it sinks
+ * The river of the first area: it comes down falls out of the ridge north of the West gate, passes under the bridge on
+ * the Ashfall road, and runs round the village's south-west below the palisade (the riverfront, with a jetty). Past the
+ * Thornveil road's start it keeps west of the Deepwood's zones, in a valley of its own, crosses the trail to the Canopy
+ * Ruin at a ford with stepping stones, and ends in a mere just west of the Sunken Grove (where, they say, it sinks
  * into the ground and wells up again in the grove's still pool).
  *
  * It is routed round everything the frontier plan places (ore sites, herbs, enemies, chests, ruins: frontier
@@ -83,18 +83,18 @@ export const RIVER_DEFS: RiverDef[] = [
       K(43.8, 24.5, 1.7, 9.5, 0.45),
       K(43.2, 20, 2.1, 3, 0.5),
       K(42.7, 16.5, 2.8, -1.4, 1.6),
-      // Past the East gate, under the bridge, the riverfront.
+      // Past the West gate, under the bridge, the riverfront.
       K(41.95, 11, 3, -1.71),
       K(41.6, 4.4, 3, -2.3),
       K(40.6, -2.2, 3.2, -2.53),
       K(38.6, -9.4, 3, -2.56),
-      // Round the village's south-east, below the palisade.
+      // Round the village's south-west, below the palisade.
       K(35.1, -17.9, 3, -2.59),
       K(30.3, -26, 3, -2.62),
       K(23.9, -32, 3, -2.65),
       K(16.1, -36.4, 3, -2.95),
       K(9.0, -40.6, 3.1, -3.1),
-      // East of Briar Gate and Thornveil Deep, in its own valley.
+      // West of Briar Gate and Thornveil Deep, in its own valley.
       K(12.5, -49, 3.2, -3.12),
       K(15, -60, 3.3, -3.14),
       K(18.5, -71, 3.3, -3.48),
