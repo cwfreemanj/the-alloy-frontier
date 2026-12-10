@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-09 21:57 — The Sow's pigs no longer leave their names on screen
+- **PR:** 158
+- **Asked for:** Neal, 9 Dec, through the lead session: in the Foundry Depths, after beating the Sow, 'all the pig names show up, and they won't go away. They follow me wherever I go.' (with a screenshot). The session's own brief only said 'try again'; the bug came from the lead session's transcript.
+- **Done:** Found the cause: the browser moves and hides an enemy's name and bar (updateLabels) only for enemies in its list, and despawnEnemy took a despawned enemy out of the list without removing its label. The Sow's fight removes pigs while they're alive (each one taken back in, and all that are left when the fight stops, as when the Sow falls), so their names stayed where they were on screen, and with the camera following the player they seemed to follow. Any living enemy the server removes near the player could do the same (the copy's enemies on climbing back up, a hidden way's keeper on leaving, raiders at a raid's end). Added Hud.dropLabel and called it from despawnEnemy, the only place the browser takes an enemy out of its list. Extended the Depths browser test: the pigs' names show and then all go once the party leaves the Pig Bed (that stops the fight and clears the pigs the same way the Sow's fall does), and none of the loner's copy's names are left after climbing back up. Worked in a worktree of its own (.claude/worktrees/pig-labels) on branch pig-labels from origin/main (30eb5d3).
+- **Not done / deferred:** Browser tests not run: they wait for Neal's go (the test browser takes his cursor). Not checked in the app's browser pane either: the pane starts servers only from the main checkout's .claude/launch.json, which this session isn't allowed to change, and the existing 'world' entry would load .env.local and the real database. Not merged: that waits on Neal's yes.
+- **Verified:** On 14acf8e: npm run typecheck passed; npm test, 142 files, 1,109 tests passed; npm run build passed (the usual large-chunk warning).
+
 ## 2026-12-09 19:02 — #152 and #155 merged into #156; its Ubrella test fixed
 - **PR:** 156
 - **Asked for:** Neal, 9 Dec: as everything comes back green, keep going until all the pull requests are merged to main. The lead session made the N-key fix on #156 (Neal: wait for the fix) and handed it back for the merges.
