@@ -32,3 +32,25 @@ describe('a spread’s targets', () => {
     expect(chainTargets(foe('alone', 100), line, 4, 6).map((f) => f.name)).toEqual(['alone']);
   });
 });
+
+describe('loosing a chain (SpreadShots.ts)', () => {
+  it('Chain Lightning strikes the one it hit, then jumps on to the others, never back to it', async () => {
+    const THREE = await import('three');
+    const { ATTACKS } = await import('@alloy/game-rules');
+    const { looseSpread } = await import('../src/game/SpreadShots');
+    const enemy = (name: string, z: number) => ({ name, position: new THREE.Vector3(0, 0, z), get pos2() { return { x: 0, z }; }, brain: { alive: true }, def: { scale: 1, radius: 0.5 } });
+    const [a, b, c] = [enemy('a', 10), enemy('b', 14), enemy('c', 18)];
+    const struck: string[] = [];
+    // Shots arrive at once, and what comes after happens now.
+    const effects = { after: (_s: number, fn: () => void) => fn(), bolt: () => {}, sparks: () => {}, sound: () => {}, far: () => false };
+    const projectiles = { launch: (...args: unknown[]) => (args[6] as (() => void) | null)?.() };
+    looseSpread(
+      { enemies: () => [a, b, c] as never, inRange: () => true, playerPos: () => ({ x: 0, z: 0 }), projectiles: projectiles as never, effects: effects as never, land: (e) => void struck.push((e as unknown as { name: string }).name), extraTarget: () => 0 },
+      ATTACKS.chain_lightning,
+      a as never,
+      new THREE.Vector3(),
+      '#ffffff',
+    );
+    expect(struck).toEqual(['a', 'b', 'c']);
+  });
+});

@@ -75,7 +75,9 @@ export function looseSpread(d: SpreadDeps, a: AttackDefinition, target: Enemy, f
   // A chain: the shot strikes one, then it jumps.
   fly(target, () => {
     if (!target.brain.alive) return;
-    const hits = chainTargets(foe(target), all(), n, s.reach);
+    // The first from the same list it searches, so the chain knows it has struck it (chainTargets goes by identity).
+    const list = all();
+    const hits = chainTargets(list.find((f) => f.e === target) ?? foe(target), list, n, s.reach);
     d.land(target, a);
     const style = boltStyle(SKILL_COLOURS.thunder, 0.07, 0.025, 0.2, 2.6);
     hits.slice(1).forEach((t, i) =>
