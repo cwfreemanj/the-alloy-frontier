@@ -77,6 +77,27 @@ export function playerAnims(model: 'maria' | 'exo' | 'ybot' | 'xbot'): RoleAnims
   };
 }
 
+/**
+ * A greatsword in both hands (playtest 10 Dec): the Great Sword pack's own stance, walk, run and swings (the Warden's
+ * clips). Strafing, stepping back and the skills keep the player's; the left hand takes the grip either way (Holds.ts).
+ */
+const GREATSWORD_LOCO: LocoSet = { ...PLAYER_LOCO, idle: 'bo_idle', walk: 'bo_walk', run: 'bo_run' };
+const GREATSWORD_ATTACKS: Record<string, AttackAnim> = {
+  light1: { clip: 'bo_sweep', shape: { lead: 0.35, after: 0.15, tail: 0.6 } }, // a wide slash
+  light2: { clip: 'bo_lunge', shape: { lead: 0.4, before: 0.08, after: 0.15, tail: 0.55 } }, // a driving cut
+  light3: { clip: 'bo_slam', shape: { lead: 0.8, after: 0.15, tail: 0.7 } }, // the leaping overhead finisher
+};
+/** A staff: the casters' walk (the Magic Locomotion pack), the free hand ready; the staff hand is posed (Holds.ts). */
+const STAFF_LOCO: LocoSet = { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' };
+
+/** The player's clips for how they hold their weapon (Holds.ts Hold): a greatsword and a staff move their own way. */
+export function heldAnims(model: 'maria' | 'exo' | 'ybot' | 'xbot', hold: string | undefined): RoleAnims {
+  const a = playerAnims(model);
+  if (hold === 'two_hand') return { ...a, loco: GREATSWORD_LOCO, attacks: { ...a.attacks, ...GREATSWORD_ATTACKS } };
+  if (hold === 'staff') return { ...a, loco: STAFF_LOCO };
+  return a;
+}
+
 /** Enemies keyed by EnemySpawn.type; types not listed keep their procedural rig. */
 export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
   scavenger: {

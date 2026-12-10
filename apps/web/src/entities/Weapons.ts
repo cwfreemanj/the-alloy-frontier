@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { gearLook, holdable } from './Gear';
+import { holdOf, type Hold } from './Holds';
 import { blueprintOf, getBlueprint, lookOfPiece, type BlueprintDefinition, type ItemInstance, type PieceLook, type Rarity, type ToolKind } from '@alloy/item-gen';
 
 export const RARITY_COLORS: Record<Rarity, string> = {
@@ -21,6 +22,8 @@ export interface SwordVisual {
   /** Local-space point at the blade tip (for effects). */
   tip: THREE.Object3D;
   glow?: THREE.MeshStandardMaterial;
+  /** How it's held, and so which hand it's in (Holds.ts). */
+  hold: Hold;
 }
 
 /** Sword attaches to a hand; the blade extends along local -Y. */
@@ -82,7 +85,7 @@ function drawnSword(item: ItemInstance | null, bp: BlueprintDefinition): SwordVi
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
-  return { group: g, bladeMaterial, tip, glow };
+  return { group: g, bladeMaterial, tip, glow, hold: 'one_hand' };
 }
 
 export function buildHatchet(): THREE.Group {
@@ -176,6 +179,8 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
   const tip = new THREE.Object3D();
   tip.position.y = -0.7;
   g.add(tip);
+  // Known now, from the look's type, so it goes in the hand that holds it before the look has loaded.
+  const hold = holdOf((look ?? getBlueprint(blueprintId)?.look)?.type);
   const bladeMaterial = new THREE.MeshStandardMaterial({ color: '#8f969c', metalness: 0.85, roughness: 0.3 });
   // A Storm Arc imbuement crackles along the blade, as on the drawn sword.
   const glow = stormArc ? new THREE.MeshStandardMaterial({ color: '#45e0ff', emissive: '#45e0ff', emissiveIntensity: 1.8, transparent: true, opacity: 0.85 }) : undefined;
@@ -186,7 +191,7 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
       if (drawn.tip) tip.position.copy(drawn.tip.position);
       return;
     }
-    const held = holdable(built);
+    const held = holdable(built, hold);
     g.add(held.group);
     tip.position.y = -held.reach;
     if (glow) {
@@ -195,5 +200,5 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
       g.add(arc);
     }
   });
-  return { group: g, bladeMaterial, tip, glow };
+  return { group: g, bladeMaterial, tip, glow, hold };
 }

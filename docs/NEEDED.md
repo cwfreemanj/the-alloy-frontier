@@ -307,3 +307,10 @@ reviewed it. These dated items come before everything below.
      - the chests' pick has a mixed hash, so new contracts' secret pieces change.
 
    About 15 minutes.
+18. **Mixamo's longbow and magic packs** (they need your Adobe sign-in; an agent can't download them). The bow is now
+   held in the left hand and drawn to the cheek, and the staff held upright and pointed to cast, but the poses are
+   stand-ins made in code (see "Holding them" in [weapon-families.md](weapon-families.md)).
+   - **What to do:** download Mixamo's longbow pack and its magic (staff-casting) pack as FBX, like the packs already
+     used (the Pro Melee Axe pack is from the same series), and put them in `source-assets/` in the main checkout. An
+     agent will convert them (`tools/asset-pipeline`) and put them in place of the stand-ins.
+   - About 10 minutes.
