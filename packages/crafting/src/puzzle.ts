@@ -303,6 +303,33 @@ export function handSigns(board: Pick<HammerBoard, 'size'>, strikes: readonly St
   return out;
 }
 
+/**
+ * A clean hand (a test and debug aid, docs/awakenings.md): strike by strike, the most relief from a blow that falls on
+ * no eased metal, until no such blow is left. Not the Hint, which will overwork when that pays.
+ */
+export function cleanStrikes(board: HammerBoard, heat: HeatLevel, mastery: number): Strike[] {
+  let st = startHammering(board, heat, mastery);
+  const out: Strike[] = [];
+  for (;;) {
+    let best: Strike | null = null;
+    let most = 0;
+    for (let y = 0; y < board.size; y++)
+      for (let x = 0; x < board.size; x++)
+        for (const kind of st.known)
+          for (const dir of STRIKES[kind].turns ? (['h', 'v'] as const) : [undefined]) {
+            const s: Strike = dir ? { x, y, kind, dir } : { x, y, kind };
+            const r = applyStrike(st, board.size, s);
+            if (r && !r.overworked && r.relieved > most) {
+              most = r.relieved;
+              best = s;
+            }
+          }
+    if (!best) return out;
+    st = applyStrike(st, board.size, best)!.state;
+    out.push(best);
+  }
+}
+
 /** Authority-side replay of client evidence. Invalid evidence, or a strike the smith hasn't learned, never yields a score. */
 export function evaluateHammerEvidence(board: HammerBoard, heat: HeatLevel, strikes: unknown, mastery: number): HammerEvaluation {
   const initial = board.cells.reduce((a, b) => a + b, 0);

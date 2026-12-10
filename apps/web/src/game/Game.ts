@@ -42,9 +42,9 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   type Vec2,
   PROFICIENCY_NAMES, shownTitle, titleName, respawnSecondsOf } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
-import { TOOL_SLOT, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
+import { TOOL_SLOT, boardFor, cleanStrikes, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
 import { IMBUEMENTS, KEY_AWAKENINGS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
-import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint } from '@alloy/frontier';
+import { BENCH_MARKS, MARK_RANGE, benchMark, foundBlueprint, namedBlueprint } from '@alloy/frontier';
 import { CameraRig } from '../core/CameraRig';
 import { Input } from '../core/Input';
 import { PerfMonitor } from '../core/Perf';
@@ -2705,6 +2705,12 @@ export class Game {
       },
       session: () => this.session,
       game: this,
+      // Awakenings (docs/awakenings.md): a hidden way's named pattern as a scroll, and a clean hand for a pattern's next board.
+      named: (id: string) => {
+        const bp = namedBlueprint(id);
+        return bp && this.mode !== 'account' ? this.session.addBlueprint(bp) && bp.id : null;
+      },
+      cleanStrikes: (blueprintId: string, heat: 'dull' | 'cherry' | 'bright') => cleanStrikes(boardFor(this.session.inventory, blueprintId), heat, this.session.data.progression.professions.blacksmithing?.mastery ?? 0),
     };
     (window as unknown as { __alloy: unknown }).__alloy = this.debug ? { ...api, ...dev } : api;
   }
