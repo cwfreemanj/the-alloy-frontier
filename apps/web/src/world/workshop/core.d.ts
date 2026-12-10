@@ -22,7 +22,10 @@ export interface Recipe {
   tags?: string[];
   parts: RecipePart[];
 }
-export type Theme = Record<string, { color: string; rough?: number; metal?: number; emissive?: string; glow?: number; tex?: string }>;
+export type Theme = Record<
+  string,
+  { color: string; label?: string; group?: string; rough?: number; metal?: number; emissive?: string; glow?: number; tex?: string | null; tile?: number; flat?: boolean; double?: boolean }
+>;
 export type TextureFactory = ((key: string) => THREE.Texture) & { clear(): void };
 
 export const DEFAULT_MATERIALS: Theme;
@@ -33,6 +36,11 @@ export class MaterialBank {
   constructor(theme: Theme);
   get(key: string, tint?: string | null): THREE.MeshStandardMaterial;
 }
+/** A part with the shape's default params filled in (`p` overrides them; lathe `pts` are [radius, y] pairs). */
+export function part(shape: string, o?: { name?: string; pos?: number[]; rot?: number[]; scale?: number[]; mat?: string; tint?: string | null; p?: Record<string, unknown> }): RecipePart;
+export function recipe(id: string, name: string, category: string, parts: RecipePart[], extra?: { notes?: string; tags?: string[] }): Recipe;
+/** Euler degrees that turn a part's +Y axis to point along (x, y, z). */
+export function aimY(x: number, y: number, z: number): number[];
 export function buildModel(r: Recipe, bank: MaterialBank): THREE.Group;
 export function optimizeForGame(group: THREE.Group): THREE.Group;
 export function starterLibrary(): Recipe[];
