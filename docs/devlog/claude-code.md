@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:39 — Pig names: main merged in again (#159)
+- **PR:** 158
+- **Asked for:** The fork session, 10 Dec: Neal told it to merge #158 and #159. #159 is in (main 4413533), and #158 conflicted with it in the dev log only. Merge main in, keep both sides' entries, rerun typecheck, unit tests and build, push without force and send it the new head; it merges #158 once GitHub's checks pass, and I don't merge it myself.
+- **Done:** Merged origin/main (4413533) into pig-labels as e04aff1. Only the dev log conflicted, in two places. Kept every entry from both sides, newest first by time; for the two at 09:49, this branch's comes first. Against main the file only gains this branch's entries, and against the branch only #159's, so nothing was lost.
+- **Not done / deferred:** Not merged by me: the fork session merges it on Neal's word once GitHub's checks pass. No browser run on the code with #159 merged in: #159 changed a quest step, herbs and saves, none of the files this fix touches, and the browser suite passed on each branch on its own (#158 run by the fork session, #159 by the lead session).
+- **Verified:** On e04aff1: npm run typecheck passed; npm test, 147 files, 1,152 tests passed; npm run build passed (the usual large-chunk warning).
+
 ## 2026-12-10 12:23 — Pig names: the browser tests pass, and fail without the fix
 - **PR:** 158
 - **Asked for:** The fork session, 10 Dec: it would run #158's browser tests itself, on Neal's go typed in its session, one run at a time across the sessions; it asked for the pushed head, and for the exact command if a run without the fix was still wanted.
