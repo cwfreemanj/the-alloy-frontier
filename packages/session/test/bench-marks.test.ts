@@ -111,9 +111,8 @@ describe('the whole quest', () => {
     expect(at(s)).toBe('bench'); // as written doesn't count
     expect(make('emberleaf_cloak', { core: 'flax_fibre' }).ok).toBe(true);
     expect(at(s)).toBe('brew');
+    // A plain Healing Salve has a herb in it: Emberleaf.
     expect(applyAction(s, { k: 'brew', recipe: 'healing_salve', qty: 1 }, { pos: null }).ok).toBe(true);
-    expect(at(s)).toBe('brew'); // plain
-    expect(applyAction(s, { k: 'brew', recipe: 'healing_salve', qty: 1, herbs: ['mossbell'] }, { pos: null }).ok).toBe(true);
     expect(at(s)).toBe('middle_marks');
     for (const id of MARK_STAGES.middle) read(s, id);
     const scrolls = () => Object.keys(s.inventory.scrolls ?? {}).length;
@@ -150,8 +149,81 @@ describe('the whole quest', () => {
   it('only moves on for the step it’s at', () => {
     const q = createQuestState(QUEST_BENCH_MARKS);
     expect(applyQuestEvent(QUEST_BENCH_MARKS, q, { type: 'marks', read: BENCH_MARKS.map((m) => m.id) }, 0).state.stepIndex).toBe(0);
+    expect(applyQuestEvent(QUEST_BENCH_MARKS, q, { type: 'event', event: 'brew_herbs' }, 0).state.stepIndex).toBe(0);
     expect(QUEST_LINE.map((d) => d.id)).toEqual(['the_edge_you_make', 'bench_marks']);
     const ids = QUEST_LINE.flatMap((d) => d.steps.map((x) => x.id));
     expect(new Set(ids).size).toBe(ids.length); // the screens and Orla's words go by these
+  });
+});
+
+/** A smith saved at a step of "Bench Marks", with `alchemy` if they have brewed. */
+function savedAt(step: string, alchemy?: { level: number; xp: number }): Session['data'] {
+  const d = JSON.parse(JSON.stringify(smith().data)) as Session['data'];
+  d.quests = { bench_marks: { questId: 'bench_marks', stepIndex: QUEST_BENCH_MARKS.steps.findIndex((x) => x.id === step), progress: {}, completed: false, log: [] } };
+  if (alchemy) d.progression.professions.alchemy = alchemy;
+  return d;
+}
+/** Loaded as the server (or a guest's browser) loads a character: from its save. */
+function load(d: Session['data']): Session {
+  const back = deserialize(serialize(d, 1));
+  if (!back.ok) throw new Error(back.reason);
+  return new Session(back.data);
+}
+const brewSalve = (s: Session, more: { herbs?: string[]; evidence?: { grind: string; moves: string[] } } = {}) => applyAction(s, { k: 'brew', recipe: 'healing_salve', qty: 1, ...more }, { pos: null });
+
+describe('“Something for the Road”: brew a potion with a herb in it', () => {
+  it('is done by a plain potion from the bag, for Emberleaf is a herb (until 10 Dec 2026, 60 of them weren’t)', () => {
+    for (const recipe of ['healing_salve', 'stamina_tonic']) {
+      const s = load(savedAt('brew'));
+      s.gather('t', 'emberleaf', 3, 0.6, {});
+      const xp = JSON.stringify(s.data.progression.adventurer);
+      const r = applyAction(s, { k: 'brew', recipe, qty: 1 }, { pos: null });
+      expect(r.ok, recipe).toBe(true);
+      expect(r.events).toContainEqual(expect.objectContaining({ type: 'quest_step', title: 'Something for the Road', next: 'Middle Ground' }));
+      expect(at(s), recipe).toBe('middle_marks');
+      expect(JSON.stringify(s.data.progression.adventurer)).not.toBe(xp); // its 60 XP
+    }
+  });
+
+  it('is done by a careful brew of Emberleaf alone, and by a potion with a herb added', () => {
+    const careful = load(savedAt('brew'));
+    careful.gather('t', 'emberleaf', 2, 0.6, {});
+    expect(brewSalve(careful, { evidence: { grind: 'coarse', moves: ['emberleaf'] } }).ok).toBe(true);
+    expect(at(careful)).toBe('middle_marks');
+    const added = load(savedAt('brew'));
+    for (const id of ['emberleaf', 'mossbell'] as const) added.gather('t', id, 2, 0.6, {});
+    expect(brewSalve(added, { herbs: ['mossbell'] }).ok).toBe(true);
+    expect(at(added)).toBe('middle_marks');
+  });
+
+  it('isn’t done by a brew that fails', () => {
+    const s = load(savedAt('brew'));
+    expect(brewSalve(s)).toMatchObject({ ok: false, error: 'missing_materials' });
+    expect(at(s)).toBe('brew');
+  });
+
+  it('counts potions brewed before it was asked for, as the stones are counted', () => {
+    const s = load(savedAt('bench', { level: 2, xp: 10 }));
+    for (const [id, n] of [['flax_fibre', 6], ['ironwood', 1], ['binding_flux', 2], ['emberleaf', 4]] as const) s.gather('t', id, n, 0.6, {});
+    expect(s.forge({ txId: s.nextTxId('t'), blueprintId: 'emberleaf_cloak', mode: 'quick', bufferQuantity: 2, slots: { core: 'flax_fibre' } } as never).ok).toBe(true);
+    expect(at(s)).toBe('middle_marks');
+    expect(s.data.quests!.bench_marks.log.map((l) => l.stepId)).toEqual(['bench', 'brew']);
+  });
+
+  it('lets a character saved at it with potions brewed go on when it loads, once; one that never brewed waits for a potion', () => {
+    // As the owner's was on 9 Dec 2026: about 60 potions brewed at the step while it didn't count them.
+    const stuck = load(savedAt('brew', { level: 4, xp: 30 }));
+    expect(at(stuck)).toBe('middle_marks');
+    expect(stuck.data.quests!.bench_marks.log.map((l) => l.stepId)).toEqual(['brew']);
+    const xp = JSON.stringify(stuck.data.progression.adventurer);
+    const again = load(stuck.data);
+    expect(at(again)).toBe('middle_marks');
+    expect(JSON.stringify(again.data.progression.adventurer)).toBe(xp); // paid once
+    expect(again.data.quests!.bench_marks.log).toHaveLength(1);
+    const never = load(savedAt('brew'));
+    expect(at(never)).toBe('brew');
+    never.gather('t', 'emberleaf', 2, 0.6, {});
+    expect(brewSalve(never).ok).toBe(true);
+    expect(at(never)).toBe('middle_marks');
   });
 });

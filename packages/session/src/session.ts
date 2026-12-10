@@ -40,6 +40,7 @@ import {
   type InventoryState, type ItemWear, isBroken, sellScroll, MAX_SCROLLS,
   MAX_HERBS,
   MIX_MAX_SECONDS,
+  hasHerb,
   herbLevel,
   herbTraits,
   herbsOf,
@@ -174,6 +175,12 @@ export function newSessionData(now: number): SessionData {
 /** Adventurer XP for the first reading of a bench mark, times how far out it is (1 to 3). */
 const MARK_XP = 40;
 
+/** Whether the character has brewed anything: only brewing trains Alchemy (ALCHEMY_XP_PER_POTION a potion). */
+const hasBrewed = (p: SessionData['progression']): boolean => {
+  const a = p.professions.alchemy;
+  return !!a && (a.level > 1 || a.xp > 0);
+};
+
 export class Session {
   data: SessionData;
   private listeners: Array<(e: SessionEvent) => void> = [];
@@ -187,6 +194,7 @@ export class Session {
     this.ensureStarterTools();
     this.seedItemBranches();
     this.txCounter = data.inventory.journal.length + 1;
+    this.settleStep();
   }
 
   on(fn: (e: SessionEvent) => void): () => void {
@@ -425,7 +433,14 @@ export class Session {
       // An epic story quest's honour (titles.ts).
       if (def.honour) this.earnHonour(def.honour);
     }
-    // A newly current step may already be satisfied by existing state.
+    this.settleStep();
+  }
+
+  /**
+   * The step now current may already be done by what the character has: when it's reached, and when a saved character
+   * loads (one saved at "Something for the Road" before 10 Dec 2026 with potions brewed that didn't count, say).
+   */
+  private settleStep(): void {
     const s = this.step();
     if (s?.objective.type === 'have') this.quest({ type: 'inventory', totals: this.totals() });
     if (s?.objective.type === 'marks') this.quest({ type: 'marks', read: this.data.marks ?? [] });
@@ -433,6 +448,8 @@ export class Session {
       const eq = this.equipped();
       if (eq && (eq.source === 'quick_forge' || eq.source === 'masterwork_forge')) this.quest({ type: 'event', event: 'equip_crafted' });
     }
+    // Potions brewed before count, as the stones read before do. Only brewing trains Alchemy, and every recipe has a herb in it.
+    if (s?.objective.type === 'event' && s.objective.event === 'brew_herbs' && hasBrewed(this.data.progression)) this.quest({ type: 'event', event: 'brew_herbs' });
   }
 
   /** Index of a step id in the main quest (for gating), or -1. */
@@ -1137,6 +1154,8 @@ export class Session {
     let r: ReturnType<typeof brewInventory>;
     let name: string;
     let branch: BranchId | undefined;
+    // What the recipe is made of, for the quest below.
+    let base: MaterialId[] = [];
     if (found) {
       if (!found.brew) return { ok: false, error: 'not_a_recipe', message: `${found.name} isn't brewed.` };
       if (level < found.requirement.level) return { ok: false, error: 'mastery_too_low', message: `${found.name} needs Alchemy ${found.requirement.level} (yours: ${level}).` };
@@ -1145,11 +1164,13 @@ export class Session {
       bonus += found.brew.quality;
       extra += found.brew.extra;
       const inputs = Object.fromEntries(found.brew.inputs.map((m) => [m.materialId, m.quantity]));
+      base = found.brew.inputs.map((m) => m.materialId);
       r = brewRecipe(this.data.inventory, { inputs, output: found.brew.output }, qty, bonus, extra, herbs);
       name = BREWS[found.brew.output].name;
       branch = (branchOf(found.piece) ?? undefined) as BranchId | undefined;
     } else {
       r = brewInventory(this.data.inventory, recipe, qty, bonus, extra, herbs);
+      base = Object.keys(BREWS[recipe as keyof typeof BREWS]?.inputs ?? {}) as MaterialId[];
       name = BREWS[recipe as keyof typeof BREWS]?.name ?? recipe;
       branch = BREW_BRANCH[recipe];
     }
@@ -1158,7 +1179,9 @@ export class Session {
     this.gainProficiency('alchemy', ALCHEMY_XP_PER_POTION * qty);
     this.emit({ type: 'toast', text: `Brewed ${r.made} ${name}${r.made > 1 ? 's' : ''}${r.herbs.length ? ` ${mixText(r.herbs)}` : ''}${found ? ` (${found.name})` : ''} (quality ${Math.round(r.quality * 100)}%${careful === null ? '' : `, brew ${Math.round(careful * 100)}%`})${extra ? ' · Distiller +1' : ''} · +${ALCHEMY_XP_PER_POTION * qty} Alchemy XP${branch ? ` · +${BRANCH_XP_PER_BREW * qty} ${branchLabel(branch)}` : ''}`, tone: 'good' });
     if (branch) this.gainBranch(branch, BRANCH_XP_PER_BREW * qty);
-    if (r.herbs.length) this.quest({ type: 'event', event: 'brew_herbs' });
+    // "Something for the Road" (docs/bench-marks.md): a potion with a herb in it, and Emberleaf is one, so a plain salve
+    // counts. Until 10 Dec 2026 only herbs added under "Add herbs" did, which the step never said: 60 potions didn't do it.
+    if (hasHerb([...base, ...r.herbs])) this.quest({ type: 'event', event: 'brew_herbs' });
     // A batch from a found Alchemy blueprint's scroll counts once toward learning it.
     if (found) this.learnByMaking(recipe);
     return { ok: true };
