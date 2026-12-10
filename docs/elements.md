@@ -1,7 +1,7 @@
 # Elements: what a player's fire, ice, thunder, earth and wind do
 
 **Status:** built, 10 Dec 2026. Part B of Neal's combat pass (his play notes of 10 Dec): the base for the bow's elemental
-arrows and the staff's spells (part C). For now, only Slow Match carries an element (fire).
+arrows and the staff's spells (part C, built the same day: see [weapon-skills.md](weapon-skills.md)).
 
 ## What each does
 
@@ -43,5 +43,4 @@ kills, leaves nothing behind.
 
 ## Not done
 
-- **Part C:** the skills that carry the other elements (the bow's elemental arrows, the staff's spells), with their own shots, areas and chains.
 - **No resistances:** an enemy made of fire burns like any other. That could come later, with each enemy's element.

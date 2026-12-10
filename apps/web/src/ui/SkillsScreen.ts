@@ -77,6 +77,10 @@ export function skillFacts(sk: SkillDef): string[] {
   if (a.lunge < 0) out.push('Leaps back');
   else if (a.lunge >= 2.5) out.push(`Dashes ${a.lunge} m`);
   if (a.projectile) out.push(`Reaches ${a.range} m`);
+  // What a skill that hits several does (Neal's combat pass, 10 Dec 2026).
+  if (a.spread?.kind === 'volley') out.push(`${a.spread.targets} arrows at once`);
+  else if (a.spread?.kind === 'burst') out.push(`Hits everyone within ${a.spread.reach} m of where it lands`);
+  else if (a.spread?.kind === 'chain') out.push(`Jumps to ${a.spread.targets - 1} more within ${a.spread.reach} m`);
   if (sk.damageType && sk.damageType !== WEAPON_FAMILIES[sk.family].damageType) out.push(`${DAMAGE_TYPE_NAMES[sk.damageType]} damage`);
   if (a.staggerMult >= 3.5) out.push('Staggers hard');
   if (a.element) out.push(ELEMENT_WORDS[a.element]);

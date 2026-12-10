@@ -52,6 +52,16 @@ export interface AttackDefinition {
   projectile?: { kind: 'arrow' | 'bolt'; speed: number; weapon: RangedKind };
   /** The element it carries, and what that does to an enemy it lands on (elements.ts). */
   element?: SkillElement;
+  /**
+   * It hits more than one (docs/elements.md, part C):
+   * - a volley's arrows go at the aimed enemy and the next ones in reach, and all of them may hit one enemy left alone;
+   * - a burst hits everyone within `reach` of where it lands;
+   * - a chain jumps from the enemy it struck to the next within `reach`, and on.
+   * `targets` at most, each once (but a volley's arrows). A passive may add to a volley's or a chain's (Triple Shot).
+   */
+  spread?: { kind: 'volley' | 'burst' | 'chain'; targets: number; reach: number };
+  /** A burst that comes down from above instead of flying (Rain of Arrows): seconds from loosing to landing. */
+  falls?: number;
 }
 
 export const ATTACKS: Record<AttackId, AttackDefinition> = {

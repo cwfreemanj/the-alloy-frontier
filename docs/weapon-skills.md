@@ -111,16 +111,16 @@ other attacks can't do. Each skill marked *or* is the other half of the choice a
 | | *or* | Quillon | ×1.4 | 8 s | 2.5 | ×1.9 more on an enemy that's attacking, or just has |
 | | 12 | Misericorde | ×2.3 | 14 s | 4 | ×2.1 more on one staggered or below 30% health; ignores 40% of defense |
 | | *or* | Rondel | ×1.4 | 9 s | 2.5 | Everyone around you |
-| Staff | 3 | Besom | ×1.4 | 8 s | 3 | A swing, not a spell: everyone around you, blunt |
-| | 6 | Linstock | ×1.6 | 8 s | 3 | A very fast bolt, 22 m |
-| | *or* | Rammer | ×1.1 | 8 s | 2.5 | A thrust, not a spell: breaks a guard, blunt |
-| | 12 | Slow Match | ×4.2 | 18 s | 7 | A second to make, a slow bolt, 18 m; staggers hard |
-| | *or* | Petard | ×1.8 | 11 s | 3.5 | A bolt that ignores 60% of defense, 20 m |
-| Bow | 3 | Parting Shot | ×1.2 | 8 s | 3 | Leaps back 3.6 m as it shoots, 20 m |
-| | 6 | Bodkin | ×2 | 9 s | 3 | Ignores 75% of defense, 26 m |
-| | *or* | Blunt | ×1.6 | 8 s | 3 | Blunt; staggers hard, 22 m |
-| | 12 | Clout | ×3.4 | 14 s | 5 | 36 m, farther than anything else |
-| | *or* | Broadhead | ×3 | 12 s | 4.5 | Slash, not pierce, 26 m |
+| Staff | 3 | Fireball | ×1.15 | 10 s | 4 | Bursts where it lands, on everyone within 2.5 m, and burns them; 18 m |
+| | 6 | Frost | ×1.3 | 11 s | 3.5 | A ring of frost: everyone within 4 m of you, chilled |
+| | *or* | Earth Spike | ×1.6 | 11 s | 4 | Spikes in a line 8 m ahead: everyone on it staggered hard |
+| | 12 | Chain Lightning | ×1.4 | 14 s | 4.5 | Jumps from enemy to enemy within 6 m, up to four, stunning each; 20 m |
+| | *or* | Gust | ×1 | 10 s | 3 | Knocks back everyone within 6 m in front of you |
+| Bow | 3 | Rain of Arrows | ×1.4 | 10 s | 3.5 | Comes down 0.8 s later on everyone within 2.5 m of the target; 20 m |
+| | 6 | Fire Arrow | ×1.8 | 9 s | 3 | Burns; 26 m |
+| | *or* | Ice Arrow | ×1.7 | 9 s | 3 | Chills; 26 m |
+| | 12 | Thunder Arrow | ×1.5 | 12 s | 4 | Jumps to two more within 6 m, stunning each; 26 m |
+| | *or* | Double Shot | ×0.9 each | 8 s | 3 | Two arrows at once (three with Triple Shot); 24 m |
 
 **What the choices make of each weapon:**
 
@@ -132,8 +132,8 @@ other attacks can't do. Each skill marked *or* is the other half of the choice a
 | Axe | a crowd in front (Hew) or armour (Kerf) | finish (Kindling) or leap in (Springboard) |
 | Mace | everyone around (Knell) or charge in (Bowl Over) | finish (Pestle) or crush armour (Mortar) |
 | Dagger | armour (In the Gap) or answer an attack (Quillon) | finish (Misericorde) or everyone around (Rondel) |
-| Staff | a fast bolt (Linstock) or a guard-breaking thrust (Rammer) | the slow great bolt (Slow Match) or armour (Petard) |
-| Bow | armour (Bodkin) or a blunt arrow that staggers (Blunt) | the long shot (Clout) or a cutting arrow (Broadhead) |
+| Staff | a crowd around you, chilled (Frost) or a line, staggered (Earth Spike) | a chain through a crowd (Chain Lightning) or room (Gust) |
+| Bow | fire (Fire Arrow) or ice (Ice Arrow) | a chain (Thunder Arrow) or two at once (Double Shot) |
 
 **What a skill is worth.** Measured for the time and stamina it takes, against plain attacks with the same weapon (a test in
 `skills.test.ts` keeps to it, for all 40):
@@ -164,7 +164,7 @@ At mastery 9 and 18, one of two. The first of each pair is the weapon's own (wha
 | Mace | Ignores 12% of defense, *or* attacks cost 10% less stamina | Staggers 20% harder, *or* skills ready 12% sooner |
 | Dagger | +5% critical hits, *or* attacks cost 10% less stamina | Ignores 12% of defense, *or* skills ready 12% sooner |
 | Staff | Skills ready 12% sooner, *or* attacks cost 10% less stamina | +5% damage, *or* +4% critical hits |
-| Bow | +4% critical hits, *or* attacks cost 10% less stamina | 6% faster, *or* skills ready 12% sooner |
+| Bow | +4% critical hits, *or* attacks cost 10% less stamina | Triple Shot (Double Shot looses three, Thunder Arrow jumps once more), *or* skills ready 12% sooner |
 
 ## 5. The names
 
@@ -182,13 +182,14 @@ their names already.
 | Knell | The sound of a struck bell. Old English *cnyll*, from striking | [Dictionary.com](https://www.dictionary.com/browse/knell) |
 | Cutpurse | A thief who cut the strap a purse hung by | [A.Word.A.Day](https://wordsmith.org/words/cutpurse.html) |
 | Misericorde | The thin dagger for the mortally wounded. French, "mercy" | [Wikipedia](https://en.wikipedia.org/wiki/Misericorde_(weapon)) |
-| Besom | A broom of twigs. Old English *besma* | [Merriam-Webster](https://www.merriam-webster.com/dictionary/besom) |
-| Linstock | A gunner's staff that held the match to fire a cannon. Dutch *lont* "match" + *stok* "stick" | [Merriam-Webster](https://www.merriam-webster.com/dictionary/linstock) |
-| Slow Match | The slow-burning cord a linstock held | [Wikipedia](https://en.wikipedia.org/wiki/Slow_match) |
-| Bodkin | A narrow arrowhead; an older word for a dagger | [Wikipedia](https://en.wikipedia.org/wiki/Bodkin_point) |
-| Clout | Long-range archery at a mark on the ground. Old English *clūt*, a piece of cloth | [Wikipedia](https://en.wikipedia.org/wiki/Clout_archery) |
 
-Slip Under, Clear the Ground, Felling Cut, Hew, Kindling, Pestle, In the Gap and Parting Shot are plain English for what they do.
+Slip Under, Clear the Ground, Felling Cut, Hew, Kindling, Pestle and In the Gap are plain English for what they do.
+
+**The bow's and the staff's, since 10 Dec 2026** (Neal's combat pass): a bow is all range and a staff all magic, with the
+elements ([elements.md](elements.md)), and their names are plain, as Neal wrote them: Rain of Arrows, Fire Arrow, Ice Arrow,
+Thunder Arrow, Double Shot (Triple Shot with the passive); Fireball, Frost, Earth Spike, Chain Lightning, Gust. A save that
+names one of the old ones (Parting Shot, Bodkin, Blunt, Clout, Broadhead; Besom, Linstock, Rammer, Slow Match, Petard) on a
+key or as a choice reads it as the new one in its place (`RENAMED_SKILLS`).
 
 **The 16 added with the choices (7 Dec).** Each was checked against the source given. The creative director may keep or change
 any of them.
@@ -207,17 +208,12 @@ any of them.
 | Mortar | The bowl a pestle grinds in, and the short cannon named after it, whose shells come down from high up. Latin *mortarium* | [Wiktionary](https://en.wiktionary.org/wiki/mortar), [Wikipedia](https://en.wikipedia.org/wiki/Mortar_(weapon)) |
 | Quillon | One arm of a sword's or dagger's cross, which catches a blade. Middle French, from *quille*, a ninepin | [Merriam-Webster](https://www.merriam-webster.com/dictionary/quillon), [Wiktionary](https://en.wiktionary.org/wiki/quillon) |
 | Rondel | The rondel dagger, a stabbing dagger named for its round guard. Old French *rondel*, "little round" | [Wikipedia](https://en.wikipedia.org/wiki/Rondel_dagger) |
-| Rammer | The gunner's staff that rams the charge home | [Wiktionary](https://en.wiktionary.org/wiki/rammer) |
-| Petard | A small bomb fixed to a gate to blow it in. French *péter* ("hoist with his own petard") | [Wikipedia](https://en.wikipedia.org/wiki/Petard) |
-| Blunt | An arrow with an unsharpened head, to stun rather than pierce | [Wikipedia](https://en.wikipedia.org/wiki/Arrow) |
-| Broadhead | The wide cutting arrowhead, as against the narrow bodkin | [Wikipedia](https://en.wikipedia.org/wiki/Arrow) |
 
 What the check turned up, for the creative director:
 - **Dropped:** *Overrun* (for Liechtenauer's *Überlaufen*) now reads as a charge, not a counter. *Main-Gauche* (the parrying
   dagger) is a stock dagger name in many games.
 - **Kept with care:**
   - Rondel's skill is a circle of stabs, not cuts, because the rondel was a stabbing dagger.
-  - Petard's bolt fastens and then goes off, because a petard was fixed to a gate, not fired.
   - Mortar works through the cannon, whose shells fall from high up. It's also the other half of Pestle on purpose: at mace
     mastery 12 you take the pestle or the mortar.
 - **Worth knowing:**
@@ -240,7 +236,7 @@ What the check turned up, for the creative director:
   enemy is in reach, and the wait is over. Also:
   - one use hits each enemy once (a shot, one enemy), where before a changed browser could send the same hit several times
     in its first second;
-  - a staff's Besom and Rammer are swings it accepts; sword swings with a staff are still refused;
+  - a staff's Frost, Earth Spike and Gust are spells shaped like swings (a ring, a line, a cone), which it accepts; sword swings with a staff are still refused;
   - a guest's mastery and choices aren't known to the server, so for them it allows the shortest wait a habit could give.
 - **`Session.chooseWeaponLesson`** makes a choice: free the first time at a level, `CHOICE_FEE` (20) coins after. The new
   skill takes the old one's key (or the first free key), and the stats are sent again.

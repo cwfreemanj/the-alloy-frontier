@@ -12,6 +12,11 @@ import {
   STAMINA_CONFIG,
   WEAPON_FAMILIES,
   WEAPON_MASTERY_MAX,
+  ELEMENT,
+  RENAMED_SKILLS,
+  mostExtraTargets,
+  spreadExtent,
+  targetsOf,
   checkChoice,
   chosenOption,
   cooldownAt,
@@ -63,7 +68,7 @@ describe('skills', () => {
   });
 
   it('every weapon can do more than one thing, however its skills are chosen: something for a guard, armor, a crowd, distance or a finish', () => {
-    const way = (s: SkillDef) => [s.attack.guardBreak, !!s.finisher, !!s.opening, !!s.ignoreDefense, s.attack.arcDeg >= 180, Math.abs(s.attack.lunge) > 2, !!s.attack.projectile && s.attack.range > 30, s.attack.damageMult >= 3].map(Number).join('') + (s.damageType ?? '');
+    const way = (s: SkillDef) => [s.attack.guardBreak, !!s.finisher, !!s.opening, !!s.ignoreDefense, s.attack.arcDeg >= 180, Math.abs(s.attack.lunge) > 2, !!s.attack.projectile && s.attack.range > 30, s.attack.damageMult >= 3].map(Number).join('') + (s.damageType ?? '') + (s.attack.element ?? '') + (s.attack.spread?.kind ?? '');
     for (const f of FAMILIES) {
       const [, at6, at12] = lessonsOf(f).filter((l) => l.kind === 'skill');
       // The two of a choice do different jobs...
@@ -86,9 +91,13 @@ describe('skills', () => {
     // Light I and II are cut short by the next; Light III isn't.
     const melee = combo.reduce((n, a) => n + a.damageMult, 0) / (combo[0].windup + combo[0].active + combo[1].windup + combo[1].active + time(combo[2]));
     for (const s of Object.values(SKILLS)) {
-      const worth = s.attack.damageMult / time(s.attack) / (plain[s.family] ?? melee);
+      // Several: wide, a burst or a chain, or a reach far past a swing's without shooting (Earth Spike, Gust). A volley's arrows
+      // may all land on one, so it's worth its arrows together, as for one enemy. Fire burns for its share again.
+      const several = s.attack.arcDeg >= 180 || s.attack.spread?.kind === 'burst' || s.attack.spread?.kind === 'chain' || (!s.attack.projectile && s.attack.range >= 6);
+      const dealt = s.attack.damageMult * (s.attack.spread?.kind === 'volley' ? s.attack.spread.targets : 1) * (s.attack.element === 'fire' ? 1 + ELEMENT.fire.share : 1);
+      const worth = dealt / time(s.attack) / (plain[s.family] ?? melee);
       const moment = s.finisher?.multiplier ?? s.opening;
-      const [least, most] = s.attack.arcDeg >= 180 ? [0.7, 1.2] : moment || s.attack.guardBreak ? [0.85, 1.2] : [1.1, 2];
+      const [least, most] = several ? [0.7, 1.2] : moment || s.attack.guardBreak ? [0.85, 1.2] : [1.1, 2];
       expect(worth, `${s.id} alone`).toBeGreaterThanOrEqual(least);
       expect(worth, `${s.id} alone`).toBeLessThanOrEqual(most);
       if (moment) {
@@ -98,7 +107,7 @@ describe('skills', () => {
       // Stamina has to last a fight: a skill gets well over half of what a plain attack does with it, at its moment or on two enemies.
       const light = plain[s.family] ? (s.family === 'bow' ? ATTACKS.shot : ATTACKS.bolt) : null;
       const perStamina = light ? light.damageMult / STAMINA_CONFIG.costs.light : combo.reduce((n, a) => n + a.damageMult, 0) / (3 * STAMINA_CONFIG.costs.light);
-      expect((s.attack.damageMult * (moment ?? (s.attack.arcDeg >= 180 ? 2 : 1))) / s.cost / perStamina, `${s.id} for its stamina`).toBeGreaterThanOrEqual(0.6);
+      expect((dealt * (moment ?? (several ? 2 : 1))) / s.cost / perStamina, `${s.id} for its stamina`).toBeGreaterThanOrEqual(0.6);
     }
   });
 
@@ -114,10 +123,10 @@ describe('skills', () => {
 
   it('takes the shorter cooldown of a weapon’s habits', () => {
     const c = new PlayerCombat(200);
-    const g = ctx(['besom'], { ranged: 'staff', abilityCooldowns: { besom: 7 } });
-    expect(c.request('besom', g)).toBe('started');
-    expect(c.attack!.id).toBe('besom'); // a swing, though a staff shoots
-    expect(c.cooldowns.besom).toBe(7);
+    const g = ctx(['frost'], { ranged: 'staff', abilityCooldowns: { frost: 7 } });
+    expect(c.request('frost', g)).toBe('started');
+    expect(c.attack!.id).toBe('frost'); // a ring around you, though a staff shoots
+    expect(c.cooldowns.frost).toBe(7);
   });
 
   it('a finisher hits harder on staggered or badly wounded enemies, a riposte on one that is attacking', () => {
@@ -135,7 +144,8 @@ describe('habits', () => {
     expect(habitsAt('greatsword', 8)).toEqual(habitsAt(null, 30));
     expect(habitsAt('greatsword', 9)).toMatchObject({ stagger: 0.2, damage: 0 });
     expect(habitsAt('greatsword', 18)).toMatchObject({ stagger: 0.2, damage: 0.05 });
-    for (const f of FAMILIES) for (const pair of HABITS[f]) for (const e of pair) expect(habitText(e)).toMatch(/\d+%/);
+    // Each says how much, in a share or a count (Triple Shot's arrows).
+    for (const f of FAMILIES) for (const pair of HABITS[f]) for (const e of pair) expect(habitText(e)).toMatch(/\d/);
     expect(Math.max(...HABIT_LEVELS, ...SKILL_LEVELS)).toBeLessThanOrEqual(WEAPON_MASTERY_MAX);
   });
 
@@ -152,8 +162,9 @@ describe('habits', () => {
   });
 
   it('says what a weapon teaches next, both halves of a choice', () => {
-    expect(nextLesson('bow', 1)).toEqual({ level: 3, name: 'Parting Shot' });
-    expect(nextLesson('bow', 3)).toEqual({ level: 6, name: 'Bodkin or Blunt' });
+    expect(nextLesson('bow', 1)).toEqual({ level: 3, name: 'Rain of Arrows' });
+    expect(nextLesson('bow', 3)).toEqual({ level: 6, name: 'Fire Arrow or Ice Arrow' });
+    expect(nextLesson('bow', 12)).toEqual({ level: 18, name: 'Triple Shot: Double Shot looses 3 arrows, and Thunder Arrow jumps 1 more or Skills are ready 12% sooner' });
     expect(nextLesson('bow', 6)).toEqual({ level: 9, name: '+4% chance of a critical hit or Attacks cost 10% less stamina' });
     expect(nextLesson('bow', 18)).toBeNull();
   });
@@ -250,5 +261,27 @@ describe('the skill bar', () => {
     expect(validSkillBars(undefined)).toBe(true);
     expect(validSkillBars({ mace: ['knell', null], bow: [] })).toBe(true);
     for (const bad of [null, [], 'x', { mace: 'knell' }, { mace: [1] }, { mace: ['a', 'b', 'c', 'd', 'e'] }]) expect(validSkillBars(bad)).toBe(false);
+  });
+});
+
+describe('skills that hit several, and the bow and staff before 10 Dec (Neal’s combat pass)', () => {
+  it('hit as many as they say: a volley and a chain one more with Triple Shot, a burst not', () => {
+    expect(targetsOf(ATTACKS.fire_arrow)).toBe(1);
+    expect(targetsOf(ATTACKS.double_shot)).toBe(2);
+    expect(targetsOf(ATTACKS.double_shot, 1)).toBe(3);
+    expect(targetsOf(ATTACKS.thunder_arrow, 1)).toBe(4);
+    expect(targetsOf(ATTACKS.rain_of_arrows, 1)).toBe(8);
+    expect(spreadExtent(ATTACKS.fireball)).toBe(2.5);
+    expect(spreadExtent(ATTACKS.chain_lightning)).toBe(18); // three jumps of 6 m
+    expect(spreadExtent(ATTACKS.double_shot)).toBe(0);
+    expect(mostExtraTargets('bow')).toBe(1);
+    expect(mostExtraTargets('mace')).toBe(0);
+  });
+
+  it('reads a save that names an old bow or staff skill, on a key or as a choice, as the new one in its place', () => {
+    expect(RENAMED_SKILLS.bodkin).toBe('fire_arrow');
+    expect(learnedSkills({ bow: { level: 12 } }, { bow: { 6: 'blunt', 12: 'broadhead' } }).map((s) => s.id)).toEqual(['rain_of_arrows', 'ice_arrow', 'double_shot']);
+    expect(normalizeSkillBar(['parting_shot', 'blunt', null, 'clout'], ['rain_of_arrows', 'ice_arrow', 'thunder_arrow'])).toEqual(['rain_of_arrows', 'ice_arrow', null, 'thunder_arrow']);
+    expect(learnedSkills({ staff: { level: 12 } }, { staff: { 6: 'rammer', 12: 'petard' } }).map((s) => s.id)).toEqual(['fireball', 'earth_spike', 'gust']);
   });
 });

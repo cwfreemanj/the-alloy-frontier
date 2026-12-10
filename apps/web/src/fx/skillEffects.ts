@@ -33,8 +33,12 @@ export const SKILL_COLOURS = {
   blunt: '#ffd8a0',
   /** The staff's bolts. */
   spell: '#c9a2ff',
-  /** Slow Match. */
+  /** The elements (elements.ts): what a fire, ice, thunder, earth or wind skill is drawn in. */
   fire: '#ff7a2a',
+  ice: '#9fe8ff',
+  thunder: '#8fd8ff',
+  earth: '#c8a070',
+  wind: '#d8f4e8',
   dust: '#b49a78',
   stone: '#6e6258',
   metal: '#c9d2da',
@@ -67,7 +71,7 @@ export function traitsOf(s: SkillDef): Trait[] {
 
 /** The one colour a skill is drawn in: its most telling trait's. */
 export function skillColour(s: SkillDef): string {
-  if (s.id === 'slow_match') return SKILL_COLOURS.fire;
+  if (s.attack.element) return SKILL_COLOURS[s.attack.element];
   if (s.finisher) return SKILL_COLOURS.finish;
   if (s.attack.guardBreak) return SKILL_COLOURS.guard;
   if (s.opening) return SKILL_COLOURS.counter;

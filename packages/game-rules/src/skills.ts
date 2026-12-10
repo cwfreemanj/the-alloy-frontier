@@ -54,19 +54,36 @@ export const SKILL_IDS = [
   'quillon',
   'rondel',
   // Staff
-  'besom',
-  'linstock',
-  'slow_match',
-  'rammer',
-  'petard',
+  'fireball',
+  'frost',
+  'chain_lightning',
+  'earth_spike',
+  'gust',
   // Bow
-  'parting_shot',
-  'bodkin',
-  'clout',
-  'blunt',
-  'broadhead',
+  'rain_of_arrows',
+  'fire_arrow',
+  'thunder_arrow',
+  'ice_arrow',
+  'double_shot',
 ] as const;
 export type SkillAttackId = (typeof SKILL_IDS)[number];
+
+/**
+ * The bow's and staff's skills before Neal's combat pass of 10 Dec 2026, and the new one in each's place: a save that
+ * names an old one (on a key, or as a choice) is read as the new one, so nobody loses a key or a choice.
+ */
+export const RENAMED_SKILLS: Readonly<Record<string, SkillAttackId>> = {
+  besom: 'fireball',
+  linstock: 'frost',
+  slow_match: 'chain_lightning',
+  rammer: 'earth_spike',
+  petard: 'gust',
+  parting_shot: 'rain_of_arrows',
+  bodkin: 'fire_arrow',
+  clout: 'thunder_arrow',
+  blunt: 'ice_arrow',
+  broadhead: 'double_shot',
+};
 
 /** Weapon mastery levels that teach a family's three skills, and its two habits. */
 export const SKILL_LEVELS = [3, 6, 12] as const;
@@ -130,14 +147,14 @@ const ROWS: Record<WeaponFamily, Array<[SkillAttackId, Row]>> = {
     ['misericorde', { name: 'Misericorde', cost: 4, finisher: { multiplier: 2.1, belowHealth: 0.3 }, ignoreDefense: 0.4, description: 'A finishing stab that goes partly through armor. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.35, recovery: 0.45, damageMult: 2.3, staggerMult: 1.5, range: 2.4, arcDeg: 45, lunge: 1.2, cooldown: 14, heavy: true } }],
   ],
   staff: [
-    ['besom', { name: 'Besom', cost: 3, damageType: 'blunt', description: 'Sweep the staff all the way around you and hit everyone close by.', attack: { windup: 0.25, active: 0.2, recovery: 0.4, damageMult: 1.4, staggerMult: 3.0, range: 3.0, arcDeg: 360, cooldown: 8, heavy: true } }],
-    ['linstock', { name: 'Linstock', cost: 3, description: 'A very fast magic bolt.', attack: { windup: 0.2, active: 0.06, recovery: 0.34, damageMult: 1.6, staggerMult: 1.4, range: 22, arcDeg: 14, cooldown: 8, projectile: { kind: 'bolt', speed: 48, weapon: 'staff' } } }],
-    ['slow_match', { name: 'Slow Match', cost: 7, description: 'Charge for a second, then loose a slow, heavy bolt that staggers hard.', attack: { windup: 1.1, active: 0.06, recovery: 0.6, damageMult: 4.2, staggerMult: 5.0, range: 18, arcDeg: 14, cooldown: 18, heavy: true, element: 'fire', projectile: { kind: 'bolt', speed: 14, weapon: 'staff' } } }],
+    ['fireball', { name: 'Fireball', cost: 4, description: 'A ball of fire that bursts where it lands and burns everyone close by.', attack: { windup: 0.45, active: 0.06, recovery: 0.4, damageMult: 1.15, staggerMult: 1.6, range: 18, arcDeg: 14, cooldown: 10, heavy: true, element: 'fire', spread: { kind: 'burst', targets: 8, reach: 2.5 }, projectile: { kind: 'bolt', speed: 18, weapon: 'staff' } } }],
+    ['frost', { name: 'Frost', cost: 3.5, description: 'A ring of frost bursts out around you and chills everyone close.', attack: { windup: 0.35, active: 0.2, recovery: 0.4, damageMult: 1.3, staggerMult: 1.4, range: 4, arcDeg: 360, cooldown: 11, element: 'ice' } }],
+    ['chain_lightning', { name: 'Chain Lightning', cost: 4.5, description: 'Lightning that leaps from enemy to enemy, up to four, and stuns each.', attack: { windup: 0.4, active: 0.06, recovery: 0.4, damageMult: 1.4, staggerMult: 1.4, range: 20, arcDeg: 14, cooldown: 14, heavy: true, element: 'thunder', spread: { kind: 'chain', targets: 4, reach: 6 }, projectile: { kind: 'bolt', speed: 40, weapon: 'staff' } } }],
   ],
   bow: [
-    ['parting_shot', { name: 'Parting Shot', cost: 3, description: 'Leap back and shoot.', attack: { windup: 0.24, active: 0.06, recovery: 0.3, damageMult: 1.2, staggerMult: 1.2, range: 20, arcDeg: 30, lunge: -3.6, cooldown: 8, projectile: { kind: 'arrow', speed: 42, weapon: 'bow' } } }],
-    ['bodkin', { name: 'Bodkin', cost: 3, ignoreDefense: 0.75, description: 'An arrow that goes through armor.', attack: { windup: 0.5, active: 0.06, recovery: 0.36, damageMult: 2.0, staggerMult: 1.0, range: 26, arcDeg: 12, cooldown: 9, projectile: { kind: 'arrow', speed: 52, weapon: 'bow' } } }],
-    ['clout', { name: 'Clout', cost: 5, description: 'A heavy shot that reaches farther than any other.', attack: { windup: 0.95, active: 0.06, recovery: 0.45, damageMult: 3.4, staggerMult: 2.2, range: 36, arcDeg: 10, cooldown: 14, heavy: true, projectile: { kind: 'arrow', speed: 60, weapon: 'bow' } } }],
+    ['rain_of_arrows', { name: 'Rain of Arrows', cost: 3.5, description: 'Loose a volley high into the air. Arrows come down on everyone around your target.', attack: { windup: 0.4, active: 0.06, recovery: 0.4, damageMult: 1.4, staggerMult: 1.2, range: 20, arcDeg: 14, cooldown: 10, falls: 0.8, spread: { kind: 'burst', targets: 8, reach: 2.5 }, projectile: { kind: 'arrow', speed: 40, weapon: 'bow' } } }],
+    ['fire_arrow', { name: 'Fire Arrow', cost: 3, description: 'A burning arrow that sets the enemy on fire.', attack: { windup: 0.45, active: 0.06, recovery: 0.36, damageMult: 1.8, staggerMult: 1.2, range: 26, arcDeg: 12, cooldown: 9, element: 'fire', projectile: { kind: 'arrow', speed: 46, weapon: 'bow' } } }],
+    ['thunder_arrow', { name: 'Thunder Arrow', cost: 4, description: 'A charged arrow. Lightning jumps from the enemy to two more nearby and stuns each.', attack: { windup: 0.5, active: 0.06, recovery: 0.4, damageMult: 1.5, staggerMult: 1.4, range: 26, arcDeg: 12, cooldown: 12, heavy: true, element: 'thunder', spread: { kind: 'chain', targets: 3, reach: 6 }, projectile: { kind: 'arrow', speed: 50, weapon: 'bow' } } }],
   ],
 };
 
@@ -172,12 +189,12 @@ const OTHERS: Record<WeaponFamily, [[SkillAttackId, Row], [SkillAttackId, Row]]>
     ['rondel', { name: 'Rondel', cost: 2.5, description: 'Turn on the spot and stab everyone around you.', attack: { windup: 0.14, active: 0.16, recovery: 0.3, damageMult: 1.4, staggerMult: 1.2, range: 2.4, arcDeg: 360, cooldown: 9 } }],
   ],
   staff: [
-    ['rammer', { name: 'Rammer', cost: 2.5, damageType: 'blunt', description: 'Drive the end of the staff into the enemy to break their guard.', attack: { windup: 0.2, recovery: 0.36, damageMult: 1.1, staggerMult: 3.4, range: 2.8, arcDeg: 50, lunge: 1.0, guardBreak: true, cooldown: 8 } }],
-    ['petard', { name: 'Petard', cost: 3.5, ignoreDefense: 0.6, description: 'A magic bolt that goes through armor.', attack: { windup: 0.4, active: 0.06, recovery: 0.36, damageMult: 1.8, staggerMult: 1.6, range: 20, arcDeg: 14, cooldown: 11, projectile: { kind: 'bolt', speed: 30, weapon: 'staff' } } }],
+    ['earth_spike', { name: 'Earth Spike', cost: 4, description: 'Stone spikes burst from the ground in a line in front of you and stagger everyone on it.', attack: { windup: 0.4, active: 0.15, recovery: 0.4, damageMult: 1.6, staggerMult: 4, range: 8, arcDeg: 24, cooldown: 11, heavy: true, element: 'earth' } }],
+    ['gust', { name: 'Gust', cost: 3, description: 'A blast of wind that knocks back everyone in front of you.', attack: { windup: 0.3, active: 0.15, recovery: 0.35, damageMult: 1.0, staggerMult: 2.0, range: 6, arcDeg: 100, cooldown: 10, element: 'wind' } }],
   ],
   bow: [
-    ['blunt', { name: 'Blunt', cost: 3, damageType: 'blunt', description: 'A blunt arrow that staggers hard.', attack: { windup: 0.36, active: 0.06, recovery: 0.34, damageMult: 1.6, staggerMult: 3.6, range: 22, arcDeg: 14, cooldown: 8, heavy: true, projectile: { kind: 'arrow', speed: 40, weapon: 'bow' } } }],
-    ['broadhead', { name: 'Broadhead', cost: 4.5, damageType: 'slash', description: 'A wide cutting arrow. Slash damage, not pierce.', attack: { windup: 0.7, active: 0.06, recovery: 0.42, damageMult: 3.0, staggerMult: 1.8, range: 26, arcDeg: 10, cooldown: 12, heavy: true, projectile: { kind: 'arrow', speed: 50, weapon: 'bow' } } }],
+    ['ice_arrow', { name: 'Ice Arrow', cost: 3, description: 'A freezing arrow that chills the enemy and slows everything it does.', attack: { windup: 0.4, active: 0.06, recovery: 0.34, damageMult: 1.7, staggerMult: 1.2, range: 26, arcDeg: 12, cooldown: 9, element: 'ice', projectile: { kind: 'arrow', speed: 46, weapon: 'bow' } } }],
+    ['double_shot', { name: 'Double Shot', cost: 3, description: 'Two arrows at once, at your target and the next enemy in reach.', attack: { windup: 0.35, active: 0.06, recovery: 0.34, damageMult: 0.9, staggerMult: 0.8, range: 24, arcDeg: 30, cooldown: 8, spread: { kind: 'volley', targets: 2, reach: 0 }, projectile: { kind: 'arrow', speed: 44, weapon: 'bow' } } }],
   ],
 };
 
@@ -233,8 +250,10 @@ export interface HabitEffects {
   ignoreDefense: number;
   /** Skills ready sooner. */
   cooldown: number;
+  /** One more arrow in a volley, and one more jump in a chain (the bow's Triple Shot). */
+  extraTarget: number;
 }
-export const NO_HABITS: HabitEffects = { staminaCost: 0, attackSpeed: 0, stagger: 0, damage: 0, critChance: 0, ignoreDefense: 0, cooldown: 0 };
+export const NO_HABITS: HabitEffects = { staminaCost: 0, attackSpeed: 0, stagger: 0, damage: 0, critChance: 0, ignoreDefense: 0, cooldown: 0, extraTarget: 0 };
 
 /** The plain habits a family may take instead of its own: cheaper at mastery 9, skills sooner at 18. */
 const CHEAPER: Partial<HabitEffects> = { staminaCost: 0.1 };
@@ -252,7 +271,7 @@ export const HABITS: Record<WeaponFamily, [[Partial<HabitEffects>, Partial<Habit
   mace: [[{ ignoreDefense: 0.12 }, CHEAPER], [{ stagger: 0.2 }, SOONER]],
   dagger: [[{ critChance: 0.05 }, CHEAPER], [{ ignoreDefense: 0.12 }, SOONER]],
   staff: [[{ cooldown: 0.12 }, CHEAPER], [{ damage: 0.05 }, { critChance: 0.04 }]],
-  bow: [[{ critChance: 0.04 }, CHEAPER], [{ attackSpeed: 0.06 }, SOONER]],
+  bow: [[{ critChance: 0.04 }, CHEAPER], [{ extraTarget: 1 }, SOONER]],
 };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -264,6 +283,7 @@ const HABIT_WORDS: Record<keyof HabitEffects, (v: number) => string> = {
   critChance: (v) => `+${pct(v)} chance of a critical hit`,
   ignoreDefense: (v) => `Hits ignore ${pct(v)} of the target’s defense`,
   cooldown: (v) => `Skills are ready ${pct(v)} sooner`,
+  extraTarget: (v) => `Triple Shot: Double Shot looses ${2 + v} arrows, and Thunder Arrow jumps ${v} more`,
 };
 /** A habit in words. */
 export const habitText = (e: Partial<HabitEffects>): string => (Object.keys(e) as Array<keyof HabitEffects>).map((k) => HABIT_WORDS[k](e[k]!)).join(' · ');
@@ -310,7 +330,8 @@ export const lessonsOf = (family: WeaponFamily): Lesson[] => LESSONS[family];
 /** The option chosen at a lesson with a choice (null: none chosen yet, or an id the game no longer knows). */
 export function choiceAt(lesson: Lesson, choices: WeaponChoices | undefined): LessonOption | null {
   if (lesson.options.length < 2) return null;
-  const id = choices?.[lesson.family]?.[String(lesson.level)];
+  const saved = choices?.[lesson.family]?.[String(lesson.level)];
+  const id = saved && (RENAMED_SKILLS[saved] ?? saved);
   return lesson.options.find((o) => o.id === id) ?? null;
 }
 
@@ -353,6 +374,26 @@ export function leastCooldown(attackId: string, cooldown: number, family: Weapon
 export function nextLesson(family: WeaponFamily, level: number): { level: number; name: string } | null {
   const l = LESSONS[family].find((x) => x.level > level);
   return l ? { level: l.level, name: l.options.map((o) => o.name).join(' or ') } : null;
+}
+
+/** How many one use of an attack may hit: one, or its spread's, a volley's and a chain's one more for each extra target. */
+export function targetsOf(a: Pick<AttackDefinition, 'spread'>, extraTarget = 0): number {
+  if (!a.spread) return 1;
+  return a.spread.targets + (a.spread.kind === 'burst' ? 0 : Math.max(0, Math.floor(extraTarget)));
+}
+
+/** How far past its range an attack's last target may be: a burst's reach, or a chain's reach for each jump. */
+export function spreadExtent(a: Pick<AttackDefinition, 'spread'>, extraTarget = 0): number {
+  if (!a.spread) return 0;
+  if (a.spread.kind === 'burst') return a.spread.reach;
+  if (a.spread.kind === 'chain') return a.spread.reach * (targetsOf(a, extraTarget) - 1);
+  return 0;
+}
+
+/** The most extra targets any choice of a family's passives could give: what a guest is allowed, whose choices the server doesn't know. */
+export function mostExtraTargets(family: WeaponFamily | null): number {
+  if (!family) return 0;
+  return LESSONS[family].filter((l) => l.kind === 'habit').reduce((n, l) => n + Math.max(...l.options.map((o) => o.habit!.extraTarget ?? 0)), 0);
 }
 
 /** Coins to change a choice made before. The first choice at a level is free (docs/weapon-skills.md, section 2). */
@@ -398,7 +439,8 @@ export function normalizeSkillBar(bar: unknown, learned: readonly string[]): Ski
   const out: SkillBar = Array.from({ length: SKILL_BAR_SIZE }, () => null);
   const seen = new Set<string>();
   if (Array.isArray(bar)) {
-    bar.slice(0, SKILL_BAR_SIZE).forEach((v, i) => {
+    bar.slice(0, SKILL_BAR_SIZE).forEach((saved, i) => {
+      const v = typeof saved === 'string' ? (RENAMED_SKILLS[saved] ?? saved) : saved;
       if (typeof v === 'string' && learned.includes(v) && !seen.has(v)) {
         out[i] = v;
         seen.add(v);

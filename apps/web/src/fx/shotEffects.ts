@@ -1,6 +1,6 @@
 /**
  * What arrows and bolts look like in flight and where they land (docs/combat-effects.md, part 2): a faint streak behind
- * a plain arrow, a bright tracer behind the bow's skills, sparkles shed by the staff's bolts, and Slow Match's fireball
+ * a plain arrow, a bright tracer behind the bow's skills, sparkles shed by the staff's bolts, and the Fireball
  * trailing smoke that bursts where it strikes. Presentation only: where a shot goes and what it hits is the game's.
  */
 import * as THREE from 'three';
@@ -24,21 +24,20 @@ export interface ShotLook {
 /** Each shot's look, from the attack that made it (`colour`: the weapon's, for plain shots). */
 export function shotLook(attackId: string | undefined, kind: 'arrow' | 'bolt', colour: string): ShotLook {
   switch (attackId) {
-    case 'clout':
-      return { trail: 'tracer', colour: '#ffd27a', scale: 1.4, impact: 'pierce', release: true };
-    case 'bodkin':
-      return { trail: 'tracer', colour: '#e8f6ff', scale: 1, impact: 'pierce', release: true };
-    case 'blunt':
-      return { trail: 'arrow', colour: '#ffd8a0', scale: 1, impact: 'thump', release: false };
-    case 'broadhead':
-      return { trail: 'tracer', colour: '#ff7a6a', scale: 1.1, impact: 'cut', release: true };
-    case 'parting_shot':
+    // The bow's arrows and the staff's spells (Neal's combat pass, 10 Dec 2026), each in its element's colour.
+    case 'rain_of_arrows':
       return { trail: 'tracer', colour: '#cfe8ff', scale: 0.9, impact: 'arrow', release: true };
-    case 'linstock':
-      return { trail: 'spark', colour: '#9fd8ff', scale: 1, impact: 'burst', release: true };
-    case 'petard':
-      return { trail: 'spark', colour: '#ffcf6a', scale: 1.15, impact: 'blast', release: true };
-    case 'slow_match':
+    case 'fire_arrow':
+      return { trail: 'fire', colour: '#ff7a2a', scale: 1, impact: 'burst', release: true };
+    case 'ice_arrow':
+      return { trail: 'tracer', colour: '#9fe8ff', scale: 1.1, impact: 'pierce', release: true };
+    case 'thunder_arrow':
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.2, impact: 'burst', release: true };
+    case 'double_shot':
+      return { trail: 'tracer', colour: '#e8f6ff', scale: 0.9, impact: 'arrow', release: true };
+    case 'chain_lightning':
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.3, impact: 'burst', release: true };
+    case 'fireball':
       return { trail: 'fire', colour: '#ff7a2a', scale: 2, impact: 'explosion', release: true };
     default:
       return kind === 'bolt' ? { trail: 'spark', colour, scale: 0.8, impact: 'burst', release: false } : { trail: 'arrow', colour, scale: 1, impact: 'arrow', release: false };
@@ -46,6 +45,25 @@ export function shotLook(attackId: string | undefined, kind: 'arrow' | 'bolt', c
 }
 
 const v = new THREE.Vector3();
+
+/**
+ * Rain of Arrows (Neal's combat pass, 10 Dec 2026): the volley comes down around where the enemy stood, in waves over
+ * `seconds`, and lands with a ring of dust and glints at the end, when it hits (the rules decide whom).
+ */
+export function rainOfArrows(fx: Effects, at: THREE.Vector3, reach: number, seconds: number): void {
+  const waves = 6;
+  const down = new THREE.Vector3(0, -1, 0);
+  for (let i = 0; i < waves; i++) {
+    fx.after((i * seconds) / waves, () =>
+      fx.spray({ count: fx.n(9, 3), at: at.clone().setY(at.y + 9), spread: reach, flat: 0.1, dir: down, cone: 0.12, speed: [18, 22], life: [0.42, 0.5], size: [0.025, 0.035], color: '#e8f6ff', intensity: 1.4, cell: CELL.streak, stretch: 0.09 }),
+    );
+  }
+  fx.after(seconds, () => {
+    fx.ring(at.clone().setY(at.y + 0.08), '#e8f6ff', reach, 0.4);
+    fx.spray({ count: fx.n(10, 3), at: at.clone().setY(at.y + 0.15), spread: reach * 0.8, flat: 0.2, speed: [0.5, 1.5], up: 0.4, life: [0.5, 0.9], size: [0.25, 0.4], grow: 2, color: '#a8957a', alpha: 0.45, drag: 2, cell: CELL.smoke, glow: false });
+    fx.sound('arrowHit', at, 1);
+  });
+}
 
 /** One frame of a shot in flight at `pos`, going `dir` (unit) at `speed`. */
 export function shotTrail(fx: Effects, look: ShotLook, pos: THREE.Vector3, dir: THREE.Vector3, speed: number, dt: number): void {

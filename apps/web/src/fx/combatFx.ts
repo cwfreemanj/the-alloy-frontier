@@ -114,8 +114,8 @@ export class CombatFx {
       o.charging = false;
       return;
     }
-    // A long wind-up builds on the weapon: Slow Match's fire, or motes of the skill's colour (Felling Cut, Clout...).
-    const fire = a.id === 'slow_match';
+    // A long wind-up builds on the weapon: a fire skill's flames, or motes of the skill's colour (Felling Cut...).
+    const fire = a.element === 'fire';
     const charging = s.phase === 'windup' && (fire || (a.windup >= 0.5 && !!SKILLS[a.id]));
     if (charging && !o.charging) this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
     o.charging = charging;

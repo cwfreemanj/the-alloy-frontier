@@ -85,6 +85,7 @@ import { ActivityLog } from '../ui/ActivityLog';
 import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
 import { Projectiles } from './Projectiles';
+import { looseSpread } from './SpreadShots';
 import { EnemyShotPlay } from './EnemyShotPlay';
 import { TradingPost } from '../ui/TradingPost';
 import { GuildChest } from '../ui/GuildChest';
@@ -1880,6 +1881,8 @@ export class Game {
       for (const e of this.enemies) if (inRange(e) && inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius) && dist2(e.pos2, this.player.pos2) < bestD) ((bestD = dist2(e.pos2, this.player.pos2)), (target = e));
     }
     const colour = this.weapon()?.result.imbuements.length ? '#7ff0ff' : p.kind === 'bolt' ? '#c9a2ff' : '#ffe6c8';
+    // A skill that hits several: a volley, a rain or a burst, a chain (SpreadShots.ts).
+    if (target && a.spread) return looseSpread({ enemies: () => this.enemies, inRange, playerPos: () => this.player.pos2, projectiles: this.projectiles, effects: this.effects, land: (e, at) => this.landHit(e, at), extraTarget: () => this.session.habits().extraTarget }, a, target, from, colour);
     if (target) {
       const t = target;
       const aimAt = () => (t.brain.alive ? t.position.clone().setY(t.position.y + 1.1 * t.def.scale) : null);

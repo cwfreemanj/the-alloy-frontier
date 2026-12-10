@@ -188,7 +188,7 @@ describe('weapon skills', () => {
 });
 
 describe('bows and staffs', () => {
-  it('an arrow twangs away and thunks home; Slow Match roars away and explodes', () => {
+  it('an arrow twangs away and thunks home; the Fireball roars away and explodes', () => {
     const { fx, at, names } = rig();
     const shots = new Projectiles(new THREE.Scene(), fx);
     const target = new THREE.Vector3(at.x, at.y + 1.2, at.z + 6);
@@ -205,7 +205,7 @@ describe('bows and staffs', () => {
     expect(arrived).toBe(1);
     expect(names()).toContain('arrowHit');
     arrived = 0;
-    shots.launch('bolt', new THREE.Vector3(at.x, at.y + 1.3, at.z), new THREE.Vector3(0, 0, 1), 14, 18, () => target, () => arrived++, '#c9a2ff', 'slow_match');
+    shots.launch('bolt', new THREE.Vector3(at.x, at.y + 1.3, at.z), new THREE.Vector3(0, 0, 1), 14, 18, () => target, () => arrived++, '#c9a2ff', 'fireball');
     expect(names().at(-1)).toBe('fireWhoosh');
     fly();
     expect(arrived).toBe(1);
@@ -258,7 +258,7 @@ describe('enemies', () => {
 });
 
 describe('long wind-ups', () => {
-  it('Slow Match’s fire and a long skill’s charge are heard once, as they start', () => {
+  it('a fire skill’s gathering flames and a long skill’s charge are heard once, as they start', () => {
     const { fx, at, names } = rig();
     const cfx = new CombatFx(fx);
     const group = new THREE.Group();
@@ -268,8 +268,8 @@ describe('long wind-ups', () => {
     group.add(tip);
     const sword = { group, tip } as unknown as SwordVisual;
     const swinger = (attack: AttackDefinition, phase: string, k: number): Swinger => ({ key: 'me', sword, attack, phase, k, imbued: false, at, windup: 0.25 });
-    for (let i = 0; i < 30; i++) cfx.step(1 / 60, swinger(SKILL_ATTACKS.slow_match, 'windup', i / 30));
-    cfx.step(1 / 60, swinger(SKILL_ATTACKS.slow_match, 'active', 0));
+    for (let i = 0; i < 30; i++) cfx.step(1 / 60, swinger(SKILL_ATTACKS.fireball, 'windup', i / 30));
+    cfx.step(1 / 60, swinger(SKILL_ATTACKS.fireball, 'active', 0));
     expect(names().filter((n) => n === 'fireGather')).toHaveLength(1);
     const felling = SKILL_ATTACKS.felling_cut;
     expect(felling.windup).toBeGreaterThanOrEqual(0.5);
