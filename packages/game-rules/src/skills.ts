@@ -11,6 +11,7 @@
  * A skill is one row here: who may use it, what it costs, the attack itself (ATTACKS in combat.ts takes it from here) and
  * its extra rules. Nothing in this file may import a value from combat.ts or stamina.ts, which both read it.
  */
+import { awakeningMultiplier } from './awakenings';
 import type { DamageType, WeaponFamily } from '@alloy/item-gen';
 import type { AttackDefinition } from './combat';
 
@@ -207,13 +208,14 @@ export interface SkillTarget {
 /** In an attack, or just out of one: from its first tell until it has recovered. */
 const ATTACKING = ['telegraph', 'attack', 'recover'];
 
-/** How much harder an attack hits this target for the state it's in (1 for anything but a skill that cares). */
+/** How much harder an attack hits this target for the state it's in (1 for anything but a skill or ability that cares). */
 export function targetMultiplier(attackId: string, target: SkillTarget): number {
   const s = SKILLS[attackId];
   let m = 1;
   if (s?.finisher && (target.state === 'stagger' || target.health / target.def.maxHealth < s.finisher.belowHealth)) m *= s.finisher.multiplier;
   if (s?.opening && ATTACKING.includes(target.state)) m *= s.opening;
-  return m;
+  // An awakened ability's own (Hildegicel melts into a badly hurt enemy).
+  return m * awakeningMultiplier(attackId, target);
 }
 
 // ---------------------------------------------------------------- habits

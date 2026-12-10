@@ -5,6 +5,7 @@
  */
 import type { WeaponStats } from '@alloy/item-gen';
 import { incomingContest } from './attributes';
+import { HILDEGICEL, isKeyAwakening } from './awakenings';
 import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
   STAMINA_CONFIG,
@@ -18,11 +19,11 @@ import {
   type StaminaState,
 } from './stamina';
 
-export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | SkillAttackId | RangedAttackId;
+export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | 'hildegicel' | SkillAttackId | RangedAttackId;
 /** Bows shoot arrows and staves cast bolts (playtest 3 Dec): the light and heavy attacks of a ranged weapon. */
 export type RangedAttackId = 'shot' | 'power_shot' | 'bolt' | 'blast';
 export type RangedKind = 'bow' | 'staff';
-export type ActionKind = 'light' | 'heavy' | 'guardbreaker' | 'dodge' | 'storm_arc' | SkillAttackId;
+export type ActionKind = 'light' | 'heavy' | 'guardbreaker' | 'dodge' | 'storm_arc' | 'hildegicel' | SkillAttackId;
 
 export interface AttackDefinition {
   id: AttackId;
@@ -57,6 +58,8 @@ export const ATTACKS: Record<AttackId, AttackDefinition> = {
   heavy: { id: 'heavy', name: 'Heavy Strike', stamina: 'heavy', windup: 0.42, active: 0.16, recovery: 0.5, damageMult: 2.0, staggerMult: 2.6, range: 2.9, arcDeg: 100, lunge: 1.0, guardBreak: false, heavy: true },
   guardbreaker: { id: 'guardbreaker', name: 'Guardbreaker', stamina: 'guardbreaker', windup: 0.48, active: 0.16, recovery: 0.55, damageMult: 1.5, staggerMult: 4.0, range: 2.9, arcDeg: 80, lunge: 1.8, guardBreak: true, cooldown: 8, heavy: true },
   storm_arc: { id: 'storm_arc', name: 'Storm Arc', stamina: 'storm_arc', windup: 0.25, active: 0.2, recovery: 0.4, damageMult: 1.3, staggerMult: 2.2, range: 4.5, arcDeg: 360, lunge: 0, guardBreak: false, cooldown: 12, heavy: true },
+  // Hildegicel (docs/awakenings.md): an overhead blow from the awakened Hrofsele Greatsword. awakenings.ts has its melt.
+  hildegicel: { id: 'hildegicel', name: 'Hildegicel', stamina: 'hildegicel', windup: 0.55, active: 0.18, recovery: 0.6, damageMult: HILDEGICEL.blow, staggerMult: 3, range: 3, arcDeg: 90, lunge: 1, guardBreak: false, cooldown: 40, heavy: true },
   // Ranged (playtest 3 Dec): a bow's shot and drawn shot, a staff's bolt and blast. Narrow arcs: they aim.
   shot: { id: 'shot', name: 'Shot', stamina: 'light', windup: 0.3, active: 0.06, recovery: 0.32, damageMult: 1, staggerMult: 0.6, range: 24, arcDeg: 14, lunge: 0, guardBreak: false, heavy: false, projectile: { kind: 'arrow', speed: 38, weapon: 'bow' } },
   power_shot: { id: 'power_shot', name: 'Drawn Shot', stamina: 'heavy', windup: 0.72, active: 0.06, recovery: 0.42, damageMult: 2.1, staggerMult: 1.8, range: 28, arcDeg: 10, lunge: 0, guardBreak: false, heavy: true, projectile: { kind: 'arrow', speed: 50, weapon: 'bow' } },
@@ -145,6 +148,11 @@ export interface IncomingHit {
   guard?: GuardKind;
   /** The guard is held with a shield (an unbroken one in the off-hand), not only a weapon. */
   shield?: boolean;
+  /**
+   * A worn ward (Herenet, docs/awakenings.md): asked with what the blow would do once dodge and guard have had their say,
+   * and the health it would land on. True: the blow is turned aside, and does nothing at all.
+   */
+  ward?: (damage: number, health: number, maxHealth: number) => boolean;
 }
 
 export interface HitOutcome {
@@ -154,6 +162,8 @@ export interface HitOutcome {
   guardBroken: boolean;
   staggered: boolean;
   killed: boolean;
+  /** A worn ward turned it aside (IncomingHit.ward). */
+  turned?: boolean;
 }
 
 /** Ensures a single swing can damage each target at most once (M1 acceptance 6). */
@@ -239,8 +249,8 @@ export class PlayerCombat {
   /** Request an action. Inputs during an attack are buffered so combos feel responsive. */
   request(kind: ActionKind, ctx: CombatContext): RequestResult {
     if (this.phase === 'dead' || this.phase === 'stagger') return this.reject(kind, 'busy');
-    // Abilities and skills must be granted by the context (imbued weapon, learned skill in hand).
-    if ((kind === 'storm_arc' || isSkill(kind)) && !(ctx.abilities ?? []).includes(kind)) return this.reject(kind, 'unavailable');
+    // Abilities and skills must be granted by the context (an awakened weapon, a learned skill in hand).
+    if ((isKeyAwakening(kind) || isSkill(kind)) && !(ctx.abilities ?? []).includes(kind)) return this.reject(kind, 'unavailable');
     const cdKey = kind !== 'dodge' && kind !== 'light' && ATTACKS[kind].cooldown ? kind : null;
     if (cdKey && (this.cooldowns[cdKey] ?? 0) > 0) return this.reject(kind, 'cooldown');
 
@@ -383,6 +393,7 @@ export class PlayerCombat {
     const raw = Number.isFinite(hit.rawDamage) ? Math.max(0, hit.rawDamage) : 0;
     let damage = raw;
     const out: HitOutcome = { ...none };
+    let staggerFor = 0;
 
     if (this.blocking && hit.facingDot >= BLOCK_FRONT_DOT) {
       const cost = raw * STAMINA_CONFIG.blockHitCostRatio;
@@ -394,15 +405,21 @@ export class PlayerCombat {
         this.stamina = spend(this.stamina, this.stamina.current);
         damage = raw * 0.6;
         out.guardBroken = true;
-        this.stagger(0.8);
-        out.staggered = true;
+        staggerFor = 0.8;
       }
     } else if (hit.heavy) {
-      this.stagger(0.45);
+      staggerFor = 0.45;
+    }
+
+    // A worn ward turns the blow aside before it lands: no damage, no stagger.
+    const landing = Math.round(damage * 10) / 10;
+    if (hit.ward && landing > 0 && hit.ward(landing, this.health, this.maxHealth)) return { ...out, staggered: false, turned: true };
+    if (staggerFor) {
+      this.stagger(staggerFor);
       out.staggered = true;
     }
 
-    out.damage = Math.round(damage * 10) / 10;
+    out.damage = landing;
     this.health = Math.max(0, this.health - out.damage);
     if (this.health <= 0) {
       this.phase = 'dead';

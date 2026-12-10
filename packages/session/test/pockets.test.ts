@@ -107,6 +107,26 @@ describe('the hidden ways', () => {
     for (const bad of [null, [], { kills: { x: -1 } }, { kills: { x: 1.5 } }, { felled: 'e' }, { looted: Array(65).fill('p') }, { other: 1 }]) expect(validExplore(bad), JSON.stringify(bad)).toBe(false);
   });
 
+  it('gives one of the Hrofsele’s named pieces, and opens once more for a character who emptied the old chest', () => {
+    const fresh = new Session(newSessionData(1000));
+    expect(open(fresh, 'pocket_thornveil').ok).toBe(true);
+    const got = Object.values(fresh.data.inventory.scrolls ?? {})[0];
+    expect(['Hrofsele Greatsword', 'Hrofsele Mail']).toContain(got.name);
+    expect(fresh.data.explore?.looted).toEqual(['pocket_thornveil@2']);
+    expect(open(fresh, 'pocket_thornveil')).toMatchObject({ ok: false, error: 'searched' });
+
+    // Emptied before the named pieces: it opens once more, for the named piece, and then it's empty.
+    const old = new Session(newSessionData(2000));
+    (old.data.explore ??= {}).looted = ['pocket_thornveil', 'pocket_ashfall'];
+    expect(pocketLooted(old, 'pocket_thornveil')).toBe(false);
+    expect(pocketLooted(old, 'pocket_ashfall')).toBe(true);
+    expect(open(old, 'pocket_thornveil').ok).toBe(true);
+    expect(Object.values(old.data.inventory.scrolls ?? {})[0].name).toMatch(/^Hrofsele /);
+    expect(open(old, 'pocket_thornveil')).toMatchObject({ ok: false, error: 'searched' });
+    expect(open(old, 'pocket_ashfall')).toMatchObject({ ok: false, error: 'searched' });
+    expect(validExplore(old.data.explore)).toBe(true);
+  });
+
   it('has a portal for every way, each with its chest', () => {
     expect(POCKET_PORTALS.map((p) => p.id).sort()).toEqual(['pocket_ashfall', 'pocket_rimeglass', 'pocket_thornveil']);
     for (const p of POCKET_PORTALS) expect(chestOf(p.id)).toBeTruthy();

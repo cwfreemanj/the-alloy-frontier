@@ -156,6 +156,11 @@ export type WorldClientMsg =
   | { t: 'state'; s: AvatarState }
   | { t: 'hit'; enemyId: string; attackId: string; damage: number; stagger: number; guardBreak: boolean; crit: boolean }
   | { t: 'act'; id: number; a: CharAction }
+  /**
+   * Herenet turned a blow aside (docs/awakenings.md). The browser decides that, as it does armour and the guard; the
+   * server only readies Hildegicel for a character wearing the awakened Hrofsele pair. Older servers answer 'malformed'.
+   */
+  | { t: 'herenet' }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
   /** Local test servers only: beat the first two rooms of this player's copy of the Depths (`boss`: and the Sow). */
@@ -666,6 +671,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return o.boss === true ? { t: 'debugDepths', boss: true } : { t: 'debugDepths' };
     case 'debugPocket':
       return { t: 'debugPocket' };
+    case 'herenet':
+      return { t: 'herenet' };
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;

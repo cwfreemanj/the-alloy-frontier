@@ -301,6 +301,8 @@ export const ATTACK_POSES: Record<string, [Pose, Pose]> = {
 
 // Skills borrow the closest existing poses (procedural rig fallback).
 for (const [id, move] of Object.entries(SKILL_MOVES)) ATTACK_POSES[id] = ATTACK_POSES[MOVE_POSE[move]];
+// Hildegicel (docs/awakenings.md) is an overhead blow: the leaping overhead's poses.
+ATTACK_POSES.hildegicel = ATTACK_POSES.light3;
 
 export const POSE_DODGE: Pose = {
   spine: [0.6, 0, 0],

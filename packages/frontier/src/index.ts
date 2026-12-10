@@ -11,4 +11,5 @@ export * from './roster';
 export * from './game';
 export * from './mine';
 export * from './found';
+export * from './named';
 export * from './marks';
