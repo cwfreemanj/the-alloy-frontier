@@ -58,10 +58,34 @@ const clips = {
   bo_lunge: { src: ['gs', 'great sword attack'] },
   bo_stagger: { src: ['gs', 'great sword impact'] },
   bo_death: { src: ['gs', 'two handed sword death (2)'] },
+  // Creatures (Creature Pack, the mutant's moves): the hounds, the Woodwose, the Knocker and the Grove Matriarch's claws.
+  mu_idle: { src: ['cr', 'mutant breathing idle'] },
+  mu_walk: { src: ['cr', 'mutant walking'] },
+  mu_run: { src: ['cr', 'mutant run'] },
+  mu_swipe: { src: ['cr', 'mutant swiping'] },
+  mu_punch: { src: ['cr', 'mutant punch'] },
+  // The strike is the landing, not the crouch before the jump.
+  mu_jump_attack: { src: ['cr', 'mutant jump attack'], peakWindow: [0.4, 0.7] },
+  mu_leap: { src: ['cr', 'jump attack'], peakWindow: [0.4, 0.7] },
+  mu_roar: { src: ['cr', 'mutant roaring'] },
+  mu_death: { src: ['cr', 'mutant dying'] },
+  // Casters (Magic Locomotion Pack): the Grove Matriarch and the Rime Stalker move with hands ready.
+  mg_idle: { src: ['mg', 'standing idle'] },
+  mg_walk: { src: ['mg', 'Standing Walk Forward'] },
+  mg_run: { src: ['mg', 'Standing Run Forward'] },
+  mg_back: { src: ['mg', 'Standing Walk Back'] },
+  mg_left: { src: ['mg', 'Standing Walk Left'] },
+  mg_right: { src: ['mg', 'Standing Walk Right'] },
+  // Casting (from the packs already used): a thrown spell and a two-handed one.
+  cast_throw: { src: ['ss', 'sword and shield casting'] },
+  cast_big: { src: ['gs', 'spell cast'] },
 };
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
-const manifest = { version: 1, characters: {}, anims: null, clips: {} };
-for (const [id, c] of Object.entries(chars)) {
+// --anims-only: rebuild anims.glb and the clips in manifest.json, keeping every character as it is (the characters
+// need every source pack; the clips need only the animation packs).
+const animsOnly = process.argv.includes('--anims-only');
+const manifest = animsOnly ? JSON.parse(fs.readFileSync(`${OUT}/manifest.json`, 'utf8')) : { version: 1, characters: {}, anims: null, clips: {} };
+for (const [id, c] of Object.entries(animsOnly ? {} : chars)) {
   const out = `${OUT}/${id}.glb`;
   const m = await convertCharacter({ src: c.src, out, removeMeshes: c.removeMeshes ?? [], measureProp: c.measureProp ?? null });
   manifest.characters[id] = { file: `${id}.glb`, v: hash(out), name: c.name, heightCm: +m.heightCm.toFixed(2), hipsY: +m.hipsY.toFixed(2), handLenCm: +m.handLenCm.toFixed(2), hand: m.hand ? { grip: m.hand.grip.map((v) => +v.toFixed(3)), dir: m.hand.dir.map((v) => +v.toFixed(4)), width: m.hand.width.map((v) => +v.toFixed(4)) } : undefined, ...(c.base ? { base: true } : {}) };

@@ -8,6 +8,7 @@ import { BLUEPRINT_DROP, Rng, type MaterialId } from '@alloy/item-gen';
 import { foundBlueprint } from '@alloy/frontier';
 import { POCKET_CHESTS, blueprintWhereOf, containerDef, zoneAt, type ContainerKind } from '@alloy/world';
 import { lootPocket } from './pockets';
+import { materialRarity, rarest } from './rarity';
 import type { Session } from './session';
 
 export interface ContainerState {
@@ -92,6 +93,6 @@ export function searchContainer(s: Session, id: string): { ok: true; loot: Loot 
   const parts = [...(loot.coins ? [`${loot.coins} coins`] : []), ...loot.items.map((i) => `${i.qty}× ${names[i.material] ?? i.material}`)];
   const empty = def.kind === 'barrel' ? 'Just sawdust and old rags.' : 'Empty.';
   s.notify({ type: 'searched', id, found: parts.length > 0 });
-  s.notify({ type: 'toast', text: parts.length ? `Found ${parts.join(', ')}` : empty, tone: parts.length ? 'good' : 'info' });
+  s.notify({ type: 'toast', text: parts.length ? `Found ${parts.join(', ')}` : empty, tone: parts.length ? 'good' : 'info', ...(loot.items.length ? { rarity: rarest(loot.items.map((i) => materialRarity(i.material))) } : {}) });
   return { ok: true, loot };
 }

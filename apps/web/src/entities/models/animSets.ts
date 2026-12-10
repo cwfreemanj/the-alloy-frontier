@@ -131,29 +131,65 @@ export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
 };
 
 /*
- * The three new paths' enemies (stage 2) reuse these models and moves until the creative director's
- * own arrive: scavengers and hounds the Scavenger's (hounds smaller), the elites the Warden's. The
- * browser tints each for its path. The Glass Wisp is drawn as a construct rig (no entry here).
+ * The creative director's models (9 Dec 2026). Each enemy got the body that fits how it looks and fights; the
+ * Scavenger's (Heraklios) stays with the low-level ones it started on: the Ironwood Scavenger and the Ember Raiders.
+ *
+ *   Raider Captain     Ch05: a war-painted fighter in leather and fur, the raiders' leader. The Scavenger's moves.
+ *   Cinder / Thorn     the Survivor: a skull-faced scavenger with a bandolier and a satchel. The Scavenger's moves; the
+ *   Scavenger          Thorn Scavenger slings with its overhead chop.
+ *   Slaghound,         Ch25: a dark, long-toothed mutant. The Creature Pack: it swipes (Bite) and leaps (Pounce).
+ *   Bramble Beast
+ *   Rime Stalker       the Vampire: pale, ice-eyed, red-hooded. It stalks upright (Magic Locomotion), swipes and leaps.
+ *   Woodwose           the Pumpkinhulk: the wild man of the woods. The Creature Pack: Swat, Uproot (a leaping slam)
+ *                      and Rush (a running punch).
+ *   Grove Matriarch    Nightshade: the horned witch of the Deepwood. She walks like a caster, swipes, calls up the
+ *                      ground and throws her elf-shot.
+ *   The Knocker        the Skeleton Zombie: a dead miner in a head-rag, grown huge in the sump. Creature moves.
+ *
+ * Passed on for now (no model fits yet): the constructs (Quarry Sentinel, Glass Wisp, Tuyère, Clinker, Frazil, the
+ * Foundry's Sow and pigs), the Penitent (a figure of packed snow), the Puckfist (a puffball), and the Foundry Warden's
+ * kin (the Magma Warden, the Frost Colossus, the Merewife), who keep Maw's body. docs/enemies.md has the list.
  */
 const SCAV = ENEMY_ANIMS.scavenger!;
 const WARDEN = ENEMY_ANIMS.warden!;
-for (const id of ['cinder_scavenger', 'thorn_scavenger']) ENEMY_ANIMS[id] = { ...SCAV };
-for (const id of ['slaghound', 'rime_stalker', 'bramble_beast']) ENEMY_ANIMS[id] = { ...SCAV, heightM: 1.6 };
-for (const id of ['magma_warden', 'frost_colossus', 'grove_matriarch', 'knocker', 'mere_keeper']) ENEMY_ANIMS[id] = { ...WARDEN };
-// The Woodwose (the second roster, docs/enemies.md): the Scavenger's body, taller and bare-handed; its Rush is the
-// Scavenger's slash carried on a long charge. The rest of the roster are drawn as rigs (Enemy.ts STYLES).
-ENEMY_ANIMS.woodwose = { ...SCAV, heightM: 2.4, attacks: { ...SCAV.attacks, lunge: SCAV.attacks.slash } };
-// Thrown and cast attacks (docs/ranged-enemies.md) borrow clips too, until they have their own: the Thorn Scavenger
-// slings with its overhead chop; the elites cast a fan with their sweep, hurl a serac with their slam, and send a spate
-// with their lunge. (The Glass Wisp is a rig: it thrusts its arm out.)
-ENEMY_ANIMS.thorn_scavenger = { ...SCAV, attacks: { ...SCAV.attacks, sling: SCAV.attacks.overhead } };
+/** The Creature Pack's moves, for a body of any height. */
+const CREATURE = (model: CharacterId, heightM: number, attacks: Record<string, AttackAnim>): RoleAnims => ({
+  model,
+  heightM,
+  loco: { idle: 'mu_idle', walk: 'mu_walk', run: 'mu_run' },
+  attacks,
+  stagger: 'sc_stagger',
+  death: 'mu_death',
+});
+const SWIPE: AttackAnim = { clip: 'mu_swipe', shape: { lead: 0.55, after: 0.15, tail: 0.7 } };
+const LEAP: AttackAnim = { clip: 'mu_leap', shape: { lead: 0.9, before: 0.1, after: 0.2, tail: 0.9 } };
+const SLAM: AttackAnim = { clip: 'mu_jump_attack', shape: { lead: 0.9, before: 0.1, after: 0.2, tail: 0.9 } };
+const PUNCH: AttackAnim = { clip: 'mu_punch', shape: { lead: 0.3, after: 0.15, tail: 0.6 } };
+const CAST_THROW: AttackAnim = { clip: 'cast_throw', shape: { lead: 0.8, after: 0.15, tail: 0.6 } };
+const CAST_BIG: AttackAnim = { clip: 'cast_big', shape: { lead: 0.3, after: 0.2, tail: 0.7 } };
+
+// The Ironwood Scavenger and the Ember Raiders keep the Scavenger's body (above); their Captain gets his own.
+ENEMY_ANIMS.raider_captain = { ...SCAV, model: 'ch05', heightM: 2.3, attacks: { ...SCAV.attacks, torch_sweep: { clip: 'sc_slash', shape: { lead: 0.8, after: 0.15, tail: 0.9 } } } };
+ENEMY_ANIMS.cinder_scavenger = { ...SCAV, model: 'survivor', heightM: 1.9 };
+ENEMY_ANIMS.thorn_scavenger = { ...SCAV, model: 'survivor', heightM: 1.9, attacks: { ...SCAV.attacks, sling: SCAV.attacks.overhead } };
+for (const id of ['slaghound', 'bramble_beast']) ENEMY_ANIMS[id] = CREATURE('ch25', 1.85, { slash: SWIPE, overhead: LEAP });
+ENEMY_ANIMS.rime_stalker = { ...CREATURE('vampire', 1.95, { slash: SWIPE, overhead: LEAP }), loco: { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' } };
+ENEMY_ANIMS.woodwose = CREATURE('pumpkinhulk', 2.5, { slash: SWIPE, overhead: SLAM, lunge: PUNCH });
+ENEMY_ANIMS.grove_matriarch = {
+  ...CREATURE('nightshade', 3.1, { sweep: SWIPE, slam: CAST_BIG, lunge: PUNCH, elfshot: CAST_THROW }),
+  loco: { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' },
+};
+ENEMY_ANIMS.knocker = CREATURE('skelzombie', 3.4, { sweep: SWIPE, slam: SLAM, lunge: PUNCH });
+// The Warden's kin keep Maw's body and the Warden's moves; their thrown and cast attacks borrow clips: they cast a fan
+// with their sweep, hurl a serac with their slam, and send a spate with their lunge.
 ENEMY_ANIMS.magma_warden = { ...WARDEN, attacks: { ...WARDEN.attacks, teeming: WARDEN.attacks.sweep } };
 ENEMY_ANIMS.frost_colossus = { ...WARDEN, attacks: { ...WARDEN.attacks, serac: WARDEN.attacks.slam } };
-ENEMY_ANIMS.grove_matriarch = { ...WARDEN, attacks: { ...WARDEN.attacks, elfshot: WARDEN.attacks.sweep } };
 ENEMY_ANIMS.mere_keeper = { ...WARDEN, attacks: { ...WARDEN.attacks, spate: WARDEN.attacks.lunge } };
 
 /** NPCs keyed by NPC id. */
 export const NPC_ANIMS: Record<string, { model: CharacterId; heightM: number; idle: string }> = {
   orla: { model: 'eve', heightM: 1.7, idle: 'npc_happy' },
   bram: { model: 'demon', heightM: 2.15, idle: 'npc_look' },
+  // Ubrella, the herb-wife (9 Dec 2026): cooking and herbs.
+  ubrella: { model: 'ubrella', heightM: 1.66, idle: 'npc_look' },
 };

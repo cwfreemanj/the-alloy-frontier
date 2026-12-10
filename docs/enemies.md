@@ -66,19 +66,32 @@ the Quarry Sentinel does), and the Woodwose has a second phase, as the bosses do
 also attack from a distance now. Shots and spells fly, and the server decides what they hit. See
 [ranged-enemies.md](ranged-enemies.md).
 
-## 4. For the creative director
+## 4. Their models (9 Dec 2026)
 
-They borrow bodies until theirs arrive:
-- the Woodwose: the Scavenger's, taller and tinted moss-green;
-- the Clinker: the Quarry Sentinel's construct rig and slab;
-- the other four: construct rigs in their path's colours.
+The creative director sent eight Mixamo characters, the Creature Pack (a mutant's moves) and the Magic Locomotion Pack.
+Each enemy got the body that fits how it looks and fights (`apps/web/src/entities/models/animSets.ts`):
 
-Each needs a model and moves. Their attacks, by id:
+| Enemy | Model | Moves |
+|---|---|---|
+| Ironwood Scavenger, Ember Raider | Heraklios (unchanged: the creative director asked to keep it for the low-level ones) | Axe pack |
+| Raider Captain | Ch05: a war-painted fighter in leather and fur | Axe pack, with his hatchet |
+| Cinder Scavenger, Thorn Scavenger | the Survivor: skull-faced, with a bandolier and a satchel | Axe pack, with a hatchet; the Thorn Scavenger slings with its overhead chop |
+| Slaghound, Bramble Beast | Ch25: a dark, long-toothed mutant, tinted for its path | Creature Pack: Bite is its swipe, Pounce its leap |
+| Rime Stalker | the Vampire: pale, ice-eyed, red-hooded | Magic Locomotion to move, the Creature Pack to swipe and leap |
+| Woodwose | the Pumpkinhulk | Creature Pack: Swat, Uproot (a leaping slam) and Rush (a running punch) |
+| Grove Matriarch | Nightshade: a horned witch | Magic Locomotion; her sweep is a claw swipe, her slam and elf-shot are casts |
+| The Knocker | the Skeleton Zombie: a dead miner in a head-rag | Creature Pack |
+
+**Passed on for now** (no model fits): the constructs (Quarry Sentinel, Glass Wisp, Tuyère, Clinker, Frazil, the Sow and
+her pigs), the Penitent (a figure of packed snow), the Puckfist (a puffball), and the Foundry Warden's kin (Magma Warden,
+Frost Colossus, the Merewife), who keep Maw's body. The Peasant Girl isn't an enemy: she's **Ubrella**, the village's
+herb-wife (docs/contracts.md, "Ubrella").
+
+Attacks still to have their own moves, by id:
 - Tuyère: `blast`, `gust`;
 - Clinker: `bash`, `slagfall`, guard;
 - Frazil: `sliver`;
 - Penitent: `shatter`, `lance`, `sweep`;
-- Woodwose: `slash` (Swat), `overhead` (Uproot), `lunge` (Rush);
 - Puckfist: `puff`, and `burst` as it dies.
 
 ## 5. Code

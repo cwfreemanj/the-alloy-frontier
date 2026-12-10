@@ -16,7 +16,24 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
-export type CharacterId = 'maria' | 'exo' | 'eve' | 'demon' | 'heraklios' | 'maw' | 'ybot' | 'xbot';
+export type CharacterId =
+  | 'maria'
+  | 'exo'
+  | 'eve'
+  | 'demon'
+  | 'heraklios'
+  | 'maw'
+  | 'ybot'
+  | 'xbot'
+  // The creative director's enemies and townsfolk (Dec 2026; animSets.ts says who wears which).
+  | 'ubrella'
+  | 'nightshade'
+  | 'pumpkinhulk'
+  | 'skelzombie'
+  | 'survivor'
+  | 'vampire'
+  | 'ch05'
+  | 'ch25';
 export type PlayerCharacterId = 'maria' | 'exo' | 'ybot' | 'xbot';
 
 /**

@@ -7,9 +7,10 @@
  */
 import { EQUIP_SLOTS, isBroken, type EquipSlot, type ForgeRequest, resolveBlueprint } from '@alloy/crafting';
 import { ATTACKS, ATTRIBUTE_IDS, SKILLS, isSkill, GATHER_PROFICIENCY_XP, PROFICIENCY_YIELD_BONUS, proficiencyFor, proficiencyLevel, damageTypeOf, mitigate, resistanceMultiplier, ATTRIBUTE_XP, ENEMIES, scaledArchetype, computeOutgoingHit, critContest, staggerContest, type AttackDefinition, type AttributeId, type AttributeLevels, weaponMasteryDamageBonus, weaponXpForHit, type AttackId, type Vec2, PERK_EFFECTS, hasPerk } from '@alloy/game-rules';
-import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, blueprintOf, itemDisplayName, lookCode, lookOfPiece, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
+import { BLUEPRINT_DROP, MATERIALS, Rng, isMaterialId, type MaterialId, blueprintOf, itemDisplayName, lookCode, lookOfPiece, materialName, type BlueprintArea, type DamageType, type GeneratedBlueprint, type ItemInstance, type ToolKind, type WeaponStats } from '@alloy/item-gen';
 import { CONTRACT_BOARD, FORGE_ANVIL, NPCS, SEARCH_HEIGHT, SEARCH_RANGE, WORKBENCH, containerDef, terrainHeight } from '@alloy/world';
 import { searchContainer } from './containers';
+import { materialRarity, rarest } from './rarity';
 import { durabilityClassOf, durabilityOf, repairItem, wearItem } from './durability';
 import { dropContract, takeContract, turnInContract } from './contracts';
 import { setBonus, wornSets } from './sets';
@@ -215,7 +216,7 @@ export function applyAction(s: Session, a: CharAction, ctx: ActionContext): Acti
         rt.charges--;
         rt.gathers++;
         if (rt.charges <= 0) rt.respawnAt = s.data.playTime + NODE_RESPAWN_SECONDS;
-        s.notify({ type: 'toast', text: `+${qty} ${materialName(def.material)} (quality ${Math.round(t.quality * 100)}%)${t.rich ? ' · rich deposit!' : ''}`, tone: 'good' });
+        s.notify({ type: 'toast', text: `+${qty} ${materialName(def.material)} (quality ${Math.round(t.quality * 100)}%)${t.rich ? ' · rich deposit!' : ''}`, tone: 'good', rarity: materialRarity(def.material) });
         // Stage 7: each gather wears the tool (more when it's below the node's tier: the frontier rules' wear).
         if (plan.kind) {
           const tool = s.tool(plan.kind).item;
@@ -462,19 +463,24 @@ export function rewardKill(
     coins = lo + Math.floor(rng() * (hi - lo + 1));
     if (coins > 0) s.addCoins(coins);
     s.gainAdventurer(def.xp);
+    // What it dropped, for one toast coloured by the rarest of it.
+    const got: Array<[string, number]> = [];
     if (def.drops) {
       // Frontier enemies drop what they're made of (hides, ores, crystals); see frontierEnemies.ts.
       for (const [material, chance, lo, hi] of def.drops) {
         if (rng() >= chance || !isMaterialId(material)) continue;
         const qty = lo + Math.floor(rng() * (hi - lo + 1));
-        s.gather(`drop:${enemyId}`, material, qty, 0.55, {});
+        if (s.gather(`drop:${enemyId}`, material, qty, 0.55, {})) got.push([material, qty]);
         if (material === 'binding_flux') flux += qty;
       }
     }
     for (const [material, chance, lo, hi] of where.drops ?? []) {
       if (rng() >= chance || !isMaterialId(material)) continue;
-      s.gather(`drop:${enemyId}`, material, lo + Math.floor(rng() * (hi - lo + 1)), 0.55, {});
+      const qty = lo + Math.floor(rng() * (hi - lo + 1));
+      if (s.gather(`drop:${enemyId}`, material, qty, 0.55, {})) got.push([material, qty]);
     }
+    const shown = got.filter(([m]) => m !== 'binding_flux');
+    if (shown.length) s.notify({ type: 'toast', text: `Looted ${shown.map(([m, n]) => `${n} ${materialName(m as MaterialId)}`).join(', ')}`, tone: 'good', rarity: rarest(shown.map(([m]) => materialRarity(m))) });
     if (!def.drops && def.kind === 'melee' && rng() < 0.5) {
       flux = 1 + Math.floor(rng() * 2);
       s.gather(`drop:${enemyId}`, 'binding_flux', flux, 0.5, {});

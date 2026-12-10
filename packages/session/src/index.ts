@@ -12,6 +12,7 @@ export * from './trade';
 export * from './market';
 export * from './orders';
 export * from './contracts';
+export * from './rarity';
 export * from './reputation';
 export * from './durability';
 export * from './shop';

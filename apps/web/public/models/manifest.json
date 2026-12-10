@@ -83,11 +83,75 @@
    "hipsY": 104.27,
    "handLenCm": 9.53,
    "base": true
+  },
+  "ubrella": {
+   "file": "ubrella.glb",
+   "v": "4324179521",
+   "name": "Ubrella (Peasant Girl)",
+   "heightCm": 202.6,
+   "hipsY": 113.03,
+   "handLenCm": 11.04
+  },
+  "nightshade": {
+   "file": "nightshade.glb",
+   "v": "00da5f6c86",
+   "name": "Nightshade (J. Friedrich)",
+   "heightCm": 234.77,
+   "hipsY": 124.15,
+   "handLenCm": 12.93
+  },
+  "pumpkinhulk": {
+   "file": "pumpkinhulk.glb",
+   "v": "4f7d3b203d",
+   "name": "Pumpkinhulk (L. Shaw)",
+   "heightCm": 203.03,
+   "hipsY": 101.29,
+   "handLenCm": 18.02
+  },
+  "skelzombie": {
+   "file": "skelzombie.glb",
+   "v": "4827196f0e",
+   "name": "Skeletonzombie (T. Avelange)",
+   "heightCm": 206.18,
+   "hipsY": 116.74,
+   "handLenCm": 21.8
+  },
+  "survivor": {
+   "file": "survivor.glb",
+   "v": "443513d8d9",
+   "name": "Survivor (A. Lusth)",
+   "heightCm": 208.59,
+   "hipsY": 110.07,
+   "handLenCm": 14.62
+  },
+  "vampire": {
+   "file": "vampire.glb",
+   "v": "f6d330192d",
+   "name": "Vampire (A. Lusth)",
+   "heightCm": 211.01,
+   "hipsY": 121.75,
+   "handLenCm": 17.92
+  },
+  "ch05": {
+   "file": "ch05.glb",
+   "v": "0f0d5868a8",
+   "name": "Ch05",
+   "heightCm": 183.26,
+   "hipsY": 98.05,
+   "handLenCm": 10.43
+  },
+  "ch25": {
+   "file": "ch25.glb",
+   "v": "6063aff760",
+   "name": "Ch25",
+   "heightCm": 177.15,
+   "hipsY": 97.15,
+   "handLenCm": 11.85
   }
  },
  "anims": {
   "file": "anims.glb",
-  "v": "a4b6889b30"
+  "v": "72ac032d98"
  },
  "clips": {
   "p_idle": {
@@ -438,6 +502,176 @@
    "travel": [
     -0.0263,
     0.5207
+   ]
+  },
+  "mu_idle": {
+   "source": "cr:mutant breathing idle",
+   "duration": 4.0333,
+   "peak": 0.8333,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    0
+   ]
+  },
+  "mu_walk": {
+   "source": "cr:mutant walking",
+   "duration": 1.4333,
+   "peak": 1.3333,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    1.2975
+   ]
+  },
+  "mu_run": {
+   "source": "cr:mutant run",
+   "duration": 0.8333,
+   "peak": 0.8333,
+   "effector": "RightHand",
+   "travel": [
+    -0.0008,
+    2.3567
+   ]
+  },
+  "mu_swipe": {
+   "source": "cr:mutant swiping",
+   "duration": 2.4333,
+   "peak": 1.2667,
+   "effector": "RightHand",
+   "travel": [
+    0.0143,
+    -0.0037
+   ]
+  },
+  "mu_punch": {
+   "source": "cr:mutant punch",
+   "duration": 1.1,
+   "peak": 0.3,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    0
+   ]
+  },
+  "mu_jump_attack": {
+   "source": "cr:mutant jump attack",
+   "duration": 3.7,
+   "peak": 1.5667,
+   "effector": "RightHand",
+   "travel": [
+    0.0421,
+    0.4669
+   ]
+  },
+  "mu_leap": {
+   "source": "cr:jump attack",
+   "duration": 3.8,
+   "peak": 1.5667,
+   "effector": "RightHand",
+   "travel": [
+    0.0397,
+    0.5926
+   ]
+  },
+  "mu_roar": {
+   "source": "cr:mutant roaring",
+   "duration": 5.4,
+   "peak": 1.5333,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    0
+   ]
+  },
+  "mu_death": {
+   "source": "cr:mutant dying",
+   "duration": 3.4667,
+   "peak": 2.2,
+   "effector": "RightHand",
+   "travel": [
+    -0.0146,
+    -0.2705
+   ]
+  },
+  "mg_idle": {
+   "source": "mg:standing idle",
+   "duration": 1.8,
+   "peak": 1.7667,
+   "effector": "RightHand",
+   "travel": [
+    -0.0004,
+    0.0005
+   ]
+  },
+  "mg_walk": {
+   "source": "mg:Standing Walk Forward",
+   "duration": 1.1333,
+   "peak": 0.6333,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    1.6532
+   ]
+  },
+  "mg_run": {
+   "source": "mg:Standing Run Forward",
+   "duration": 0.7333,
+   "peak": 0.7333,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    3.8903
+   ]
+  },
+  "mg_back": {
+   "source": "mg:Standing Walk Back",
+   "duration": 1.2,
+   "peak": 0.9667,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    -1.2005
+   ]
+  },
+  "mg_left": {
+   "source": "mg:Standing Walk Left",
+   "duration": 1.1667,
+   "peak": 0.9333,
+   "effector": "RightHand",
+   "travel": [
+    1.3189,
+    0
+   ]
+  },
+  "mg_right": {
+   "source": "mg:Standing Walk Right",
+   "duration": 1.2,
+   "peak": 0.9,
+   "effector": "RightHand",
+   "travel": [
+    -1.3642,
+    0
+   ]
+  },
+  "cast_throw": {
+   "source": "ss:sword and shield casting",
+   "duration": 2.9667,
+   "peak": 1.6667,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    0.0003
+   ]
+  },
+  "cast_big": {
+   "source": "gs:spell cast",
+   "duration": 1.1333,
+   "peak": 0.3,
+   "effector": "RightHand",
+   "travel": [
+    0,
+    0
    ]
   }
  }
