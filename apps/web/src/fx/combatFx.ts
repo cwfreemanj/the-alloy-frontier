@@ -114,9 +114,10 @@ export class CombatFx {
       o.charging = false;
       return;
     }
-    // A long wind-up builds on the weapon: a fire skill's flames, or motes of the skill's colour (Felling Cut...).
+    // A skill's wind-up gathers on the weapon: a fire skill's flames, or motes of the skill's colour (every skill, since
+    // Neal's combat pass of 10 Dec 2026: a special skill should look special from the start).
     const fire = a.element === 'fire';
-    const charging = s.phase === 'windup' && (fire || (a.windup >= 0.5 && !!SKILLS[a.id]));
+    const charging = s.phase === 'windup' && (fire || !!SKILLS[a.id]);
     if (charging && !o.charging) this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
     o.charging = charging;
     if (charging) {

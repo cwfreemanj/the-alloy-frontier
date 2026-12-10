@@ -7,7 +7,7 @@
 
 import { SKILL_COSTS, type SkillAttackId } from './skills';
 
-export type StaminaAction = 'light' | 'heavy' | 'dodge' | 'guardbreaker' | 'storm_arc' | 'hildegicel' | 'jump' | SkillAttackId;
+export type StaminaAction = 'light' | 'heavy' | 'dodge' | 'guardbreaker' | 'storm_arc' | 'hildegicel' | 'shield_throw' | 'jump' | SkillAttackId;
 
 export const STAMINA_CONFIG = {
   max: 100,
@@ -30,6 +30,7 @@ export const STAMINA_CONFIG = {
     guardbreaker: 6,
     storm_arc: 5,
     hildegicel: 6,
+    shield_throw: 4,
     ...SKILL_COSTS,
     /** PROTOTYPE DECISION: not in GDD table. */
     jump: 1,

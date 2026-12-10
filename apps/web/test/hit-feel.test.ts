@@ -5,6 +5,16 @@ import { MAX_STOP, REDUCED_SHAKE, WEAPON_WEIGHT, shakeFor, strikeFeel, struckFee
 const hit = (o: Partial<Parameters<typeof strikeFeel>[0]> = {}) => strikeFeel({ family: 'longsword', heavy: false, ...o });
 
 describe('hit feel', () => {
+  it('a skill lands harder than a plain blow of the same weapon (Neal’s combat pass, 10 Dec 2026)', () => {
+    for (const ranged of [false, true]) {
+      const plain = strikeFeel({ family: 'mace', heavy: false, ranged });
+      const skill = strikeFeel({ family: 'mace', heavy: false, ranged, skill: true });
+      expect(skill.stop).toBeGreaterThan(plain.stop);
+      expect(skill.shake).toBeGreaterThan(plain.shake);
+      expect(skill.stop).toBeLessThanOrEqual(MAX_STOP);
+    }
+  });
+
   it('heavier weapons land harder: a longer freeze and more shake', () => {
     const dagger = hit({ family: 'dagger' });
     const sword = hit({ family: 'longsword' });

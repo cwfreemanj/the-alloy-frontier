@@ -26,6 +26,7 @@ import {
   type SkillDef,
 } from '@alloy/game-rules';
 import type { WeaponFamily } from '@alloy/item-gen';
+import { holdsShield } from '@alloy/session';
 import { skillIcon } from '../entities/models/skillMoves';
 import { characterStats, weaponDamageType, type Session } from '../state/Session';
 import { h } from './dom';
@@ -44,7 +45,7 @@ export interface SkillsDeps {
   choose: (family: WeaponFamily, level: number, pick: string) => Promise<unknown>;
 }
 
-const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
+const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', hildegicel: 'G', shield_throw: 'V', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
 const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
   light1: { icon: 'slash', text: 'A quick opening cut. Chains into Light II.' },
   light2: { icon: 'slash', text: 'A second cut, a little stronger. Chains into Light III.' },
@@ -56,6 +57,7 @@ const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
   blast: { icon: 'heavy', text: 'A slow, heavy bolt that staggers hard.' },
   guardbreaker: { icon: 'guard', text: "Breaks an enemy's guard and staggers them badly." },
   storm_arc: { icon: 'storm', text: 'Discharge the ironglass edge in a ring of lightning around you. Needs a weapon imbued with Storm Arc.' },
+  shield_throw: { icon: 'guard', text: 'Throw the shield on your arm. It strikes, bounces to one more within 8 m, and comes back. No blocking until it does. Needs a shield.' },
 };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -302,7 +304,8 @@ export class SkillsScreen {
       if (isSkill(a.id)) continue;
       // Light and heavy are the weapon's in hand: a bow or staff shoots, anything else swings.
       if (a.projectile ? a.projectile.weapon !== ranged : ranged && ['light1', 'light2', 'light3', 'heavy'].includes(a.id)) continue;
-      const known = a.id !== 'storm_arc' || imbued.includes('storm_arc');
+      // An awakened ability only with a weapon that has woken it; the Shield Throw only with a shield on the arm.
+    const known = a.id === 'storm_arc' || a.id === 'hildegicel' ? imbued.includes(a.id) : a.id === 'shield_throw' ? holdsShield(s) : true;
       const info = ATTACK_INFO[a.id] ?? { icon: 'slash', text: '' };
       list.append(
         tip(

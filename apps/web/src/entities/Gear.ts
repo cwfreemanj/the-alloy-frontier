@@ -352,6 +352,9 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
   };
 }
 
+/** The worn shield's name on the body (the Shield Throw looks for it). */
+export const WORN_SHIELD = 'worn-shield';
+
 /** A shield strapped along the outside of the left forearm (the workshop's shield mount). */
 export function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D | null {
   const piece = look.group.clone();
@@ -371,7 +374,11 @@ export function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D 
     const point = new THREE.Vector3(...((look.meta.mount?.point ?? [0, 0, 0]) as [number, number, number])).applyMatrix4(new THREE.Matrix4().extractRotation(basis));
     return basis.setPosition(at.sub(point));
   });
-  if (placed) guardArm(body, placed);
+  if (placed) {
+    // Named, so the Shield Throw can find it, take it off the arm while it flies, and put it back.
+    placed.name = WORN_SHIELD;
+    guardArm(body, placed);
+  }
   return placed;
 }
 

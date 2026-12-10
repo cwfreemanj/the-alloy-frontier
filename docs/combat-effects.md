@@ -19,6 +19,12 @@
   - a sound for each kind of weapon skill;
   - bows, staffs and Slow Match's explosion;
   - each enemy element's blows.
+- **Part 5 built, 10 Dec 2026** (Neal's combat pass: "give me something special when I'm using a special skill"):
+  - every skill's wind-up gathers its colour on the weapon, not only the long ones;
+  - a skill's trail is wider, brighter and longer than a plain swing's;
+  - every skill lands with a flare and a ring in its colour, bigger the later it's learned, and its element's burst
+    (embers, ice, sparks, stone, wind);
+  - a skill's hit stops the game a moment longer and shakes it a little more (`hitFeel.ts`).
 
 **The looks and sounds are a first pass.** Colours and sizes live in a few tables (named below) for the creative director
 to restyle; each sound is one entry in `FX_SOUNDS`.

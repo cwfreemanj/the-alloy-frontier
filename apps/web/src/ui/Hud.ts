@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ATTACKS, STAMINA_CONFIG, keyAwakeningOf, weaponXpToNext, type AttackId, type PlayerCombat, type StaminaAction, WEAPON_FAMILIES } from '@alloy/game-rules';
 import { IMBUEMENTS, itemDisplayName, type ItemInstance, type Rarity } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
+import { holdsShield } from '@alloy/session';
 import type { Session } from '../state/Session';
 import { PATH, RIVERS, riverSamples, type Zone } from '@alloy/world';
 import { h } from './dom';
@@ -109,6 +110,8 @@ export class Hud {
       ['dodge', 'Q', 'Dodge'],
       ['guardbreaker', 'R', 'Guard-\nbreaker'],
       ['storm_arc', 'G', 'Storm Arc'],
+      // The Shield Throw (Neal's combat pass, 10 Dec 2026): with a shield on the arm.
+      ['shield_throw', 'V', 'Shield\nThrow'],
     ];
     for (const [id, key, name] of slotDefs) {
       const cd = h('div', { class: 'cd', style: 'height:0' });
@@ -335,6 +338,7 @@ export class Hud {
       dodge: STAMINA_CONFIG.costs.dodge,
       guardbreaker: STAMINA_CONFIG.costs.guardbreaker * mult,
       storm_arc: STAMINA_CONFIG.costs[(key ?? 'storm_arc') as StaminaAction] * mult,
+      shield_throw: STAMINA_CONFIG.costs.shield_throw * mult,
       block: STAMINA_CONFIG.blockHoldDrainPerSec,
     };
     // Potions
@@ -368,10 +372,15 @@ export class Hud {
     for (const [id, s] of Object.entries(this.slots)) {
       if (id.startsWith('skill')) continue;
       s.cost.textContent = id === 'block' ? `${costs.block}/s` : costs[id].toFixed(1);
-      const total = id === 'guardbreaker' ? (ATTACKS.guardbreaker.cooldown ?? 8) : id === 'storm_arc' ? (IMBUEMENTS[key ?? 'storm_arc']?.cooldown ?? 12) : 0;
+      const total = id === 'guardbreaker' ? (ATTACKS.guardbreaker.cooldown ?? 8) : id === 'storm_arc' ? (IMBUEMENTS[key ?? 'storm_arc']?.cooldown ?? 12) : id === 'shield_throw' ? (ATTACKS.shield_throw.cooldown ?? 12) : 0;
       const remaining = combat.cooldowns[id === 'storm_arc' ? (key ?? 'storm_arc') : id] ?? 0;
       s.cd.style.height = total > 0 ? `${(remaining / total) * 100}%` : '0';
       s.cdText.textContent = remaining > 0 ? remaining.toFixed(1) : '';
+      if (id === 'shield_throw') {
+        const shield = holdsShield(session);
+        s.el.classList.toggle('locked', !shield);
+        s.el.title = shield ? 'Shield Throw: it strikes, bounces to one more within 8 m, and comes back. No blocking until it does.' : 'Needs a shield on your arm (with a one-handed weapon)';
+      }
       if (id === 'storm_arc') {
         const def = key ? IMBUEMENTS[key] : undefined;
         s.el.classList.toggle('locked', !def);

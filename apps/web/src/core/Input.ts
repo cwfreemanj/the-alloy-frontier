@@ -17,6 +17,8 @@ export type Action =
   | 'dodge'
   | 'guardbreaker'
   | 'ability'
+  /** Throw the shield on your arm (Neal's combat pass, 10 Dec 2026). */
+  | 'shieldThrow'
   | 'skill1'
   | 'skill2'
   | 'skill3'
@@ -54,6 +56,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   dodge: ['KeyQ', 'KeyC'],
   guardbreaker: ['KeyR'],
   ability: ['KeyG'],
+  shieldThrow: ['KeyV'],
   skill1: ['Digit1'],
   skill2: ['Digit2'],
   skill3: ['Digit3'],
@@ -86,6 +89,7 @@ export const ACTION_LABELS: Partial<Record<Action, string>> = {
   dodge: 'Q',
   guardbreaker: 'R',
   ability: 'G',
+  shieldThrow: 'V',
   lock: 'Tab',
   interact: 'E',
   sprint: 'Shift',
