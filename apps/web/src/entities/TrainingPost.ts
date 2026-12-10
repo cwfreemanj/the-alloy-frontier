@@ -81,7 +81,10 @@ function pellRecipe() {
     P('sphere', { name: 'Head', pos: [0, 1.84, 0], scale: [1, 1.1, 0.95], mat: 'burlap', p: { r: 0.17, seg: 14 } }),
     P('cone', { name: 'Head gather', pos: [0, 1.98, 0], mat: 'burlap', p: { r: 0.06, h: 0.08, seg: 8 } }),
     P('torus', { name: 'Head rope', pos: [0, 2.04, 0], rot: [90, 0, 0], mat: 'rope', p: { r: 0.035, tube: 0.015, seg: 10, sides: 4 } }),
-    ...tuft(0, 2.05, 0, 0, 1, 0, 5, 1, 0.03, 0.12),
+    // A few straws out of the top, splayed (an even ring of them read as a crown).
+    P('cone', { name: 'Straw', pos: [0.01, 2.04, 0], rot: aimY(0.5, 1, 0.2), mat: 'straw', p: { r: 0.03, h: 0.15, seg: 5 } }),
+    P('cone', { name: 'Straw', pos: [-0.01, 2.04, 0.01], rot: aimY(-0.6, 1, -0.1), mat: 'straw', p: { r: 0.028, h: 0.11, seg: 5 } }),
+    P('cone', { name: 'Straw', pos: [0, 2.04, -0.01], rot: aimY(0.1, 1, -0.7), mat: 'straw', p: { r: 0.025, h: 0.09, seg: 5 } }),
     // Straw out of the neck and the bottom of the sack.
     ...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => {
       const a = (i / 7) * Math.PI * 2 + 0.3;
@@ -231,7 +234,7 @@ export class TrainingPost {
     this.tilt *= along;
     this.tiltRate *= along;
     this.away.set(lx, 0, lz);
-    this.tiltRate += staggered ? 1.3 : 0.55;
+    this.tiltRate += staggered ? 1.9 : 0.8;
   }
 
   /** Rock back and settle: a stiff, well-damped spring, about the edge of the foot it's leaning on. */
