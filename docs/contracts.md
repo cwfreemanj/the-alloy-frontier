@@ -85,6 +85,12 @@ resources, the enemies), and rewarding accordingly: titles, coins, blueprints, g
 
 A hunt or a delivery adds a little for its size (5 a kill, 3 a material, 10 a piece).
 
+**Against the rarity rule** ([first-hour.md](first-hour.md) section 2): the epic and higher rewards make the board a
+source of epic, legendary and mythic, beside the mine and the hidden ways. The week's boss contract pays epic for a
+path's elite on the surface; the legendary and mythic ones need the mine or a hidden way to finish, and pay every week.
+Both directors agreed on 9 Dec (D49 in [GDD v0.7](GDD-v0.7.md)). The creative director asked that each reward match the
+effort its contract takes; the amounts above are still theirs to tune.
+
 **Titles (honours):** earned once, by a deed, and shown above the name like the skill titles (`HONOURS` in
 `packages/game-rules/src/titles.ts`; saved in `progression.honours`). Knocker's Bane, Mere-Breaker, Lodefinder and
 Masterhand (legendary contracts), Deepfinder and Mythwright (mythic), and Surveyor of the Three Paths for finishing the

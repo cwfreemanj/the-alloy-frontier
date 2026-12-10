@@ -23,10 +23,23 @@ Written 2026-12-06, after Neal's walk through Glasswake Caves. Stage 1 of the wo
 
 **The surface** is the village, the first area and the three paths. On it, nothing comes above rare: ore, herbs,
 enemy drops, found blueprints and the Bench Marks patterns. **Epic, legendary and mythic come from deeper in the
-mine**, Wheal Orla's 30-, 60- and 100-fathom levels ([mine.md](mine.md)). **The hidden ways** are the one other
+mine**, Wheal Orla's 30-, 60- and 100-fathom levels ([mine.md](mine.md)). **The hidden ways** are another
 source: each chest holds an epic blueprint (the Deepwood's, behind its secret boss, a legendary) and what it takes to make
 it, once for each character who earns a way, and that boss drops the deep grove's rare to legendary materials
 ([pockets.md](pockets.md)). They're under the world, not on the surface.
+
+**The contract board's weekly contracts** are the third source (quest tiers, 9 Dec 2026; D49 in
+[GDD v0.7](GDD-v0.7.md)). A contract pays by its tier ([contracts.md](contracts.md)), which follows the effort it asks:
+- **The week's boss contract** pays an epic blueprint and 2 epic materials. Its quarry is a path's elite (the Magma
+  Warden, the Frost Colossus or the Grove Matriarch), so this one is earned on the surface.
+- **The week's legendary and mythic contracts** pay a blueprint and materials of their tier every week. To finish them
+  takes the mine or a hidden way: the Knocker, the Merewife, the mine's deep ore, or a legendary or mythic piece forged
+  to order.
+- **The daily contracts** pay rare at most.
+
+Both directors agreed to this on 9 Dec. The creative director asked that each reward match the effort its contract
+takes. Everything else on the surface (ore, herbs, drops, chests, found blueprints) still tops out at rare, and the
+test in `packages/frontier/test/frontier.test.ts` checks those; it doesn't cover contract rewards.
 
 | Where | Common | Uncommon | Rare |
 |---|---|---|---|
