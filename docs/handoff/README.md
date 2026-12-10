@@ -3,8 +3,8 @@
 Tasks that are partly done, so another agent can continue them. See "Handoffs between agents" in `AGENTS.md`.
 
 In progress:
-- **The forge's hand and Awakenings** (approved by Neal on 9 Dec 2026; four pull requests, one after another). Part 1 is
-  on the branch `forge-hand`. Handoff: [forge-hand-and-awakenings.md](forge-hand-and-awakenings.md).
+- **The forge's hand and Awakenings** (approved by Neal on 9 Dec 2026; four pull requests, one after another). Part 1
+  merged as #152. Part 2 is on the branch `awakenings`. Handoff: [forge-hand-and-awakenings.md](forge-hand-and-awakenings.md).
 
 Finished: server-authoritative characters, merged in PR #8. Design record: [../server-authority.md](../server-authority.md).
 Finished: attributes and the character window, merged in PR #10. Design record: [../attributes.md](../attributes.md).
