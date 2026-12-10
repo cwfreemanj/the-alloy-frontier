@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 12:49 — Browser tests for #161: 72 passed (the awakenings session's run); the map's area name fixed; main (#158, #159) merged
+- **PR:** 161
+- **Asked for:** The awakenings session, 10 Dec, after Neal's go typed there: it ran #161's browser tests with the map pictures on and sent the results and six in-game pictures. It noted that the grove picture's area name said Ironglass Quarry, and that #161 needed main (#158, #159) merged in and its checks rerun.
+- **Done:** Looked at all six pictures. The map's area name came from the game's own area, which the game updates only while it runs: right after the test's teleport, with M pressed at once, it still named the last area (in play it was right). It now asks zoneAt for the area under the player (001cd8c). Merged main cfc11c5 (#158, #159); only this dev log conflicted. The doc's whole-map, village, quarry and adit pictures are now the game's own (cropped to the panel), and docs/map/minimap-game.jpg shows the small map in the game.
+- **Not done / deferred:** Browser tests were not run again after the fix and the merge. With north up, the map shows the East gate on the west side and the West gate on the east: those are the world's names, not the map's, so it's a naming question for Neal (the awakenings session raised it with him). Not merged.
+- **Verified:** Browser tests, as reported by the awakenings session, which ran them on c9d0880 (Chrome muted, no database): 72 passed, 0 failed, in 20.0 min; the map test passed in 23.5 s. On the final head: npm run typecheck passed; npm test 148 files, 1,170 tests passed; npm run build passed.
+
 ## 2026-12-10 12:39 — Pig names: main merged in again (#159)
 - **PR:** 158
 - **Asked for:** The fork session, 10 Dec: Neal told it to merge #158 and #159. #159 is in (main 4413533), and #158 conflicted with it in the dev log only. Merge main in, keep both sides' entries, rerun typecheck, unit tests and build, push without force and send it the new head; it merges #158 once GitHub's checks pass, and I don't merge it myself.

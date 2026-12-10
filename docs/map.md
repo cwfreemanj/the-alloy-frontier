@@ -9,6 +9,8 @@ M was free (`apps/web/src/core/Input.ts` had nothing on it, and no screen used t
 
 ![Emberhold, close in: the palisade and its gates, the buildings, the forge, the people, the river, bridge and jetty](map/map-village.jpg)
 
+These pictures are from the game itself: the map's browser test in `tests/e2e/slice.spec.ts` saves them when `PW_MAP_SHOTS` names a folder.
+
 ## What it shows
 
 **In the world above**, the whole area, north up, with you on it:
@@ -53,6 +55,8 @@ either. The unit tests check all of this.
 ## The small map
 
 ![The small map in the village, the Ironglass Quarry and by the river](map/minimap.jpg)
+
+![The small map in the game, in the Ironglass Quarry](map/minimap-game.jpg)
 
 The small map in the corner keeps its size, its turning with the camera and its markers, but its ground is now the same
 picture as the map's: the walkable ground, hills, water, roads, buildings and trees, instead of a circle for each area.
