@@ -3,7 +3,7 @@
  * and what it takes to make one, once for each character. Nothing announces them: a portal shows only to a character who
  * has earned it (the browser asks `pocketOpen` too), and the server checks again before letting anyone through.
  */
-import { FRONTIER_PLAN, RIDX, secretBlueprint } from '@alloy/frontier';
+import { FRONTIER_PLAN, RIDX, chestBlueprint } from '@alloy/frontier';
 import { pocketPortal, type PocketId } from '@alloy/world';
 import type { Session } from './session';
 
@@ -82,24 +82,37 @@ export function pocketOpen(s: Session, id: PocketId): boolean {
   return done >= needed;
 }
 
-/** Has this character taken what the hidden way's chest holds? */
-export const pocketLooted = (s: Session, id: PocketId): boolean => !!s.data.explore?.looted?.includes(id);
+/**
+ * What each way's chest holds now, by version (docs/awakenings.md). When a chest's contents change, a character who
+ * emptied it before may open it once more: the Hrofsele's chest holds its named pieces from version 2.
+ */
+export const POCKET_VERSION: Readonly<Partial<Record<PocketId, number>>> = { pocket_thornveil: 2 };
+
+/** The mark a character's save keeps once this way's chest, as it is now, has been emptied ("pocket_thornveil@2"). */
+export const lootMark = (id: PocketId): string => {
+  const v = POCKET_VERSION[id] ?? 1;
+  return v > 1 ? `${id}@${v}` : id;
+};
+
+/** Has this character taken what the hidden way's chest holds now? */
+export const pocketLooted = (s: Session, id: PocketId): boolean => !!s.data.explore?.looted?.includes(lootMark(id));
 
 /**
- * Open a hidden way's chest: a blueprint of its rarity, for a piece picked for this character (weapon, armour, legs or an
- * accessory), and the materials to make one of it. Once for each character; a full bag leaves it closed. A kept way's
- * chest is shut while its keeper stands: the server, which runs the party's copy, checks that before this.
+ * Open a hidden way's chest: a blueprint of its rarity, for a piece picked for this character (one of the way's named
+ * pieces where it has them, else a weapon, armour, legs or an accessory), and the materials to make one of it. Once for
+ * each character and each version of the chest; a full bag leaves it closed. A kept way's chest is shut while its keeper
+ * stands: the server, which runs the party's copy, checks that before this.
  */
 export function lootPocket(s: Session, id: PocketId, chestId: string): { ok: true } | { ok: false; error: string; message: string } {
   const def = pocketDef(id);
   if (!def) return { ok: false, error: 'unknown_container', message: 'Nothing to open here.' };
   if (pocketLooted(s, id)) return { ok: false, error: 'searched', message: 'Empty: you’ve taken what it held.' };
   const seed = `pocket:${String(s.data.createdAt)}:${id}`;
-  const bp = secretBlueprint(seed, { area: pocketPortal(id).biome, rarity: RIDX[def.rarity], level: def.level, sourceId: chestId });
+  const bp = chestBlueprint(seed, { area: pocketPortal(id).biome, rarity: RIDX[def.rarity], level: def.level, sourceId: chestId });
   if (!s.addBlueprint(bp)) return { ok: false, error: 'bag_full', message: 'Make room in your bag for what the chest holds.' };
   for (const m of bp.piece.materials) s.gather(`search:${chestId}`, m.materialId, m.quantity, 0.8, {});
   const ex = (s.data.explore ??= {});
-  (ex.looted ??= []).push(id);
+  (ex.looted ??= []).push(lootMark(id));
   s.notify({ type: 'searched', id: chestId, found: true });
   s.notify({ type: 'toast', text: `Inside: the ${bp.name} pattern, and all it takes to make one.`, tone: 'good', rarity: bp.rarity });
   return { ok: true };

@@ -36,6 +36,7 @@ import {
 import { generateBlueprint as frontierDesign, setsOf, type BlueprintSource as DesignSource, type FrontierBlueprint } from './blueprints';
 import { RESOURCES } from './data';
 import { BIOME } from './layout';
+import { namedBlueprint, namedPiecesOf } from './named';
 import { BRANCHES } from './progression';
 import { hashSeed } from './rng';
 import type { RarityId, TreeId } from './types';
@@ -135,17 +136,43 @@ export const SECRET_PIECES: Readonly<Record<'weapon' | 'armour' | 'legs' | 'acce
   accessory: ['ring', 'necklace', 'cape'],
 };
 
+/**
+ * A seed's hash with every bit stirred (murmur3's finish). The workshop's hash moves its low bits very little between
+ * seeds that differ only near the end, so a remainder of it repeats: the old pick reached 9 of its 18 pieces, and gave a
+ * character the same kind from all three chests (docs/awakenings.md).
+ */
+export function mixedHash(s: string): number {
+  let h = hashSeed(s);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
 /** Which piece a hidden way's chest holds for this seed: a kind, evenly, then one of its pieces. */
 export function secretPiece(seed: string): { kind: keyof typeof SECRET_PIECES; branch: string } {
   const kinds = Object.keys(SECRET_PIECES) as Array<keyof typeof SECRET_PIECES>;
-  const kind = kinds[hashSeed(`${seed}|kind`) % kinds.length];
+  const kind = kinds[mixedHash(`${seed}|kind`) % kinds.length];
   const list = SECRET_PIECES[kind];
-  return { kind, branch: list[hashSeed(`${seed}|piece`) % list.length] };
+  return { kind, branch: list[mixedHash(`${seed}|piece`) % list.length] };
 }
 
 /**
- * A hidden way's blueprint (docs/pockets.md): a piece picked from the seed (first weapon, armour, legs or an accessory,
- * evenly, then one of those), at exactly `rarity`, made from what its path holds.
+ * What a hidden way's chest holds (docs/awakenings.md): one of the way's named pieces (named.ts), picked from the seed,
+ * half the time each. A way without named pieces yet gives a secret blueprint, as it always has.
+ */
+export function chestBlueprint(seed: string, o: { area: FrontierArea; rarity: number; level: number; sourceId: string }): GeneratedBlueprint {
+  const named = namedPiecesOf(o.area);
+  const pick = named.length ? namedBlueprint(named[mixedHash(`${seed}|named`) % named.length].id) : null;
+  return pick ?? secretBlueprint(seed, o);
+}
+
+/**
+ * A secret blueprint (docs/pockets.md), for a hidden way's chest and a contract's reward: a piece picked from the seed
+ * (first weapon, armour, legs or an accessory, evenly, then one of those), at exactly `rarity`, made from what its path
+ * holds.
  */
 export function secretBlueprint(seed: string, o: { area: FrontierArea; rarity: number; level: number; sourceId: string }): GeneratedBlueprint {
   const { branch } = secretPiece(seed);
