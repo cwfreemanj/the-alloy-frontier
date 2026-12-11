@@ -77,7 +77,7 @@ export class ContractBoardPanel {
             ),
           right: [
             tip(
-              h('span', { class: 'held', 'data-testid': 'contracts-held', tabindex: '0', role: 'img', 'aria-label': `Holding ${held} of ${most}` }, ...Array.from({ length: most }, (_, i) => h('i', { class: i < held ? 'on' : '' })), h('b', null, `${held}/${most}`)),
+              h('span', { class: 'count-pill', 'data-testid': 'contracts-held', tabindex: '0', role: 'img', 'aria-label': `Holding ${held} of ${most}` }, ...Array.from({ length: most }, (_, i) => h('i', { class: i < held ? 'on' : '' })), h('b', null, `${held}/${most}`)),
               `You hold ${held} of ${most} contracts`,
             ),
           ],

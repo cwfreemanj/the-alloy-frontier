@@ -58,6 +58,8 @@ const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
 };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
+/** A damage bonus in words: "Double damage", or "×1.8 damage". */
+const bonus = (m: number): string => (m === 2 ? 'Double damage' : `×${m} damage`);
 /** A lesson's option on the screen: learned, not reached yet, or the other of a choice already made. */
 const STANDING_CLASS = { has: 'taken', later: 'locked', other: 'other' } as const;
 
@@ -66,8 +68,8 @@ export function skillFacts(sk: SkillDef): string[] {
   const a = sk.attack;
   const out: string[] = [];
   if (a.guardBreak) out.push('Breaks a guard');
-  if (sk.opening) out.push(`×${sk.opening} on an enemy that’s attacking`);
-  if (sk.finisher) out.push(`×${sk.finisher.multiplier} on one staggered or below ${pct(sk.finisher.belowHealth)} health`);
+  if (sk.opening) out.push(`${bonus(sk.opening)} to an enemy that’s attacking`);
+  if (sk.finisher) out.push(`${bonus(sk.finisher.multiplier)} to a staggered enemy, or one under ${pct(sk.finisher.belowHealth)} health`);
   if (sk.ignoreDefense) out.push(`Ignores ${pct(sk.ignoreDefense)} of defense`);
   if (a.arcDeg >= 360) out.push('Hits all around you');
   else if (a.arcDeg >= 180) out.push('Hits everyone in front of you');
@@ -78,6 +80,9 @@ export function skillFacts(sk: SkillDef): string[] {
   if (a.staggerMult >= 3.5) out.push('Staggers hard');
   return out;
 }
+
+/** When a lesson comes: "Learned at Mace mastery 12", or "One of two at Mace mastery 12" for a choice. */
+const learnedAt = (weapon: string, l: Lesson): string => `${l.options.length > 1 ? 'One of two' : 'Learned'} at ${weapon} mastery ${l.level}`;
 
 /** Why a skill key does nothing. */
 export function noSkillText(s: Session, key: number): string {
@@ -167,7 +172,7 @@ export class SkillsScreen {
     const name = titled(WEAPON_FAMILIES[l.family].name);
     const reached = s.masteryOf(l.family) >= l.level;
     const chosen = choiceAt(l, s.data.progression.weaponChoices);
-    const what = l.kind === 'skill' ? 'skills' : 'habits';
+    const what = l.kind === 'skill' ? 'skills' : 'passives';
     const note = !reached ? `One of two ${what}, at mastery ${l.level}` : chosen ? `Chosen. Changing it costs ${CHOICE_FEE} coins.` : 'You have the first until you choose. The first choice is free.';
     return h(
       'div',
@@ -199,10 +204,11 @@ export class SkillsScreen {
     );
   }
 
+  /** A passive (a "habit" in the rules): always on while a weapon of its kind is in hand, so it just says "Passive". */
   private habit(l: Lesson, o: LessonOption): HTMLElement {
     const where = this.standing(l, o);
     const name = titled(WEAPON_FAMILIES[l.family].name);
-    const status = where === 'has' ? 'Always, with one in hand' : where === 'later' ? `${name} ${l.level}` : 'Not taken';
+    const status = where === 'has' ? 'Passive' : where === 'later' ? `Passive · ${name} ${l.level}` : 'Not taken';
     return h(
       'div',
       { class: `skill-card skill-habit ${STANDING_CLASS[where]}`, 'data-habit': o.id },
@@ -214,7 +220,7 @@ export class SkillsScreen {
           h('span', { class: 'skill-pic' }, icon(where === 'has' ? 'check' : where === 'other' ? 'repick' : 'lock')),
           h('span', { class: 'skill-card-name' }, h('b', null, o.name), h('small', { class: where === 'has' ? 'good' : 'muted', 'data-testid': `habit-status-${o.id}` }, status)),
         ),
-        () => tipBox('Habit', `${o.name}. It works by itself, with a ${name.toLowerCase()} in hand.`, where === 'later' ? h('div', { class: 'ember' }, `Learned at ${name} mastery ${l.level}${l.options.length > 1 ? ', or the other' : ''}`) : null),
+        () => tipBox('Passive', `${o.name}.`, where === 'later' ? h('div', { class: 'ember' }, learnedAt(name, l)) : null),
       ),
       where === 'other' ? this.take(l, o) : null,
     );
@@ -257,8 +263,8 @@ export class SkillsScreen {
             sk.description,
             ...skillFacts(sk).map((f) => h('div', null, f)),
             h('div', { class: 'muted' }, `${DAMAGE_TYPE_NAMES[sk.damageType ?? WEAPON_FAMILIES[sk.family].damageType]} damage${held ? ', before defense and critical hits' : ''}`),
-            where === 'later' ? h('div', { class: 'ember' }, `Learned at ${name} mastery ${sk.unlockLevel} (yours: ${level})${l.options.length > 1 ? ', or the other' : ''}`) : null,
-            where === 'other' ? h('div', { class: 'ember' }, 'The other of this choice is yours. Take this one instead with the button.') : null,
+            where === 'later' ? h('div', { class: 'ember' }, `${learnedAt(name, l)} (yours: ${level})`) : null,
+            where === 'other' ? h('div', { class: 'ember' }, 'You took the other one. The button switches to this one.') : null,
           ),
       ),
       where === 'other' ? this.take(l, { id: sk.id, name: sk.name, skill: sk }) : null,

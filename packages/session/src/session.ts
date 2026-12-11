@@ -1030,7 +1030,7 @@ export class Session {
       const have = chosenOption(l, this.data.progression.weaponChoices);
       const other = l.options.find((o) => o.id !== have.id);
       const instead = other ? ` Or ${l.kind === 'habit' ? lowerFirst(other.name) : other.name} instead: choose on the Skills screen (I → Skills), free the first time.` : '';
-      if (l.kind === 'habit') this.emit({ type: 'toast', text: `${name} ${l.level}: ${lowerFirst(have.name)}.${instead}`, tone: 'good' });
+      if (l.kind === 'habit') this.emit({ type: 'toast', text: `${name} ${l.level}, a new passive: ${lowerFirst(have.name)}.${instead}`, tone: 'good' });
       else if (other) this.emit({ type: 'toast', text: `${name} ${l.level}: ${have.name}.${instead}`, tone: 'info' });
     }
   }

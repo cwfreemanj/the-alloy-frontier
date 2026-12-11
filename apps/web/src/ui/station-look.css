@@ -360,9 +360,9 @@
 .station .over-head { padding-left: 20px; background: linear-gradient(180deg, rgba(9, 7, 6, 0.98), rgba(14, 11, 8, 0.94)); border-bottom: 1px solid rgba(200, 160, 99, 0.45); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 8px 24px rgba(0, 0, 0, 0.55); }
 .cs.station .over-head > .ico { color: #e8b56c; filter: drop-shadow(0 0 6px rgba(255, 150, 60, 0.45)); }
 .station .over-how { color: #b09c80; }
-.station .held b { color: #ffe1ad; }
-.station .held i { border-color: var(--fs-gold-lo); }
-.station .held i.on { background: #ffd08f; border-color: #fff0d0; box-shadow: 0 0 8px rgba(255, 160, 70, 0.8); }
+.station .count-pill b { color: #ffe1ad; }
+.station .count-pill i { border-color: var(--fs-gold-lo); }
+.station .count-pill i.on { background: #ffd08f; border-color: #fff0d0; box-shadow: 0 0 8px rgba(255, 160, 70, 0.8); }
 
 /* The contract board: each notice a framed card, the week's in ember light. A panel's frame takes the place of the states'
    own outlines (stations.css), so they're set again here. */

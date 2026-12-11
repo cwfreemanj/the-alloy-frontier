@@ -162,7 +162,7 @@ export class GuildUI {
         icon: 'banner',
         name: g.name,
         how: () => tipBox(g.name, 'Type /g and a message to talk to every member who is online.', h('div', { class: 'muted' }, 'Choose a member to see what you can do.')),
-        right: [tip(h('span', { class: 'held', tabindex: '0' }, h('b', null, `${g.members.length}/${GUILD_LIMITS.maxMembers}`)), `${g.members.length} of at most ${GUILD_LIMITS.maxMembers} members`)],
+        right: [tip(h('span', { class: 'count-pill', tabindex: '0' }, h('b', null, `${g.members.length}/${GUILD_LIMITS.maxMembers}`)), `${g.members.length} of at most ${GUILD_LIMITS.maxMembers} members`)],
         onClose: () => this.hooks.hide(),
         cls: 'guild-win',
       },
