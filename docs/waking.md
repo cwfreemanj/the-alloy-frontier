@@ -44,6 +44,17 @@ server serves now (`client`, for example `index-AbC123.js`). If it isn't the pag
 for the current game. It doesn't reload if someone has already started playing (a guest who started while it woke):
 they play the older version until the next visit.
 
+Only a page the world server served itself reloads (`olderCopy` in `apps/web/src/net/WorldClient.ts`). A copy hosted
+elsewhere, such as the Vercel copy or the OpenGame entry, is a build of its own whose file never matches the
+server's, and reloading it would only load the same copy again.
+
+## Copies hosted elsewhere
+
+These copies find the world at the address baked into their build (`VITE_WORLD_URL`), not at the host that served
+them. While Render's server sleeps they show the same Waking the world panel, and a guest can start playing
+meanwhile. With no connection at all, as in OpenGame's offline review, the panel stays up next to Play as guest, and
+after three minutes it says the server may be down. How to build one and let it connect is in the README, under Hosting.
+
 ## Turning it off
 
 - **For a player:** open the game with `?sw=off`. This removes the worker and deletes the kept copy.
