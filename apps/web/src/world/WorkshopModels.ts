@@ -22,6 +22,8 @@ let bank: MaterialBank | null = null;
 let recipes: Map<string, Recipe> | null = null;
 const cache = new Map<string, GameModel | null>();
 let glow = 1;
+/** Further glow by material (the workshop's key: e.g. lit windows follow the time of day more than lamps do). */
+let keyGlow: Record<string, number> = {};
 
 function init(): void {
   if (bank) return;
@@ -47,7 +49,7 @@ export function gameModel(id: string): GameModel | null {
   const parts = (opt.children as THREE.Mesh[]).map((m) => {
     const material = m.material as THREE.MeshStandardMaterial;
     if (material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) material.userData.baseGlow ??= material.emissiveIntensity;
-    material.emissiveIntensity = (material.userData.baseGlow ?? material.emissiveIntensity) * (material.userData.baseGlow !== undefined ? glow : 1);
+    material.emissiveIntensity = (material.userData.baseGlow ?? material.emissiveIntensity) * (material.userData.baseGlow !== undefined ? glow * (keyGlow[material.name] ?? 1) : 1);
     return { geometry: m.geometry, material };
   });
   const model = { id, parts, radius: Math.hypot(size.x, size.z) / 2, height: size.y };
@@ -55,11 +57,24 @@ export function gameModel(id: string): GameModel | null {
   return model;
 }
 
-/** Scale every shared emissive material (lamps, crystals, ore veins) for the time of day. */
-export function setModelGlow(k: number): void {
+/**
+ * Scale every shared emissive material (lamps, crystals, ore veins) for the time of day, and some further by their
+ * workshop key (`byKey`: the lit windows, windowGlow).
+ */
+export function setModelGlow(k: number, byKey: Record<string, number> = {}): void {
   glow = k;
+  keyGlow = byKey;
   for (const m of cache.values())
-    for (const p of m?.parts ?? []) if (p.material.userData.baseGlow !== undefined) p.material.emissiveIntensity = p.material.userData.baseGlow * k;
+    for (const p of m?.parts ?? []) if (p.material.userData.baseGlow !== undefined) p.material.emissiveIntensity = p.material.userData.baseGlow * k * (keyGlow[p.material.name] ?? 1);
+}
+
+/**
+ * How brightly the cottages' windows glow at a time of day, on top of the lamps' glow: lamplight inside shows little
+ * in daylight, softly in golden hour, and fully at dusk and night (the preset's `night`, 0 by day .. 1 at night). They
+ * used to glare in the golden hour (Neal's notes, 10 Dec 2026).
+ */
+export function windowGlow(t: { night: number }): number {
+  return 0.1 + 0.9 * Math.max(0, Math.min(1, t.night)) ** 1.5;
 }
 
 export function modelGlow(): number {

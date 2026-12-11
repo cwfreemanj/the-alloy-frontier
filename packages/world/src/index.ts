@@ -11,3 +11,4 @@ export * from './enemyShots';
 export * from './depths';
 export * from './places';
 export * from './rivers';
+export * from './townsfolk';

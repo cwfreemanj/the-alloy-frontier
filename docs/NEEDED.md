@@ -203,6 +203,18 @@ reviewed it. These dated items come before everything below.
    - With the technical director, pick which stand-ins to replace next from [stand-ins.md](stand-ins.md) (his item 18).
 
    About 15 minutes.
+29. **Bodies for three townsfolk** (your areas: models and animation). Neal approved three townsfolk on 10 Dec. Their
+   names are Cornish, like the mine's, and `packages/world/src/townsfolk.ts` gives each one's meaning:
+   - **Pasco**, the lamplighter, tends the square's lamps.
+   - **Loveday**, the water-carrier, goes from the well to two cottages' doors.
+   - **Jory**, the carter, goes between the south road and the forge's yard.
+
+   They already walk their rounds (`TOWNSFOLK` in that file), but they aren't drawn until they have bodies: no model we
+   have fits without doubling Orla, Ubrella or the players' Maria.
+
+   **What to do:** make a model for each, as you did for Ubrella. Then add it to `NPC_ANIMS` in
+   `apps/web/src/entities/models/animSets.ts` (the model, its height and an idle clip), and they appear on their rounds.
+   They walk with the players' walk clip, and stop to face anyone who comes near.
 
 ## Technical director (git name `Neal`)
 
