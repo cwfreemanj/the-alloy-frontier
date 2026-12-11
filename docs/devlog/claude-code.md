@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 14:51 — #174's browser tests passed
+- **PR:** 174
+- **Asked for:** Neal (11 Dec): yes, run #174's sign-in, world and waking browser tests.
+- **Done:** Ran accounts.spec.ts, world.spec.ts and waking.spec.ts on 1080a27 (ports 4188/2579, test Chrome muted), after telling the other Alloy sessions, and told them when it was done.
+- **Not done / deferred:** slice.spec.ts (the long gameplay suite) was not run: #174 doesn't touch gameplay. Not merged: #174 merges on Neal's word once GitHub's required check passes on its final head.
+- **Verified:** 30 passed in 10.3 minutes, including both waking tests (the panel while the world sleeps, and the kept copy opening while the server is down). GitHub's required check (typecheck, unit tests, build) passed on 1080a27. The run rewrote docs/multiplayer-view.png, which I restored.
+
 ## 2026-12-11 14:09 — OpenGame copy: its address allowed, and no self-reload
 - **PR:** 174
 - **Asked for:** Neal forwarded a request to add the OpenGame jam entry's link to ALLOWED_ORIGINS on Render, so that copy joins the shared world, then said yes to a PR with the render.yaml line and the OpenGame client fixes.
