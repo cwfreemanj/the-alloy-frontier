@@ -226,8 +226,11 @@ export interface LocoSet {
 }
 
 export type AnimRequest =
-  /** Speed in m/s; dir is the movement direction in the character's frame (x = left, z = forward). */
-  | { kind: 'loco'; speed: number; dirX?: number; dirZ?: number }
+  /**
+   * Speed in m/s; dir is the movement direction in the character's frame (x = left, z = forward). `set`: other
+   * locomotion clips than the body's own (a greatsword's stance: animSets.ts heldAnims).
+   */
+  | { kind: 'loco'; speed: number; dirX?: number; dirZ?: number; set?: LocoSet }
   /** Show a clip at an explicit time (seconds into the clip; clamped). */
   | { kind: 'clip'; clip: string; time: number; fade?: number }
   /** Loop a clip at its natural speed. */
@@ -268,6 +271,29 @@ export function phaseClipTime(clip: string, phase: 'windup' | 'active' | 'recove
 // Body: one animated character instance
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Set `out` (to be a child of `toBone`) to the mirror image of the grip frame `grip` across the character's middle (its
+ * root's X = 0 plane). A mirror image is left-handed, so its Z is turned back: X and Y (the knuckles' and the thumb's
+ * sides) mirror, and the frame stays a rotation. Call it in the rest pose.
+ */
+export function mirrorGrip(root: THREE.Object3D, grip: THREE.Object3D, toBone: THREE.Object3D, out: THREE.Object3D): void {
+  root.updateMatrixWorld(true);
+  const inRoot = (o: THREE.Object3D) => root.matrixWorld.clone().invert().multiply(o.matrixWorld);
+  const r = inRoot(grip);
+  const x = new THREE.Vector3();
+  const y = new THREE.Vector3();
+  const z = new THREE.Vector3();
+  r.extractBasis(x, y, z);
+  const scale = x.length();
+  const mirror = (v: THREE.Vector3) => v.set(-v.x, v.y, v.z).normalize().multiplyScalar(scale);
+  mirror(x);
+  mirror(y);
+  mirror(z).negate();
+  const p = new THREE.Vector3().setFromMatrixPosition(r);
+  const l = new THREE.Matrix4().makeBasis(x, y, z).setPosition(-p.x, p.y, p.z);
+  inRoot(toBone).invert().multiply(l).decompose(out.position, out.quaternion, out.scale);
+}
+
 interface Slot {
   action: THREE.AnimationAction;
   weight: number;
@@ -279,8 +305,12 @@ interface Slot {
 export class CharacterBody {
   /** Add this to the scene graph (feet at the origin, facing +Z, height in metres). */
   readonly root = new THREE.Group();
-  /** Right-hand attachment in metres: a weapon's grip goes at the origin, blade along local -Y. */
+  /**
+   * Right-hand grip frame in metres: a weapon's grip goes at the origin, blade along local -Y (out of the thumb side of
+   * the fist), its leading edge along -X (the knuckles' side).
+   */
   readonly rHand = new THREE.Group();
+  /** Left-hand grip frame: the right one mirrored across the body, with the same axes (-Y thumb side, -X knuckles). */
   readonly lHand = new THREE.Group();
   readonly materials: THREE.MeshStandardMaterial[] = [];
   readonly coreMaterial?: THREE.MeshStandardMaterial;
@@ -292,6 +322,9 @@ export class CharacterBody {
   private readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
   private readonly slots = new Map<string, Slot>();
+  private readonly bones = new Map<string, THREE.Object3D | null>();
+  /** Laid over each frame's animation before anything else reads it: how a held weapon is held (Holds.ts). */
+  readonly poses = new Set<(dt: number) => void>();
   /** Run after each frame's animation (worn capes hang from it: CapeCloth). */
   readonly afterUpdate = new Set<(dt: number) => void>();
 
@@ -355,8 +388,18 @@ export class CharacterBody {
     } else this.root.add(this.rHand);
     if (lBone) {
       this.lHand.scale.setScalar(1 / this.unit);
+      // The left grip: the right one mirrored across the body in the rest (T) pose, which is symmetric. A mirror turns a
+      // frame inside out, so its Z is flipped back: -Y stays the thumb side and -X the knuckles, as in the right hand.
+      if (this.rHand.parent === rBone) mirrorGrip(this.root, this.rHand, lBone, this.lHand);
       lBone.add(this.lHand);
     } else this.root.add(this.lHand);
+  }
+
+  /** A bone of this character's skeleton by its plain name (Hips, LeftForeArm…), or null. */
+  bone(name: string): THREE.Object3D | null {
+    let b = this.bones.get(name);
+    if (b === undefined) this.bones.set(name, (b = this.model.getObjectByName(name) ?? null));
+    return b;
   }
 
   /** Native ground speed (m/s) of a locomotion clip on this character. */
@@ -405,7 +448,7 @@ export class CharacterBody {
         s.action.timeScale = req.rate ?? 1;
       }
     } else {
-      this.locomotion(req.speed, req.dirX ?? 0, req.dirZ ?? 1);
+      this.locomotion(req.speed, req.dirX ?? 0, req.dirZ ?? 1, req.set ?? this.loco);
     }
     // Incoming clips fade in at their own rate, outgoing ones at the incoming rate; weights are
     // then normalised so the pose never blends toward the bind (T) pose mid-transition.
@@ -421,11 +464,11 @@ export class CharacterBody {
       if (s.weight === 0 && s.target === 0 && s.action.isRunning()) s.action.stop();
     }
     this.mixer.update(dt);
+    for (const f of this.poses) f(dt);
     for (const f of this.afterUpdate) f(dt);
   }
 
-  private locomotion(speed: number, dx: number, dz: number): void {
-    const L = this.loco;
+  private locomotion(speed: number, dx: number, dz: number, L: LocoSet): void {
     const idle = Math.max(0, Math.min(1, 1 - speed / 0.9));
     this.want(L.idle, idle, 0.2)?.action.setEffectiveTimeScale(1);
     if (idle >= 1) return;

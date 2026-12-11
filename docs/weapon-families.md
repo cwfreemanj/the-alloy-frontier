@@ -14,7 +14,7 @@ to rebalance.
 | Short sword | Iron Short Sword, Ironglass Short Sword | 16 / 1.2, 17 / 1.3 | 1 | 2, 6 | Short sword |
 | Greatsword | Iron Greatsword, Ironglass Greatsword | 34 / 0.8, 35 / 0.85 | 2 | 4, 8 | Greatsword |
 | Dagger | Iron Dagger, Ironglass Stiletto | 11 / 1.5, 12 / 1.6 | 1 | 1, 5 | Dagger |
-| Axe | Iron Battle Axe, Ironglass Axe | 24 / 0.9, 25 / 0.95 | 1 | 3, 7 | Axe |
+| Axe | Iron Bearded Axe, Ironglass Axe | 24 / 0.9, 25 / 0.95 | 1 | 3, 7 | Axe |
 | Staff | Ironwood Staff, Ironglass Conduit Staff | 18 / 0.95, 20 / 1 | 2 | 3, 7 | Staff |
 | Bow | Ironwood Longbow, Ironglass Recurve | 20 / 0.9, 22 / 1 | 2 | 2, 6 | Bow |
 
@@ -47,10 +47,27 @@ The forge's blueprint tabs are now Swords, Axes & maces, Bows & staves, Shields,
     the player's clock, which may run at most 1.5 s ahead (shots of different flights can land close together).
 - **Other players' shots** are drawn as arrows and bolts too (for show: they decide nothing).
 
+## Holding them (playtest 10 Dec)
+
+How each family is held is decided by its forge look's type (`apps/web/src/entities/Holds.ts`). It's for show only:
+the rules never read it.
+
+| Family | Held | Moves |
+| --- | --- | --- |
+| Swords, axes, maces, daggers | in the right hand, as before | the player's clips |
+| Greatsword | in both hands: the right by the guard, the left just below it on the grip | the Great Sword pack's stance, walk, run and three swings (the Warden's clips: `bo_idle`, `bo_walk`, `bo_run`, `bo_sweep`, `bo_lunge`, `bo_slam`) |
+| Staff | upright in the right hand at the side, the foot near the ground; raised and pointed at the target to cast | the casters' walk (the Magic Locomotion pack, `mg_*`) |
+| Bow | in the left hand, grip in the fist, string toward the archer | standing: low and forward, the right hand on the string; shooting: side-on, the bow arm straight, the string drawn to the cheek with an arrow on it, then let go |
+
+- **The poses are stand-ins made in code.** After the clips play, a two-bone reach (`Reach.ts`) moves the arms to where
+  the hold needs them, the same on all four characters, for other players and on the Character screen. The numbers
+  are kept in two tables to tune (`ARCHER_POSE`, `STAFF_POSE` in `Holds.ts`). They should give way to real clips: Mixamo's
+  longbow and magic packs, which need the technical director's sign-in (NEEDED.md).
+- **The string** is drawn as two lengths that bend to the drawing hand (the bow's own string is kept out of the merged
+  model for this), and the arrow that flies leaves from where the one on the string lay.
+- **The left hand's grip** is the right hand's, mirrored across the body.
+
 ## Not done
 
-- **Animations:** there are no bow or casting clips yet, so shots reuse the guard pose (bow) and the forward and
-  overhead swings (staff). Dedicated clips are for the creative director's animation pass.
-- **Grip:** the bow is held in the right hand like the other weapons.
 - **Arrows:** none are needed and none are used up.
 - **Guests** still report their own damage, as with melee; only their range, line and pace are checked.

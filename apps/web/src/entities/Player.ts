@@ -12,9 +12,10 @@ import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUAR
 import { buildSword, toolVisual, type SwordVisual } from './Weapons';
 import type { ToolKind } from '@alloy/item-gen';
 import { GearRack, type WornGear } from './Gear';
+import { Grip, type Hold } from './Holds';
 import { rollBody } from './DodgeRoll';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, clipMeta, createBody, phaseClipTime, type AnimRequest, type PlayerCharacterId } from './models/Characters';
-import { EMOTE_CLIPS, playerAnims } from './models/animSets';
+import { EMOTE_CLIPS, heldAnims, playerAnims } from './models/animSets';
 
 /** The local player's look: a skinned character model, or the procedural rig as a fallback. */
 export function makePlayerBody(character: PlayerCharacterId, palette?: { body: string; armor: string; accent: string }): Rig | CharacterBody {
@@ -47,14 +48,19 @@ export interface PlayerAnimInput {
   dirZ: number;
   /** An emote being played (docs/chat.md); it shows only while standing still. */
   emote?: string | null;
+  /** How the weapon in hand is held (Holds.ts): a greatsword and a staff have clips of their own. */
+  hold?: Hold;
 }
+
+/** Standing still, not doing anything (the title screen, the Character screen). */
+export const STANDING_INPUT: PlayerAnimInput = { alive: true, deadTime: 0, gather: null, phase: 'idle', attackId: null, k: 0, t: 0, blocking: false, airTime: null, speed: 0, dirX: 0, dirZ: 1 };
 
 /** Seconds of the gather clip one chop plays (from just before the blow to just after it). */
 export const GATHER_CHOP = 0.78;
 
 /** Shared by the local player and remote players: game state -> animation request. */
 export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
-  const A = playerAnims('maria');
+  const A = heldAnims('maria', i.hold);
   if (!i.alive) return { kind: 'clip', clip: A.death!, time: i.deadTime, fade: 0.12 };
   if (i.gather !== null) {
     // Chop at the clip's own pace for as long as the gather lasts (playtest 2026-11-29: stretching one chop over a
@@ -77,7 +83,7 @@ export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   if (i.airTime !== null) return { kind: 'clip', clip: A.jump!, time: 0.12 + i.airTime, fade: 0.1 };
   const emoteClip = i.emote && i.phase === 'idle' && i.speed < 0.3 ? EMOTE_CLIPS[i.emote] : undefined;
   if (emoteClip) return { kind: 'loop', clip: emoteClip, fade: 0.25 };
-  return { kind: 'loco', speed: i.speed, dirX: i.dirX, dirZ: i.dirZ };
+  return { kind: 'loco', speed: i.speed, dirX: i.dirX, dirZ: i.dirZ, set: A.loco };
 }
 
 export const PLAYER_RADIUS = 0.4;
@@ -144,7 +150,16 @@ export class Player {
     this.body = makePlayerBody(character);
     this.object.add(this.body.root);
     this.sword = buildSword(weapon);
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
+  }
+
+  /** The weapon in its hand, held the way its kind is held (Holds.ts). */
+  private readonly grip = new Grip();
+
+  /** Where a shot leaves from: the arrow that was on the string (null when there's none to show: a staff's bolt). */
+  shotFrom(): THREE.Vector3 | null {
+    const at = new THREE.Vector3();
+    return this.grip.arrowFrom(at) ? at : null;
   }
 
   /** Shield and helmet on the body (forge expansion). */
@@ -158,25 +173,26 @@ export class Player {
     if (id === this.character && this.body instanceof CharacterBody) return;
     this.character = id;
     this.holdTool(null); // the tool goes back to the new body's hand on the next frame of a gather
-    this.body.rHand.remove(this.sword.group);
+    this.grip.drop();
     if (this.body instanceof CharacterBody) this.body.dispose();
     else this.object.remove(this.body.root);
     this.body = makePlayerBody(id);
     this.object.add(this.body.root);
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
     this.gearRack.refresh();
   }
 
   /** Idle presentation while the game isn't simulating (title screen). */
   presentIdle(dt: number): void {
-    if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loco', speed: 0 });
+    this.grip.input = STANDING_INPUT;
+    if (this.body instanceof CharacterBody) this.body.update(dt, playerAnimRequest({ ...STANDING_INPUT, hold: this.sword.hold }));
   }
 
   setWeapon(item: ItemInstance | null): void {
-    this.body.rHand.remove(this.sword.group);
+    this.grip.drop();
     this.sword = buildSword(item);
     this.sword.group.visible = !this.heldTool;
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
   }
 
   get pos2() {
@@ -316,24 +332,24 @@ export class Player {
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     if (this.body instanceof CharacterBody) {
       const dur = c.phase === 'windup' ? c.durations.windup : c.phase === 'active' ? c.durations.active : c.phase === 'recovery' ? c.durations.recovery : c.phase === 'dodge' ? DODGE.duration : 1;
-      this.body.update(
-        dt,
-        playerAnimRequest({
-          alive: c.alive,
-          deadTime: this.deadTime,
-          gather: this.gathering > 0 ? { t: this.gatherTotal - this.gathering, total: this.gatherTotal } : null,
-          phase: c.phase,
-          attackId: c.attack?.id ?? null,
-          k: c.t / Math.max(0.01, dur),
-          t: c.t,
-          blocking: c.blocking,
-          airTime: this.grounded ? null : this.airTime,
-          speed: this.speedNow,
-          dirX: this.moveLocal.x,
-          dirZ: this.moveLocal.z,
-          emote: this.emote,
-        }),
-      );
+      const input: PlayerAnimInput = {
+        alive: c.alive,
+        deadTime: this.deadTime,
+        gather: this.gathering > 0 ? { t: this.gatherTotal - this.gathering, total: this.gatherTotal } : null,
+        phase: c.phase,
+        attackId: c.attack?.id ?? null,
+        k: c.t / Math.max(0.01, dur),
+        t: c.t,
+        blocking: c.blocking,
+        airTime: this.grounded ? null : this.airTime,
+        speed: this.speedNow,
+        dirX: this.moveLocal.x,
+        dirZ: this.moveLocal.z,
+        emote: this.emote,
+        hold: this.sword.hold,
+      };
+      this.grip.input = input;
+      this.body.update(dt, playerAnimRequest(input));
       rollBody(this.body.root, c.alive && c.phase === 'dodge' ? c.t / DODGE.duration : -1, this.dodgeBack);
       this.flash(dt);
       return;
