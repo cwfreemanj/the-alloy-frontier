@@ -382,12 +382,12 @@
   .small-tiles { --tile-size: 78px; }
 }
 
-/* The contract board: notices side by side (docs/contracts.md) */
-.held { display: flex; align-items: center; gap: 5px; margin-right: 6px; color: #cfc2ad; }
-.held b { font: 500 13px var(--mono); }
-.held i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #8c7a60; }
-.held i.on { background: var(--gold); border-color: #ffe1b0; box-shadow: 0 0 6px rgba(255, 190, 110, 0.5); }
-.held i + b { margin-left: 4px; }
+/* The contract board: notices side by side (docs/contracts.md). The counter pill (contracts held, friends, guild members) is .count-pill, not .held: .held marks the selected weapon on the Skills and Proficiencies screens. */
+.count-pill { display: flex; align-items: center; gap: 5px; margin-right: 6px; color: #cfc2ad; }
+.count-pill b { font: 500 13px var(--mono); }
+.count-pill i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #8c7a60; }
+.count-pill i.on { background: var(--gold); border-color: #ffe1b0; box-shadow: 0 0 6px rgba(255, 190, 110, 0.5); }
+.count-pill i + b { margin-left: 4px; }
 .board-win { width: min(max(1120px, 56vw), 97vw); max-height: 88vh; }
 .notices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-height: 0; padding: 12px; overflow-y: auto; }
 .notice { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto auto auto; min-width: 0; padding: 0; }
