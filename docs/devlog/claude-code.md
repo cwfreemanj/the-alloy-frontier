@@ -3,6 +3,36 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 17:30 — Browser tests for #173 passed (the archer's poses)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec): Yes, run them (the browser tests for #173, after the shot fix).
+- **Done:** Checked that main had not moved since 1b1d148 was merged in, that no other browser run or test server was going, and told the live sessions. Ran the full browser suite on spare ports (4198/2589), restored docs/multiplayer-view.png and docs/perf-latest.json afterwards, checked nothing from the run was left running, and told the sessions it was done.
+- **Not done / deferred:** Not merged: that waits for Neal's yes.
+- **Verified:** npm run test:e2e on #173's head f8bc988: 73 passed in 17.8 minutes, none failed. Typecheck, npm test (165 files, 1266 tests) and the build passed on the same code (29be329; f8bc988 only adds the dev log).
+
+## 2026-12-11 17:09 — The archer's shot: no arm through the body (#173)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec), looking at the raise and full-draw pictures: raising the bow, the arm is still inside the body; at the full draw it is still a little inside and needs to come out a bit more.
+- **Done:** Measured each arm's depth in the body through a shot on all four bodies: raising, the string arm went 10 to 13 cm into the chest, because the string hand reached out to the nock with the bow at arm's length (the arm straight across the chest), and the shot's fixed side-on turn, added to the casters' stance and the shot clip's own turn, left the chest 30 degrees past side-on. Now the spine turns the chest square across the shot (90 degrees from the target) whatever the clip did, and the neck and head turn back to look down the arrow; as the bow comes up the string hand sets in front of the face and chest (its elbow out and forward) and draws from there; at the full draw the elbow is high, above the shoulder armour. Holds.ts and weapon-families.md describe the shot.
+- **Not done / deferred:** Browser tests not run since these pose changes (waits for Neal's go). Not merged. The full-draw elbow can't go further back without the forearm touching the shoulder, so it sits high rather than straight behind.
+- **Verified:** holds.test.ts 23 passed, with two new tests: both arms out of the body at every step of a shot on all four bodies with the string forearm clear of the neck at the full draw, and the chest square across the shot with the head down the arrow; both fail on the previous commit (the arm 10 cm into the chest, the chest 30 degrees past) and pass now. Typecheck passed; npm test 165 files, 1266 tests passed; the build passed. Preview, muted, tab closed after: real shots on the broad Smith in iron armour with the Ironglass Recurve, raising and full draw from Neal's angles, mid-draw, and from behind.
+- **Notes:** Before-and-after pictures shown to Neal (bow-draw-before-after.png in the shared notes folder).
+
+## 2026-12-11 16:52 — The archer at rest: the bow across the front (#173)
+- **PR:** 173
+- **Asked for:** Neal sent three screenshots of the live game showing the right arm going through the body to reach the string at the left hip, and reference pictures of archers standing (the bow low across the front, the right hand on the string) and drawing (side-on, string to the cheek), and asked for the bow to be held properly.
+- **Done:** Reworked ArcherPose's standing pose on #173's branch. Both hands are now placed by the chest's facing, from the shoulders (the casters' stance turns the whole body about 54 degrees to the right). The right hand's rest comes first: on the string in front of the belly, a little to its own side, 22 cm below the nocking point. The bow lies across the front, its upper limb out to the left and its lower one before the right thigh, the string toward the body, and the left hand takes the grip at the left hip wherever that puts the string in the right hand. This replaces the earlier catch-up passes. Raising the bow, the string hand slides to the nocking point; the full draw is unchanged and matches the drawing references. Holds.ts and weapon-families.md describe the new standing pose.
+- **Not done / deferred:** Browser tests not run again since the rework (the last run, 73 passed, was before it); they wait for Neal's go. Not merged. Still stand-ins until Mixamo's longbow pack (NEEDED.md item 20).
+- **Verified:** holds.test.ts: 21 passed. New standing checks on all four bodies (the string hand on the string and on its own side, both hands before the body, the left at the left hip, the elbows at their sides, both forearms at least 15 cm before the body where they cross it, the limbs and string placed as in the references) fail on the old pose (the string hand 23 cm over to the left) and pass on the new. Typecheck passed; npm test 165 files, 1264 tests passed; the build passed. Preview, muted, tab closed after: the broad Smith in iron armour with the Ironglass Recurve from the chest's front, both sides, behind, raising the bow and at the full draw of a real shot.
+- **Notes:** Neal was shown the six views in the session (bow-rest-pose-views.png in the shared notes folder).
+
+## 2026-12-11 16:09 — Browser tests for #173 passed (the bow's upright stance)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec): Yes run them (the browser tests for #173).
+- **Done:** Merged main (1b1d148, #174) into the branch first, so the run covers what would land: only the dev log clashed, and both sides' entries are kept, newest first. Told the live sessions, checked that no other browser run or test server was going, ran the full browser suite on spare ports (4198/2589), then restored docs/multiplayer-view.png and docs/perf-latest.json (the run rewrites them) and told the sessions it was done.
+- **Not done / deferred:** Not merged: that waits for Neal's yes.
+- **Verified:** On the merged head f0b0891: typecheck passed; npm test 165 files, 1264 tests passed; npm run test:e2e 73 passed in 19.6 minutes, none failed. Nothing from the run was left running afterwards.
+
 ## 2026-12-11 14:51 — #174's browser tests passed
 - **PR:** 174
 - **Asked for:** Neal (11 Dec): yes, run #174's sign-in, world and waking browser tests.
@@ -29,6 +59,14 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - npm run typecheck passed, npm test passed (1,263 tests in 165 files) and npm run build passed. The first run caught a type error, fixed in 663a791.
   - The two new server tests fail with the old origin check and pass with the new one.
   - A test build with VITE_WORLD_URL set has the Render address in its bundle.
+
+## 2026-12-11 13:53 — The bow stands upright: the casters' stance (#173)
+- **PR:** 173
+- **Asked for:** Neal sent a screenshot of the broad Smith holding the Ironglass Recurve in Emberhold, then said yes to giving the bow the staff's upright stance in place of the sword-and-shield crouch.
+- **Done:** First checked the screenshot against main: it was the archer pose working as built (reproduced in the preview: the pose at full weight, the bow low and forward in the left hand, the right hand on the string, over p_idle). Then heldAnims gives the bow the casters' clips (the Magic Locomotion pack's idle, walk, run, strafes and back step, mg_*), as the staff has. On that stance Exo's string at rest was 5.8 cm out of the right hand's reach, so ArcherPose now brings the bow in to meet the string hand by what was missing (up to three passes, at rest only), as TwoHandPose does for the greatsword. weapon-families.md says so in the bow's row.
+- **Not done / deferred:** Browser tests not run yet (they wait for Neal's go and a free machine). The shot's clips and the drawn pose are unchanged. The poses stay stand-ins until Mixamo's longbow pack comes (NEEDED.md item 20).
+- **Verified:** holds.test.ts: 21 passed, with a new test keeping the right hand within 2 cm of the string standing, walking, running, strafing and stepping back on all four bodies; both bow tests fail without the catch-up (Exo 5.8 cm off) and pass with it. Typecheck passed; npm test 164 files, 1259 tests passed; the build passed (the over-900 kB chunk warning was there before). Preview, muted, tab closed after: the broad Smith in iron armour with the Ironglass Recurve plays mg_idle with the pose at full weight, and the right hand stayed on the string stepping back.
+- **Notes:** Neal was shown a before-and-after picture of the two stances in the session.
 
 ## 2026-12-11 11:20 — #172's browser test passed
 - **PR:** 172
