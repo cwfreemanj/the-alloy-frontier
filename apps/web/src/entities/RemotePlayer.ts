@@ -9,7 +9,8 @@ import type { ItemInstance, ToolKind } from '@alloy/item-gen';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
 import { buildSword, buildTool, buildWorkshopWeapon, type SwordVisual } from './Weapons';
 import { GearRack, lookFromNet, wornFromNet } from './Gear';
-import { makePlayerBody, playerAnimRequest } from './Player';
+import { Grip } from './Holds';
+import { makePlayerBody, playerAnimRequest, type PlayerAnimInput } from './Player';
 import { rollBody } from './DodgeRoll';
 import { CharacterBody, DEFAULT_PLAYER_CHARACTER, isPlayerCharacter, type PlayerCharacterId } from './models/Characters';
 
@@ -88,8 +89,17 @@ export class RemotePlayer {
     this.body = makePlayerBody(this.character, this.palette);
     this.object.add(this.body.root);
     this.sword = buildSword(null);
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
     this.object.visible = false;
+  }
+
+  /** Their weapon in its hand, held the way its kind is held (Holds.ts). */
+  private readonly grip = new Grip();
+
+  /** Where their shot leaves from: the arrow that was on their string, or null. */
+  shotFrom(): THREE.Vector3 | null {
+    const at = new THREE.Vector3();
+    return this.grip.arrowFrom(at) ? at : null;
   }
 
   /** Other players appear as the character they picked. */
@@ -97,12 +107,12 @@ export class RemotePlayer {
     if (id === this.character) return;
     this.character = id;
     this.holdTool(null);
-    this.body.rHand.remove(this.sword.group);
+    this.grip.drop();
     if (this.body instanceof CharacterBody) this.body.dispose();
     else this.object.remove(this.body.root);
     this.body = makePlayerBody(id, this.palette);
     this.object.add(this.body.root);
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
     this.gearRack.refresh();
   }
 
@@ -184,7 +194,7 @@ export class RemotePlayer {
     const key = s.wpn ? `${s.wpn.bp}|${s.wpn.spec}|${s.wpn.imb}|${s.wpn.rar}|${s.wpn.lk ?? ''}` : '';
     if (key === this.swordKey) return;
     this.swordKey = key;
-    this.body.rHand.remove(this.sword.group);
+    this.grip.drop();
     const look = s.wpn
       ? ({ blueprintId: s.wpn.bp, forge: { specialization: s.wpn.spec }, result: { imbuements: s.wpn.imb ? ['storm_arc'] : [], rarity: s.wpn.rar } } as unknown as ItemInstance)
       : null;
@@ -192,7 +202,7 @@ export class RemotePlayer {
     const found = s.wpn?.lk ? lookFromNet(s.wpn.lk) : undefined;
     this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb) : buildSword(look);
     this.sword.group.visible = !this.heldTool;
-    this.body.rHand.add(this.sword.group);
+    this.grip.put(this.body, this.sword);
   }
 
   private animate(dt: number, s: AvatarState, spd: number): void {
@@ -214,24 +224,24 @@ export class RemotePlayer {
     }
     if (this.body instanceof CharacterBody) {
       const phase = s.ph === 'block' || s.ph === 'air' || s.ph === 'gather' ? 'idle' : s.ph;
-      this.body.update(
-        dt,
-        playerAnimRequest({
-          alive: s.ph !== 'dead' && s.hp > 0,
-          deadTime: this.deadTime,
-          gather: s.ph === 'gather' ? { t: this.gatherTime, total: Infinity } : null,
-          phase,
-          attackId: s.atk,
-          k: Math.max(0, Math.min(1, s.pr)),
-          t: s.pr * (s.ph === 'stagger' ? 0.6 : 1),
-          blocking: s.ph === 'block',
-          airTime: s.ph === 'air' ? this.airTime : null,
-          speed: spd,
-          dirX: this.moveLocal.x,
-          dirZ: this.moveLocal.z,
-          emote: this.emote,
-        }),
-      );
+      const input: PlayerAnimInput = {
+        alive: s.ph !== 'dead' && s.hp > 0,
+        deadTime: this.deadTime,
+        gather: s.ph === 'gather' ? { t: this.gatherTime, total: Infinity } : null,
+        phase,
+        attackId: s.atk,
+        k: Math.max(0, Math.min(1, s.pr)),
+        t: s.pr * (s.ph === 'stagger' ? 0.6 : 1),
+        blocking: s.ph === 'block',
+        airTime: s.ph === 'air' ? this.airTime : null,
+        speed: spd,
+        dirX: this.moveLocal.x,
+        dirZ: this.moveLocal.z,
+        emote: this.emote,
+        hold: this.sword.hold,
+      };
+      this.grip.input = input;
+      this.body.update(dt, playerAnimRequest(input));
       // The dodge roll: backward when they move against the way they face.
       rollBody(this.body.root, s.ph === 'dodge' ? Math.max(0, Math.min(0.999, s.pr)) : -1, this.moveLocal.z < -0.3);
       if (this.sword.glow) this.sword.glow.emissiveIntensity = 1.2 + Math.sin(performance.now() / 160) * 0.4;
