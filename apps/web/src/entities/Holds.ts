@@ -9,8 +9,9 @@
  * - A bow is held in the left hand, its grip in the fist and its string toward the archer. Standing (as in the references
  *   Neal sent, 11 Dec), it's held low across the front: the left hand at the left hip, the upper limb out to the left, the
  *   lower one before the right thigh, and the right hand resting on the string in front of the belly, on its own side.
- *   Shooting, the archer turns side-on, the left arm goes out with the bow and the right hand draws the string to the
- *   cheek with an arrow on it, then lets go.
+ *   Shooting, the archer turns square across the shot (however the stance stood), the left arm goes out with the bow while
+ *   the right hand sets in front of the face, and it draws the string to the cheek with the elbow high and an arrow on
+ *   it, then lets go. Neither arm goes through the body on the way.
  *
  * The poses are stand-ins made in code: a two-bone reach (Reach.ts) laid over the clips once they've played, the same on
  * every character (they share one skeleton) and for other players. They should give way to real clips (Mixamo's
@@ -148,6 +149,10 @@ const _q = new THREE.Quaternion();
 const _p = new THREE.Quaternion();
 const n = (v: THREE.Vector3) => v.normalize();
 const lerpV = (a: THREE.Vector3, b: THREE.Vector3, t: number) => a.clone().lerp(b, t);
+/** The angle (radians) about the facing's up from its forward to a direction: to the left is positive. */
+const angleOf = (v: THREE.Vector3, f: { fwd: THREE.Vector3; left: THREE.Vector3 }) => Math.atan2(v.dot(f.left), v.dot(f.fwd));
+/** An angle brought into -π..π. */
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The character's facing in the world: forward (+Z), up (+Y) and its left (+X). */
 export interface Facing {
@@ -228,6 +233,12 @@ abstract class Pose {
 
   protected pos(name: string): THREE.Vector3 {
     return this.body.bone(name)!.getWorldPosition(new THREE.Vector3());
+  }
+
+  /** Turn a bone (and all it carries) about a world axis. */
+  protected turnBone(name: string, axis: THREE.Vector3, a: number): void {
+    const b = this.body.bone(name)!;
+    setWorldQuaternion(b, _q.setFromAxisAngle(axis, a).multiply(b.getWorldQuaternion(_p)).clone());
   }
 
   /** How much of the pose this state wants (0..1). */
@@ -322,20 +333,34 @@ export const ARCHER_POSE = {
    * left hand holds it low at the left hip, wherever that puts the string in the right hand.
    */
   low: { string: [-0.03, 0.05, 0.28] as Along, along: -0.22, limb: [0.82, 0.52, -0.15] as Along, knuckles: [0.5, -0.8, 0.3] as Along, bowElbow: [0.6, -0.8, 0.05] as Along, stringElbow: [-0.7, -0.7, 0.15] as Along },
-  /** Drawn: the string hand's anchor at the cheek, from the head; the bow upright, canted a little; the elbows. */
-  drawn: { anchor: [-0.085, -0.03, 0.06] as Along, limb: [-0.1, 1, 0] as Along, bowElbow: [0.8, -0.4, 0] as Along, stringElbow: [-0.45, 0.25, -0.8] as Along },
+  /**
+   * Drawn: the string hand's anchor at the cheek, from the head; the bow upright, canted a little; the elbows, the string
+   * one high. As the bow comes up the string hand sets first in front of the face and chest (`set`, from the anchor by the
+   * chest's way), its elbow out to the side and forward (`setElbow`), and draws from there: it doesn't reach out to the
+   * bow, which put the arm straight across the chest.
+   */
+  drawn: { anchor: [-0.085, -0.03, 0.06] as Along, set: [0, -0.06, 0.2] as Along, setElbow: [-0.55, 0.25, 0.8] as Along, limb: [-0.1, 1, 0] as Along, bowElbow: [0.8, -0.4, 0] as Along, stringElbow: [-0.25, 0.8, -0.5] as Along },
   /** How straight the bow arm is at the full draw (of its full reach). */
   reach: 0.97,
   /** Letting go: the string hand follows through past the anchor. */
   loose: [-0.04, 0, -0.1] as Along,
-  /** Turning side-on for a shot: radians about the up axis at the full draw (the body right, the head back to the target). */
-  sideOn: [
-    ['Spine', -0.33],
-    ['Spine1', -0.33],
-    ['Spine2', -0.28],
-    ['Neck', 0.42],
-    ['Head', 0.52],
-  ] as Array<[string, number]>,
+  /**
+   * Turning side-on for a shot: the chest turns to `chest` radians from the target (to the right, square across the shot),
+   * however far the clip has turned it already (the casters' stance and the shot's clip both turn it some way), shared
+   * among the spine's bones; then the neck and head turn back so the archer looks down the arrow.
+   */
+  sideOn: {
+    chest: -Math.PI / 2,
+    spine: [
+      ['Spine', 0.35],
+      ['Spine1', 0.35],
+      ['Spine2', 0.3],
+    ] as Array<[string, number]>,
+    look: [
+      ['Neck', 0.45],
+      ['Head', 0.55],
+    ] as Array<[string, number]>,
+  },
 };
 
 /** A staff upright at the side, like a staff; raised and pointed to cast. */
@@ -383,8 +408,9 @@ function stringPiece(material: THREE.Material | THREE.Material[]): THREE.Mesh {
 
 /**
  * The archer: the bow held low across the front with the right hand resting on the string (both placed by the chest, so
- * neither arm crosses the body); for a shot, the body turns side-on, the bow comes up on a straight arm, the string hand
- * slides to the nocking point and the string is drawn to the cheek with an arrow on it.
+ * neither arm crosses the body); for a shot, the body turns square across it, the bow comes up on a straight arm while
+ * the string hand sets in front of the face (its elbow out and forward), and the string is drawn to the cheek with the
+ * elbow high and an arrow on it.
  */
 class ArcherPose extends Pose {
   /** The bow's own string, its ends and the nocking point at rest (in the bow's grip frame), once its look is in. */
@@ -422,13 +448,16 @@ class ArcherPose extends Pose {
     const d = drawOf(s);
     // Standing, the arms go by the chest's way (before any turn side-on), so neither crosses through the body.
     const chest = chestFacing(this.pos('LeftArm'), this.pos('RightArm'), f);
-    // Side-on to the target as the bow comes up.
+    // Side-on to the target as the bow comes up: the spine turns the chest square across the shot, and the neck and head
+    // turn back to look down the arrow.
     if (d.raise > 0) {
-      for (const [name, a] of P.sideOn) {
-        const b = this.body.bone(name)!;
-        setWorldQuaternion(b, _q.setFromAxisAngle(f.up, a * d.raise).multiply(b.getWorldQuaternion(_p)).clone());
-      }
+      const need = wrapAngle(P.sideOn.chest - angleOf(chest.fwd, f)) * d.raise;
+      for (const [name, share] of P.sideOn.spine) this.turnBone(name, f.up, need * share);
+      const look = angleOf(_v.set(0, 0, 1).applyQuaternion(this.body.bone('Head')!.getWorldQuaternion(_p)), f);
+      for (const [name, share] of P.sideOn.look) this.turnBone(name, f.up, -look * d.raise * share);
     }
+    // The chest as it is now, turned: the string arm's elbow keeps out on its own side of it until the string is drawn.
+    const chestNow = d.raise > 0 ? chestFacing(this.pos('LeftArm'), this.pos('RightArm'), f) : chest;
     const hips = this.pos('Hips');
     const head = this.pos('Head');
     const left = this.arm('Left');
@@ -454,9 +483,13 @@ class ArcherPose extends Pose {
     const q = gripQuaternion(up, toward);
     const bowElbow = n(lerpV(dirOf(chest, ...P.low.bowElbow), dirOf(f, ...P.drawn.bowElbow), e));
     const after = along(anchor, f, ...P.loose);
-    const pole = n(lerpV(dirOf(chest, ...P.low.stringElbow), dirOf(f, ...P.drawn.stringElbow), e));
-    // Where the string hand holds the string: at rest a little below the nocking point, sliding up to it as the bow rises.
-    const hold = this.onString(P.low.along * (1 - e));
+    // The string arm's elbow: out at the side at rest, out before the chest as the bow comes up, and back in line with the
+    // arrow only as the string is drawn (out again as the hand comes down after the shot), so the arm never goes through
+    // the body.
+    const setElbow = n(lerpV(dirOf(chestNow, ...P.low.stringElbow), dirOf(chestNow, ...P.drawn.setElbow), e));
+    const pole = n(lerpV(setElbow, dirOf(f, ...P.drawn.stringElbow), Math.max(d.pull, d.loose)));
+    // Where the string hand holds the string at rest: a little below the nocking point.
+    const hold = this.onString(P.low.along);
     // Standing, the string hand's place comes first, and the bow's grip goes wherever puts that point of the string in it.
     // How far that point is from the grip is read off the bow turned as it will be (it rides on the hand, at this body's
     // scale), so the bow is put once to read it and again where it belongs.
@@ -464,10 +497,10 @@ class ArcherPose extends Pose {
     reachWithFrame(left, this.body.lHand, lerpV(rest, aimAt, e), q, bowElbow);
     const lowAt = rest.clone().sub(this.visual.group.localToWorld(hold.clone()).sub(this.body.lHand.getWorldPosition(new THREE.Vector3())));
     reachWithFrame(left, this.body.lHand, lerpV(lowAt, aimAt, e), q, bowElbow);
-    // The string hand: on the string at rest (holding it, thumb up it and knuckles out), drawn back to the cheek, and on
-    // past it as it lets go.
+    // The string hand: on the string at rest (holding it, thumb up it and knuckles out); as the bow comes up, set in front
+    // of the face and chest (the string follows it); drawn back to the cheek; and on past it as it lets go.
     const onString = this.visual.group.localToWorld(hold.clone());
-    const target = lerpV(lerpV(onString, anchor, d.pull), after, d.loose);
+    const target = lerpV(lerpV(lerpV(onString, along(anchor, chestNow, ...P.drawn.set), e), anchor, d.pull), after, d.loose);
     reachWithFrame(this.arm('Right'), this.body.rHand, target, gripQuaternion(up, n(lerpV(chest.fwd, f.fwd, e))), pole);
   }
 

@@ -469,6 +469,88 @@ describe('held on the four characters', () => {
     }
   }, 30_000);
 
+  /**
+   * How far the arms go into the body (m): along each arm (past the first third of the upper arm, which the shoulder
+   * covers), the deepest a point is inside the torso (a box between the shoulders as they are now, hips to shoulders,
+   * 0.13 m before and behind) or the head (a 0.11 m ball just above the head bone). And how near the string forearm passes
+   * the neck (the line from the neck bone to the head bone).
+   */
+  const armDepth = (b: CharacterBody) => {
+    const l = pos(b.bone('LeftArm')!), r = pos(b.bone('RightArm')!);
+    const c = chestFacing(l, r, { fwd: v(0, 0, 1), up: v(0, 1, 0), left: v(1, 0, 0) });
+    const mid = l.clone().add(r).multiplyScalar(0.5);
+    const halfW = 0.9 * 0.5 * Math.hypot(l.x - r.x, l.z - r.z);
+    const lo = pos(b.bone('Hips')!).y, hi = Math.max(l.y, r.y);
+    const head = pos(b.bone('Head')!).add(v(0, 0.08, 0));
+    const deep = (p: THREE.Vector3) => {
+      const d = p.clone().sub(mid);
+      const lat = Math.abs(d.dot(c.left)), dep = Math.abs(d.dot(c.fwd));
+      const torso = p.y > lo && p.y < hi && lat < halfW && dep < 0.13 ? Math.min(halfW - lat, 0.13 - dep) : 0;
+      return Math.max(torso, 0.11 - p.distanceTo(head));
+    };
+    const arm = (side: 'Left' | 'Right') => {
+      const sh = pos(b.bone(`${side}Arm`)!), el = pos(b.bone(`${side}ForeArm`)!), wr = pos(b.bone(`${side}Hand`)!);
+      let upper = 0, fore = 0;
+      for (let k = 0; k <= 16; k++) {
+        upper = Math.max(upper, deep(sh.clone().lerp(el, 0.35 + (0.65 * k) / 16)));
+        fore = Math.max(fore, deep(el.clone().lerp(wr, k / 16)));
+      }
+      return { upper, fore };
+    };
+    const neck = pos(b.bone('Neck')!), top = pos(b.bone('Head')!), line = top.clone().sub(neck);
+    const el = pos(b.bone('RightForeArm')!), wr = pos(b.bone('RightHand')!);
+    let byNeck = Infinity;
+    for (let k = 0; k <= 16; k++) {
+      const q = el.clone().lerp(wr, k / 16);
+      const t = THREE.MathUtils.clamp(q.clone().sub(neck).dot(line) / line.lengthSq(), 0, 1);
+      byNeck = Math.min(byNeck, neck.clone().addScaledVector(line, t).distanceTo(q));
+    }
+    return { right: arm('Right'), left: arm('Left'), byNeck };
+  };
+  /** A way's angle about up from the target (+Z), to the left positive (degrees). */
+  const yawDeg = (w: THREE.Vector3) => (Math.atan2(w.x, w.z) * 180) / Math.PI;
+
+  it('keeps both arms out of the body through a shot, and the string forearm off the neck', async () => {
+    // Neal, 11 Dec: raising the bow put the string arm through the chest, and at the full draw it still went into the body.
+    const steps = [['standing', 'idle', 0], ['raising', 'windup', 0.2], ['raising', 'windup', 0.35], ['raising', 'windup', 0.5], ['drawing', 'windup', 0.7], ['drawn', 'windup', 1], ['letting go', 'active', 0.5], ['lowering', 'recovery', 0.3], ['lowering', 'recovery', 0.6]] as const;
+    for (const { id } of PLAYER_CHARACTERS) {
+      const b = body(id);
+      const visual = await bow(id === 'exo' ? 'ironglass_bow' : 'ironwood_bow');
+      const grip = new Grip();
+      grip.put(b, visual);
+      for (const [how, phase, k] of steps) {
+        play(b, grip, { ...STANDING_INPUT, hold: 'bow', phase, attackId: phase === 'idle' ? null : 'shot', k }, 8);
+        const d = armDepth(b);
+        const at = `${id} ${how} (${phase} ${k})`;
+        expect(d.right.upper, `${at}: right upper arm`).toBeLessThan(0.02);
+        expect(d.right.fore, `${at}: right forearm`).toBeLessThan(0.02);
+        expect(d.left.upper, `${at}: left upper arm`).toBeLessThan(0.02);
+        expect(d.left.fore, `${at}: left forearm`).toBeLessThan(0.03);
+        if (how === 'drawn') expect(d.byNeck, `${at}: string forearm off the neck`).toBeGreaterThan(0.1);
+      }
+      grip.drop();
+      b.dispose();
+    }
+  }, 30_000);
+
+  it('turns square across the shot and looks down the arrow, however far the stance had turned the body', async () => {
+    for (const { id } of PLAYER_CHARACTERS) {
+      const b = body(id);
+      const visual = await bow(id === 'exo' ? 'ironglass_bow' : 'ironwood_bow');
+      const grip = new Grip();
+      grip.put(b, visual);
+      play(b, grip, { ...STANDING_INPUT, hold: 'bow' });
+      // The casters' stance stands the body well round to the right already.
+      expect(yawDeg(chestFacing(pos(b.bone('LeftArm')!), pos(b.bone('RightArm')!), { fwd: v(0, 0, 1), up: v(0, 1, 0), left: v(1, 0, 0) }).fwd), id).toBeLessThan(-40);
+      play(b, grip, { ...STANDING_INPUT, hold: 'bow', phase: 'windup', attackId: 'shot', k: 1 });
+      const chest = chestFacing(pos(b.bone('LeftArm')!), pos(b.bone('RightArm')!), { fwd: v(0, 0, 1), up: v(0, 1, 0), left: v(1, 0, 0) });
+      expect(Math.abs(yawDeg(chest.fwd) + 90), `${id} chest square across the shot`).toBeLessThan(6);
+      expect(Math.abs(yawDeg(axis(b.bone('Head')!, 0, 0, 1))), `${id} looking down the arrow`).toBeLessThan(6);
+      grip.drop();
+      b.dispose();
+    }
+  }, 30_000);
+
   it('lays a pose on the same way each frame while a clip holds still', async () => {
     // The mixer leaves a bone alone while its clip's value doesn't change: the pose mustn't build on itself.
     const b = body('exo');
