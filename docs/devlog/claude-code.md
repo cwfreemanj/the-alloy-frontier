@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 21:24 — Elements (#166) now use the Moulin's chill (#164)
+- **PR:** 166
+- **Asked for:** Once #164 merged, make #166's ice use its chill (agreed with the session that wrote #164) instead of a second chill.
+- **Done:** Merged main (8cc1885, #164) into elements and resolved 7 conflicts: EnemyBrain keeps #164's chill(), chilledFor, clockStep and CHILL; ice calls chill(3); my chill field, tempo(), the 'c' flag and the frost looks are gone; burn, shock and push stay; update() burns first, then #164's chill-slowed think. The server's hit applies elements before #164's Débâcle pair-chill; enemy updates carry both fx and cd. The browser takes both, slows a chilled enemy's animation by CHILL.timeMult, and keeps the rime for chills. The training post now shows burns and shocks but no chills (the Moulin's chill never takes the post).
+- **Not done / deferred:** #167 and #169 follow next. No browser test run (needs Neal's go).
+- **Verified:** npm run typecheck passed; npm test passed (1,222 tests, 159 files), including the rewritten ice test (chase speed x CHILL.moveMult, 3 s, half on an elite, none on the post) and #164's awakenings and moulin tests; npm run build passed.
+
 ## 2026-12-10 20:58 — #164: the browser suite, a rerun of the full loop, and main merged in
 - **PR:** 164
 - **Asked for:** Neal: run the full browser suite on part 3 ("Yes"), then rerun the full-loop test alone ("Yes, rerun it"). The lead: keep the chill's API as it is until #166 switches to it, and say when #164 merges.
