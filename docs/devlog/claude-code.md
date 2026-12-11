@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 17:09 — The archer's shot: no arm through the body (#173)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec), looking at the raise and full-draw pictures: raising the bow, the arm is still inside the body; at the full draw it is still a little inside and needs to come out a bit more.
+- **Done:** Measured each arm's depth in the body through a shot on all four bodies: raising, the string arm went 10 to 13 cm into the chest, because the string hand reached out to the nock with the bow at arm's length (the arm straight across the chest), and the shot's fixed side-on turn, added to the casters' stance and the shot clip's own turn, left the chest 30 degrees past side-on. Now the spine turns the chest square across the shot (90 degrees from the target) whatever the clip did, and the neck and head turn back to look down the arrow; as the bow comes up the string hand sets in front of the face and chest (its elbow out and forward) and draws from there; at the full draw the elbow is high, above the shoulder armour. Holds.ts and weapon-families.md describe the shot.
+- **Not done / deferred:** Browser tests not run since these pose changes (waits for Neal's go). Not merged. The full-draw elbow can't go further back without the forearm touching the shoulder, so it sits high rather than straight behind.
+- **Verified:** holds.test.ts 23 passed, with two new tests: both arms out of the body at every step of a shot on all four bodies with the string forearm clear of the neck at the full draw, and the chest square across the shot with the head down the arrow; both fail on the previous commit (the arm 10 cm into the chest, the chest 30 degrees past) and pass now. Typecheck passed; npm test 165 files, 1266 tests passed; the build passed. Preview, muted, tab closed after: real shots on the broad Smith in iron armour with the Ironglass Recurve, raising and full draw from Neal's angles, mid-draw, and from behind.
+- **Notes:** Before-and-after pictures shown to Neal (bow-draw-before-after.png in the shared notes folder).
+
 ## 2026-12-11 16:52 — The archer at rest: the bow across the front (#173)
 - **PR:** 173
 - **Asked for:** Neal sent three screenshots of the live game showing the right arm going through the body to reach the string at the left hip, and reference pictures of archers standing (the bow low across the front, the right hand on the string) and drawing (side-on, string to the cheek), and asked for the bow to be held properly.
