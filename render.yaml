@@ -12,9 +12,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
-      # Lets the copy of the game on Vercel join this world too.
+      # Lets the copies of the game hosted elsewhere join this world too: the Vercel copy and the OpenGame jam
+      # entry. Exact addresses, comma-separated; a sync of this file overwrites a value changed in the dashboard.
       - key: ALLOWED_ORIGINS
-        value: https://alloy-frontier.vercel.app
+        value: https://alloy-frontier.vercel.app,https://tux8vjgan87t.opengame.gg
       # Postgres connection string for accounts and saves. Secret: set it in the
       # Render dashboard (Environment), never in this file. Without it, accounts are
       # kept in a temporary file that Render wipes on every deploy.

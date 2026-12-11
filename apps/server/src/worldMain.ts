@@ -3,13 +3,14 @@
  *
  * Locally: http://localhost:2568 (add --lan for other devices on your network).
  * On a cloud host: the platform sets PORT; the server listens on all interfaces.
- * ALLOWED_ORIGINS (comma-separated) lets a separately hosted copy of the game connect.
+ * ALLOWED_ORIGINS (comma-separated exact addresses) lets a separately hosted copy of the game connect: the Vercel
+ * copy and the OpenGame jam entry (render.yaml). A trailing slash is fine; patterns such as *.opengame.gg are refused.
  * RAIDS=1 turns on raids on Emberhold (AF-011, docs/raids.md); they are off by default.
  */
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startWorldServer } from './worldServer';
+import { allowedOrigins as originsOf, startWorldServer } from './worldServer';
 import { AccountService } from './accounts/service';
 import { kvFromEnv } from './accounts/kv';
 
@@ -27,6 +28,12 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+{
+  // Say which copies of the game elsewhere may connect, so a typo shows in the host's log.
+  const { origins, ignored } = originsOf(allowedOrigins);
+  if (origins.size) console.log(`Other copies of the game may connect from: ${[...origins].join(', ')}`);
+  for (const s of ignored) console.warn(`ALLOWED_ORIGINS: ignoring "${s}" (not an exact http(s) address).`);
+}
 
 const staticDir = dist;
 const kv = kvFromEnv(process.env, resolve(here, '../../../data/alloy-kv.json'));

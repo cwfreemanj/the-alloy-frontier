@@ -29,6 +29,32 @@ function textOf(m: unknown): string {
 }
 import { MARKET_INDEX } from './market';
 
+/**
+ * The origins a copy of the game hosted elsewhere may connect from (ALLOWED_ORIGINS, e.g. the Vercel copy and the
+ * OpenGame jam entry). A browser sends an origin as scheme and host only, so an address written as a link is reduced
+ * to that: "https://x.opengame.gg/" allows https://x.opengame.gg. Anything that isn't an exact http(s) address
+ * (patterns with "*", "null", a bare name) is left out, since only exact origins match.
+ */
+export function allowedOrigins(entries: readonly string[]): { origins: Set<string>; ignored: string[] } {
+  const origins = new Set<string>();
+  const ignored: string[] = [];
+  for (const entry of entries) {
+    const s = entry.trim();
+    if (!s) continue;
+    try {
+      const u = new URL(s);
+      if ((u.protocol === 'https:' || u.protocol === 'http:') && !u.hostname.includes('*')) {
+        origins.add(u.origin);
+        continue;
+      }
+    } catch {
+      /* not an address */
+    }
+    ignored.push(s);
+  }
+  return { origins, ignored };
+}
+
 export interface WorldServerOptions {
   port?: number;
   host?: string;
@@ -36,7 +62,7 @@ export interface WorldServerOptions {
   staticDir?: string | null;
   simHz?: number;
   netHz?: number;
-  /** Browser origins allowed to open the world socket (besides this server itself). */
+  /** Browser origins allowed to open the world socket and call the API (besides this server itself); see allowedOrigins(). */
   allowedOrigins?: string[];
   /** Accounts and server-side saves (omit to run guest-only). */
   accounts?: AccountService | null;
@@ -182,7 +208,7 @@ export async function startWorldServer(opts: WorldServerOptions = {}): Promise<R
   }
   const root = opts.staticDir ? resolve(opts.staticDir) : null;
   const client = clientFile(root);
-  const allowed = new Set(opts.allowedOrigins ?? []);
+  const allowed = allowedOrigins(opts.allowedOrigins ?? []).origins;
   const http = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     if (path === '/world-info' || path === '/healthz') {

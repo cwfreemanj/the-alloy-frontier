@@ -3,6 +3,33 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 14:51 — #174's browser tests passed
+- **PR:** 174
+- **Asked for:** Neal (11 Dec): yes, run #174's sign-in, world and waking browser tests.
+- **Done:** Ran accounts.spec.ts, world.spec.ts and waking.spec.ts on 1080a27 (ports 4188/2579, test Chrome muted), after telling the other Alloy sessions, and told them when it was done.
+- **Not done / deferred:** slice.spec.ts (the long gameplay suite) was not run: #174 doesn't touch gameplay. Not merged: #174 merges on Neal's word once GitHub's required check passes on its final head.
+- **Verified:** 30 passed in 10.3 minutes, including both waking tests (the panel while the world sleeps, and the kept copy opening while the server is down). GitHub's required check (typecheck, unit tests, build) passed on 1080a27. The run rewrote docs/multiplayer-view.png, which I restored.
+
+## 2026-12-11 14:09 — OpenGame copy: its address allowed, and no self-reload
+- **PR:** 174
+- **Asked for:** Neal forwarded a request to add the OpenGame jam entry's link to ALLOWED_ORIGINS on Render, so that copy joins the shared world, then said yes to a PR with the render.yaml line and the OpenGame client fixes.
+- **Done:**
+  - render.yaml: ALLOWED_ORIGINS adds https://tux8vjgan87t.opengame.gg after the Vercel copy.
+  - Server: each ALLOWED_ORIGINS entry is cut to the origin a browser sends, so a link pasted with its trailing slash works. Patterns, null and anything that isn't an http(s) address are ignored with a warning, and the start-up log lists the addresses accepted.
+  - Client: only a page the world server served itself reloads for a newer game (olderCopy), so the Vercel and OpenGame copies no longer reload themselves for nothing.
+  - README (Hosting: copies hosted elsewhere) and docs/waking.md.
+  - Earlier today, on Neal's word: #172 (the skill renames) merged at 16:22 UTC, after GitHub's required check passed on its final head (9d999e1). The live site served the merged build from 16:24 UTC.
+  - Earlier today, on Neal's word: cleaned up the merged worktrees and branches. 127 merged branches went from GitHub and 118 locally. The worktree the fork session works in (combat-effects) was removed by mistake; its work was already in main.
+- **Not done / deferred:**
+  - Render's dashboard value is unchanged: the live server refused the OpenGame address (403 origin_not_allowed) when I checked. Merging sets it only if the service syncs from render.yaml, which I could not confirm.
+  - The OpenGame upload: it has to be built with VITE_WORLD_URL and published as a new release. Opening the address directly shows OpenGame's no-game page, so I could not check the current upload.
+  - The waking panel: on a closer read it already offers guest play and says the server may be down after three minutes, so the second client fix I had described was not needed.
+  - Browser tests: not run, waiting for Neal's go. The jam rule about not asking players for an account is flagged to Neal, not changed.
+- **Verified:**
+  - npm run typecheck passed, npm test passed (1,263 tests in 165 files) and npm run build passed. The first run caught a type error, fixed in 663a791.
+  - The two new server tests fail with the old origin check and pass with the new one.
+  - A test build with VITE_WORLD_URL set has the Render address in its bundle.
+
 ## 2026-12-11 13:53 — The bow stands upright: the casters' stance (#173)
 - **PR:** 173
 - **Asked for:** Neal sent a screenshot of the broad Smith holding the Ironglass Recurve in Emberhold, then said yes to giving the bow the staff's upright stance in place of the sword-and-shield crouch.

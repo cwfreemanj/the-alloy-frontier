@@ -131,7 +131,8 @@ for (const [label, make] of [
 
 describe('HTTP API and signed-in world', () => {
   async function boot() {
-    server = await startWorldServer({ port: 0, accounts: new AccountService(new MemoryKV()), allowedOrigins: ['https://alloy-frontier.vercel.app'] });
+    // The Vercel copy, and an OpenGame address as pasted from its page (with the slash).
+    server = await startWorldServer({ port: 0, accounts: new AccountService(new MemoryKV()), allowedOrigins: ['https://alloy-frontier.vercel.app', 'https://k3v9q2m7x4ab.opengame.gg/'] });
     return `http://127.0.0.1:${server.port}`;
   }
   const post = (base: string, path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -237,13 +238,17 @@ describe('HTTP API and signed-in world', () => {
     expect(await svc.getSave(id, 2)).toBeNull();
   });
 
-  it('allows the configured Vercel origin and refuses other websites', async () => {
+  it('allows the configured origins (the Vercel copy, the OpenGame entry) and refuses other websites', async () => {
     const base = await boot();
-    const pre = await fetch(`${base}/api/login`, { method: 'OPTIONS', headers: { origin: 'https://alloy-frontier.vercel.app' } });
-    expect(pre.status).toBe(204);
-    expect(pre.headers.get('access-control-allow-origin')).toBe('https://alloy-frontier.vercel.app');
+    for (const origin of ['https://alloy-frontier.vercel.app', 'https://k3v9q2m7x4ab.opengame.gg']) {
+      const pre = await fetch(`${base}/api/login`, { method: 'OPTIONS', headers: { origin } });
+      expect(pre.status).toBe(204);
+      expect(pre.headers.get('access-control-allow-origin')).toBe(origin);
+    }
     const evil = await post(base, '/api/login', { username: 'x', password: 'y' }, { origin: 'https://evil.example' });
     expect(evil.status).toBe(403);
+    const otherGame = await post(base, '/api/login', { username: 'x', password: 'y' }, { origin: 'https://zq8w2n5r1tby.opengame.gg' });
+    expect(otherGame.status).toBe(403);
   });
 
   it('signed-in players appear under their username; logging in elsewhere signs the old device out of the world', async () => {

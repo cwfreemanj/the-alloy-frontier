@@ -10,7 +10,7 @@ import { ENEMY_SPAWNS } from '@alloy/world';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clientFile, startWorldServer, type RunningWorldServer } from '../src/worldServer';
+import { allowedOrigins, clientFile, startWorldServer, type RunningWorldServer } from '../src/worldServer';
 import { WorldRoom } from '../src/worldRoom';
 
 let server: RunningWorldServer | null = null;
@@ -127,6 +127,35 @@ describe('shared world (auto-join, presence)', () => {
     const ok = new TestClient(`ws://127.0.0.1:${server.port}/world`, { origin: `http://127.0.0.1:${server.port}` });
     await ok.opened();
     ok.close();
+  });
+
+  it('lets a copy of the game hosted elsewhere in when its address is allowed, even written as a link', async () => {
+    // As pasted from the jam's page, with the slash; a pattern is never honoured (docs: never allow *.opengame.gg).
+    server = await startWorldServer({ port: 0, allowedOrigins: ['https://k3v9q2m7x4ab.opengame.gg/', 'https://*.opengame.gg'] });
+    const url = `ws://127.0.0.1:${server.port}/world`;
+    const jam = new TestClient(url, { origin: 'https://k3v9q2m7x4ab.opengame.gg' });
+    await jam.opened();
+    jam.close();
+    const otherGame = new TestClient(url, { origin: 'https://zq8w2n5r1tby.opengame.gg' });
+    await expect(otherGame.opened()).rejects.toThrow();
+  });
+});
+
+describe('allowed origins (ALLOWED_ORIGINS)', () => {
+  it('keeps each address as a browser sends it, and leaves out patterns and anything else', () => {
+    const { origins, ignored } = allowedOrigins([
+      'https://alloy-frontier.vercel.app',
+      ' https://K3v9q2m7x4ab.opengame.gg/ ',
+      'https://play.example:443/game/?v=2',
+      'http://localhost:5173',
+      '*.opengame.gg',
+      'https://*.opengame.gg',
+      'null',
+      'ftp://files.example',
+      '',
+    ]);
+    expect([...origins]).toEqual(['https://alloy-frontier.vercel.app', 'https://k3v9q2m7x4ab.opengame.gg', 'https://play.example', 'http://localhost:5173']);
+    expect(ignored).toEqual(['*.opengame.gg', 'https://*.opengame.gg', 'null', 'ftp://files.example']);
   });
 });
 
