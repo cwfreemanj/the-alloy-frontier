@@ -1750,6 +1750,7 @@ export class Game {
       if (online && e.def.kind !== 'dummy') e.puppetUpdate(dt);
       else {
         e.update(dt, target);
+        if (e.brain.burnedOut) this.onEnemyKilled(e);
         this.respawnCheck(e);
       }
     }
@@ -1954,6 +1955,8 @@ export class Game {
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak, shatter });
       if (res.ignored) return;
+      // Its element, as the server would (elements.ts): offline, and at the training post.
+      if (a.element && !res.killed && !res.guarded) e.brain.applyElement(a.element, res.damage, this.player.pos2, e.pos2);
       if (shatter) this.shattered(e);
       // With the Moulin's pair awake, Débâcle chills what it didn't shatter (the server does this online).
       else if (a.id === 'debacle' && !res.killed && this.moulinPair()) e.brain.chill(DEBACLE.pairChillSeconds);

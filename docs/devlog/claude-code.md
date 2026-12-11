@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 10:29 — Browser run on the elements stack: green once #165's stale test word is fixed
+- **PR:** 166
+- **Asked for:** Neal (11 Dec): if the conflicts are fixed, run the browser checks; once everything is green, merge and push.
+- **Done:**
+  - Brought main (#168, the held weapons) into #166, #167 and #169. Only this log conflicted, plus loose() in #169: #168's arrow now starts from the one on the string (Player.shotFrom), in front of #169's aimTarget(). Pointed #167 and #169 at main.
+  - Ran the whole browser suite on #169's head 2fc63fe, which contains #166, #167 and main with #168: ports 4188/2579, test Chrome muted, the other Alloy sessions told first and holding theirs.
+  - The one failure was the weapon-skills test (slice.spec.ts), which still expected a passive you have to read 'Always'. #165 changed that status to 'Passive' (Neal's notes) and merged without a browser run, so this test has failed on main since #165. Changed the test's word to 'Passive'; .taken marks only a passive you have, so the check still means what it did.
+  - Put back docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites.
+- **Not done / deferred:** Not merged as of this entry: #166, #167 and #169 merge in that order, on Neal's word, once GitHub's required check passes on each new head.
+- **Verified:**
+  - After main came in: npm run typecheck, npm test and npm run build passed on each branch (#166: 1,242 tests; #167: 1,251; #169: 1,258).
+  - Whole browser run on 2fc63fe: 72 passed, 1 failed (18.0 min), the weapon-skills test at slice.spec.ts:448 (expected 'Always', got '+4% chance of a critical hit' and 'Passive').
+  - With the word changed, that test passed on its own on the same code (31 s).
+
+## 2026-12-10 21:24 — Elements (#166) now use the Moulin's chill (#164)
+- **PR:** 166
+- **Asked for:** Once #164 merged, make #166's ice use its chill (agreed with the session that wrote #164) instead of a second chill.
+- **Done:** Merged main (8cc1885, #164) into elements and resolved 7 conflicts: EnemyBrain keeps #164's chill(), chilledFor, clockStep and CHILL; ice calls chill(3); my chill field, tempo(), the 'c' flag and the frost looks are gone; burn, shock and push stay; update() burns first, then #164's chill-slowed think. The server's hit applies elements before #164's Débâcle pair-chill; enemy updates carry both fx and cd. The browser takes both, slows a chilled enemy's animation by CHILL.timeMult, and keeps the rime for chills. The training post now shows burns and shocks but no chills (the Moulin's chill never takes the post).
+- **Not done / deferred:** #167 and #169 follow next. No browser test run (needs Neal's go).
+- **Verified:** npm run typecheck passed; npm test passed (1,222 tests, 159 files), including the rewritten ice test (chase speed x CHILL.moveMult, 3 s, half on an elite, none on the post) and #164's awakenings and moulin tests; npm run build passed.
+
 ## 2026-12-10 20:58 — #164: the browser suite, a rerun of the full loop, and main merged in
 - **PR:** 164
 - **Asked for:** Neal: run the full browser suite on part 3 ("Yes"), then rerun the full-loop test alone ("Yes, rerun it"). The lead: keep the chill's API as it is until #166 switches to it, and say when #164 merges.
@@ -75,6 +96,12 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - npm run typecheck OK. npm test: 150 files, 1192 tests passed, including 20 new in apps/web/test/holds.test.ts on the real models in Node (the reach maths; each hold's turn, the forged bows' strings on the archer's side; the mirrored left grip on all four characters; the greatsword's left hand on the grip through 15 states; the staff upright and pointed; the bow standing, drawn and loosed on all four; the shot leaving from the string; no winding while a clip holds still; giving way while gathering; no NaNs; another player's bow drawn as they shoot; the greatsword's strike frames in the active window). npm run build OK (its warning that the main bundle is over 900 kB was there before).
   - Dev server in the preview pane, muted (?noaudio and __alloy.settings with both volumes 0), tab closed after: the bow standing and fully drawn on Maria, drawn on Exo, Y Bot and X Bot (bow upright, draw 0.57 to 0.70 m), release and recovery; the staff standing and casting; the greatsword standing, running and sweeping with both hands on the grip; the Character screen's preview with the bow; a real shot (J) stepped frame by frame, the arrow flying from where it lay.
 - **Notes:** three's AnimationMixer only writes a bone when its clip's value changes, so over a clip held at a fixed time the pose was laid on its own last frame and the side-on twist wound round; `Pose` puts the clip's rotation back wherever the mixer left a bone as the pose left it (tested). The preview pane was hidden for part of the check, so frames were stepped by hand.
+
+## 2026-12-10 16:49 — Elements on enemies: fire burns, ice chills, thunder stuns, wind pushes (combat pass B)
+- **Asked for:** Neal's combat pass of 10 Dec (approved plan, part B): elemental attacks for the bow and the staff need elements that do something. Until now enemies had no states beyond stagger and guard break.
+- **Done:** New packages/game-rules/src/elements.ts: fire burns (the blow's damage x0.4 over 3 s, keeping the hotter burn, and it can kill), ice chills (60% pace for 3 s: walking, turning, windups, blows and recoveries), thunder shocks (a 0.5 s stun, then 2.5 s immune), earth staggers through its blow's own stagger, wind knocks back 3 m (an elite half as far). AttackDefinition.element. The enemy brain ticks statuses, runs at the chilled pace, and flags a death by burning for its step. EnemySim moves a push through the colliders in pieces, so a wall stops it. The server applies elements from its own attack table on accepted hits, credits burn kills like any kill (contributors and party), and sends fx flags in enemy updates (additive, no protocol bump). The browser shows embers and smoke, frost and haze, or arcs (fx/statusEffects.ts), slows a chilled enemy's animation, and applies elements offline and at the training post. Slow Match carries fire for now. docs/elements.md.
+- **Not done / deferred:** The bow's and staff's elemental skills, multi-shots, areas and chains are part C. No enemy resistances to elements. Not seen in the preview pane (hidden). No browser test run (needs Neal's go).
+- **Verified:** npm run typecheck passed; npm test passed (1,189 tests, 154 files), including new tests: game-rules elements.test.ts (7), world enemy-push.test.ts (2; the first try showed a fast push tunnelling through a thin wall, now fixed), server elements.test.ts (3: Slow Match burns, the update carries 'b', a burn kill credits the player), web status-effects.test.ts (2). npm run build passed.
 
 ## 2026-12-10 16:40 — Skills screen: weapons stay in their rings, passives say Passive, plain words (combat pass A)
 - **Asked for:** Neal's play notes of 10 Dec (the combat pass, plan approved): the weapon icons jump out of their rings on the Skills screen; passives should just say Passive, not 'It works by itself, with a mace in hand'; skill names and descriptions read like filler; some names should be renamed completely.

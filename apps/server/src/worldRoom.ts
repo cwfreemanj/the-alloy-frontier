@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, statusFlags, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -781,6 +781,8 @@ export class WorldRoom {
     if (melt) this.melted(me);
     // Only an attack that breaks guards may (Guardbreaker, and some weapon skills).
     const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak, shatter });
+    // Its element, from the server's own attack table (elements.ts): a burn, a chill, a shock or a push away from the striker.
+    if (atk.element && !res.ignored && !res.killed && !res.guarded) e.brain.applyElement(atk.element, res.damage, { x: p.x, z: p.z }, e.pos2);
     // With the Moulin's pair awake, Débâcle chills what it didn't shatter, so the next one does.
     if (attackId === 'debacle' && !shatter && !res.ignored && !res.killed && me.char && pairJoined('debacle', awakeOn(me.char.session))) e.brain.chill(DEBACLE.pairChillSeconds);
     this.stats.acceptedHits++;
@@ -932,6 +934,7 @@ export class WorldRoom {
         }
       }
       e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
+      if (e.brain.burnedOut) this.kill(e);
       this.resolveEnemyAttack(e, players);
       this.respawnCheck(e);
     }
@@ -1263,6 +1266,7 @@ export class WorldRoom {
         if (c.isPig(e)) continue;
         const target = c.targetFor(e, seen);
         e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
+        if (e.brain.burnedOut) this.kill(e);
         this.resolveEnemyAttack(e, players);
       }
     }
@@ -1285,6 +1289,7 @@ export class WorldRoom {
           }
         }
         e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
+        if (e.brain.burnedOut) this.kill(e);
         this.resolveEnemyAttack(e, players);
       }
     }
@@ -1870,6 +1875,9 @@ export function netState(e: EnemySim): EnemyNetState {
     s.cz = Math.round(e.attackCenter.z * 100) / 100;
   }
   if (e.def.maxHealth !== scaledArchetype(ENEMIES[e.spawn.type], e.level).maxHealth) s.mh = e.def.maxHealth;
+  // What a player's element left on it (elements.ts): the browsers show it.
+  const fx = statusFlags(b);
+  if (fx) s.fx = fx;
   // Chilled (docs/awakenings.md): the seconds left, in half-second steps, so the browser runs the same slower clock. It's
   // sent again as it counts down (a refreshed chill shows within half a second), and dropped when it's over.
   if (b.chilled) s.cd = { ch: Math.ceil(b.chilledFor * 2) / 2 };

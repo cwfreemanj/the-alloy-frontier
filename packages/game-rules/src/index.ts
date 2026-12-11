@@ -12,6 +12,7 @@ export * from './attributes';
 export * from './damage';
 export * from './movement';
 export * from './skills';
+export * from './elements';
 export * from './awakenings';
 export * from './adaptive';
 export * from './raid';

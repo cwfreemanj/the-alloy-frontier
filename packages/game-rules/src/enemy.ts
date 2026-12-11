@@ -5,6 +5,7 @@
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker, type GuardKind } from './combat';
+import { ELEMENT, type SkillElement } from './elements';
 import { BOSS_RESPAWN_SECONDS, FRONTIER_ENEMIES } from './frontierEnemies';
 import { PIG, SOW } from './sow';
 
@@ -403,8 +404,19 @@ export class EnemyBrain {
   openerUsed = false;
   /** Seconds during which poise damage is ignored (prevents stagger-locking). */
   staggerImmunity = 0;
-  /** Seconds of chill left (CHILL). */
+  /** Seconds of chill left (CHILL). A player's ice (elements.ts) chills through the same chill(). */
   chilledFor = 0;
+  // ---- Elements on it (elements.ts): what a player's fire, thunder and wind left behind (ice is the chill above) ----
+  /** Seconds of burning left, and the damage a second it does. */
+  burn = 0;
+  burnDps = 0;
+  /** Seconds a shock shows for; and the seconds before another can stun it. */
+  shock = 0;
+  shockImmunity = 0;
+  /** A knock-back still to travel: the way (a unit vector) and the metres left. EnemySim moves it, stopping at walls. */
+  push: { x: number; z: number; left: number } | null = null;
+  /** It died of its burn this step: the caller credits the kill, as it does one from a blow. */
+  burnedOut = false;
   readonly swing = new SwingTracker();
   private rng: () => number;
 
@@ -496,12 +508,97 @@ export class EnemyBrain {
     return this.phase2 && this.def.phase2 ? this.def.phase2.speedMult : 1;
   }
 
-  /** Think for `dt` seconds and say how it wants to move. A chill slows its clock and its feet (CHILL). */
+  /**
+   * One step: its elements first (a burn hurts, a shock wears off), then the state machine. A chill slows its clock (the
+   * wind-up, the strike and the recovery) and its feet (CHILL), and wears off.
+   */
   update(dt: number, p: EnemyPerception): EnemyIntent {
+    this.burnedOut = false;
+    if (dt > 0) this.tickElements(dt);
+    if (this.burnedOut) return { move: 'none', speed: 0, facePlayer: false, turnRate: this.def.turnRate };
     const slowed = this.chilled;
     const intent = this.think(dt, p);
     if (dt > 0) this.chilledFor = this.state === 'dead' ? 0 : Math.max(0, this.chilledFor - dt);
     return slowed && intent.speed > 0 ? { ...intent, speed: intent.speed * CHILL.moveMult } : intent;
+  }
+
+  private tickElements(dt: number): void {
+    this.shock = Math.max(0, this.shock - dt);
+    this.shockImmunity = Math.max(0, this.shockImmunity - dt);
+    if (this.burn <= 0) return;
+    const t = Math.min(dt, this.burn);
+    this.burn = Math.max(0, this.burn - dt);
+    if (this.alive && this.state !== 'return' && this.burnDps > 0) {
+      this.health = Math.max(0, this.health - this.burnDps * t);
+      if (this.health <= 0) {
+        if (this.def.kind === 'dummy') this.health = this.def.maxHealth;
+        else {
+          this.die();
+          this.burnedOut = true;
+        }
+      }
+    }
+    if (this.burn <= 0) this.burnDps = 0;
+  }
+
+  /**
+   * A blow with an element landed (elements.ts): it wasn't ignored or guarded, and didn't kill. `from` is where it came
+   * from (a knock-back goes away from there), `at` where this enemy stands.
+   */
+  applyElement(el: SkillElement, damage: number, from: { x: number; z: number } | null, at: { x: number; z: number } | null): void {
+    if (!this.alive || this.state === 'return') return;
+    switch (el) {
+      case 'fire': {
+        const dps = (Math.max(0, Number.isFinite(damage) ? damage : 0) * ELEMENT.fire.share) / ELEMENT.fire.seconds;
+        this.burnDps = this.burn > 0 ? Math.max(this.burnDps, dps) : dps;
+        this.burn = ELEMENT.fire.seconds;
+        return;
+      }
+      case 'ice':
+        // The Moulin's own chill (CHILL): half as long on an elite or a boss, and never on the training post.
+        this.chill(ELEMENT.ice.seconds);
+        return;
+      case 'thunder':
+        this.shock = ELEMENT.thunder.stun;
+        if (this.shockImmunity > 0 || this.def.kind === 'dummy') return;
+        this.shockImmunity = ELEMENT.thunder.immunity;
+        if (this.state !== 'stagger') {
+          this.attack = null;
+          this.lastStaggerScale = ELEMENT.thunder.stun / Math.max(0.05, this.def.staggerDuration);
+          this.enter('stagger');
+        }
+        return;
+      case 'wind': {
+        if (this.def.kind === 'dummy' || !from || !at) return;
+        const dx = at.x - from.x;
+        const dz = at.z - from.z;
+        const len = Math.hypot(dx, dz);
+        if (!(len > 1e-3)) return;
+        this.push = { x: dx / len, z: dz / len, left: ELEMENT.wind.distance * (this.def.kind === 'elite' ? ELEMENT.wind.eliteShare : 1) };
+        return;
+      }
+      case 'earth':
+        return;
+    }
+  }
+
+  /** Down: its death burst (if it has one) starts now, and whatever was on it ends. */
+  private die(): void {
+    this.health = 0;
+    // A death burst starts now: its mark on the ground, then the blow (deathBurst).
+    this.attack = this.def.deathBurst ?? null;
+    if (this.attack) this.swing.begin();
+    this.enter('dead');
+    this.clearElements();
+  }
+
+  private clearElements(): void {
+    this.burn = 0;
+    this.burnDps = 0;
+    this.chilledFor = 0;
+    this.shock = 0;
+    this.shockImmunity = 0;
+    this.push = null;
   }
 
   private think(dt: number, p: EnemyPerception): EnemyIntent {
@@ -682,11 +779,7 @@ export class EnemyBrain {
     res.damage = Math.round(damage * 10) / 10;
     this.health = Math.max(0, this.health - res.damage);
     if (this.health <= 0 && this.def.kind !== 'dummy') {
-      this.health = 0;
-      // A death burst starts now: its mark on the ground, then the blow (deathBurst).
-      this.attack = this.def.deathBurst ?? null;
-      if (this.attack) this.swing.begin();
-      this.enter('dead');
+      this.die();
       res.killed = true;
       return res;
     }
@@ -728,6 +821,7 @@ export class EnemyBrain {
     this.phase2 = false;
     this.openerUsed = false;
     this.cooldown = 0;
+    this.clearElements();
     this.enter('idle');
   }
 }

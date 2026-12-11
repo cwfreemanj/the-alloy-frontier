@@ -132,7 +132,7 @@ const ROWS: Record<WeaponFamily, Array<[SkillAttackId, Row]>> = {
   staff: [
     ['besom', { name: 'Besom', cost: 3, damageType: 'blunt', description: 'Sweep the staff all the way around you and hit everyone close by.', attack: { windup: 0.25, active: 0.2, recovery: 0.4, damageMult: 1.4, staggerMult: 3.0, range: 3.0, arcDeg: 360, cooldown: 8, heavy: true } }],
     ['linstock', { name: 'Linstock', cost: 3, description: 'A very fast magic bolt.', attack: { windup: 0.2, active: 0.06, recovery: 0.34, damageMult: 1.6, staggerMult: 1.4, range: 22, arcDeg: 14, cooldown: 8, projectile: { kind: 'bolt', speed: 48, weapon: 'staff' } } }],
-    ['slow_match', { name: 'Slow Match', cost: 7, description: 'Charge for a second, then loose a slow, heavy bolt that staggers hard.', attack: { windup: 1.1, active: 0.06, recovery: 0.6, damageMult: 4.2, staggerMult: 5.0, range: 18, arcDeg: 14, cooldown: 18, heavy: true, projectile: { kind: 'bolt', speed: 14, weapon: 'staff' } } }],
+    ['slow_match', { name: 'Slow Match', cost: 7, description: 'Charge for a second, then loose a slow, heavy bolt that staggers hard.', attack: { windup: 1.1, active: 0.06, recovery: 0.6, damageMult: 4.2, staggerMult: 5.0, range: 18, arcDeg: 14, cooldown: 18, heavy: true, element: 'fire', projectile: { kind: 'bolt', speed: 14, weapon: 'staff' } } }],
   ],
   bow: [
     ['parting_shot', { name: 'Parting Shot', cost: 3, description: 'Leap back and shoot.', attack: { windup: 0.24, active: 0.06, recovery: 0.3, damageMult: 1.2, staggerMult: 1.2, range: 20, arcDeg: 30, lunge: -3.6, cooldown: 8, projectile: { kind: 'arrow', speed: 42, weapon: 'bow' } } }],

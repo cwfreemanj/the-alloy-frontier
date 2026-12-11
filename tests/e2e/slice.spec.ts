@@ -450,7 +450,7 @@ test('weapon skills: each weapon has its own bar, five lessons (four of them cho
   await page.getByTestId('tab-skills').click();
   await expect(page.getByTestId('lessons')).toHaveAttribute('data-family', 'bow');
   await expect(page.locator('[data-skill]')).toHaveCount(5); // three, two of them one of two
-  await expect(page.locator('[data-choice="9"] .taken')).toContainText('Always');
+  await expect(page.locator('[data-choice="9"] .taken')).toContainText('Passive'); // a passive you have says just that (#165)
   await expect(page.locator('[data-choice="18"]')).toContainText('Bow 18');
   await page.getByTestId('skills-of-mace').click();
   await expect(page.getByTestId('skill-status-pestle')).toContainText('Mace 12');

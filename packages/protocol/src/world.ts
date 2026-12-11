@@ -96,6 +96,8 @@ export interface EnemyNetState {
   cz?: number;
   /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */
   mh?: number;
+  /** What a player's element left on it (@alloy/game-rules statusFlags): b burning, s shocked (a chill goes as `cd`). Missing: nothing. Older browsers ignore it. */
+  fx?: string;
   /**
    * Its conditions (docs/awakenings.md): `ch`, the seconds of chill left. The browser runs the chill's slower clock as the
    * server does. Missing: none. Older browsers ignore it.
