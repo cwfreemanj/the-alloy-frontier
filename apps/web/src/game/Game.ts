@@ -55,7 +55,7 @@ import { PerfMonitor } from '../core/Perf';
 import { Enemy } from '../entities/Enemy';
 import { PLAYER_RADIUS, Player } from '../entities/Player';
 import { wornFromNet } from '../entities/Gear';
-import { Npc, ResourceNode } from '../entities/WorldObjects';
+import { Npc, ResourceNode, townsfolk } from '../entities/WorldObjects';
 import { Effects } from '../fx/Effects';
 import { CombatFx, bladeEnds } from '../fx/combatFx';
 import { enemyHooks, enemyStrikeFx } from '../fx/enemyEffects';
@@ -95,7 +95,7 @@ import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
-import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, ZONES, blueprintWhereOf, zoneAt, type EnemySpawn, type Zone } from '@alloy/world';
+import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, TOWNSFOLK, ZONES, blueprintWhereOf, worldClock, zoneAt, type EnemySpawn, type TownsfolkId, type Zone } from '@alloy/world';
 import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
@@ -351,6 +351,7 @@ export class Game {
     this.npcs.push(new Npc(NPCS.orla.id, NPCS.orla.name, NPCS.orla.pos, NPCS.orla.yaw, { kind: 'organic', skin: '#b98468', body: '#5a3a2a', armor: '#3a3430', legs: '#2a2420', boots: '#1e1812', accent: '#ff8a3d', scale: 1.02 }));
     this.npcs.push(new Npc(NPCS.bram.id, NPCS.bram.name, NPCS.bram.pos, NPCS.bram.yaw, { kind: 'organic', skin: '#d0a888', body: '#3a5a4a', armor: '#5a4a3a', legs: '#3a3026', boots: '#241c16', accent: '#45e0ff', scale: 0.98, bulk: 1.15 }));
     this.npcs.push(new Npc(NPCS.ubrella.id, NPCS.ubrella.name, NPCS.ubrella.pos, NPCS.ubrella.yaw, { kind: 'organic', skin: '#c99a78', body: '#8a4a3a', armor: '#3a6a6a', legs: '#7a4a3a', boots: '#3a2a1e', accent: '#e0b060', scale: 0.95 }));
+    this.npcs.push(...townsfolk());
     for (const n of this.npcs) this.scene.add(n.object);
     for (const d of GAME_NODES) {
       // Grove trees are drawn with the scenery: the node animates its instance there.
@@ -1465,7 +1466,7 @@ export class Game {
       if (!this.started) {
         // Nothing is simulated behind the title screen; keep the characters breathing.
         this.player.presentIdle(rawDt);
-        for (const n of this.npcs) n.update(rawDt, null);
+        for (const n of this.npcs) n.update(rawDt, worldClock());
         for (const e of this.enemies) e.presentIdle(rawDt);
       }
       this.cam.update(rawDt, this.player.position, null);
@@ -1691,8 +1692,9 @@ export class Game {
     this.resolvePlayerHits();
     this.resolveEnemyHits();
 
-    // NPCs look at the player when near
-    for (const n of this.npcs) n.update(dt, dist2(n.pos2, this.player.pos2) < 6 ? this.player.position : null);
+    // The townsfolk walk their rounds on the world clock, and come back to their posts for anyone near (townsfolk.ts).
+    const people = [this.player.pos2, ...[...this.online.remotes.values()].map((r) => r.pos2)];
+    for (const n of this.npcs) n.update(dt, worldClock(), people);
 
     // Nodes (regrowth is a rule; signed in, the server's copy is what counts)
     regrowNodes(this.session.data);
@@ -2269,8 +2271,9 @@ export class Game {
       if (!best || d < best.d) best = { kind, id, label, d, node };
     };
     for (const n of this.npcs) {
-      const d = dist2(n.pos2, p);
-      if (d < 3) consider('npc', n.id, n.id === 'bram' ? `Trade with ${n.name}` : `Talk to ${n.name}`, d);
+      // From their post, as the rules measure it (they come back to it when someone is near).
+      const d = dist2(n.home, p);
+      if (n.talkable && d < 3) consider('npc', n.id, n.id === 'bram' ? `Trade with ${n.name}` : `Talk to ${n.name}`, d);
     }
     const da = dist2(FORGE_ANVIL, p);
     if (da < 2.8) consider('anvil', 'anvil', 'Use the forge', da);
@@ -2647,7 +2650,7 @@ export class Game {
         this.hud.hideLabel(id);
         continue;
       }
-      const npc = NPCS[n.id as keyof typeof NPCS];
+      const npc = NPCS[n.id as keyof typeof NPCS] ?? TOWNSFOLK[n.id as TownsfolkId];
       const el = this.hud.label(id, () => h('div', { class: 'npc-label' }, h('div', { class: 'mk' }), h('div', { class: 'nm' }, npc.name), h('div', { class: 'rl' }, npc.role)));
       const sp = this.hud.project(this.camera, n.object.position, n.labelHeight, w, hgt);
       el.style.display = sp.visible ? '' : 'none';

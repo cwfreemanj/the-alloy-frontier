@@ -74,7 +74,7 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
     Embâcle's report, `aw` from its own copy);
   - [x] the browser: the mirror's chill clock and rime (`Enemy.ts`), Débâcle's lane and shatter, Embâcle on a dodge
     (`Game.ts`, `fx/moulin.ts`), the HUD (from the registry), and the browser's own `aw`;
-  - [x] docs (awakenings.md: the pair, the chill, who decides, the names, the balance; NEEDED: CD 28, TD 18), and a
+  - [x] docs (awakenings.md: the pair, the chill, who decides, the names, the balance; NEEDED: CD 30, TD 19), and a
     browser test (`slice.spec.ts`, "awakenings: the Moulin's pair …");
   - [ ] the browser suite on Neal's go, then the pull request's merge on his word.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.

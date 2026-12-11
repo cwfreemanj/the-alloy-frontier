@@ -32,7 +32,7 @@ describe('weapon choices in the session', () => {
     expect(toasts(events).join('\n')).toContain('Longsword 6: Final Slash. Or Thwart instead');
     events.length = 0;
     while (s.weaponLevel < 9) s.gainWeaponXp(50);
-    expect(toasts(events).join('\n')).toContain('Longsword 9: attacks cost 10% less stamina. Or attacks are 6% faster instead');
+    expect(toasts(events).join('\n')).toContain('Longsword 9, a new passive: attacks cost 10% less stamina. Or attacks are 6% faster instead');
   });
 
   it('the first choice is free, takes the other one’s key, and the server’s hit check follows it', () => {

@@ -74,6 +74,8 @@ export const DEFAULT_MATERIALS = {
   aether_glass: { label: 'Aether glass', group: 'Glow', color: '#7fdcff', rough: 0.15, metal: 0.1, emissive: '#2ab8e8', glow: 1.2, tex: null, tile: 1 },
   ember: { label: 'Ember glow', group: 'Glow', color: '#ff8a3d', rough: 0.5, metal: 0, emissive: '#ff5a1a', glow: 1.6, tex: null, tile: 1 },
   lamp_warm: { label: 'Lamp glass', group: 'Glow', color: '#ffd59a', rough: 0.2, metal: 0, emissive: '#ffb24a', glow: 1.3, tex: null, tile: 1 },
+  // A lit window: dark glass in daylight, lamplight from inside as it gets dark (the game scales its glow by the time of day).
+  window_warm: { label: 'Lit window', group: 'Glow', color: '#4a3a2a', rough: 0.25, metal: 0, emissive: '#ffb24a', glow: 1.3, tex: null, tile: 1 },
   banner: { label: 'Order banner', group: 'Cloth', color: '#ffffff', rough: 0.9, metal: 0, tex: 'sigil', decal: true, double: true, tile: 1 },
   awning: { label: 'Striped awning', group: 'Cloth', color: '#ffffff', rough: 0.9, metal: 0, tex: 'stripes', tile: 1.6, double: true },
   clockface: { label: 'Clock face', group: 'Decal', color: '#ffffff', rough: 0.5, metal: 0.2, tex: 'clock', decal: true, tile: 1 },
@@ -1563,9 +1565,9 @@ export function starterLibrary() {
       P('prism', { name: 'Roof', pos: [0, 5.7, 0], mat: 'roof_clay', p: { w: 6.4, h: 2.6, d: 6, overhang: 0.45 } }),
       P('box', { name: 'Chimney', pos: [2.2, 5, -1.4], mat: 'brick', p: { w: 0.8, h: 3.6, d: 0.8 } }),
       P('box', { name: 'Door', pos: [-1.2, 0.5, 2.52], mat: 'timber_dark', p: { w: 1.1, h: 2.1, d: 0.08 } }),
-      P('box', { name: 'Window', pos: [1.3, 1.4, 2.52], mat: 'lamp_warm', p: { w: 1.1, h: 1, d: 0.06 } }),
-      P('box', { name: 'Window', pos: [-1.4, 4, 2.72], mat: 'lamp_warm', p: { w: 0.9, h: 0.9, d: 0.06 } }),
-      P('box', { name: 'Window', pos: [1.4, 4, 2.72], mat: 'lamp_warm', p: { w: 0.9, h: 0.9, d: 0.06 } }),
+      P('box', { name: 'Window', pos: [1.3, 1.4, 2.52], mat: 'window_warm', p: { w: 1.1, h: 1, d: 0.06 } }),
+      P('box', { name: 'Window', pos: [-1.4, 4, 2.72], mat: 'window_warm', p: { w: 0.9, h: 0.9, d: 0.06 } }),
+      P('box', { name: 'Window', pos: [1.4, 4, 2.72], mat: 'window_warm', p: { w: 0.9, h: 0.9, d: 0.06 } }),
       P('box', { name: 'Brass gutter', pos: [0, 5.66, 2.95], mat: 'brass', p: { w: 7.2, h: 0.1, d: 0.12 } }),
     ];
     // Timber framing on the upper floor.
