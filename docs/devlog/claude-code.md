@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 11:20 — #172's browser test passed
+- **PR:** 172
+- **Asked for:** Neal (11 Dec): Yes, go ahead: run #172's browser test, then merge it if it passes.
+- **Done:** Ran the weapon-skills browser test, the one that names a renamed skill (it now expects 'Mace mastery 12 teaches Last Rites'), on ed98dc0, ports 4188/2579, test Chrome muted, after telling the other Alloy sessions.
+- **Not done / deferred:** Not merged as of this entry: #172 merges on Neal's word once GitHub's check passes on this head. The rest of the browser suite wasn't run: no other browser test names a renamed skill.
+- **Verified:** The weapon-skills test passed (23.8 s).
+
 ## 2026-12-11 11:18 — The 12 skill renames from #165, on Neal's word
 - **PR:** 172
 - **Asked for:** Neal (11 Dec): Yes, to applying the 12 renames proposed in #165 as proposed.
