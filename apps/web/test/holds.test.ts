@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ATTACKS } from '@alloy/game-rules';
 import type { AvatarState } from '@alloy/protocol';
 import { gripQuaternion, reachArm, reachWithFrame, solveReach } from '../src/entities/Reach';
-import { ARROW_REST, Grip, STANDING, TWO_HAND_SPACING, drawOf, gripShift, holdHand, holdOf, holdTurn, type Hold } from '../src/entities/Holds';
+import { ARROW_REST, Grip, STANDING, TWO_HAND_SPACING, chestFacing, drawOf, gripShift, holdHand, holdOf, holdTurn, type Hold } from '../src/entities/Holds';
 import { gearLook, holdable } from '../src/entities/Gear';
 import { buildWorkshopWeapon, type SwordVisual } from '../src/entities/Weapons';
 import { CharacterBody, PLAYER_CHARACTERS, clipMeta, createBody, loadCharacters, phaseClipTime, type PlayerCharacterId } from '../src/entities/models/Characters';
@@ -273,6 +273,32 @@ describe('held on the four characters', () => {
     root.traverse((o) => o.name === name && found.push(o));
     return found;
   };
+  /** How far a point is from the string's straight line at rest, between its tips. */
+  const offString = (p: THREE.Vector3, st: ReturnType<typeof stringOf>) => {
+    const line = st.hi.clone().sub(st.lo);
+    const t = THREE.MathUtils.clamp(p.clone().sub(st.lo).dot(line) / line.lengthSq(), 0, 1);
+    return st.lo.clone().addScaledVector(line, t).distanceTo(p);
+  };
+  /** Where points are from the hips along the chest's way (as the pose sees it at rest: the clip's shoulders). */
+  const fromChest = (b: CharacterBody) => {
+    const c = chestFacing(pos(b.bone('LeftArm')!), pos(b.bone('RightArm')!), { fwd: v(0, 0, 1), up: v(0, 1, 0), left: v(1, 0, 0) });
+    const hips = pos(b.bone('Hips')!);
+    return (p: THREE.Vector3) => {
+      const d = p.clone().sub(hips);
+      return { left: d.dot(c.left), up: d.dot(c.up), fwd: d.dot(c.fwd) };
+    };
+  };
+  /** Of a forearm's points within the chest's width, the one nearest the body: how far in front of the hips it is (m). */
+  const forearmFront = (b: CharacterBody, side: 'Left' | 'Right', at: ReturnType<typeof fromChest>) => {
+    const elbow = pos(b.bone(`${side}ForeArm`)!);
+    const wrist = pos(b.bone(`${side}Hand`)!);
+    let front = Infinity;
+    for (let k = 0; k <= 20; k++) {
+      const p = at(elbow.clone().lerp(wrist, k / 20));
+      if (Math.abs(p.left) < 0.19) front = Math.min(front, p.fwd);
+    }
+    return front;
+  };
 
   it('mirrors the right hand’s grip into the left hand', () => {
     for (const { id } of PLAYER_CHARACTERS) {
@@ -353,24 +379,39 @@ describe('held on the four characters', () => {
     }
   });
 
-  it('holds a bow low and forward with the right hand on the string, and draws it to the cheek with an arrow on it', async () => {
+  it('holds a bow low across the front with the right hand on the string, and draws it to the cheek with an arrow on it', async () => {
     for (const { id } of PLAYER_CHARACTERS) {
       const b = body(id);
       const visual = await bow(id === 'exo' ? 'ironglass_bow' : 'ironwood_bow');
       const grip = new Grip();
       grip.put(b, visual);
       expect(visual.group.parent, id).toBe(b.lHand);
-      // Standing.
+      // Standing, as in the references Neal sent (11 Dec): the right hand rests on the string in front of the belly, on its
+      // own side; the left holds the bow low at the left hip; the bow lies across the front, its upper limb out to the left
+      // and its lower one before the right thigh; the elbows at the sides, and neither forearm through the body.
       play(b, grip, { ...STANDING_INPUT, hold: 'bow' });
       let st = stringOf(visual);
-      expect(pos(b.rHand).distanceTo(st.nock), `${id} hand on the string`).toBeLessThan(0.02);
-      expect(pos(b.lHand).z, id).toBeGreaterThan(0.2); // the bow out in front
-      expect(pos(b.lHand).y, id).toBeLessThan(pos(b.bone('Hips')!).y + 0.05); // and low
-      const lower = st.lo.y < st.hi.y ? st.lo : st.hi;
-      const upper = st.lo.y < st.hi.y ? st.hi : st.lo;
-      expect(lower.y, id).toBeGreaterThan(0.1); // off the ground
-      expect(lower.x, id).toBeGreaterThan(0.25); // and outside the legs
-      expect(upper.y, id).toBeLessThan(pos(b.bone('Head')!).y + 0.2);
+      const at = fromChest(b);
+      expect(offString(pos(b.rHand), st), `${id} hand on the string`).toBeLessThan(0.02);
+      const rh = at(pos(b.rHand));
+      const lh = at(pos(b.lHand));
+      expect(rh.left, `${id} string hand on its own side`).toBeLessThan(0.02);
+      expect(rh.fwd, `${id} string hand before the belly`).toBeGreaterThan(0.2);
+      expect(lh.left, `${id} bow hand at the left hip`).toBeGreaterThan(0.12);
+      expect(Math.abs(lh.up), `${id} bow hand low`).toBeLessThan(0.12);
+      expect(lh.fwd, `${id} bow hand before the hip`).toBeGreaterThan(0.2);
+      expect(at(pos(b.bone('RightForeArm')!)).left, `${id} right elbow at its side`).toBeLessThan(-0.15);
+      expect(at(pos(b.bone('LeftForeArm')!)).left, `${id} left elbow at its side`).toBeGreaterThan(0.15);
+      expect(forearmFront(b, 'Right', at), `${id} right forearm before the body`).toBeGreaterThan(0.15);
+      expect(forearmFront(b, 'Left', at), `${id} left forearm before the body`).toBeGreaterThan(0.15);
+      const upper = at(st.lo.y < st.hi.y ? st.hi : st.lo);
+      const lower = at(st.lo.y < st.hi.y ? st.lo : st.hi);
+      expect(upper.left, `${id} upper limb out to the left`).toBeGreaterThan(lh.left + 0.2);
+      expect(upper.up, `${id} upper tip about head high`).toBeLessThan(at(pos(b.bone('Head')!)).up + 0.2);
+      expect(lower.left, `${id} lower limb across to the right`).toBeLessThan(-0.2);
+      expect(lower.fwd, `${id} lower limb before the thigh`).toBeGreaterThan(0.25);
+      expect(lower.up, `${id} lower limb off the ground`).toBeGreaterThan(-0.6);
+      expect(at(st.nock).up, `${id} string toward the body`).toBeGreaterThan(lh.up + 0.05);
       expect(st.mesh.visible, id).toBe(false); // drawn as two lengths instead
       expect(named(visual.group, 'Nocked arrow').every((a) => !a.visible), id).toBe(true);
       // The full draw.
@@ -406,7 +447,7 @@ describe('held on the four characters', () => {
 
 
   it('keeps the string hand on the string standing, walking, running, strafing and stepping back on the casters’ clips', async () => {
-    // The casters' stance turns the string hand's shoulder away from the bow; on a tall body the bow comes in to meet it.
+    // The pose goes by the chest, which the casters' stance turns well to the right: the hand stays on the string anyway.
     for (const { id } of PLAYER_CHARACTERS) {
       const b = body(id);
       const visual = await bow(id === 'exo' ? 'ironglass_bow' : 'ironwood_bow');
@@ -419,7 +460,8 @@ describe('held on the four characters', () => {
         play(b, grip, input);
         for (let i = 0; i < 30; i++) {
           play(b, grip, input, 1);
-          expect(pos(b.rHand).distanceTo(stringOf(visual).nock), `${id} ${how}`).toBeLessThan(0.02);
+          expect(offString(pos(b.rHand), stringOf(visual)), `${id} ${how}`).toBeLessThan(0.02);
+          expect(fromChest(b)(pos(b.rHand)).left, `${id} ${how}: string hand on its own side`).toBeLessThan(0.05);
         }
       }
       grip.drop();

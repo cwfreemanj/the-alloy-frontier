@@ -57,7 +57,7 @@ the rules never read it.
 | Swords, axes, maces, daggers | in the right hand, as before | the player's clips |
 | Greatsword | in both hands: the right by the guard, the left just below it on the grip | the Great Sword pack's stance, walk, run and three swings (the Warden's clips: `bo_idle`, `bo_walk`, `bo_run`, `bo_sweep`, `bo_lunge`, `bo_slam`) |
 | Staff | upright in the right hand at the side, the foot near the ground; raised and pointed at the target to cast | the casters' walk (the Magic Locomotion pack, `mg_*`) |
-| Bow | in the left hand, grip in the fist, string toward the archer | the casters' upright stance, walk and strafes (`mg_*`, as the staff; since 11 Dec, in place of the sword-and-shield crouch); standing: low and forward, the right hand on the string; shooting: side-on, the bow arm straight, the string drawn to the cheek with an arrow on it, then let go |
+| Bow | in the left hand, grip in the fist, string toward the archer | the casters' upright stance, walk and strafes (`mg_*`, as the staff; since 11 Dec, in place of the sword-and-shield crouch); standing (from Neal's references, 11 Dec): low across the front, the left hand at the left hip, the upper limb out to the left and the lower before the right thigh, the string toward the body and the right hand resting on it in front of the belly, the elbows at the sides; shooting: side-on, the bow arm straight, the string drawn to the cheek with an arrow on it, then let go |
 
 - **The poses are stand-ins made in code.** After the clips play, a two-bone reach (`Reach.ts`) moves the arms to where
   the hold needs them, the same on all four characters, for other players and on the Character screen. The numbers

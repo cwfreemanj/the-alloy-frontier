@@ -6,9 +6,11 @@
  *   the Great Sword pack's own stance, walk, run and swings (animSets.ts heldAnims).
  * - A staff stands upright in the right hand, held like a staff at the side, and is pointed when it casts (not swung like
  *   a sword).
- * - A bow is held in the left hand, its grip in the fist and its string toward the archer. Standing, it's held low and
- *   forward with the right hand on the string. Shooting, the archer turns side-on, the left arm goes out with the bow and
- *   the right hand draws the string to the cheek with an arrow on it, then lets go.
+ * - A bow is held in the left hand, its grip in the fist and its string toward the archer. Standing (as in the references
+ *   Neal sent, 11 Dec), it's held low across the front: the left hand at the left hip, the upper limb out to the left, the
+ *   lower one before the right thigh, and the right hand resting on the string in front of the belly, on its own side.
+ *   Shooting, the archer turns side-on, the left arm goes out with the bow and the right hand draws the string to the
+ *   cheek with an arrow on it, then lets go.
  *
  * The poses are stand-ins made in code: a two-bone reach (Reach.ts) laid over the clips once they've played, the same on
  * every character (they share one skeleton) and for other players. They should give way to real clips (Mixamo's
@@ -148,7 +150,7 @@ const n = (v: THREE.Vector3) => v.normalize();
 const lerpV = (a: THREE.Vector3, b: THREE.Vector3, t: number) => a.clone().lerp(b, t);
 
 /** The character's facing in the world: forward (+Z), up (+Y) and its left (+X). */
-interface Facing {
+export interface Facing {
   fwd: THREE.Vector3;
   up: THREE.Vector3;
   left: THREE.Vector3;
@@ -156,6 +158,18 @@ interface Facing {
 function facingOf(root: THREE.Object3D): Facing {
   const q = root.getWorldQuaternion(_q);
   return { fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(q), up: new THREE.Vector3(0, 1, 0).applyQuaternion(q), left: new THREE.Vector3(1, 0, 0).applyQuaternion(q) };
+}
+/**
+ * The chest's facing, from the shoulders (left shoulder `l`, right `r`): its left along them, level, and forward square
+ * to them. A stance can turn the chest well away from the feet (the casters' turns it to the right), so a pose that has
+ * to stay in front of the body goes by this.
+ */
+export function chestFacing(l: THREE.Vector3, r: THREE.Vector3, f: Facing): Facing {
+  const left = l.clone().sub(r);
+  left.addScaledVector(f.up, -left.dot(f.up));
+  if (left.lengthSq() < 1e-8) return f;
+  left.normalize();
+  return { fwd: new THREE.Vector3().crossVectors(left, f.up).normalize(), up: f.up.clone(), left };
 }
 /** `base` moved by amounts along the facing's axes (m). */
 const along = (base: THREE.Vector3, f: Facing, left: number, up: number, fwd: number) => base.clone().addScaledVector(f.left, left).addScaledVector(f.up, up).addScaledVector(f.fwd, fwd);
@@ -301,10 +315,13 @@ export const STAFF_POSE = {
 };
 export const ARCHER_POSE = {
   /**
-   * Standing: the bow's grip from the hips, and its upper limb's way: forward and canted across, the arrow's way pointing
-   * down ahead (the knuckles), so a longbow's upper tip stays about head high and the lower one clears the legs.
+   * Standing (the references Neal sent, 11 Dec), all by the chest's way: the string hand rests on the string in front of
+   * the belly, a little to its own side (`string`, from the hips), holding it `along` metres from the nocking point
+   * (toward the lower tip). The bow lies across the front: its upper limb out to the left and up (`limb`), its back out,
+   * down and forward (`knuckles`), so the string faces the body and the lower limb passes before the right thigh. The
+   * left hand holds it low at the left hip, wherever that puts the string in the right hand.
    */
-  low: { grip: [0.12, -0.16, 0.32] as Along, limb: [-0.45, 0.66, 0.6] as Along, knuckles: [0, -0.67, 0.74] as Along, bowElbow: [0.6, -0.8, -0.1] as Along, stringElbow: [-0.6, -0.8, -0.2] as Along },
+  low: { string: [-0.03, 0.05, 0.28] as Along, along: -0.22, limb: [0.82, 0.52, -0.15] as Along, knuckles: [0.5, -0.8, 0.3] as Along, bowElbow: [0.6, -0.8, 0.05] as Along, stringElbow: [-0.7, -0.7, 0.15] as Along },
   /** Drawn: the string hand's anchor at the cheek, from the head; the bow upright, canted a little; the elbows. */
   drawn: { anchor: [-0.085, -0.03, 0.06] as Along, limb: [-0.1, 1, 0] as Along, bowElbow: [0.8, -0.4, 0] as Along, stringElbow: [-0.45, 0.25, -0.8] as Along },
   /** How straight the bow arm is at the full draw (of its full reach). */
@@ -365,8 +382,9 @@ function stringPiece(material: THREE.Material | THREE.Material[]): THREE.Mesh {
 }
 
 /**
- * The archer: the bow held low and forward with the right hand on the string; for a shot, the body turns side-on, the
- * bow comes up on a straight arm and the string is drawn to the cheek with an arrow on it.
+ * The archer: the bow held low across the front with the right hand resting on the string (both placed by the chest, so
+ * neither arm crosses the body); for a shot, the body turns side-on, the bow comes up on a straight arm, the string hand
+ * slides to the nocking point and the string is drawn to the cheek with an arrow on it.
  */
 class ArcherPose extends Pose {
   /** The bow's own string, its ends and the nocking point at rest (in the bow's grip frame), once its look is in. */
@@ -391,9 +409,19 @@ class ArcherPose extends Pose {
     return (this.string?.rest ?? BRACE_NOCK).clone();
   }
 
+  /** A point on the string at rest (grip frame): `t` metres from the nocking point toward the upper tip (the lower, if negative). */
+  private onString(t: number): THREE.Vector3 {
+    this.findString();
+    const st = this.string;
+    if (!st) return BRACE_NOCK.clone().setY(BRACE_NOCK.y + t);
+    return st.rest.clone().addScaledVector(st.hi.clone().sub(st.lo).normalize(), t);
+  }
+
   protected place(s: HoldInput, f: Facing): void {
     const P = ARCHER_POSE;
     const d = drawOf(s);
+    // Standing, the arms go by the chest's way (before any turn side-on), so neither crosses through the body.
+    const chest = chestFacing(this.pos('LeftArm'), this.pos('RightArm'), f);
     // Side-on to the target as the bow comes up.
     if (d.raise > 0) {
       for (const [name, a] of P.sideOn) {
@@ -404,8 +432,6 @@ class ArcherPose extends Pose {
     const hips = this.pos('Hips');
     const head = this.pos('Head');
     const left = this.arm('Left');
-    // Standing: the bow low and forward, canted across the body.
-    const lowAt = along(hips, f, ...P.low.grip);
     // Drawn: the string at the cheek, the arrow level and straight ahead, the bow upright.
     const anchor = along(head, f, ...P.drawn.anchor);
     const aimUp = dirOf(f, ...P.drawn.limb);
@@ -423,23 +449,26 @@ class ArcherPose extends Pose {
     this.arrowScale = THREE.MathUtils.clamp((draw + 0.15) / 0.765, 0.8, 1.35);
     const aimAt = anchor.clone().addScaledVector(f.fwd, draw + ARROW_REST.x).addScaledVector(aimUp, ARROW_REST.y);
     const e = d.raise;
-    const up = n(lerpV(dirOf(f, ...P.low.limb), aimUp, e));
-    const toward = n(lerpV(dirOf(f, ...P.low.knuckles), f.fwd, e));
+    const up = n(lerpV(dirOf(chest, ...P.low.limb), aimUp, e));
+    const toward = n(lerpV(dirOf(chest, ...P.low.knuckles), f.fwd, e));
     const q = gripQuaternion(up, toward);
-    const bowElbow = n(lerpV(dirOf(f, ...P.low.bowElbow), dirOf(f, ...P.drawn.bowElbow), e));
+    const bowElbow = n(lerpV(dirOf(chest, ...P.low.bowElbow), dirOf(f, ...P.drawn.bowElbow), e));
     const after = along(anchor, f, ...P.loose);
-    const pole = n(lerpV(dirOf(f, ...P.low.stringElbow), dirOf(f, ...P.drawn.stringElbow), e));
-    const bowAt = lerpV(lowAt, aimAt, e);
-    for (let pass = 0; pass < 3; pass++) {
-      reachWithFrame(left, this.body.lHand, bowAt, q, bowElbow);
-      // The string hand: on the string at rest, drawn back to the cheek, and on past it as it lets go.
-      const nock = this.visual.group.localToWorld(this.restNock());
-      const target = lerpV(lerpV(nock, anchor, d.pull), after, d.loose);
-      if (reachWithFrame(this.arm('Right'), this.body.rHand, target, q, pole) < 0.005) return;
-      // Short of the string at rest (a stance that turns the string hand's shoulder away, as the casters' does on a tall
-      // body): bring the bow to the hand by what was missing. Raised, the bow stays on the arrow's line.
-      bowAt.addScaledVector(this.body.rHand.getWorldPosition(new THREE.Vector3()).sub(target), 1 - e);
-    }
+    const pole = n(lerpV(dirOf(chest, ...P.low.stringElbow), dirOf(f, ...P.drawn.stringElbow), e));
+    // Where the string hand holds the string: at rest a little below the nocking point, sliding up to it as the bow rises.
+    const hold = this.onString(P.low.along * (1 - e));
+    // Standing, the string hand's place comes first, and the bow's grip goes wherever puts that point of the string in it.
+    // How far that point is from the grip is read off the bow turned as it will be (it rides on the hand, at this body's
+    // scale), so the bow is put once to read it and again where it belongs.
+    const rest = along(hips, chest, ...P.low.string);
+    reachWithFrame(left, this.body.lHand, lerpV(rest, aimAt, e), q, bowElbow);
+    const lowAt = rest.clone().sub(this.visual.group.localToWorld(hold.clone()).sub(this.body.lHand.getWorldPosition(new THREE.Vector3())));
+    reachWithFrame(left, this.body.lHand, lerpV(lowAt, aimAt, e), q, bowElbow);
+    // The string hand: on the string at rest (holding it, thumb up it and knuckles out), drawn back to the cheek, and on
+    // past it as it lets go.
+    const onString = this.visual.group.localToWorld(hold.clone());
+    const target = lerpV(lerpV(onString, anchor, d.pull), after, d.loose);
+    reachWithFrame(this.arm('Right'), this.body.rHand, target, gripQuaternion(up, n(lerpV(chest.fwd, f.fwd, e))), pole);
   }
 
   protected dress(s: HoldInput): void {
