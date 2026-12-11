@@ -61,27 +61,27 @@ async function player(blueprint: string, mastery: number) {
 }
 
 describe('weapon skills on the server', () => {
-  it('a staff’s Besom is a swing up close and its Linstock a shot from afar; neither before it’s learned', async () => {
+  it('a staff’s Frost is a ring up close and its Fireball a shot from afar; neither before it’s learned', async () => {
     const p = await player('ironwood_staff', 2);
     p.stand(1.6);
-    expect(p.hit('besom')).toBeNull();
+    expect(p.hit('frost')).toBeNull();
     p.s.data.progression.weaponMastery.staff!.level = 6;
-    expect(p.hit('besom')).toBeGreaterThan(0);
+    expect(p.hit('frost')).toBeGreaterThan(0);
     expect(p.hit('light1')).toBeNull(); // still no sword swings with a staff
     p.pass(3000);
-    p.stand(20);
-    expect(p.hit('besom')).toBeNull(); // out of reach
-    expect(p.hit('linstock')).toBeGreaterThan(0);
-    expect(p.hit('bodkin')).toBeNull(); // a bow's
+    p.stand(15);
+    expect(p.hit('frost')).toBeNull(); // out of reach
+    expect(p.hit('fireball')).toBeGreaterThan(0);
+    expect(p.hit('fire_arrow')).toBeNull(); // a bow's
   });
 
-  it('damage comes from the server’s weapon, with what the skill does to armor and damage types', async () => {
+  it('damage comes from the server’s weapon, with the defense and the damage type it meets', async () => {
     const p = await player('ironwood_bow', 6);
     p.stand(10);
     const d = p.enemy.def;
-    const raw = playerHit(p.s, 'bodkin', () => 0.99, d.attributes)!.damage;
-    const expected = mitigate(raw, d.defense * 0.25) * resistanceMultiplier(d.resist, 'pierce');
-    expect(p.hit('bodkin')).toBeCloseTo(expected, 1);
+    const raw = playerHit(p.s, 'fire_arrow', () => 0.99, d.attributes)!.damage;
+    const expected = mitigate(raw, d.defense) * resistanceMultiplier(d.resist, 'pierce');
+    expect(p.hit('fire_arrow')).toBeCloseTo(expected, 1); // its burn comes later, as the world steps
   });
 
   it('a Riposte answers an attack', async () => {
@@ -116,10 +116,10 @@ describe('weapon skills on the server', () => {
     const at = async (mastery: number) => {
       const p = await player('ironwood_staff', mastery);
       p.stand(1.5);
-      p.hit('besom');
+      p.hit('frost');
       p.enemy.brain.health = p.enemy.def.maxHealth;
-      p.pass(6200); // 8 s, less 12% with the habit, less a second for the network
-      return p.hit('besom');
+      p.pass(9000); // 11 s, less 12% with the habit (9.7 s), less a second for the network
+      return p.hit('frost');
     };
     expect(await at(8)).toBeNull();
     expect(await at(9)).toBeGreaterThan(0);
@@ -134,11 +134,11 @@ describe('weapon skills on the server', () => {
     const refused = (): boolean => {
       const before = room.stats.rejectedHits;
       e.brain.health = e.def.maxHealth;
-      room.handle(id, JSON.stringify({ t: 'hit', enemyId: e.id, attackId: 'besom', damage: 10, stagger: 0, guardBreak: false, crit: false }), () => {});
+      room.handle(id, JSON.stringify({ t: 'hit', enemyId: e.id, attackId: 'frost', damage: 10, stagger: 0, guardBreak: false, crit: false }), () => {});
       return room.stats.rejectedHits > before;
     };
     expect(refused()).toBe(false);
-    t += 5900; // 8 s, less 12%, less a second for the network: 6 s
+    t += 8600; // Frost's 11 s, less 12% (9.7 s), less a second for the network: 8.7 s
     expect(refused()).toBe(true);
     t += 200;
     expect(refused()).toBe(false);

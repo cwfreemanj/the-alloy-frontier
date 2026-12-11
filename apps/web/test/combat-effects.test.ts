@@ -245,7 +245,10 @@ describe('the weapon skills (part 2)', () => {
       else if (s.attack.guardBreak) expect(l.colour).toBe(SKILL_COLOURS.guard);
       else if (s.opening) expect(l.colour).toBe(SKILL_COLOURS.counter);
     }
-    expect(skillLook('slow_match')!.colour).toBe(SKILL_COLOURS.fire);
+    // An element's skill is drawn in the element's colour (Neal's combat pass, 10 Dec 2026).
+    expect(skillLook('fireball')!.colour).toBe(SKILL_COLOURS.fire);
+    expect(skillLook('ice_arrow')!.colour).toBe(SKILL_COLOURS.ice);
+    expect(skillLook('chain_lightning')!.colour).toBe(SKILL_COLOURS.thunder);
     expect(skillLook('half_sword')!.colour).toBe(SKILL_COLOURS.point);
   });
 
@@ -302,15 +305,16 @@ describe('the weapon skills (part 2)', () => {
 });
 
 describe('shots (part 2)', () => {
-  it('every shot has a look: the bow skills tracers, the staff bolts sparkles, Slow Match fire and an explosion', () => {
+  it('every shot has a look: the bow skills tracers or fire, the staff bolts sparkles, the Fireball fire and an explosion', () => {
     for (const a of Object.values({ ...ATTACKS, ...SKILL_ATTACKS })) {
       if (!a.projectile) continue;
       const l = shotLook(a.id, a.projectile.kind, '#ffffff');
       expect(['arrow', 'tracer', 'spark', 'fire']).toContain(l.trail);
       if (a.projectile.kind === 'bolt') expect(l.trail === 'spark' || l.trail === 'fire').toBe(true);
     }
-    expect(shotLook('slow_match', 'bolt', '#fff')).toMatchObject({ trail: 'fire', impact: 'explosion' });
-    expect(shotLook('clout', 'arrow', '#fff').trail).toBe('tracer');
+    expect(shotLook('fireball', 'bolt', '#fff')).toMatchObject({ trail: 'fire', impact: 'explosion' });
+    expect(shotLook('fire_arrow', 'arrow', '#fff').trail).toBe('fire');
+    expect(shotLook('ice_arrow', 'arrow', '#fff').trail).toBe('tracer');
     expect(shotLook(undefined, 'arrow', '#abcdef').colour).toBe('#abcdef');
   });
 
@@ -319,7 +323,7 @@ describe('shots (part 2)', () => {
     const shots = new Projectiles(new THREE.Scene(), fx);
     const target = near(at.x, at.y + 1.2, at.z + 6);
     let arrived = 0;
-    shots.launch('bolt', near(at.x, at.y + 1.3, at.z), near(0, 0, 1), 14, 18, () => target, () => arrived++, '#c9a2ff', 'slow_match');
+    shots.launch('bolt', near(at.x, at.y + 1.3, at.z), near(0, 0, 1), 14, 18, () => target, () => arrived++, '#c9a2ff', 'fireball');
     for (let f = 0; f < 20; f++) {
       shots.update(1 / 60);
       fx.update(1 / 60);

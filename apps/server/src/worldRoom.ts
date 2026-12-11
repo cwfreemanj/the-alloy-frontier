@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, statusFlags, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, mostExtraTargets, spreadExtent, statusFlags, targetsOf, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -70,8 +70,11 @@ interface Member {
   /** Speed check of reported positions (null until the first position). */
   move: MoveGuard | null;
   lastCorrectAt: number;
-  /** When each cooldown attack was last used (server time, ms), and the enemies that use has hit. */
-  lastUse: Map<string, { at: number; hit: Set<string> }>;
+  /**
+   * When each cooldown attack was last used (server time, ms), and the enemies that use has hit: for a skill that hits
+   * several (a volley, a burst, a chain), how many hits so far and where each was.
+   */
+  lastUse: Map<string, Use>;
   /**
    * Awakened abilities (docs/awakenings.md), signed-in players only. When an enemy's blow was last sent to them; until
    * when a melted Hildegicel leaves them a bare hilt; when Herenet last turned a blow; and the Hildegicel use Herenet made
@@ -106,6 +109,14 @@ interface Member {
 }
 
 /** What an attack is aimed at, for the server's checks: an enemy, or a duel opponent (docs/duels.md). */
+/** One use of a cooldown attack: when its first hit came, whom it has hit, how many times, and where they stood. */
+interface Use {
+  at: number;
+  hit: Set<string>;
+  count?: number;
+  marks?: Mark[];
+}
+
 interface Mark {
   /** Tells marks apart for cooldown attacks (one use hits each mark once). */
   key: string;
@@ -703,26 +714,44 @@ export class WorldRoom {
       this.stats.rateLimited++;
       return null;
     }
-    if (dist2({ x: p.x, z: p.z }, { x: mark.x, z: mark.z }) > atk.range + mark.radius + HIT_SLACK) return null;
+    const t = this.now();
+    const prior = atk.cooldown ? me.lastUse.get(atk.id) : undefined;
+    // The later hits of a skill that hits several (a volley's other arrows, a burst's or a chain's others) aren't shots of
+    // their own: no pace or line of their own, but held to the skill's count and reach (spreadAllows). They may be past
+    // the range by its reach (a Fireball's burst, a Thunder Arrow's jumps); the first may not.
+    const more = !!prior && !!atk.spread && t - prior.at <= USE_WINDOW_MS;
+    const extra = this.extraTargets(me, atk);
+    if (dist2({ x: p.x, z: p.z }, { x: mark.x, z: mark.z }) > atk.range + (more ? spreadExtent(atk, extra) : 0) + mark.radius + HIT_SLACK) return null;
     // A ranged attack (playtest 3 Dec) needs the bow or staff it comes from in hand, and a melee swing can't be made
     // with one (checked on the server's own copy of a signed-in character's weapon).
     if (me.char) {
       const ranged = rangedOf(me.char.session.weaponFamily);
       if ((atk.projectile?.weapon ?? null) !== ranged && (atk.projectile || (ranged && (attackId === 'light1' || attackId === 'light2' || attackId === 'light3' || attackId === 'heavy')))) return null;
     }
-    if (atk.projectile && !this.shotAllowed(me, p, mark, atk)) return null;
     // Attacks with a cooldown (Guardbreaker, Storm Arc, skills): one use per cooldown. Hits of the same use land
     // within a short window, once on each mark (a shot on one); a new use before the cooldown is refused.
+    if (atk.projectile && !more && !this.shotAllowed(me, p, mark, atk)) return null;
     if (!atk.cooldown) return () => {};
-    const t = this.now();
     // A guest's mastery and choices aren't known here: the shortest wait any could give.
     const cooldown = me.char ? me.char.session.cooldownOf(atk.id) : leastCooldown(atk.id, atk.cooldown, SKILLS[atk.id]?.family ?? null);
     // A shot counts from when it lands: the next may be at something closer.
     const flight = atk.projectile ? (atk.range / atk.projectile.speed) * 1000 : 0;
     const last = me.lastUse.get(atk.id);
     const same = !!last && t - last.at <= USE_WINDOW_MS;
-    if (last && (same ? !!atk.projectile || last.hit.has(mark.key) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return null;
-    return () => void (same ? last.hit.add(mark.key) : me.lastUse.set(atk.id, { at: t, hit: new Set([mark.key]) }));
+    if (last && (same ? (atk.spread ? !spreadAllows(atk, last, mark, extra) : !!atk.projectile || last.hit.has(mark.key)) : t - last.at < cooldown * 1000 - COOLDOWN_SLACK_MS - flight)) return null;
+    return () => {
+      if (same) {
+        last.hit.add(mark.key);
+        last.count = (last.count ?? 1) + 1;
+        last.marks?.push({ ...mark });
+      } else me.lastUse.set(atk.id, { at: t, hit: new Set([mark.key]), count: 1, marks: atk.spread ? [{ ...mark }] : undefined });
+    };
+  }
+
+  /** One more target a volley or a chain may have, from the bow's Triple Shot: the character's own, or for a guest the most any choice gives. */
+  private extraTargets(me: Member, atk: (typeof ATTACKS)[AttackId]): number {
+    if (!atk.spread || atk.spread.kind === 'burst') return 0;
+    return me.char ? me.char.session.habits().extraTarget : mostExtraTargets(SKILLS[atk.id]?.family ?? null);
   }
 
   /**
@@ -1833,6 +1862,21 @@ export class WorldRoom {
   private broadcast(msg: WorldServerMsg, except?: string): void {
     for (const m of this.members.values()) if (m.id !== except) m.send(msg);
   }
+}
+
+/**
+ * May one more hit of a skill that hits several count, in the same use? No more hits than it has (a volley's arrows may
+ * all strike one enemy); a burst's others near where it first struck, a chain's near one it has already struck; and
+ * otherwise each enemy once.
+ */
+export function spreadAllows(atk: Pick<(typeof ATTACKS)[AttackId], 'spread'>, use: Use, mark: Mark, extra: number): boolean {
+  const s = atk.spread!;
+  if ((use.count ?? use.hit.size) >= targetsOf(atk, extra)) return false;
+  if (s.kind === 'volley') return true;
+  if (use.hit.has(mark.key)) return false;
+  const marks = use.marks ?? [];
+  const near = (m: Mark) => Math.hypot(m.x - mark.x, m.z - mark.z) <= s.reach + mark.radius + HIT_SLACK;
+  return s.kind === 'burst' ? !!marks[0] && near(marks[0]) : marks.some(near);
 }
 
 /** The enemies whose state changed since it was last sent (and remember what's sent now). */

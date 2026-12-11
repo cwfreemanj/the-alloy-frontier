@@ -27,12 +27,14 @@ export const SKILL_MOVES: Record<SkillAttackId, SkillMove> = {
   cutpurse: 'cut',
   in_the_gap: 'thrust',
   misericorde: 'thrust',
-  besom: 'spin',
-  linstock: 'cast',
-  slow_match: 'burn',
-  parting_shot: 'leap',
-  bodkin: 'shoot',
-  clout: 'shoot',
+  // The staff's spells and the bow's arrows (Neal's combat pass, 10 Dec 2026): a ring of frost and spikes from the ground
+  // come from striking the ground; a blast of wind is a sweep.
+  fireball: 'burn',
+  frost: 'slam',
+  chain_lightning: 'cast',
+  rain_of_arrows: 'shoot',
+  fire_arrow: 'shoot',
+  thunder_arrow: 'shoot',
   // The other half of each choice (docs/weapon-skills.md, section 2): borrowed moves too, until they have their own.
   thwart: 'knock',
   half_sword: 'thrust',
@@ -46,10 +48,10 @@ export const SKILL_MOVES: Record<SkillAttackId, SkillMove> = {
   mortar: 'overhead',
   quillon: 'cut',
   rondel: 'spin',
-  rammer: 'thrust',
-  petard: 'cast',
-  blunt: 'shoot',
-  broadhead: 'shoot',
+  earth_spike: 'slam',
+  gust: 'sweep',
+  ice_arrow: 'shoot',
+  double_shot: 'shoot',
 };
 
 /** The clip of each move, and how much of it plays in each phase (see animSets.ts). */

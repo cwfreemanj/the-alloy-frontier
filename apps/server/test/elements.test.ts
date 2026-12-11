@@ -45,16 +45,16 @@ async function staff(mastery: number) {
 }
 
 describe('elements on the server', () => {
-  it('Slow Match carries fire; Linstock carries nothing', () => {
-    expect(ATTACKS.slow_match.element).toBe('fire');
-    expect(ATTACKS.linstock.element).toBeUndefined();
+  it('the Fireball carries fire; the staff’s plain bolt carries nothing', () => {
+    expect(ATTACKS.fireball.element).toBe('fire');
+    expect(ATTACKS.bolt.element).toBeUndefined();
   });
 
   it('a fire skill sets its enemy burning, the browsers hear of it, and a kill by the burn is credited', async () => {
-    const p = await staff(12);
+    const p = await staff(3);
     p.stand(10);
     const before = p.enemy.brain.health;
-    p.hit('slow_match');
+    p.hit('fireball');
     expect(p.enemy.brain.health).toBeLessThan(before);
     expect(p.enemy.brain.burn).toBeGreaterThan(0);
     expect(netState(p.enemy).fx).toBe('b');
@@ -66,10 +66,10 @@ describe('elements on the server', () => {
     expect(kill?.contributors).toContain(p.id);
   });
 
-  it('a skill without an element leaves nothing behind', async () => {
+  it('an attack without an element leaves nothing behind', async () => {
     const p = await staff(6);
     p.stand(10);
-    p.hit('linstock');
+    p.hit('bolt');
     expect(p.enemy.brain.burn).toBe(0);
     expect(netState(p.enemy).fx).toBeUndefined();
   });

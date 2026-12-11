@@ -429,21 +429,16 @@ test('weapon skills: each weapon has its own bar, five lessons (four of them cho
   await expect(page.getByTestId('skill-slot-2')).toContainText('Knell');
   await page.keyboard.press('Digit3');
   await expect(page.getByText('Mace mastery 12 teaches Pestle')).toBeVisible();
-  // A bow at 12: its own three. Parting Shot hits the post and takes the archer away from it.
+  // A bow at 12: its own three. Rain of Arrows comes down on the post (Neal's combat pass, 10 Dec 2026).
   await hold('ironwood_bow', 'bow', 12);
-  await expect(page.getByTestId('skill-slot-1')).toContainText('Parting');
+  await expect(page.getByTestId('skill-slot-1')).toContainText('Rain');
   await call(page, 'teleport', 5, 0);
   await call(page, 'face', Math.PI);
   await page.waitForTimeout(500);
   const post = async () => (await state(page)).enemies.find((e) => e.id === 'dummy-1') as unknown as { hp: number; x: number; z: number };
-  const from = async () => {
-    const [s, p] = [await state(page), await post()];
-    return Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
-  };
-  const before = { hp: (await post()).hp, far: await from() };
+  const before = { hp: (await post()).hp };
   await page.keyboard.press('Digit1');
   await expect.poll(async () => (await post()).hp).toBeLessThan(before.hp);
-  expect(await from()).toBeGreaterThan(before.far + 2);
   // The Skills screen opens on the weapon in hand, and shows any other's lessons and bar.
   await page.waitForTimeout(600);
   await page.keyboard.press('KeyI');
