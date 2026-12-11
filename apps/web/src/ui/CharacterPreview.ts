@@ -8,10 +8,11 @@
  */
 import * as THREE from 'three';
 import type { ItemInstance } from '@alloy/item-gen';
-import { makePlayerBody } from '../entities/Player';
+import { STANDING_INPUT, makePlayerBody, playerAnimRequest } from '../entities/Player';
 import { CharacterBody, type PlayerCharacterId } from '../entities/models/Characters';
-import { buildSword } from '../entities/Weapons';
+import { buildSword, type SwordVisual } from '../entities/Weapons';
 import { GearRack, type WornGear } from '../entities/Gear';
+import { Grip } from '../entities/Holds';
 
 export class CharacterPreview {
   readonly canvas = document.createElement('canvas');
@@ -27,9 +28,11 @@ export class CharacterPreview {
   private disposed = false;
   /** Worn shield, helmet and armour, fitted the same way as in the world (entities/Gear.ts). */
   private gearRack: GearRack | null = null;
+  /** The weapon, held the way its kind is held (entities/Holds.ts): a bow in the left hand, a staff upright. */
+  private readonly grip = new Grip();
 
-  /** `weaponModel`: a model to hold instead of building one from `weapon` (another player's, from what they show). */
-  constructor(character: PlayerCharacterId, weapon: ItemInstance | null, weaponModel?: THREE.Object3D) {
+  /** `weaponModel`: a weapon to hold instead of building one from `weapon` (another player's, from what they show). */
+  constructor(character: PlayerCharacterId, weapon: ItemInstance | null, weaponModel?: SwordVisual) {
     this.canvas.className = 'cs-preview';
     this.canvas.setAttribute('aria-label', 'Your character');
     this.canvas.setAttribute('data-testid', 'character-preview');
@@ -53,7 +56,7 @@ export class CharacterPreview {
 
     const body = makePlayerBody(character);
     this.body = body;
-    body.rHand.add(weaponModel ?? buildSword(weapon).group);
+    this.grip.put(body, weaponModel ?? buildSword(weapon));
     this.gearRack = new GearRack(() => body);
     this.pivot.add(body.root);
     this.scene.add(this.pivot);
@@ -88,7 +91,7 @@ export class CharacterPreview {
         this.camera.updateProjectionMatrix();
       }
       this.pivot.rotation.y = this.yaw;
-      if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loco', speed: 0 });
+      if (this.body instanceof CharacterBody) this.body.update(dt, playerAnimRequest({ ...STANDING_INPUT, hold: this.grip.hold }));
       this.renderer.render(this.scene, this.camera);
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
@@ -108,6 +111,7 @@ export class CharacterPreview {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.grip.drop();
     if (this.body instanceof CharacterBody) this.body.dispose();
     this.renderer?.dispose();
     this.renderer?.forceContextLoss();

@@ -1059,7 +1059,7 @@ export const BLUEPRINTS: Record<string, BlueprintDefinition> = {
   },
   iron_axe: {
     id: 'iron_axe',
-    name: 'Iron Battle Axe',
+    name: 'Iron Bearded Axe',
     family: 'axe',
     tier: 'Basic steel',
     description: 'A bearded iron head on an ironwood haft: a heavy cleave that pulls shields aside.',
