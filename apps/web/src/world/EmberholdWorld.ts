@@ -25,7 +25,7 @@ import {
 } from '@alloy/world';
 import { TIMES, ParticleField, createPost, createSky, sunDirection, type Emitter, type ParticlePreset, type Post, type TimeKey, type TimeOfDay } from './workshop/fx.js';
 import { rng } from './workshop/core.js';
-import { gameModel, setModelGlow, themeMaterial } from './WorkshopModels';
+import { gameModel, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
 import { buildEmberholdTerrain } from './EmberholdTerrain';
 import { FRONTIER_SCENERY, FRONTIER_TREE_NODES, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
@@ -246,7 +246,8 @@ export class EmberholdWorld {
     this.riverMist = rivers.mist;
     this.buildInstances();
     this.buildFrontierScenery();
-    setModelGlow(t.glow);
+    // The cottages' lit windows glow with the time of day: softly in the golden hour, fully at dusk and night.
+    setModelGlow(t.glow, { window_warm: windowGlow(t) });
     this.buildFx();
     // The contract board on the square (docs/contracts.md); its posts block like the benches do.
     const board = buildContractBoard();
