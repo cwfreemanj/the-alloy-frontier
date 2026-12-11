@@ -78,9 +78,11 @@ reviewed it. These dated items come before everything below.
 15. **Weapon skills** (38 new ones, five for each weapon, and since 7 Dec a choice of two at mastery 6, 9, 12 and 18): their
    names, words and numbers, the second habit of each pair, and the 20-coin fee for changing a choice. See sections 2 to 5 of
    [weapon-skills.md](weapon-skills.md); section 5 says what the name check found. About 25 minutes.
+   - **Renamed on 11 Dec** (Neal's word): 12 of the melee skills, from the table proposed in #165. Section 5 lists them with
+     what each new name says; you can still change any.
    - **Animations to make** (section 7): every skill borrows a clip for now. Of the 16 added on 7 Dec, these would gain most
-     from their own: Springboard (a leap with the axe overhead), Forlorn Hope and Bowl Over (running charges), Half-Sword
-     (a hand on the blade) and Quillon (a parry, then the stab). Of the first 22: the bow's and the staff's, then Murder
+     from their own: Rushing Chop (a rush with the axe overhead), Breakthrough and Bowl Over (running charges), Half-Sword
+     (a hand on the blade) and Parry and Stab (a parry, then the stab). Of the first 22: the bow's and the staff's, then Murder
      Stroke, Beard Hook and Riposte.
 16. **The first dungeon, the Foundry Depths**: the names and the story, then models for the Sow and its pigs. The rooms
    are plain boxes for now. See sections 1, 2 and 4 of [foundry-depths.md](foundry-depths.md). About 20 minutes to read.

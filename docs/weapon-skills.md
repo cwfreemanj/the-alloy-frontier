@@ -84,33 +84,33 @@ other attacks can't do. Each skill marked *or* is the other half of the choice a
 | Longsword | 3 | Lunging Thrust | ×2.2 | 6 s | 3.5 | Dashes 4 m; pierces |
 | | 6 | Final Slash | ×3.6 | 15 s | 5.5 | ×1.7 more on one staggered or below 30% health |
 | | *or* | Thwart | ×1.8 | 8 s | 3 | Breaks a guard |
-| | 12 | Moulinet | ×2.1 | 10 s | 4 | Everyone around you |
+| | 12 | Full Circle | ×2.1 | 10 s | 4 | Everyone around you |
 | | *or* | Half-Sword | ×2.4 | 10 s | 4 | Ignores 60% of defense; pierces |
-| Short sword | 3 | Beat | ×1.4 | 7 s | 2.5 | Breaks a guard |
+| Short sword | 3 | Beat Aside | ×1.4 | 7 s | 2.5 | Breaks a guard |
 | | 6 | Slip Under | ×2 | 8 s | 3 | Dashes 2.6 m; pierces; ignores 40% of defense |
-| | *or* | Wide Berth | ×1.7 | 8 s | 3 | Everyone in front of you |
+| | *or* | Wide Cut | ×1.7 | 8 s | 3 | Everyone in front of you |
 | | 12 | Riposte | ×1.6 | 9 s | 3 | ×1.8 more on an enemy that's attacking, or just has |
 | | *or* | Home Thrust | ×2 | 12 s | 3.5 | ×1.8 more on one staggered or below 30% health; pierces |
 | Greatsword | 3 | Murder Stroke | ×3.2 | 9 s | 5 | Blunt; staggers hard |
 | | 6 | Clear the Ground | ×2.8 | 12 s | 5 | Everyone within 3.8 m |
-| | *or* | Forlorn Hope | ×2.7 | 9 s | 4.5 | Charges 4.5 m |
+| | *or* | Breakthrough | ×2.7 | 9 s | 4.5 | Charges 4.5 m |
 | | 12 | Felling Cut | ×6 | 18 s | 8 | The hardest blow there is, after nearly a second's wind-up |
 | | *or* | Forestall | ×2.8 | 12 s | 5 | ×1.7 more on an enemy that's attacking, or just has |
 | Axe | 3 | Beard Hook | ×1.9 | 8 s | 3.5 | Breaks a guard |
 | | 6 | Hew | ×2.3 | 9 s | 4 | Everyone in front of you |
-| | *or* | Kerf | ×2.4 | 9 s | 4 | Ignores 50% of defense |
-| | 12 | Kindling | ×3 | 14 s | 5 | ×1.8 more on one staggered or below 35% health |
-| | *or* | Springboard | ×2.9 | 11 s | 5 | Leaps 3.6 m onto one enemy |
+| | *or* | Bite | ×2.4 | 9 s | 4 | Ignores 50% of defense |
+| | 12 | Headsman | ×3 | 14 s | 5 | ×1.8 more on one staggered or below 35% health |
+| | *or* | Rushing Chop | ×2.9 | 11 s | 5 | Rushes 3.6 m at one enemy |
 | Mace | 3 | Stave In | ×2.4 | 9 s | 4.5 | Breaks a guard; ignores 25% of defense; staggers hard |
 | | 6 | Knell | ×2.6 | 12 s | 5 | Everyone within 4 m; staggers hard |
 | | *or* | Bowl Over | ×2.8 | 10 s | 4.5 | Charges 3.5 m; staggers hard |
-| | 12 | Pestle | ×3 | 14 s | 5 | ×2 more on one staggered or below 20% health |
-| | *or* | Mortar | ×3.8 | 15 s | 5.5 | Ignores 40% of defense; staggers hard |
+| | 12 | Last Rites | ×3 | 14 s | 5 | ×2 more on one staggered or below 20% health |
+| | *or* | Overhead Smash | ×3.8 | 15 s | 5.5 | Ignores 40% of defense; staggers hard |
 | Dagger | 3 | Cutpurse | ×1.8 | 6 s | 2.5 | Dashes 4.5 m, and quick |
-| | 6 | In the Gap | ×1.9 | 8 s | 3 | Ignores 75% of defense |
-| | *or* | Quillon | ×1.4 | 8 s | 2.5 | ×1.9 more on an enemy that's attacking, or just has |
+| | 6 | Find the Gap | ×1.9 | 8 s | 3 | Ignores 75% of defense |
+| | *or* | Parry and Stab | ×1.4 | 8 s | 2.5 | ×1.9 more on an enemy that's attacking, or just has |
 | | 12 | Misericorde | ×2.3 | 14 s | 4 | ×2.1 more on one staggered or below 30% health; ignores 40% of defense |
-| | *or* | Rondel | ×1.4 | 9 s | 2.5 | Everyone around you |
+| | *or* | Spinning Stab | ×1.4 | 9 s | 2.5 | Everyone around you |
 | Staff | 3 | Fireball | ×1.15 | 10 s | 4 | Bursts where it lands, on everyone within 2.5 m, and burns them; 18 m |
 | | 6 | Frost | ×1.3 | 11 s | 3.5 | A ring of frost: everyone within 4 m of you, chilled |
 | | *or* | Earth Spike | ×1.6 | 11 s | 4 | Spikes in a line 8 m ahead: everyone on it staggered hard |
@@ -126,12 +126,12 @@ other attacks can't do. Each skill marked *or* is the other half of the choice a
 
 | Weapon | At 6 | At 12 |
 | --- | --- | --- |
-| Longsword | finish them (Final Slash) or open their guard (Thwart) | a crowd (Moulinet) or armour (Half-Sword) |
-| Short sword | in under the armour (Slip Under) or room in front (Wide Berth) | answer an attack (Riposte) or finish (Home Thrust) |
-| Greatsword | clear a crowd (Clear the Ground) or charge in (Forlorn Hope) | the biggest blow (Felling Cut) or answer an attack (Forestall) |
-| Axe | a crowd in front (Hew) or armour (Kerf) | finish (Kindling) or leap in (Springboard) |
-| Mace | everyone around (Knell) or charge in (Bowl Over) | finish (Pestle) or crush armour (Mortar) |
-| Dagger | armour (In the Gap) or answer an attack (Quillon) | finish (Misericorde) or everyone around (Rondel) |
+| Longsword | finish them (Final Slash) or open their guard (Thwart) | a crowd (Full Circle) or armour (Half-Sword) |
+| Short sword | in under the armour (Slip Under) or room in front (Wide Cut) | answer an attack (Riposte) or finish (Home Thrust) |
+| Greatsword | clear a crowd (Clear the Ground) or charge in (Breakthrough) | the biggest blow (Felling Cut) or answer an attack (Forestall) |
+| Axe | a crowd in front (Hew) or armour (Bite) | finish (Headsman) or rush in (Rushing Chop) |
+| Mace | everyone around (Knell) or charge in (Bowl Over) | finish (Last Rites) or crush armour (Overhead Smash) |
+| Dagger | armour (Find the Gap) or answer an attack (Parry and Stab) | finish (Misericorde) or everyone around (Spinning Stab) |
 | Staff | a crowd around you, chilled (Frost) or a line, staggered (Earth Spike) | a chain through a crowd (Chain Lightning) or room (Gust) |
 | Bow | fire (Fire Arrow) or ice (Ice Arrow) | a chain (Thunder Arrow) or two at once (Double Shot) |
 
@@ -173,8 +173,6 @@ their names already.
 
 | Name | What the word is | Source |
 | --- | --- | --- |
-| Moulinet | A circular cut. French, "little mill" | [Wiktionary](https://en.wiktionary.org/wiki/moulinet) |
-| Beat | A sharp knock on the other blade to open a way in | [Glossary of fencing](https://en.wikipedia.org/wiki/Glossary_of_fencing) |
 | Riposte | The answer to an attack. Italian *risposta*, "reply" | [Merriam-Webster](https://www.merriam-webster.com/dictionary/riposte) |
 | Murder Stroke | German *Mordhau*: the sword held by its blade, to strike with the hilt | [Wikipedia](https://en.wikipedia.org/wiki/Mordhau_(weaponry)) |
 | Beard Hook | The "beard" is the axe blade's long lower edge, used to hook a shield down | [Wikipedia](https://en.wikipedia.org/wiki/Bearded_axe) |
@@ -183,7 +181,7 @@ their names already.
 | Cutpurse | A thief who cut the strap a purse hung by | [A.Word.A.Day](https://wordsmith.org/words/cutpurse.html) |
 | Misericorde | The thin dagger for the mortally wounded. French, "mercy" | [Wikipedia](https://en.wikipedia.org/wiki/Misericorde_(weapon)) |
 
-Slip Under, Clear the Ground, Felling Cut, Hew, Kindling, Pestle and In the Gap are plain English for what they do.
+Slip Under, Clear the Ground, Felling Cut and Hew are plain English for what they do.
 
 **The bow's and the staff's, since 10 Dec 2026** (Neal's combat pass): a bow is all range and a staff all magic, with the
 elements ([elements.md](elements.md)), and their names are plain, as Neal wrote them: Rain of Arrows, Fire Arrow, Ice Arrow,
@@ -192,33 +190,42 @@ names one of the old ones (Parting Shot, Bodkin, Blunt, Clout, Broadhead; Besom,
 key or as a choice reads it as the new one in its place (`RENAMED_SKILLS`).
 
 **The 16 added with the choices (7 Dec).** Each was checked against the source given. The creative director may keep or change
-any of them.
+any of them. The ones renamed on 11 Dec are in the table after this one.
 
 | Name | What the word is | Source |
 | --- | --- | --- |
 | Thwart | The German longsword's *Zwerchhau*, the strike across, which breaks the guard from above. Old Norse *þvert*, "across"; it also means to foil | [Wiktionary](https://en.wiktionary.org/wiki/thwart), [Wiktenauer (Meyer)](https://wiktenauer.com/wiki/Joachim_Meyer), [ARMA](https://thearma.org/essays/mastercuts.html) |
 | Half-Sword | *Halbschwert*: the off hand on the middle of the blade, to thrust into the gaps in armour | [Wikipedia](https://en.wikipedia.org/wiki/Half-sword) |
-| Wide Berth | Room for a ship to lie at anchor; "give a wide berth", keep well clear | [Wiktionary](https://en.wiktionary.org/wiki/give_a_wide_berth) |
 | Home Thrust | A well-aimed thrust that reaches a vital part; a remark that hits home | [Wiktionary](https://en.wiktionary.org/wiki/home_thrust) |
-| Forlorn Hope | The band that led an assault. Dutch *verloren hoop*, "lost troop", not "hope". The Landsknechts' *verlorene Haufen* went into the pikes with two-handed swords, for double pay | [Wikipedia](https://en.wikipedia.org/wiki/Forlorn_hope) |
 | Forestall | Old English *foresteall*, an ambush or waylaying: to meet something on its way and stop it | [Dictionary.com](https://www.dictionary.com/browse/forestall), [Wiktionary](https://en.wiktionary.org/wiki/forestall) |
-| Kerf | The notch a saw or an axe cuts. Old English *cyrf*, "a cutting" | [Wiktionary](https://en.wiktionary.org/wiki/kerf), [Wordnik](https://www.wordnik.com/words/kerf) |
-| Springboard | The iron-shod board a faller set in a notch cut in a great trunk, to stand on above its swollen foot | [Wordnik (Century)](https://www.wordnik.com/words/springboard), [Forestry Days](https://forestrydays.com/blog/springboards) |
 | Bowl Over | To knock down, as a bowl does the pins; to astonish | [Wiktionary](https://en.wiktionary.org/wiki/bowl_over) |
-| Mortar | The bowl a pestle grinds in, and the short cannon named after it, whose shells come down from high up. Latin *mortarium* | [Wiktionary](https://en.wiktionary.org/wiki/mortar), [Wikipedia](https://en.wikipedia.org/wiki/Mortar_(weapon)) |
-| Quillon | One arm of a sword's or dagger's cross, which catches a blade. Middle French, from *quille*, a ninepin | [Merriam-Webster](https://www.merriam-webster.com/dictionary/quillon), [Wiktionary](https://en.wiktionary.org/wiki/quillon) |
-| Rondel | The rondel dagger, a stabbing dagger named for its round guard. Old French *rondel*, "little round" | [Wikipedia](https://en.wikipedia.org/wiki/Rondel_dagger) |
 
 What the check turned up, for the creative director:
 - **Dropped:** *Overrun* (for Liechtenauer's *Überlaufen*) now reads as a charge, not a counter. *Main-Gauche* (the parrying
   dagger) is a stock dagger name in many games.
-- **Kept with care:**
-  - Rondel's skill is a circle of stabs, not cuts, because the rondel was a stabbing dagger.
-  - Mortar works through the cannon, whose shells fall from high up. It's also the other half of Pestle on purpose: at mace
-    mastery 12 you take the pestle or the mortar.
 - **Worth knowing:**
   - *Half Sword* is also the name of an indie game.
   - "Thwart" is Jeffrey Forgeng's rendering of *Zwerchhau*; other translators say "crosswise".
+  - An enemy attack in the Codex is also called Bite (`frontierEnemies.ts`), on a different screen from the axe's Bite.
+
+**Renamed on 11 Dec 2026**, on Neal's word, from the table proposed in #165. Most players wouldn't know the old trade words,
+and a few were puns. Only the names shown changed: each skill keeps its id (`moulinet`, `pestle` and the rest), so saves,
+skill bars and choices are untouched.
+
+| Now | Was | What the new name says | Source |
+| --- | --- | --- | --- |
+| Full Circle | Moulinet | A cut all the way round. "Moulinet" (French, "little mill") meant nothing to most players | — |
+| Beat Aside | Beat | In fencing, a beat knocks the other blade aside. "Beat" alone read like "defeat" | [Glossary of fencing](https://en.wikipedia.org/wiki/Glossary_of_fencing) |
+| Wide Cut | Wide Berth | What it is; the old name was a pun | — |
+| Breakthrough | Forlorn Hope | A force breaking through a line, and a sudden success: it's a charge | [Wikipedia](https://en.wikipedia.org/wiki/Breakthrough_(military)) |
+| Bite | Kerf | An axe's "bit" is its cutting end, and it bites through armour | [Wikipedia](https://en.wikipedia.org/wiki/Axe) |
+| Headsman | Kindling | The executioner who beheads with an axe: a finisher | [Merriam-Webster](https://www.merriam-webster.com/dictionary/headsman) |
+| Rushing Chop | Springboard | What it is: a rush, then the axe comes down | — |
+| Last Rites | Pestle | The rites for the dying: a finisher | — |
+| Overhead Smash | Mortar | What it is; the pestle-and-mortar pun read oddly | — |
+| Find the Gap | In the Gap | It stabs through a gap in armour | — |
+| Parry and Stab | Quillon | What it is. A quillon is an arm of the crossguard, which few players would know | — |
+| Spinning Stab | Rondel | What it is: a turn, stabbing all round. A rondel is a kind of dagger | — |
 
 ## 6. How it's built
 
@@ -256,8 +263,8 @@ What the check turned up, for the creative director:
    The choice fee (20 coins) is a first number too.
 3. **Animations.** Every skill borrows a clip the library had: Murder Stroke looks like a heavy strike, and a bow's shots hold
    up their arms. The ones that would gain most from their own are the bow's and the staff's, then Murder Stroke, Beard Hook
-   and Riposte. Of the 16 new ones: Springboard (a leap with the axe overhead), Forlorn Hope and Bowl Over (running charges),
-   Half-Sword (a hand on the blade) and Quillon (a parry, then the stab).
+   and Riposte. Of the 16 new ones: Rushing Chop (a rush with the axe overhead), Breakthrough and Bowl Over (running charges),
+   Half-Sword (a hand on the blade) and Parry and Stab (a parry, then the stab).
    A new clip is a line in `animSets.ts` or `skillMoves.ts`.
 
 ## 8. Not done

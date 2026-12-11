@@ -301,7 +301,7 @@ describe('the weapon skills (part 2)', () => {
     expect(fx.glow.count + fx.dust.count + fx.ribbons.boltCount + fx.marks.active).toBe(0);
   });
 
-  it('Felling Cut, the hardest blow, lands bigger than Kindling', () => {
+  it('Felling Cut, the hardest blow, lands bigger than Headsman', () => {
     const marksOf = (id: 'felling_cut' | 'kindling'): number => {
       const { fx, at } = rig();
       fx.setQuality('high');

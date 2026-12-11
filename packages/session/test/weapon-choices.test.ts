@@ -69,7 +69,7 @@ describe('weapon choices in the session', () => {
     const s = swordsman(12);
     s.setSkillBar(1, null); // Final Slash off
     s.setSkillBar(0, 'moulinet');
-    expect(s.skillBar).toEqual(['moulinet', null, null, null]); // Lunging Thrust went where Moulinet was, then off with it
+    expect(s.skillBar).toEqual(['moulinet', null, null, null]); // Lunging Thrust went where Full Circle was, then off with it
     expect(choose(s, 6, 'thwart').ok).toBe(true);
     expect(s.skillBar).toEqual(['moulinet', 'thwart', null, null]);
     expect(choose(s, 12, 'half_sword').ok).toBe(true);

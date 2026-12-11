@@ -233,7 +233,7 @@ describe('choices', () => {
     const l = lessonsOf('mace').find((x) => x.level === 12)!;
     expect(chosenOption(l, undefined).id).toBe('pestle');
     expect(chosenOption(l, { mace: { 12: 'mortar' } }).id).toBe('mortar');
-    expect(l.options.map((o) => o.name)).toEqual(['Pestle', 'Mortar']);
+    expect(l.options.map((o) => o.name)).toEqual(['Last Rites', 'Overhead Smash']);
   });
 
   it('are saved by weapon and level', () => {

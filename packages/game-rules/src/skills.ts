@@ -119,10 +119,10 @@ const ROWS: Record<WeaponFamily, Array<[SkillAttackId, Row]>> = {
   longsword: [
     ['lunging_thrust', { name: 'Lunging Thrust', cost: 3.5, damageType: 'pierce', description: 'Dash 4 m forward into a piercing thrust.', attack: { windup: 0.22, active: 0.14, recovery: 0.4, damageMult: 2.2, staggerMult: 1.8, range: 3.0, arcDeg: 50, lunge: 4.0, cooldown: 6 } }],
     ['final_slash', { name: 'Final Slash', cost: 5.5, finisher: { multiplier: 1.7, belowHealth: 0.3 }, description: 'A slow, heavy cut. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.6, active: 0.18, recovery: 0.65, damageMult: 3.6, staggerMult: 3.5, range: 3.0, arcDeg: 110, lunge: 1.2, cooldown: 15, heavy: true } }],
-    ['moulinet', { name: 'Moulinet', cost: 4, description: 'Spin the sword in a full circle and hit everyone around you.', attack: { windup: 0.3, active: 0.2, recovery: 0.45, damageMult: 2.1, staggerMult: 2.0, range: 3.2, arcDeg: 360, cooldown: 10, heavy: true } }],
+    ['moulinet', { name: 'Full Circle', cost: 4, description: 'Spin the sword in a full circle and hit everyone around you.', attack: { windup: 0.3, active: 0.2, recovery: 0.45, damageMult: 2.1, staggerMult: 2.0, range: 3.2, arcDeg: 360, cooldown: 10, heavy: true } }],
   ],
   shortsword: [
-    ['beat', { name: 'Beat', cost: 2.5, description: 'Knock the enemy’s weapon aside and break their guard.', attack: { windup: 0.16, active: 0.12, recovery: 0.3, damageMult: 1.4, staggerMult: 3.0, range: 2.6, arcDeg: 80, lunge: 0.8, guardBreak: true, cooldown: 7 } }],
+    ['beat', { name: 'Beat Aside', cost: 2.5, description: 'Knock the enemy’s weapon aside and break their guard.', attack: { windup: 0.16, active: 0.12, recovery: 0.3, damageMult: 1.4, staggerMult: 3.0, range: 2.6, arcDeg: 80, lunge: 0.8, guardBreak: true, cooldown: 7 } }],
     ['slip_under', { name: 'Slip Under', cost: 3, damageType: 'pierce', ignoreDefense: 0.4, description: 'Dash in low and thrust up under their armor.', attack: { windup: 0.18, recovery: 0.35, damageMult: 2.0, staggerMult: 1.2, range: 2.7, arcDeg: 50, lunge: 2.6, cooldown: 8 } }],
     ['riposte', { name: 'Riposte', cost: 3, opening: 1.8, description: 'A fast counter. Does extra damage to an enemy that’s attacking.', attack: { windup: 0.14, recovery: 0.4, damageMult: 1.6, staggerMult: 1.8, range: 2.8, arcDeg: 70, lunge: 1.2, cooldown: 9 } }],
   ],
@@ -134,16 +134,16 @@ const ROWS: Record<WeaponFamily, Array<[SkillAttackId, Row]>> = {
   axe: [
     ['beard_hook', { name: 'Beard Hook', cost: 3.5, description: 'Hook the enemy’s guard with the axe head and pull it down.', attack: { windup: 0.28, active: 0.14, recovery: 0.4, damageMult: 1.9, staggerMult: 3.2, range: 2.8, arcDeg: 70, lunge: 0.6, guardBreak: true, cooldown: 8 } }],
     ['hew', { name: 'Hew', cost: 4, description: 'One wide cut that hits everyone in front of you.', attack: { windup: 0.35, active: 0.16, recovery: 0.45, damageMult: 2.3, staggerMult: 2.2, range: 3.0, arcDeg: 200, lunge: 0.8, cooldown: 9, heavy: true } }],
-    ['kindling', { name: 'Kindling', cost: 5, finisher: { multiplier: 1.8, belowHealth: 0.35 }, description: 'A heavy chop straight down. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.5, active: 0.16, recovery: 0.55, damageMult: 3.0, staggerMult: 3.0, range: 2.9, arcDeg: 70, lunge: 1.2, cooldown: 14, heavy: true } }],
+    ['kindling', { name: 'Headsman', cost: 5, finisher: { multiplier: 1.8, belowHealth: 0.35 }, description: 'A heavy chop straight down. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.5, active: 0.16, recovery: 0.55, damageMult: 3.0, staggerMult: 3.0, range: 2.9, arcDeg: 70, lunge: 1.2, cooldown: 14, heavy: true } }],
   ],
   mace: [
     ['stave_in', { name: 'Stave In', cost: 4.5, ignoreDefense: 0.25, description: 'A crushing blow that breaks a guard and goes partly through armor.', attack: { windup: 0.4, active: 0.16, recovery: 0.5, damageMult: 2.4, staggerMult: 4.0, range: 2.8, arcDeg: 80, lunge: 1.4, guardBreak: true, cooldown: 9, heavy: true } }],
     ['knell', { name: 'Knell', cost: 5, description: 'Slam the ground and stagger everyone around you.', attack: { windup: 0.55, active: 0.2, recovery: 0.55, damageMult: 2.6, staggerMult: 3.6, range: 4.0, arcDeg: 360, cooldown: 12, heavy: true } }],
-    ['pestle', { name: 'Pestle', cost: 5, finisher: { multiplier: 2, belowHealth: 0.2 }, description: 'A finishing blow. Double damage to a staggered or badly hurt enemy.', attack: { windup: 0.5, active: 0.16, recovery: 0.55, damageMult: 3.0, staggerMult: 2.0, range: 2.7, arcDeg: 60, lunge: 1.0, cooldown: 14, heavy: true } }],
+    ['pestle', { name: 'Last Rites', cost: 5, finisher: { multiplier: 2, belowHealth: 0.2 }, description: 'A finishing blow. Double damage to a staggered or badly hurt enemy.', attack: { windup: 0.5, active: 0.16, recovery: 0.55, damageMult: 3.0, staggerMult: 2.0, range: 2.7, arcDeg: 60, lunge: 1.0, cooldown: 14, heavy: true } }],
   ],
   dagger: [
     ['cutpurse', { name: 'Cutpurse', cost: 2.5, description: 'Dash 4.5 m in with a quick cut.', attack: { windup: 0.12, recovery: 0.28, damageMult: 1.8, staggerMult: 1.0, range: 2.5, arcDeg: 60, lunge: 4.5, cooldown: 6 } }],
-    ['in_the_gap', { name: 'In the Gap', cost: 3, ignoreDefense: 0.75, description: 'Stab through a gap in their armor.', attack: { windup: 0.18, active: 0.1, recovery: 0.35, damageMult: 1.9, staggerMult: 1.0, range: 2.4, arcDeg: 45, lunge: 0.8, cooldown: 8 } }],
+    ['in_the_gap', { name: 'Find the Gap', cost: 3, ignoreDefense: 0.75, description: 'Stab through a gap in their armor.', attack: { windup: 0.18, active: 0.1, recovery: 0.35, damageMult: 1.9, staggerMult: 1.0, range: 2.4, arcDeg: 45, lunge: 0.8, cooldown: 8 } }],
     ['misericorde', { name: 'Misericorde', cost: 4, finisher: { multiplier: 2.1, belowHealth: 0.3 }, ignoreDefense: 0.4, description: 'A finishing stab that goes partly through armor. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.35, recovery: 0.45, damageMult: 2.3, staggerMult: 1.5, range: 2.4, arcDeg: 45, lunge: 1.2, cooldown: 14, heavy: true } }],
   ],
   staff: [
@@ -169,24 +169,24 @@ const OTHERS: Record<WeaponFamily, [[SkillAttackId, Row], [SkillAttackId, Row]]>
     ['half_sword', { name: 'Half-Sword', cost: 4, damageType: 'pierce', ignoreDefense: 0.6, description: 'Grip the blade with your other hand and thrust into the gaps in their armor.', attack: { windup: 0.26, recovery: 0.4, damageMult: 2.4, staggerMult: 1.6, range: 2.4, arcDeg: 40, lunge: 0.6, cooldown: 10 } }],
   ],
   shortsword: [
-    ['wide_berth', { name: 'Wide Berth', cost: 3, description: 'A wide, fast cut that hits everyone in front of you.', attack: { windup: 0.18, active: 0.16, recovery: 0.36, damageMult: 1.7, staggerMult: 1.8, range: 2.8, arcDeg: 200, lunge: 0.4, cooldown: 8 } }],
+    ['wide_berth', { name: 'Wide Cut', cost: 3, description: 'A wide, fast cut that hits everyone in front of you.', attack: { windup: 0.18, active: 0.16, recovery: 0.36, damageMult: 1.7, staggerMult: 1.8, range: 2.8, arcDeg: 200, lunge: 0.4, cooldown: 8 } }],
     ['home_thrust', { name: 'Home Thrust', cost: 3.5, damageType: 'pierce', finisher: { multiplier: 1.8, belowHealth: 0.3 }, description: 'A finishing thrust. Does extra damage to a staggered or badly hurt enemy.', attack: { windup: 0.2, recovery: 0.4, damageMult: 2.0, staggerMult: 1.6, range: 2.7, arcDeg: 45, lunge: 1.0, cooldown: 12 } }],
   ],
   greatsword: [
-    ['forlorn_hope', { name: 'Forlorn Hope', cost: 4.5, description: 'Charge 4.5 m with the sword out in front of you.', attack: { windup: 0.34, active: 0.16, recovery: 0.45, damageMult: 2.7, staggerMult: 2.8, range: 3.2, arcDeg: 60, lunge: 4.5, cooldown: 9, heavy: true } }],
+    ['forlorn_hope', { name: 'Breakthrough', cost: 4.5, description: 'Charge 4.5 m with the sword out in front of you.', attack: { windup: 0.34, active: 0.16, recovery: 0.45, damageMult: 2.7, staggerMult: 2.8, range: 3.2, arcDeg: 60, lunge: 4.5, cooldown: 9, heavy: true } }],
     ['forestall', { name: 'Forestall', cost: 5, opening: 1.7, description: 'Strike first. Does extra damage to an enemy that’s attacking.', attack: { windup: 0.3, active: 0.16, recovery: 0.5, damageMult: 2.8, staggerMult: 3.0, range: 3.4, arcDeg: 90, lunge: 0.8, cooldown: 12, heavy: true } }],
   ],
   axe: [
-    ['kerf', { name: 'Kerf', cost: 4, ignoreDefense: 0.5, description: 'A chop that bites through armor.', attack: { windup: 0.3, active: 0.14, recovery: 0.42, damageMult: 2.4, staggerMult: 2.4, range: 2.8, arcDeg: 60, lunge: 0.8, cooldown: 9, heavy: true } }],
-    ['springboard', { name: 'Springboard', cost: 5, description: 'Rush 3.6 m at an enemy and bring the axe down on them.', attack: { windup: 0.4, active: 0.14, recovery: 0.5, damageMult: 2.9, staggerMult: 2.8, range: 2.9, arcDeg: 70, lunge: 3.6, cooldown: 11, heavy: true } }],
+    ['kerf', { name: 'Bite', cost: 4, ignoreDefense: 0.5, description: 'A chop that bites through armor.', attack: { windup: 0.3, active: 0.14, recovery: 0.42, damageMult: 2.4, staggerMult: 2.4, range: 2.8, arcDeg: 60, lunge: 0.8, cooldown: 9, heavy: true } }],
+    ['springboard', { name: 'Rushing Chop', cost: 5, description: 'Rush 3.6 m at an enemy and bring the axe down on them.', attack: { windup: 0.4, active: 0.14, recovery: 0.5, damageMult: 2.9, staggerMult: 2.8, range: 2.9, arcDeg: 70, lunge: 3.6, cooldown: 11, heavy: true } }],
   ],
   mace: [
     ['bowl_over', { name: 'Bowl Over', cost: 4.5, description: 'Charge 3.5 m and knock the enemy off balance.', attack: { windup: 0.36, active: 0.16, recovery: 0.48, damageMult: 2.8, staggerMult: 3.6, range: 2.8, arcDeg: 80, lunge: 3.5, cooldown: 10, heavy: true } }],
-    ['mortar', { name: 'Mortar', cost: 5.5, ignoreDefense: 0.4, description: 'A slow overhead smash that goes through armor and staggers hard.', attack: { windup: 0.6, active: 0.16, recovery: 0.55, damageMult: 3.8, staggerMult: 3.8, range: 2.8, arcDeg: 60, lunge: 1.0, cooldown: 15, heavy: true } }],
+    ['mortar', { name: 'Overhead Smash', cost: 5.5, ignoreDefense: 0.4, description: 'A slow overhead smash that goes through armor and staggers hard.', attack: { windup: 0.6, active: 0.16, recovery: 0.55, damageMult: 3.8, staggerMult: 3.8, range: 2.8, arcDeg: 60, lunge: 1.0, cooldown: 15, heavy: true } }],
   ],
   dagger: [
-    ['quillon', { name: 'Quillon', cost: 2.5, opening: 1.9, description: 'Catch their blow on your guard and stab back. Does extra damage to an enemy that’s attacking.', attack: { windup: 0.12, active: 0.1, recovery: 0.3, damageMult: 1.4, staggerMult: 1.4, range: 2.4, arcDeg: 60, lunge: 0.6, cooldown: 8 } }],
-    ['rondel', { name: 'Rondel', cost: 2.5, description: 'Turn on the spot and stab everyone around you.', attack: { windup: 0.14, active: 0.16, recovery: 0.3, damageMult: 1.4, staggerMult: 1.2, range: 2.4, arcDeg: 360, cooldown: 9 } }],
+    ['quillon', { name: 'Parry and Stab', cost: 2.5, opening: 1.9, description: 'Catch their blow on your guard and stab back. Does extra damage to an enemy that’s attacking.', attack: { windup: 0.12, active: 0.1, recovery: 0.3, damageMult: 1.4, staggerMult: 1.4, range: 2.4, arcDeg: 60, lunge: 0.6, cooldown: 8 } }],
+    ['rondel', { name: 'Spinning Stab', cost: 2.5, description: 'Turn on the spot and stab everyone around you.', attack: { windup: 0.14, active: 0.16, recovery: 0.3, damageMult: 1.4, staggerMult: 1.2, range: 2.4, arcDeg: 360, cooldown: 9 } }],
   ],
   staff: [
     ['earth_spike', { name: 'Earth Spike', cost: 4, description: 'Stone spikes burst from the ground in a line in front of you and stagger everyone on it.', attack: { windup: 0.4, active: 0.15, recovery: 0.4, damageMult: 1.6, staggerMult: 4, range: 8, arcDeg: 24, cooldown: 11, heavy: true, element: 'earth' } }],

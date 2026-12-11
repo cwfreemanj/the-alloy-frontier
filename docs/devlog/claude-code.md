@@ -3,6 +3,28 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 11:20 — #172's browser test passed
+- **PR:** 172
+- **Asked for:** Neal (11 Dec): Yes, go ahead: run #172's browser test, then merge it if it passes.
+- **Done:** Ran the weapon-skills browser test, the one that names a renamed skill (it now expects 'Mace mastery 12 teaches Last Rites'), on ed98dc0, ports 4188/2579, test Chrome muted, after telling the other Alloy sessions.
+- **Not done / deferred:** Not merged as of this entry: #172 merges on Neal's word once GitHub's check passes on this head. The rest of the browser suite wasn't run: no other browser test names a renamed skill.
+- **Verified:** The weapon-skills test passed (23.8 s).
+
+## 2026-12-11 11:18 — The 12 skill renames from #165, on Neal's word
+- **PR:** 172
+- **Asked for:** Neal (11 Dec): Yes, to applying the 12 renames proposed in #165 as proposed.
+- **Done:**
+  - Renamed in skills.ts: Moulinet to Full Circle, Beat to Beat Aside, Wide Berth to Wide Cut, Forlorn Hope to Breakthrough, Kerf to Bite, Kindling to Headsman, Springboard to Rushing Chop, Pestle to Last Rites, Mortar to Overhead Smash, In the Gap to Find the Gap, Quillon to Parry and Stab, Rondel to Spinning Stab. Every id stays, so saves, skill bars and choices are untouched.
+  - Updated the tests and docs that name them. weapon-skills.md section 5 has a 'Renamed on 11 Dec' table (what each new name says, from #165) in place of the old names' etymologies, and 'Leaps 3.6 m' became 'Rushes 3.6 m' (the skill is a 3.6 m lunge ending in a slam). NEEDED item 15 tells the creative director, who can still change any.
+  - Left the ordinary words alone: 'Kindling the forge' on the loading screen, 'Beat it first', and the sword model's Quillon part.
+  - Earlier today, on Neal's word: #166, #167 and #169 merged in that order (15:31 to 15:32 UTC), each after GitHub's required check passed on its final head. The live site served the merged build from 15:34 UTC.
+- **Not done / deferred:**
+  - #172's browser tests aren't run: one changed (the weapon-skills test's mace line), and running them needs Neal's go. Not merged.
+  - An enemy attack in the Codex is also called Bite (frontierEnemies.ts): flagged for Neal and the creative director, not changed.
+- **Verified:**
+  - #172: npm run typecheck passed; npm test passed (1,258 tests, 164 files); npm run build passed, and the bundle has Full Circle, Last Rites and Parry and Stab and no Moulinet.
+  - #166, #167, #169: main after the merges has the same content as the browser-tested head (an empty git diff). The live bundle has the same size as the local build of that head, carries the 92c019d commit stamp, and has Shield Throw, Rain of Arrows, Chain Lightning, Fireball and the elements' words.
+
 ## 2026-12-11 10:29 — Browser run on the elements stack: green once #165's stale test word is fixed
 - **PR:** 166
 - **Asked for:** Neal (11 Dec): if the conflicts are fixed, run the browser checks; once everything is green, merge and push.

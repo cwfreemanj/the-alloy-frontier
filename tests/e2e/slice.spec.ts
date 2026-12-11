@@ -428,7 +428,7 @@ test('weapon skills: each weapon has its own bar, five lessons (four of them cho
   await expect(page.getByTestId('skill-slot-1')).toContainText('Stave');
   await expect(page.getByTestId('skill-slot-2')).toContainText('Knell');
   await page.keyboard.press('Digit3');
-  await expect(page.getByText('Mace mastery 12 teaches Pestle')).toBeVisible();
+  await expect(page.getByText('Mace mastery 12 teaches Last Rites')).toBeVisible();
   // A bow at 12: its own three. Rain of Arrows comes down on the post (Neal's combat pass, 10 Dec 2026).
   await hold('ironwood_bow', 'bow', 12);
   await expect(page.getByTestId('skill-slot-1')).toContainText('Rain');
