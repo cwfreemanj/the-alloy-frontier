@@ -33,11 +33,16 @@ export interface Feel {
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 /** The player's hit landing on an enemy. */
-export function strikeFeel(o: { family: WeaponFamily | null; heavy: boolean; ranged?: boolean; crit?: boolean; staggered?: boolean; killed?: boolean; guarded?: boolean }): Feel {
+export function strikeFeel(o: { family: WeaponFamily | null; heavy: boolean; ranged?: boolean; skill?: boolean; crit?: boolean; staggered?: boolean; killed?: boolean; guarded?: boolean }): Feel {
   // A weapon this table doesn't know (an old save's) lands like a longsword.
   const w = WEAPON_WEIGHT[o.family ?? 'unarmed'] ?? 1;
   let stop = 0.045 * w + (o.heavy ? 0.03 : 0) + (o.crit ? 0.015 : 0) + (o.staggered ? 0.015 : 0);
   let shake = 0.07 * w + (o.heavy ? 0.1 : 0) + (o.crit ? 0.04 : 0);
+  // A skill lands harder than a plain blow (Neal's combat pass, 10 Dec 2026: give special skills some oomph).
+  if (o.skill) {
+    stop += 0.025;
+    shake += 0.06;
+  }
   // A shot hits far from the camera: a touch of it, not a jolt.
   if (o.ranged) {
     stop *= 0.5;

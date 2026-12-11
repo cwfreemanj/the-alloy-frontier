@@ -90,6 +90,7 @@ import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
 import { Projectiles } from './Projectiles';
 import { looseSpread } from './SpreadShots';
+import { ShieldThrow } from './ShieldThrow';
 import { EnemyShotPlay } from './EnemyShotPlay';
 import { TradingPost } from '../ui/TradingPost';
 import { GuildChest } from '../ui/GuildChest';
@@ -109,7 +110,7 @@ import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontie
  */
 const FRONTIER_DRAW_DISTANCE = 50;
 const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
-import { GAME_NODES } from '@alloy/session';
+import { GAME_NODES, holdsShield } from '@alloy/session';
 import { EmberholdWorld } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
 import { orlaDialogue } from './Dialogue';
@@ -199,6 +200,8 @@ export class Game {
   private readonly title = new TitleSequence();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
+  /** The shield on the arm, thrown and coming back (ShieldThrow.ts). */
+  private readonly shieldThrow: ShieldThrow;
   /** Enemies' thrown and cast attacks in flight (docs/ranged-enemies.md). */
   readonly enemyShots: EnemyShotPlay;
   readonly hud: Hud;
@@ -327,6 +330,7 @@ export class Game {
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene, this.effects);
+    this.shieldThrow = new ShieldThrow({ scene: this.scene, effects: this.effects, enemies: () => this.enemies, body: () => this.player.body.root, hand: () => this.player.body.lHand.getWorldPosition(new THREE.Vector3()), land: (e, a) => this.landHit(e, a) });
     this.enemyShots = new EnemyShotPlay(this.scene, this.effects, this.world.colliders, {
       enemy: (id) => this.enemies.find((e) => e.id === id),
       targets: () => [
@@ -1489,6 +1493,7 @@ export class Game {
     this.ground.update(rawDt);
     this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
     this.projectiles.update(rawDt);
+    this.shieldThrow.update(rawDt);
     // Enemies' shots: online the world never pauses; offline they wait while a menu is open.
     this.enemyShots.update(this.started && (this.modal === null || this.online.online) ? rawDt : 0, this.online.online);
     this.world.render(this.time);
@@ -1603,8 +1608,9 @@ export class Game {
     return {
       weapon: characterStats(this.session).weapon,
       // Imbued abilities plus learned skills usable with the weapon in hand.
-      abilities: [...(w?.result.imbuements ?? []), ...usable],
-      abilityCooldowns: { ...Object.fromEntries(KEY_AWAKENINGS.map((id) => [id, IMBUEMENTS[id].cooldown])), ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])) },
+      // The Shield Throw: with a whole shield on the arm (not while it's already flying).
+      abilities: [...(w?.result.imbuements ?? []), ...usable, ...(holdsShield(this.session) && !this.shieldThrow.away ? ['shield_throw'] : [])],
+      abilityCooldowns: { ...Object.fromEntries(KEY_AWAKENINGS.map((id) => [id, IMBUEMENTS[id].cooldown])), ...Object.fromEntries(usable.map((id) => [id, this.session.cooldownOf(id)])), shield_throw: ATTACKS.shield_throw.cooldown! },
       // A bow or staff shoots instead of swinging (playtest 3 Dec).
       ranged: rangedOf(this.session.weaponFamily),
     };
@@ -1654,6 +1660,8 @@ export class Game {
         if (inp.pressed('guardbreaker')) tryAct('guardbreaker', 'guardbreaker');
         // G: whatever the weapon in hand has woken (the Storm Arc, Hildegicel).
         if (inp.pressed('ability')) tryAct((keyAwakeningOf(this.weapon()) ?? 'storm_arc') as ActionKind, 'storm_arc');
+        // V: throw the shield on the arm.
+        if (inp.pressed('shieldThrow')) tryAct('shield_throw', 'shield_throw');
         // Skill bar: keys 1-4
         const bar = this.session.skillBar;
         if (inp.pressed('potion1')) this.usePotion('healing_salve');
@@ -1669,7 +1677,8 @@ export class Game {
         });
       }
       if (inp.pressed('dodge')) tryAct('dodge', 'dodge');
-      c.setBlock(inp.held('block'));
+      // No shield to block with while it's flying.
+      c.setBlock(inp.held('block') && !this.shieldThrow.away);
     } else c.setBlock(false);
 
     const events = c.update(dt, ctx, { sprinting: this.player.sprinting });
@@ -1869,6 +1878,14 @@ export class Game {
     const c = this.player.combat;
     if (!c.hitWindowOpen() || !c.attack) return;
     const a = c.attack;
+    // A thrown shield goes once per throw, at what a shot would go at.
+    if (a.thrown) {
+      if (c.tryRegisterHit('throw')) {
+        const ahead = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * a.range, SHOT_HEIGHT, Math.cos(this.player.yaw) * a.range));
+        this.shieldThrow.throw(a, this.aimTarget(a).target, ahead);
+      }
+      return;
+    }
     // A bow or staff lets one shot go per attack (playtest 3 Dec); it lands when it arrives.
     if (a.projectile) {
       if (c.tryRegisterHit('loose')) this.loose(a);
@@ -1889,10 +1906,8 @@ export class Game {
    * Let a shot go (playtest 3 Dec): at the locked-on enemy if there is one in range, else the enemy nearest the middle
    * of the view (within a few degrees), else straight ahead into the open.
    */
-  private loose(a: AttackDefinition): void {
-    const p = a.projectile!;
-    // From the arrow that was on the string (entities/Holds.ts), else just ahead at the rules' height. Only for show.
-    const from = this.player.shotFrom() ?? this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+  /** What a shot or a throw goes at: the locked target, else the enemy nearest the screen's centre, else one straight ahead; in reach and in sight. */
+  private aimTarget(a: AttackDefinition): { target: Enemy | null; inRange: (e: Enemy) => boolean } {
     const eyes = this.player.position.clone().setY(this.player.position.y + SHOT_HEIGHT);
     // In reach, with nothing solid in the way (the world server checks both).
     const inRange = (e: Enemy) => e.brain.alive && dist2(e.pos2, this.player.pos2) <= a.range + e.def.radius && Math.abs(e.position.y - this.player.position.y) < 6 && this.world.colliders.clearLine(eyes, e.position.clone().setY(e.position.y + AIM_HEIGHT * e.def.scale));
@@ -1912,6 +1927,14 @@ export class Game {
       let bestD = Infinity;
       for (const e of this.enemies) if (inRange(e) && inArc(this.player.pos2, this.player.yaw, e.pos2, a.range, a.arcDeg, e.def.radius) && dist2(e.pos2, this.player.pos2) < bestD) ((bestD = dist2(e.pos2, this.player.pos2)), (target = e));
     }
+    return { target, inRange };
+  }
+
+  private loose(a: AttackDefinition): void {
+    const p = a.projectile!;
+    // From the arrow that was on the string (entities/Holds.ts), else just ahead at the rules' height. Only for show.
+    const from = this.player.shotFrom() ?? this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+    const { target, inRange } = this.aimTarget(a);
     const colour = this.weapon()?.result.imbuements.length ? '#7ff0ff' : p.kind === 'bolt' ? '#c9a2ff' : '#ffe6c8';
     // A skill that hits several: a volley, a rain or a burst, a chain (SpreadShots.ts).
     if (target && a.spread) return looseSpread({ enemies: () => this.enemies, inRange, playerPos: () => this.player.pos2, projectiles: this.projectiles, effects: this.effects, land: (e, at) => this.landHit(e, at), extraTarget: () => this.session.habits().extraTarget }, a, target, from, colour);
@@ -1953,7 +1976,7 @@ export class Game {
         if (a.id === 'storm_arc') this.stormStruck(e);
         else if (isSkill(a.id)) skillHit(this.effects, a, hp);
         if (shatter) this.shattered(e);
-        this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile }));
+        this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, skill: isSkill(a.id) }));
         return;
       }
       const res = e.brain.receiveHit({ damage: dmg, stagger: out.stagger, guardBreak: a.guardBreak, shatter });
@@ -1970,7 +1993,7 @@ export class Game {
       if (a.id === 'storm_arc') this.stormStruck(e);
       else if (isSkill(a.id)) skillHit(this.effects, a, hitPos, { guardBroken: res.guardBroken, killed: res.killed });
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
-      this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
+      this.feel(strikeFeel({ family: this.session.weaponFamily, heavy: a.heavy, ranged: !!a.projectile, skill: isSkill(a.id), crit: out.crit, staggered: res.staggered, killed: res.killed, guarded: res.guarded }));
       const sp = this.hud.project(this.camera, e.position, 2 * e.def.scale, window.innerWidth, window.innerHeight);
       if (sp.visible) {
         this.hud.damageNumber(sp.x + (Math.random() - 0.5) * 30, sp.y, `${Math.round(res.damage)}${out.crit ? '!' : ''}`, out.crit ? 'crit' : '');

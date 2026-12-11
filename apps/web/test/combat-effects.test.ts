@@ -252,6 +252,15 @@ describe('the weapon skills (part 2)', () => {
     expect(skillLook('half_sword')!.colour).toBe(SKILL_COLOURS.point);
   });
 
+  it('a skill’s trail outshines a plain swing’s: longer, brighter and wider; a shot has none', () => {
+    const plain = swingStyle(ATTACKS.light1, false)!;
+    const skill = skillTrail(SKILL_ATTACKS.lunging_thrust)!;
+    expect(skill.life).toBeGreaterThan(plain.life);
+    expect(skill.color.r + skill.color.g + skill.color.b).toBeGreaterThan(plain.color.r + plain.color.g + plain.color.b);
+    expect(skill.body ?? 0.45).toBeGreaterThan(plain.body ?? 0.45);
+    expect(skillTrail(SKILL_ATTACKS.thunder_arrow)).toBeNull(); // a shot: its look is its flight
+  });
+
   it('later skills are grander: their trails last longer and burn brighter', () => {
     const t1 = skillTrail(SKILL_ATTACKS.lunging_thrust)!;
     const t3 = skillTrail(SKILL_ATTACKS.moulinet)!;

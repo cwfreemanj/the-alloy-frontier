@@ -41,6 +41,8 @@ const PLAYER_ATTACKS: Record<string, AttackAnim> = {
   hildegicel: { clip: 'p_light3', shape: { lead: 0.6, after: 0.12, tail: 0.55 } },
   // Débâcle brings the staff down as a blast does, until it has its own.
   debacle: { clip: 'p_light3', shape: { lead: 0.7, after: 0.12, tail: 0.5 } },
+  // The Shield Throw (Neal's combat pass, 10 Dec 2026) borrows the backhand, the nearest to a throw, until it has its own.
+  shield_throw: { clip: 'p_light2', shape: { lead: 0.5, after: 0.12, tail: 0.45 } },
   // Weapon skills reuse these clips until they have their own (skillMoves.ts says which).
   ...SKILL_CLIPS,
   // Ranged (playtest 3 Dec) reuse clips until bow and casting animations exist: arms raised forward to loose an arrow,

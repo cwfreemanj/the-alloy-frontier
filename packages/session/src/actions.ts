@@ -520,6 +520,8 @@ export function playerHit(s: Session, attackId: string, rng: () => number, targe
   if (isKeyAwakening(atk.id) && !w?.result.imbuements.includes(atk.id)) return null;
   // Skills: learned, and their weapon family in hand.
   if (isSkill(atk.id) && !s.usableSkills().includes(atk.id)) return null;
+  // The Shield Throw: only with a whole shield on the arm.
+  if (atk.id === 'shield_throw' && !holdsShield(s)) return null;
   return { ...hitAgainst(s, atk, rng(), target), guardBreak: !!atk.guardBreak };
 }
 

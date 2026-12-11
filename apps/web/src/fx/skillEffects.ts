@@ -95,7 +95,8 @@ export function skillLook(id: string): SkillLook | null {
 export function skillTrail(a: AttackDefinition): TrailStyle | null {
   const l = skillLook(a.id);
   if (!l || a.projectile) return null;
-  return trailStyle(l.colour, 0.14 + l.tier * 0.04, 1.1 + l.tier * 0.3, false, a.arcDeg >= 300 ? 0.16 : 0.4);
+  // Wider and brighter than a plain swing's, so a skill reads as one (Neal's combat pass, 10 Dec 2026); thunder crackles.
+  return trailStyle(l.colour, 0.2 + l.tier * 0.05, 1.6 + l.tier * 0.35, a.element === 'thunder', a.arcDeg >= 300 ? 0.22 : 0.55);
 }
 
 // ---------------------------------------------------------------- the pieces the looks are made of
@@ -351,6 +352,17 @@ export function skillHit(fx: Effects, a: AttackDefinition, at: THREE.Vector3, r:
   const l = skillLook(a.id);
   if (!l || fx.far(at)) return;
   const has = (t: Trait): boolean => l.traits.includes(t);
+  // Every skill lands in its own colour, bigger the later it's learned: a flare and a ring (Neal's combat pass, 10 Dec 2026).
+  fx.flare(at, l.colour, 0.9 + 0.25 * l.tier, 0.12, 2);
+  fx.shockwave(at, l.colour, 0.8 + 0.4 * l.tier, 0.35, 1.4);
+  // And in its element's way: embers, ice, sparks, stone and dust, or a ring of wind.
+  if (a.element === 'fire') embers(fx, at, 10 + 4 * l.tier);
+  else if (a.element === 'ice') shatter(fx, at, SKILL_COLOURS.ice, 6 + 2 * l.tier);
+  else if (a.element === 'thunder') fx.sparks(at, SKILL_COLOURS.thunder, 10 + 3 * l.tier, 5);
+  else if (a.element === 'earth') {
+    shatter(fx, at, SKILL_COLOURS.stone, 6 + 2 * l.tier);
+    dust(fx, at, 6, { speed: [0.6, 2], size: [0.25, 0.4] });
+  } else if (a.element === 'wind') fx.ring(at, SKILL_COLOURS.wind, 2.5, 0.4);
   if (has('armour')) {
     shatter(fx, at, SKILL_COLOURS.metal, 4 + 2 * l.tier);
     fx.flare(at, SKILL_COLOURS.point, 0.7, 0.08, 1.6);
