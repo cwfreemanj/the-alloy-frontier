@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 16:09 — Browser tests for #173 passed (the bow's upright stance)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec): Yes run them (the browser tests for #173).
+- **Done:** Merged main (1b1d148, #174) into the branch first, so the run covers what would land: only the dev log clashed, and both sides' entries are kept, newest first. Told the live sessions, checked that no other browser run or test server was going, ran the full browser suite on spare ports (4198/2589), then restored docs/multiplayer-view.png and docs/perf-latest.json (the run rewrites them) and told the sessions it was done.
+- **Not done / deferred:** Not merged: that waits for Neal's yes.
+- **Verified:** On the merged head f0b0891: typecheck passed; npm test 165 files, 1264 tests passed; npm run test:e2e 73 passed in 19.6 minutes, none failed. Nothing from the run was left running afterwards.
+
 ## 2026-12-11 14:51 — #174's browser tests passed
 - **PR:** 174
 - **Asked for:** Neal (11 Dec): yes, run #174's sign-in, world and waking browser tests.
