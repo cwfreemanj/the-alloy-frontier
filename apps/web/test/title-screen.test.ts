@@ -1,7 +1,7 @@
 /** The title screen's opening and its camera (title screen, 5 Dec 2026): timings, skipping, and the crane's path. */
 import { describe, expect, it } from 'vitest';
 import { OPENING_LENGTH, SETTLED, SKIP_S, TITLE_SEEN_KEY, TitleOpening, blendLook, openingKind, openingLook, type OpeningKind } from '../src/ui/titleOpening';
-import { TITLE_PATH, titleShot, titleShotStart, type TitleShot } from '../src/game/titleCamera';
+import { TITLE_PATH, TITLE_TOUR, flightLength, flightShot, titleShot, titleShotStart, titleTourShot, type TitleShot, type Trail } from '../src/game/titleCamera';
 
 const KINDS: OpeningKind[] = ['full', 'short', 'still', 'none'];
 const flat = () => 0;
@@ -169,5 +169,46 @@ describe('the title camera', () => {
     expect(titleShotStart('short')).toBeGreaterThan(0);
     expect(titleShotStart('short')).toBeLessThan(TITLE_PATH.crane);
     expect(titleShotStart('still')).toBe(TITLE_PATH.crane);
+  });
+});
+
+describe('the tour along the trail (11 Dec 2026)', () => {
+  // A straight trail north, 200 m long, like the workshop's path in miniature.
+  const trail: Trail = { length: 200, at: (s: number) => ({ x: 0, z: Math.min(200, Math.max(0, s)), tx: 0, tz: 1 }) };
+  const first = TITLE_PATH.crane + TITLE_TOUR.hover;
+
+  it('hovers over the square first, then hands over to the flight without a jump', () => {
+    expect(titleTourShot(first - 0.01, flat, trail).shot).toEqual(titleShot(first - 0.01, flat));
+    const a = titleTourShot(first - 0.01, flat, trail).shot;
+    const b = titleTourShot(first + 0.01, flat, trail).shot;
+    expect(dist(a.pos, b.pos)).toBeLessThan(0.05);
+  });
+
+  it('flies beside the trail like the workshop: to its left, 5.5 m up, looking ahead', () => {
+    const s = titleTourShot(first + TITLE_TOUR.blend + 10, flat, trail).shot;
+    expect(s.pos.x).toBeCloseTo(-TITLE_TOUR.side, 5);
+    expect(s.pos.y).toBeCloseTo(TITLE_TOUR.up, 5);
+    expect(s.look.z).toBeGreaterThan(s.pos.z + 10);
+    expect(flightShot(50, flat, trail).pos.z).toBeLessThan(50); // it trails behind its aim
+  });
+
+  it('dips to black at the trail’s end, comes back to the square, and flies again', () => {
+    const fly = flightLength(trail);
+    const lap = fly + TITLE_TOUR.dip + TITLE_TOUR.hover;
+    expect(titleTourShot(first + fly / 2, flat, trail).veil).toBe(0);
+    expect(titleTourShot(first + fly - 0.001, flat, trail).veil).toBeGreaterThan(0.99);
+    const back = titleTourShot(first + fly + TITLE_TOUR.dip + 0.5, flat, trail);
+    expect(back.veil).toBe(0);
+    expect(back.shot).toEqual(titleShot(first + fly + TITLE_TOUR.dip + 0.5, flat));
+    // The second flight is the same as the first.
+    const one = titleTourShot(first + TITLE_TOUR.blend + 3, flat, trail).shot;
+    const two = titleTourShot(first + lap + TITLE_TOUR.blend + 3, flat, trail).shot;
+    expect(dist(one.pos, two.pos)).toBeLessThan(1e-6);
+  });
+
+  it('keeps reduced motion still', () => {
+    const s = titleTourShot(first + 30, flat, trail, TITLE_PATH, TITLE_TOUR, true);
+    expect(s.veil).toBe(0);
+    expect(s.shot).toEqual(titleShot(0, flat, TITLE_PATH, true));
   });
 });

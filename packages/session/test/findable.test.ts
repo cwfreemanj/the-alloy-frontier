@@ -81,7 +81,9 @@ describe('every material can be found', () => {
     ];
     // Taken after the re-plan of 6 Dec 2026 (ore sites on the zone rims, docs/first-hour.md), which moved and renumbered
     // the plan's nodes, the trees and the spawns on purpose. It changes only if the plan itself is changed on purpose.
-    expect(createHash('sha256').update(JSON.stringify(now)).digest('hex')).toBe('32a3bb47ffcf5d3370be00ef2b8baa4793c7261d08cf5518e16569b79a389cb9');
+    // 11 Dec 2026: rocks block where they're drawn now, and two spawns that stood inside one (e_ashfall_9, e_thornveil_43)
+    // step 0.75 m out of it, as FRONTIER_SPAWNS does for any; nothing else moved.
+    expect(createHash('sha256').update(JSON.stringify(now)).digest('hex')).toBe('ba402b4036bf2e4a4bd7c329596f2a1146c0f3171d698e07396cd6a929c1ce57');
   });
 
   it('can be walked to from the village', () => {

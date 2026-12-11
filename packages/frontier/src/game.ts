@@ -5,7 +5,7 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, RIVER_CLEAR, basePlayableSdf, buildWorldColliders, placeColliders, distToSegment, terrainHeight, waterSdf, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, RIVER_CLEAR, type Collider, basePlayableSdf, buildWorldColliders, itemColliders, placeColliders, distToSegment, terrainHeight, waterSdf, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
 import { BIOMES, biomeAt, landSdfX, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
@@ -24,7 +24,7 @@ export const gameMaterial = (id: string): MaterialId => (RESOURCES[id]?.game ?? 
 /** Scenery on the new paths: an item of the baked scene's kinds, plus how wide its trunk or rock blocks. */
 export interface FrontierScenery extends WorldItem {
   biome: string;
-  /** Collider radius (0 for nothing solid: far-off scatter, logs, shrubs). */
+  /** Whether it blocks (0: far-off scatter, logs, shrubs): a tree's trunk radius; rocks block with their model's shapes. */
   solid: number;
   /** Tint for the workshop's model, and how far toward it (as in the workshop). */
   tint?: string;
@@ -69,7 +69,7 @@ const SCATTER: FrontierScenery[] = (() => {
       if (dp < 4.5 || (inner && R() > (b.id === 'thornveil' ? 0.3 : 0.08)) || nearGame(x, z)) continue;
       const model = pickT(b.trees) as EmberholdModel;
       const s = rand(0.8, 1.5) * (model === 'fallen_log' ? 0.9 : 1);
-      items.push({ model, x, z, yaw: rand(0, 360), scale: s, y: model === 'fallen_log' ? -0.1 : 0, biome: b.id, tint: b.treeTint, k: b.id === 'thornveil' ? 0.25 : 0.6, solid: inner && model !== 'fallen_log' ? 0.5 * s : 0 });
+      items.push({ model, x, z, yaw: rand(0, 360), scale: s, y: model === 'fallen_log' ? -0.1 : 0, biome: b.id, tint: b.treeTint, k: b.id === 'thornveil' ? 0.25 : 0.6, solid: model !== 'fallen_log' ? 0.5 * s : 0 });
       count++;
     }
     for (let i = 0, count = 0; i < 120 * 10 && count < 120; i++) {
@@ -81,7 +81,7 @@ const SCATTER: FrontierScenery[] = (() => {
       if (sd > 26 || basePlayableSdf({ x, z }) < 4 || nearGame(x, z)) continue;
       if (sd < -1 && R() > 0.25) continue;
       const s = rand(0.5, 1.8);
-      items.push({ model: 'rock_cluster', x, z, yaw: rand(0, 360), scale: s, y: -0.25 * s, biome: b.id, tint: b.ground[2], k: 0.5, solid: sd < -1 ? 1.0 * s : 0 });
+      items.push({ model: 'rock_cluster', x, z, yaw: rand(0, 360), scale: s, y: -0.25 * s, biome: b.id, tint: b.ground[2], k: 0.5, solid: 1.0 * s });
       count++;
     }
     // Ice spires (Rimeglass) and slag vents (Ashfall) on the zone walls: a few, and none crowding the ore sites, so
@@ -180,6 +180,20 @@ export const FRONTIER_ROSTER = planRoster(FRONTIER_SEED, [
 /** Every frontier deposit, tree and gather patch, as game nodes (the added ones last). */
 export const FRONTIER_NODES: NodeDef[] = [...FRONTIER_PLAN.nodes, ...FRONTIER_PLAN.patches, ...FRONTIER_ADDED.nodes].map(toNode);
 
+/** Scenery that blocks with its model's own shapes (itemColliders) rather than one round trunk. */
+const ROCKS = new Set(['rock_cluster', 'ironglass_cluster']);
+
+/**
+ * One piece of the paths' scenery's colliders (none if it isn't solid). Rocks and crystal clusters block where they're
+ * drawn: the same shapes as the first slice's (itemColliders), at their scale and turn (11 Dec 2026: one circle of
+ * 0.7 m, whatever the rock's size, let players walk into them). Trees block at the trunk.
+ */
+export function frontierSceneryColliders(it: FrontierScenery): Collider[] {
+  if (it.solid <= 0) return [];
+  if (ROCKS.has(it.model)) return itemColliders(it);
+  return [{ type: 'circle', x: it.x, z: it.z, r: it.solid, top: terrainHeight(it.x, it.z) + 8 }];
+}
+
 /** How a relic ruin blocks: circles [x, z, r, height] in its own frame (before its scale). */
 const RELIC_SHAPES: Record<string, Array<[number, number, number, number]>> = {
   pylon: [[0, 0, 1.0, 5]],
@@ -200,7 +214,7 @@ const RELIC_SHAPES: Record<string, Array<[number, number, number, number]>> = {
 
 /** Add the new paths' colliders: solid scenery, trees and rock deposits, relic ruins and the pools. */
 export function addFrontierColliders(world: ColliderWorld): ColliderWorld {
-  for (const it of FRONTIER_SCENERY) if (it.solid > 0) world.add({ type: 'circle', x: it.x, z: it.z, r: it.solid, top: terrainHeight(it.x, it.z) + (it.model === 'rock_cluster' ? 1.3 * it.scale : 8) });
+  for (const it of FRONTIER_SCENERY) for (const c of frontierSceneryColliders(it)) world.add(c);
   for (const n of FRONTIER_NODES) {
     if (n.kind === 'patch') continue;
     const ri = RIDX[(n.rarity ?? 'common') as keyof typeof RIDX] ?? 0;

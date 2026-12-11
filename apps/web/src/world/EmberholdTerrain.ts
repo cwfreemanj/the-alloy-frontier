@@ -2,17 +2,20 @@
 import * as THREE from 'three';
 import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, fbm, riverAt, smoothstep, terrainHeight } from '@alloy/world';
 import { BIOMES, biomeAt } from '@alloy/frontier';
+import { polishTerrain, type TerrainTextures } from './TerrainLook';
 
 const village = ZONES[0];
 const quarry = ZONES[2];
 const foundry = ZONES[3];
 
+// A little richer than they were (11 Dec 2026: the creative director found the ground flat and muted): greener grass,
+// warmer dirt and drier straw, stone with some brown in it.
 const C = {
-  grass: new THREE.Color('#4a5733'),
-  grassDry: new THREE.Color('#6b6a3c'),
-  grassDark: new THREE.Color('#2f3b23'),
-  dirt: new THREE.Color('#6a553c'),
-  rock: new THREE.Color('#5c5a56'),
+  grass: new THREE.Color('#4e6133'),
+  grassDry: new THREE.Color('#766f3c'),
+  grassDark: new THREE.Color('#2e3f22'),
+  dirt: new THREE.Color('#75593b'),
+  rock: new THREE.Color('#625c55'),
   quarry: new THREE.Color('#7a8086'),
   basalt: new THREE.Color('#2e2c30'),
   plaza: new THREE.Color('#77695a'),
@@ -83,7 +86,7 @@ function dryGroundColor(x: number, z: number, slope: number, out: THREE.Color): 
 }
 
 /** The ground mesh. seg is the grid spacing in metres (coarser on low quality). */
-export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2): THREE.Mesh {
+export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2, surfaces?: TerrainTextures): THREE.Mesh {
   // Covers the first slice and the three new paths (x -200..220, z -200..380).
   const width = 420;
   const depth = 580;
@@ -111,6 +114,8 @@ export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2): 
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, map: detail });
+  // Each surface's own detail, rock on the slopes, softer edges and grit (TerrainLook.ts).
+  if (surfaces) polishTerrain(geo, mat, surfaces);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';

@@ -297,12 +297,86 @@ function localBox(piece: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
+/** How many cells across a shield's back map (each way). */
+const BACK_CELLS = 16;
+
+/**
+ * Where a shield's back actually is, across its outline: for a grid over its face, the depth (local z) of its rearmost
+ * surface there, or NaN where the shield doesn't cover. Cast once through its meshes along its face normal. A shield is
+ * curved, so its bounding box's back is its edges' depth, well behind the back where the arm is (11 Dec 2026: measured
+ * against the box, the arm always counted as through it, and the shield stood 10 cm off the forearm).
+ */
+export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): { at(x: number, y: number, r: number): number } {
+  piece.updateMatrixWorld(true);
+  const meshes: THREE.Object3D[] = [];
+  piece.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o);
+  });
+  const n = BACK_CELLS;
+  const w = (box.max.x - box.min.x) / n;
+  const h = (box.max.y - box.min.y) / n;
+  const depth = new Float32Array(n * n).fill(NaN);
+  const ray = new THREE.Raycaster();
+  const o = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const local = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      o.set(box.min.x + (i + 0.5) * w, box.min.y + (j + 0.5) * h, box.max.z + 1);
+      piece.localToWorld(o);
+      d.set(box.min.x + (i + 0.5) * w, box.min.y + (j + 0.5) * h, box.min.z - 1);
+      piece.localToWorld(d);
+      // Both ways: a one-sided material only answers a ray from the side it faces (the back faces face backwards).
+      let back = Infinity;
+      for (const [from, to] of [[o, d], [d, o]]) {
+        ray.set(from, dir.copy(to).sub(from).normalize());
+        for (const hit of ray.intersectObjects(meshes, false)) back = Math.min(back, piece.worldToLocal(local.copy(hit.point)).z);
+      }
+      if (back < Infinity) depth[i * n + j] = back;
+    }
+  }
+  // And every vertex in its cell: a narrow part (a grip, a strap) can fall between the rays.
+  const toLocal = piece.matrixWorld.clone().invert();
+  const m = new THREE.Matrix4();
+  for (const mesh of meshes as THREE.Mesh[]) {
+    const P = mesh.geometry.getAttribute('position');
+    if (!P) continue;
+    m.multiplyMatrices(toLocal, mesh.matrixWorld);
+    for (let k = 0; k < P.count; k++) {
+      local.fromBufferAttribute(P, k).applyMatrix4(m);
+      const i = Math.min(n - 1, Math.max(0, Math.floor((local.x - box.min.x) / w)));
+      const j = Math.min(n - 1, Math.max(0, Math.floor((local.y - box.min.y) / h)));
+      const c = i * n + j;
+      if (!(depth[c] <= local.z)) depth[c] = local.z;
+    }
+  }
+  return {
+    // The rearmost back within r of (x, y): what an arm that thick there must stay behind. NaN if none is covered.
+    at(x, y, r) {
+      let out = NaN;
+      const i0 = Math.max(0, Math.floor((x - r - box.min.x) / w));
+      const i1 = Math.min(n - 1, Math.floor((x + r - box.min.x) / w));
+      const j0 = Math.max(0, Math.floor((y - r - box.min.y) / h));
+      const j1 = Math.min(n - 1, Math.floor((y + r - box.min.y) / h));
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          const z = depth[i * n + j];
+          if (!Number.isNaN(z) && !(z >= out)) out = z;
+        }
+      }
+      return out;
+    },
+  };
+}
+
 /**
  * Keep the upper arm and elbow behind a strapped shield (playtest 3 Dec: they still came through it). The shield
  * rides the forearm, but the upper arm swings in its frame as the elbow bends, and in some poses it crossed the
  * shield's back. Each frame, after the animation, the points along the upper arm (shoulder to elbow, as thick as
  * ARM_RADIUS) are taken into the shield's frame: wherever one lies within the shield's outline and in front of its
- * back, the shield is eased out along its face just far enough to cover it, and back in when the arm leaves.
+ * back (its real back there: shieldBack), and further out than the forearm, the shield is eased out along its face just
+ * far enough to cover it, and back in when the arm leaves.
  * Returns how far it's pushed now (m), for tests.
  */
 export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => number {
@@ -312,6 +386,7 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
   const base = piece.position.clone();
   // The shield's face normal is its local +Z (the outside of the forearm, as mounted); its back is the box's -Z side.
   const box = localBox(piece);
+  const back = shieldBack(piece, box);
   const out = new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion); // in the bone's frame
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
@@ -334,9 +409,11 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
     // Not the elbow joint itself: it's the forearm's end, which the shield rides, and the mount already clears it.
     for (let i = 0; i < 8; i++) {
       p.lerpVectors(a, b, i / 8);
-      // Within the outline (with the arm's thickness), and in front of the back.
-      if (p.x < box.min.x - r || p.x > box.max.x + r || p.y < box.min.y - r || p.y > box.max.y + r) continue;
-      need = Math.max(need, p.z + r - box.min.z);
+      // Within the outline (with the arm's thickness), and in front of the back there. No further out than the
+      // forearm itself is fine: the mount already straps the shield clear of that, as the creative director approved it.
+      const z = back.at(p.x, p.y, r);
+      if (Number.isNaN(z)) continue;
+      need = Math.max(need, p.z + r - Math.max(z, b.z + r));
     }
     const target = need / unitsPerMetre; // metres
     push += (target - push) * Math.min(1, dt * SHIELD_EASE);
