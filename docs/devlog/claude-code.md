@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 16:52 — The archer at rest: the bow across the front (#173)
+- **PR:** 173
+- **Asked for:** Neal sent three screenshots of the live game showing the right arm going through the body to reach the string at the left hip, and reference pictures of archers standing (the bow low across the front, the right hand on the string) and drawing (side-on, string to the cheek), and asked for the bow to be held properly.
+- **Done:** Reworked ArcherPose's standing pose on #173's branch. Both hands are now placed by the chest's facing, from the shoulders (the casters' stance turns the whole body about 54 degrees to the right). The right hand's rest comes first: on the string in front of the belly, a little to its own side, 22 cm below the nocking point. The bow lies across the front, its upper limb out to the left and its lower one before the right thigh, the string toward the body, and the left hand takes the grip at the left hip wherever that puts the string in the right hand. This replaces the earlier catch-up passes. Raising the bow, the string hand slides to the nocking point; the full draw is unchanged and matches the drawing references. Holds.ts and weapon-families.md describe the new standing pose.
+- **Not done / deferred:** Browser tests not run again since the rework (the last run, 73 passed, was before it); they wait for Neal's go. Not merged. Still stand-ins until Mixamo's longbow pack (NEEDED.md item 20).
+- **Verified:** holds.test.ts: 21 passed. New standing checks on all four bodies (the string hand on the string and on its own side, both hands before the body, the left at the left hip, the elbows at their sides, both forearms at least 15 cm before the body where they cross it, the limbs and string placed as in the references) fail on the old pose (the string hand 23 cm over to the left) and pass on the new. Typecheck passed; npm test 165 files, 1264 tests passed; the build passed. Preview, muted, tab closed after: the broad Smith in iron armour with the Ironglass Recurve from the chest's front, both sides, behind, raising the bow and at the full draw of a real shot.
+- **Notes:** Neal was shown the six views in the session (bow-rest-pose-views.png in the shared notes folder).
+
 ## 2026-12-11 16:09 — Browser tests for #173 passed (the bow's upright stance)
 - **PR:** 173
 - **Asked for:** Neal (11 Dec): Yes run them (the browser tests for #173).
