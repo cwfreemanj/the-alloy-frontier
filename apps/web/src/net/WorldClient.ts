@@ -78,10 +78,11 @@ export function olderCopy(info: WorldInfo, own: string | null, pageOrigin: strin
  * since): reload for the current one, once per version, unless someone is already playing.
  */
 function reloadForNewer(info: WorldInfo, worldHttp: string, canReload: () => boolean): boolean {
-  if (!olderCopy(info, ownClient(), location.origin, worldHttp) || !canReload()) return false;
+  const current = info.client;
+  if (!current || !olderCopy(info, ownClient(), location.origin, worldHttp) || !canReload()) return false;
   try {
-    if (sessionStorage.getItem(RELOADED) === info.client) return false;
-    sessionStorage.setItem(RELOADED, info.client);
+    if (sessionStorage.getItem(RELOADED) === current) return false;
+    sessionStorage.setItem(RELOADED, current);
   } catch {
     return false;
   }
