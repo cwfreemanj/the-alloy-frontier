@@ -50,8 +50,23 @@ describe('the registry', () => {
       expect([0.65, 0.75], a.id).toContain(a.bar);
       expect(AWAKENINGS[a.pair!]?.pair, a.id).toBe(a.id);
     }
-    expect(KEY_AWAKENINGS).toEqual(['storm_arc', 'hildegicel']);
-    expect(WORN_AWAKENINGS).toEqual(['herenet']);
+    expect(KEY_AWAKENINGS).toEqual(['storm_arc', 'hildegicel', 'debacle']);
+    expect(WORN_AWAKENINGS).toEqual(['herenet', 'embacle']);
+  });
+
+  it('wakes the Moulin’s pair only as their notes tell: Débâcle on grain, water and spread only; Embâcle on dull heat, cold and stopping short', () => {
+    const debacle = AWAKENINGS.debacle;
+    const embacle = AWAKENINGS.embacle;
+    expect(debacle.bar).toBe(0.65);
+    expect(embacle.bar).toBe(0.65);
+    const deb = { shard: 'grain', quench: 'water' as const, heat: 'cherry' as const, hand: ['spread_only', 'every_strike'] as HandSign[] };
+    expect(checkAwakening(debacle, 0.66, deb).awakened).toBe(true);
+    expect(checkAwakening(debacle, 0.66, { ...deb, shard: 'cold' }).detail).toBe('Débâcle stayed dormant. The quench and the hand answered; the shard did not (resonance 66%, needs 65%).');
+    const emb = { shard: 'cold', quench: 'air' as const, heat: 'dull' as const, hand: ['stop_short', 'clean'] as HandSign[] };
+    expect(checkAwakening(embacle, 0.7, emb).awakened).toBe(true);
+    expect(checkAwakening(embacle, 0.7, { ...emb, heat: 'bright' }).detail).toBe('Embâcle stayed dormant. The shard and the hand answered; the heat did not (resonance 70%, needs 65%).');
+    // The note any smith can read first is the heat's: "Stay away from the heat."
+    expect(readNotes(embacle, 16, 16).map((n) => n.text)).toEqual(['Stay away from the heat.', null, null]);
   });
 });
 

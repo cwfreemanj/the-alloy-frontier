@@ -1260,6 +1260,61 @@ test('awakenings: a named pattern’s notes, and the greatsword forged as they s
   expect(errors).toEqual([]);
 });
 
+test('awakenings: the Moulin’s pair: Débâcle on G shatters a chilled enemy, and Embâcle chills the one whose blow a roll carried you through (docs/awakenings.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  type Brain = { alive: boolean; chilled: boolean; chilledFor: number; state: string; cooldown: number; health: number; chill: (s: number) => number; reset: () => void };
+  type Foe = { id: string; spawn: { type: string }; position: { x: number; z: number }; brain: Brain };
+  type G = { enemies: Foe[]; player: { yaw: number; position: { x: number; z: number }; combat: { phase: string; t: number; health: number } }; hitLocalPlayer: (e: Foe, dmg: number, heavy: boolean) => void };
+  type A = { wear: (bp: string) => Promise<boolean>; session: () => { equipped: () => { result: { imbuements: string[] } }; gear: () => Array<{ item: { blueprintId: string; result: { imbuements: string[] } } | null }> }; teleport: (x: number, z: number) => void; game: G };
+  // The Moulin's two abilities on a conduit staff in hand and crystal-heel boots (a guest's own pieces: offline, the
+  // browser's session is the authority), beside the nearest scavenger.
+  const foe = await page.evaluate(async () => {
+    const a = (window as unknown as { __alloy: A }).__alloy;
+    await a.wear('ironglass_staff');
+    await a.wear('ironglass_sabatons');
+    const s = a.session();
+    s.equipped().result.imbuements = ['debacle'];
+    s.gear().find((g) => g.item?.blueprintId === 'ironglass_sabatons')!.item!.result.imbuements = ['embacle'];
+    const e = a.game.enemies.filter((x) => x.brain.alive && x.spawn.type === 'scavenger').sort((p, q) => Math.hypot(p.position.x, p.position.z) - Math.hypot(q.position.x, q.position.z))[0];
+    a.teleport(e.position.x, e.position.z - 3);
+    return e.id;
+  });
+  await expect(page.locator('[data-slot="storm_arc"]')).toContainText('Débâcle');
+  await expect(page.getByTestId('weapon-line')).toContainText('Débâcle');
+  await expect(page.getByTestId('worn-line')).toContainText('Embâcle ready');
+  // A chilled scavenger, held off its own attack, in front of the staff: G shatters it, and the chill is spent.
+  const chilled = await page.evaluate((id) => {
+    const g = (window as unknown as { __alloy: A }).__alloy.game;
+    const e = g.enemies.find((x) => x.id === id)!;
+    e.brain.reset();
+    e.brain.state = 'chase';
+    e.brain.cooldown = 60;
+    e.brain.chill(30);
+    g.player.yaw = Math.atan2(e.position.x - g.player.position.x, e.position.z - g.player.position.z);
+    return e.brain.chilled;
+  }, foe);
+  expect(chilled).toBe(true);
+  await page.keyboard.press('g');
+  await expect(page.getByText('SHATTERED').first()).toBeVisible();
+  await expect.poll(() => page.evaluate((id) => (window as unknown as { __alloy: A }).__alloy.game.enemies.find((x) => x.id === id)!.brain.chilled, foe)).toBe(false);
+  // Its blow lands while the roll's i-frames run: no harm, and Embâcle chills it, then rests.
+  const rolled = await page.evaluate((id) => {
+    const g = (window as unknown as { __alloy: A }).__alloy.game;
+    const e = g.enemies.find((x) => x.id === id)!;
+    const c = g.player.combat;
+    const before = c.health;
+    c.phase = 'dodge';
+    c.t = 0.05; // inside the roll's i-frames (DODGE.iframeStart to iframeEnd)
+    g.hitLocalPlayer(e, 12, false);
+    c.phase = 'idle';
+    c.t = 0;
+    return { harmed: c.health < before, chilled: e.brain.chilled };
+  }, foe);
+  expect(rolled).toEqual({ harmed: false, chilled: true });
+  await expect(page.getByTestId('worn-line')).toContainText(/Embâcle rests \d+s/);
+  expect(errors).toEqual([]);
+});
+
 test('perk choices: pick Weaponsmith on the Proficiencies screen, and the next sword carries it', async ({ page }) => {
   const errors = await newGame(page);
   type A = Record<string, (...x: unknown[]) => unknown>;

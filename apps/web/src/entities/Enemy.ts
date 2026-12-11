@@ -39,6 +39,9 @@ const STYLES: Record<string, RigStyle> = {
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
 const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'mere_keeper']);
+/** A chilled enemy's rime (docs/awakenings.md). */
+const CHILL_TINT = new THREE.Color('#9fe8ff');
+
 /**
  * Resting tints for enemies that borrow another's model until they get their own: raiders
  * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
@@ -282,6 +285,8 @@ export class Enemy {
     } else if (Math.abs(b.stateTime - s.st) > 0.25) b.stateTime = s.st;
     b.health = s.hp;
     b.phase2 = s.p2;
+    // Chilled on the server: the same slower clock here (puppetUpdate), and the rime.
+    b.chilledFor = s.cd?.ch ?? 0;
     this.sim.attackCenter = s.cx !== undefined && s.cz !== undefined ? { x: s.cx, z: s.cz } : null;
     if (wasDead && b.alive) {
       // Respawned on the server.
@@ -308,7 +313,9 @@ export class Enemy {
       this.yaw += angleDelta(this.yaw, s.yaw) * f;
       this.speedNow = Math.hypot(this.position.x - prevX, this.position.z - prevZ) / Math.max(dt, 1e-3);
     }
-    this.brain.stateTime += dt;
+    // A chill slows its wind-up, strike and recovery here as on the server; it counts down until the server's next word.
+    this.brain.stateTime += this.brain.clockStep(dt);
+    this.brain.chilledFor = Math.max(0, this.brain.chilledFor - dt);
     this.object.position.copy(this.position);
     this.object.rotation.y = this.yaw;
     this.updateTelegraphs();
@@ -438,6 +445,9 @@ export class Enemy {
       this.body.setTint(new THREE.Color('#ff4a1a'), glow * 0.45);
     } else if (b.state === 'stagger') {
       this.body.setTint(new THREE.Color('#ffe08a'), 0.25 + Math.sin(b.stateTime * 18) * 0.1);
+    } else if (b.chilled) {
+      // Chilled (docs/awakenings.md): rimed pale blue, shimmering, under the wind-up's red so the tell still reads first.
+      this.body.setTint(CHILL_TINT, 0.34 + Math.sin(b.chilledFor * 5) * 0.06);
     } else if (b.phase2 && this.body instanceof CharacterBody) {
       this.body.setTint(new THREE.Color('#ff5a1a'), 0.12 + Math.sin(b.stateTime * 4) * 0.05);
     } else {

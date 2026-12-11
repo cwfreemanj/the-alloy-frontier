@@ -216,6 +216,20 @@ reviewed it. These dated items come before everything below.
    `apps/web/src/entities/models/animSets.ts` (the model, its height and an idle clip), and they appear on their rounds.
    They walk with the players' walk clip, and stop to face anyone who comes near.
 
+30. **The Moulin's named pieces and their abilities** (your areas: words, models and the look of things). The Rimeglass
+   path's hidden way now gives the Moulin Staff or the Moulin Sabatons. The staff can wake Débâcle (G: a lane of
+   breaking ice that shatters a chilled enemy), the sabatons Embâcle (worn: a roll through an enemy's blow chills it).
+
+   **What to do:**
+   - The notes' words are placeholders ("Stay away from the heat.", "Never the hammer's point."): rewrite them as the
+     smith would have.
+   - The two pieces' looks and models: they borrow the conduit staff and the sabatons, in the frostglass colours.
+   - The looks of the abilities and the chill: Débâcle's slabs heaving up along the lane, the chill's pale-blue rime and
+     drifting motes, the shatter's burst of shards, Embâcle's puff of frost.
+   - The lore lines on the two patterns.
+
+   See "The Moulin's pair" in [awakenings.md](awakenings.md). About 15 minutes to read, longer for models.
+
 ## Technical director (git name `Neal`)
 
 1. **Review frontier stage 1 and the forge fix** (your area: saves and authority). New material ids are accepted by
@@ -337,3 +351,19 @@ reviewed it. These dated items come before everything below.
    what's left, with the quickest way to replace each. Some take an hour from the MegaKit (CC0, already downloaded): the
    Emberleaf herb, the paths' gather patches and timber trees. The rest need the creative director's models. About 10
    minutes.
+19. **The Moulin's pair: the names, the numbers, then the server side** (your areas: names, numbers, protocol and
+   authority).
+   - **The names** Débâcle and Embâcle are proposals (French river ice: the break-up and the jam), with their sources
+     in [awakenings.md](awakenings.md): keep them or choose others.
+   - **The numbers:** a 65% bar; Débâcle's 9 m lane at 1.3 times the weapon's damage, its shatter at 2.5, its 12-second
+     wait and 5 stamina; the chill's 5 seconds, 40% slower attacks and 30% slower feet, half for elites and bosses;
+     Embâcle's 8-second rest.
+   - **The server side:**
+     - the shatter from the server's own copy of the chill, and the pair's chill on what Débâcle doesn't shatter;
+     - a new `{t:'embacle'}` message, accepted only for the awakened sabatons, within 1.5 s of a blow the server sent
+       from that very enemy, within 8 m, once per rest (signed-in only, like Herenet's);
+     - enemies carry `cd` (the chill left, in half-second steps), and avatars `aw` (what's awake on them, set by the
+       server for signed-in players); both optional, so no protocol bump;
+     - the Moulin's chest opens once more (`pocket_rimeglass@2`).
+
+   About 15 minutes.

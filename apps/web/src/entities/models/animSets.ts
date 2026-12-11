@@ -39,6 +39,8 @@ const PLAYER_ATTACKS: Record<string, AttackAnim> = {
   storm_arc: { clip: 'p_storm_arc', shape: { lead: 0.8, before: 0.1, after: 0.2, tail: 0.5 } }, // 360° spin
   // Hildegicel (docs/awakenings.md) borrows the leaping overhead until it has its own.
   hildegicel: { clip: 'p_light3', shape: { lead: 0.6, after: 0.12, tail: 0.55 } },
+  // Débâcle brings the staff down as a blast does, until it has its own.
+  debacle: { clip: 'p_light3', shape: { lead: 0.7, after: 0.12, tail: 0.5 } },
   // Weapon skills reuse these clips until they have their own (skillMoves.ts says which).
   ...SKILL_CLIPS,
   // Ranged (playtest 3 Dec) reuse clips until bow and casting animations exist: arms raised forward to loose an arrow,

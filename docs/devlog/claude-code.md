@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 20:58 — #164: the browser suite, a rerun of the full loop, and main merged in
+- **PR:** 164
+- **Asked for:** Neal: run the full browser suite on part 3 ("Yes"), then rerun the full-loop test alone ("Yes, rerun it"). The lead: keep the chill's API as it is until #166 switches to it, and say when #164 merges.
+- **Done:** Full suite on aa7e2ad: 71 passed, 2 failed (25.7 min). Reran the full-loop test alone: it passed (53 s). Merged main (06e1ea0: #165, #170, #171) into moulin as aa16eee. NEEDED.md and this log conflicted: the Moulin's items are renumbered to CD 30 and TD 19 (main's TD 18 and CD 28-29 keep theirs). The code merged on its own. A first browser attempt collided with #168's run on the same ports (they started 17 s apart), so I stopped mine (only my own processes, by id) and waited for #168's.
+- **Not done / deferred:** Not merged: it waits for Neal's word. The browser tests haven't run on the merged code (aa16eee). The map test's late-run failure is main's, and wasn't looked into further here.
+- **Verified:** Browser suite on aa7e2ad: 71 passed. The two failures: the full loop (E beside Orla for the report didn't open her dialog; its warden took 141 s, against 33-57 s in nine earlier runs, on a machine about 30% slower than usual) and the map test (E at the adit after the map was closed with Esc). The Moulin, Hildegicel and strafe tests passed. Full loop rerun alone on aa7e2ad: passed in 53 s (the warden in 47 s). The map test failed the same way in #168's run without part 3's code, and passed alone there (#168's session). On aa16eee: npm run typecheck, npm test (155 files, 1,208 tests) and npm run build passed.
+- **Notes:** Débâcle shatters any chill: once #166 and #167 land, Frost then Débâcle is an area shatter without the sabatons. Raised with Neal; any chill counts unless he says otherwise. Browser runs now use ports 4198 and 2589, to keep clear of other checkouts' servers.
+
 ## 2026-12-10 18:57 — #170 merged; main merged into #171, whose townsfolk item is now NEEDED 29
 - **PR:** 171
 - **Asked for:** Neal: "merge #170 and #171".
@@ -39,6 +47,19 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Found the jump: a global .held rule in stations.css (the contract board's counter, 6 Dec) overrode the Skills and Proficiencies screens' .prof-weapon.held layout; renamed the counter's class to .count-pill (contract board, friends, guild). Habits show as Passive: the card says Passive, the tooltip says Passive plus the effect, 'One of two passives', and the learn toast says 'a new passive'. Rewrote all 40 skill descriptions as one plain line each. The facts under a name now read 'Double damage to a staggered enemy, or one under 20% health' and '×1.8 damage to an enemy that's attacking'. 'Learned at Mace mastery 12, or the other' became 'One of two at Mace mastery 12'. New test apps/web/test/skills-screen.test.ts. Updated docs/weapon-skills.md. Drafted a rename table for 12 of the 30 melee skills in the PR, with meanings checked (axe bit, headsman, fencing beat, breakthrough).
 - **Not done / deferred:** No names changed: the table waits for Neal and the creative director. Bow and staff skills are left for PR C, which replaces their kits. No browser test run yet (needs Neal's go). No look in the preview pane: it was hidden, so the game's frame loop doesn't run there.
 - **Verified:** npm run typecheck passed; npm test passed (1,175 tests, 150 files) after updating weapon-choices.test.ts for the passive toast's new words; npm run build passed and the bundle has the new words and no 'It works by itself'. The new CSS test catches main's 5 bare .held rules.
+
+## 2026-12-10 15:52 — Awakenings part 3: the Moulin's pair (Débâcle, Embâcle) and the chill
+- **Asked for:** Neal, 10 Dec: "Yes, start part 3" (enemy conditions and the Moulin pair, a stretch for posting on the 16th).
+- **Done:** The chill in the enemy brain (40% slower wind-up, strike and recovery, 30% slower feet; refreshes; half for elites and bosses) and Débâcle's shatter (2.5 times the weapon's damage, staggered, the chill spent). Débâcle (the Moulin Staff, G: a 9 m lane, a narrow 24 degree arc) and Embâcle (the Moulin Sabatons, worn: a roll through a blow chills that enemy, rests 8 s) in the registry with signs and notes; together, Débâcle chills what it doesn't shatter. The Moulin's chest at version 2 gives one of the two, each with the other's shard. Protocol: cd on enemies, aw on avatars, the embacle message; the server checks it like Herenet's. Browser: the mirror's chill clock and rime, the lane, shatter and frost effects (fx/moulin.ts), Embâcle on a dodge, the HUD. Docs: awakenings.md, NEEDED (CD 28, TD 18), the handoff; a browser test.
+- **Not done / deferred:** Scorch stays with part 4. The browser suite has not run (it needs Neal's go). Others see aw but nothing draws it yet beyond the abilities' own effects. The names and numbers are proposals; the looks are a first pass for the creative director.
+- **Verified:** Typecheck, every unit test (150 files, 1,188 tests) and the build pass. A silent local check in the browser pane: G read Débâcle and shattered a chilled scavenger (SHATTERED, 46 damage, chill spent); a blow in a roll's i-frames did no harm, chilled it 5 s and set Embâcle's 8 s rest; the rime shows; no console errors from the change. Balance measured: Embâcle wakes on 33 of 60 boards at Smithing 16 and all from 40; Débâcle (spreads only) on 48 of 60 at dull heat from 16.
+
+## 2026-12-10 15:52 — Merged #162: the plan to the 16th is on main
+- **PR:** 162
+- **Asked for:** Neal: "Yes, merge it" (the submission plan).
+- **Done:** Checked that main (f91aa4f) was inside the head and that "Typecheck, unit tests, build" passed on fd8e98b, then merged as d3185e1 at 15:12. Sessions branched from main now see docs/submission.md, the dated section of NEEDED.md and "The deadline" in AGENTS.md.
+- **Not done / deferred:** The creative director has not reviewed the plan yet: it says draft.
+- **Verified:** gh shows #162 merged at d3185e1. The live server restarted for it and answered ok at 15:15 with accounts on Postgres; its new bundle (index-Dt7jVM--.js) still has the map, the pig-name and quest fixes, the Awakenings and the swapped gate names.
 
 ## 2026-12-10 14:41 — #162: main (#163, the compass) merged in; the plan drops the settled gate question
 - **PR:** 162
