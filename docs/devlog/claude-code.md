@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 13:53 — The bow stands upright: the casters' stance (#173)
+- **PR:** 173
+- **Asked for:** Neal sent a screenshot of the broad Smith holding the Ironglass Recurve in Emberhold, then said yes to giving the bow the staff's upright stance in place of the sword-and-shield crouch.
+- **Done:** First checked the screenshot against main: it was the archer pose working as built (reproduced in the preview: the pose at full weight, the bow low and forward in the left hand, the right hand on the string, over p_idle). Then heldAnims gives the bow the casters' clips (the Magic Locomotion pack's idle, walk, run, strafes and back step, mg_*), as the staff has. On that stance Exo's string at rest was 5.8 cm out of the right hand's reach, so ArcherPose now brings the bow in to meet the string hand by what was missing (up to three passes, at rest only), as TwoHandPose does for the greatsword. weapon-families.md says so in the bow's row.
+- **Not done / deferred:** Browser tests not run yet (they wait for Neal's go and a free machine). The shot's clips and the drawn pose are unchanged. The poses stay stand-ins until Mixamo's longbow pack comes (NEEDED.md item 20).
+- **Verified:** holds.test.ts: 21 passed, with a new test keeping the right hand within 2 cm of the string standing, walking, running, strafing and stepping back on all four bodies; both bow tests fail without the catch-up (Exo 5.8 cm off) and pass with it. Typecheck passed; npm test 164 files, 1259 tests passed; the build passed (the over-900 kB chunk warning was there before). Preview, muted, tab closed after: the broad Smith in iron armour with the Ironglass Recurve plays mg_idle with the pose at full weight, and the right hand stayed on the string stepping back.
+- **Notes:** Neal was shown a before-and-after picture of the two stances in the session.
+
 ## 2026-12-11 11:20 — #172's browser test passed
 - **PR:** 172
 - **Asked for:** Neal (11 Dec): Yes, go ahead: run #172's browser test, then merge it if it passes.
