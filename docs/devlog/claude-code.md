@@ -3,6 +3,18 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 19:05 — Browser tests for the held weapons (#168)
+- **PR:** #168 `claude/held-weapons`
+- **Asked for:** Neal: Yes, to running the browser tests for #168 (they take over his cursor).
+- **Done:**
+  - Ran `npm run test:e2e` on ports 4188 and 2579, test Chrome muted, after checking that no other run was going and telling the other Alloy sessions. The Awakenings fork had started its #164 run 17 s after mine, before either of us had read the other's message; its run borrowed my preview and world servers. I stopped my own run, after 3 passes (its run ended with it), and ran again alone. The fork ran #164 next, then I reran the two failures.
+  - Put back `docs/multiplayer-view.png` and `docs/perf-latest.json`, which the run rewrites.
+- **Verified:**
+  - Full run on #168, alone: 70 passed, 2 failed (24.8 min). Passed include the bow (forge one, shoot the training post from afar), the greatsword that wakes Hildegicel, the Armour Lab, and two players in one world.
+  - "A and D strafe toward screen left and right" failed once (D moved the player left on screen), then passed 3 of 3 on #168 and passed in the #164 run: a flake.
+  - The map (M) test (slice.spec.ts:1822) failed in the full run (E at the adit did not take the player down) and failed the same way on main plus #164 (the fork's run, without this PR), but passed run on its own on #168: it fails late in a full run, on main too, not because of #168. Main gained only #163 (the compass) since it last passed, on #161.
+- **Notes:** Two sessions can still start a browser run within seconds of each other, because their heads-ups are only read between turns. Different ports per checkout (4188/2579 and 4198/2589) would at least keep two runs from sharing servers.
+
 ## 2026-12-10 17:14 — Held weapons look right: the bow in the left hand, the archer, the upright staff, the greatsword in two hands
 - **PR:** #168 `claude/held-weapons`
 - **Asked for:** PR D of the combat polish pass Neal asked for after playing on 10 Dec: the bow in the left hand (string toward the archer, grip in the fist); the archer posed standing (bow low and forward, the right hand on the string) and shooting (bow arm out, string drawn to the cheek, an arrow on it while drawn), on all four characters, for other players and in the previews; the staff upright, held like a staff; the greatsword in both hands with its own clips and a two-bone reach for the left hand; the Iron Battle Axe renamed the Iron Bearded Axe (Neal approved).
