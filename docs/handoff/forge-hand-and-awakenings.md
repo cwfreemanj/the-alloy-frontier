@@ -76,7 +76,10 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
     (`Game.ts`, `fx/moulin.ts`), the HUD (from the registry), and the browser's own `aw`;
   - [x] docs (awakenings.md: the pair, the chill, who decides, the names, the balance; NEEDED: CD 30, TD 19), and a
     browser test (`slice.spec.ts`, "awakenings: the Moulin's pair …");
-  - [ ] the browser suite on Neal's go, then the pull request's merge on his word.
+  - [x] the browser suite on Neal's go (10 Dec): 71 passed and 2 failed on a busy machine. The full-loop test passed
+    when rerun alone, and the map test's failure is main's (below);
+  - [x] main merged in (aa16eee: #165, #170, #171), with the typecheck, unit tests and build passing;
+  - [ ] the pull request's merge on Neal's word.
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
@@ -85,13 +88,31 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
 on Neal's go ("Yes, start part 3"), on `moulin` from main d3185e1 (#162, the submission plan, merged first). It's a
 stretch for posting on 16 Dec ([submission.md](../submission.md)): live by Sun 13 or it waits.**
 
-Part 3 so far (10 Dec): built, with unit tests, docs and a browser test; the browser suite hasn't run yet.
+Part 3 so far (10 Dec): built, with unit tests, docs and a browser test. The browser suite has run, and main is merged
+in. It waits for Neal's word to merge.
 - **Checks:** typecheck, every unit test (150 files, 1,188 tests) and the build pass.
 - **A silent local check** (offline, `?debug&world=off&noaudio`, the browser pane): with the abilities on a worn staff
   and boots, G read "Débâcle", the worn line "Embâcle ready"; G on a chilled scavenger showed SHATTERED (46 damage, the
   chill spent, staggered); a blow taken in a roll's i-frames did no harm, chilled it for 5 s and set "Embâcle rests 8s";
   a chilled scavenger shows pale blue. No console errors from the change.
 - **Balance, measured:** both of the Moulin's pieces can be woken from the Smithing that makes them (awakenings.md).
+- **Browser tests** (Neal's go, 10 Dec): the full suite on aa7e2ad, 71 passed and 2 failed in 25.7 minutes. The machine
+  was busy with other sessions' work: the run was about 30% slower than #161's. The new Moulin test passed, as did the
+  Hildegicel and strafe tests.
+  - The full-loop test failed at its end: E beside Orla didn't open her dialog for the report. Its warden fight took
+    141 s, against 33 to 57 s in nine earlier runs. Rerun alone (Neal's go), it passed in 53 s, the warden in 47 s.
+  - The map test fails at its last step, late in a full run, on main too. #168's run failed it the same way without
+    part 3's code, and it passes run alone there. The lead found that #163 changed no behaviour. It isn't part 3's.
+  - The first attempt collided with #168's run on the same ports (they started 17 s apart) and was stopped. Runs since
+    use ports 4198 and 2589.
+- **Main merged in** (aa16eee: #165, #170, #171). Only NEEDED.md and the dev log conflicted. The Moulin's items are now
+  NEEDED CD 30 and TD 19. On the merged code, the typecheck, every unit test (155 files, 1,208 tests) and the build
+  pass. The browser tests haven't run on the merged code.
+- **The lead's #166 (elements) will use this chill** once part 3 is on main.
+  - Until then, keep `chill()`, `chilledFor`, `chilled`, `clockStep` and `CHILL` as they are, and tell the lead's
+    session when part 3 merges.
+  - Débâcle shatters any chill, so #167's Frost then Débâcle is an area shatter. This was raised with Neal on 10 Dec;
+    any chill counts unless he says otherwise.
 
 Decisions on the way:
 - **The lane is a narrow arc** (24°, 9 m): `inArc` widens by the target's body near the caster, so it's a lane close in

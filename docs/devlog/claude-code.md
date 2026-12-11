@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-10 20:58 — #164: the browser suite, a rerun of the full loop, and main merged in
+- **PR:** 164
+- **Asked for:** Neal: run the full browser suite on part 3 ("Yes"), then rerun the full-loop test alone ("Yes, rerun it"). The lead: keep the chill's API as it is until #166 switches to it, and say when #164 merges.
+- **Done:** Full suite on aa7e2ad: 71 passed, 2 failed (25.7 min). Reran the full-loop test alone: it passed (53 s). Merged main (06e1ea0: #165, #170, #171) into moulin as aa16eee. NEEDED.md and this log conflicted: the Moulin's items are renumbered to CD 30 and TD 19 (main's TD 18 and CD 28-29 keep theirs). The code merged on its own. A first browser attempt collided with #168's run on the same ports (they started 17 s apart), so I stopped mine (only my own processes, by id) and waited for #168's.
+- **Not done / deferred:** Not merged: it waits for Neal's word. The browser tests haven't run on the merged code (aa16eee). The map test's late-run failure is main's, and wasn't looked into further here.
+- **Verified:** Browser suite on aa7e2ad: 71 passed. The two failures: the full loop (E beside Orla for the report didn't open her dialog; its warden took 141 s, against 33-57 s in nine earlier runs, on a machine about 30% slower than usual) and the map test (E at the adit after the map was closed with Esc). The Moulin, Hildegicel and strafe tests passed. Full loop rerun alone on aa7e2ad: passed in 53 s (the warden in 47 s). The map test failed the same way in #168's run without part 3's code, and passed alone there (#168's session). On aa16eee: npm run typecheck, npm test (155 files, 1,208 tests) and npm run build passed.
+- **Notes:** Débâcle shatters any chill: once #166 and #167 land, Frost then Débâcle is an area shatter without the sabatons. Raised with Neal; any chill counts unless he says otherwise. Browser runs now use ports 4198 and 2589, to keep clear of other checkouts' servers.
+
 ## 2026-12-10 18:57 — #170 merged; main merged into #171, whose townsfolk item is now NEEDED 29
 - **PR:** 171
 - **Asked for:** Neal: "merge #170 and #171".
