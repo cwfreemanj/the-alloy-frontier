@@ -73,6 +73,11 @@ export interface AvatarState {
   ttl?: string;
   /** The guild they're in, shown under their name (docs/guilds.md). Set by the server for signed-in players. */
   gt?: string;
+  /**
+   * The awakened abilities on what they have on (docs/awakenings.md): the weapon's (G) and the worn ones, so others see
+   * them. Optional; older clients omit it and older browsers ignore it. The server sets it for signed-in players.
+   */
+  aw?: string[];
 }
 
 export interface EnemyNetState {
@@ -91,8 +96,13 @@ export interface EnemyNetState {
   cz?: number;
   /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */
   mh?: number;
-  /** What a player's element left on it (@alloy/game-rules statusFlags): b burning, c chilled, s shocked. Missing: nothing. Older browsers ignore it. */
+  /** What a player's element left on it (@alloy/game-rules statusFlags): b burning, s shocked (a chill goes as `cd`). Missing: nothing. Older browsers ignore it. */
   fx?: string;
+  /**
+   * Its conditions (docs/awakenings.md): `ch`, the seconds of chill left. The browser runs the chill's slower clock as the
+   * server does. Missing: none. Older browsers ignore it.
+   */
+  cd?: { ch?: number };
 }
 
 /**
@@ -163,6 +173,13 @@ export type WorldClientMsg =
    * server only readies Hildegicel for a character wearing the awakened Hrofsele pair. Older servers answer 'malformed'.
    */
   | { t: 'herenet' }
+  /**
+   * Embâcle (docs/awakenings.md): the player's dodge carried them through this enemy's blow. The browser decides the
+   * dodge, as it does the guard; the server chills the enemy only for a signed-in character wearing the awakened Moulin
+   * Sabatons, just after a blow it sent them from that enemy, and no more often than Embâcle rests. Older servers answer
+   * 'malformed'.
+   */
+  | { t: 'embacle'; enemyId: string }
   /** Local test servers only: start a raid now, with a warning of `warn` seconds. */
   | { t: 'debugRaid'; warn: number }
   /** Local test servers only: beat the first two rooms of this player's copy of the Depths (`boss`: and the Sow). */
@@ -535,8 +552,14 @@ function avatar(v: unknown): v is AvatarState {
     (s.ttl === undefined || (str(s.ttl, 32) && /^[a-z_]+$/.test(s.ttl))) &&
     (s.gt === undefined || str(s.gt, GUILD_LIMITS.nameMax)) &&
     gear(s.gr) &&
-    armour(s.ar)
+    armour(s.ar) &&
+    awake(s.aw)
   );
+}
+
+/** Optional awakened abilities: a few short, plain ids (relayed to every other player). */
+function awake(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.length <= 4 && v.every((id) => str(id, 24) && /^[a-z_]+$/.test(id)));
 }
 
 /** Optional worn gear: only these short, plain ids (it is relayed to every other player). */
@@ -675,6 +698,8 @@ export function parseWorldClientMsg(raw: unknown): WorldClientMsg | null {
       return { t: 'debugPocket' };
     case 'herenet':
       return { t: 'herenet' };
+    case 'embacle':
+      return str(o.enemyId, 64) ? { t: 'embacle', enemyId: o.enemyId } : null;
     case 'market': {
       const q = marketQuery(o.q);
       return int(o.id, 0, 2 ** 31) && q ? { t: 'market', id: o.id, q } : null;

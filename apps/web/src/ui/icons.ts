@@ -64,6 +64,9 @@ const P: Record<string, string> = {
   heavy: 'M5 19l9-9 M12 4l8 8-3 3-8-8z',
   guard: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4',
   storm: 'M12 3a9 9 0 1 0 0.01 0z M13 6l-4 7h4l-2 5',
+  // Awakenings (docs/awakenings.md): Débâcle's floes breaking along a line, Embâcle's rime.
+  floes: 'M2 20l5-3 2.2 2.6-5 3z M9 15l5-3 2.2 2.6-5 3z M16 10l5-3 1.6 2.4-5 3z M5 13l3-5 M13 7l2-4',
+  snowflake: 'M12 2v20 M3.3 7l17.4 10 M3.3 17l17.4-10 M9.8 3.8L12 6l2.2-2.2 M9.8 20.2L12 18l2.2 2.2',
   // Moves of the weapon skills (entities/models/skillMoves.ts)
   thrust: 'M3 12h15 M14 7l6 5-6 5 M3 8.5h5 M3 15.5h5',
   cut: 'M4 17C9 17 16 13 20 5 M20 5l-5.4 1.2 M20 5l-.8 5.4',

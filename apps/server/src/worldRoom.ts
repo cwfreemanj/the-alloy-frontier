@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, ENEMIES, statusFlags, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, wornAwakenings, scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, statusFlags, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -82,6 +82,9 @@ interface Member {
   herenetAt: number;
   freeBlade: number | null;
   freeUse: number | null;
+  /** The enemy whose blow was last sent to them (Embâcle chills only the one they rolled through), and when Embâcle last did. */
+  lastBlowFrom: string | null;
+  embacleAt: number;
   /** Shots: the time (ms) their attacks add up to, and where the player stood lately (a shot lands after they move). */
   shotsUntil: number;
   trail: Array<{ t: number; x: number; y: number; z: number }>;
@@ -119,6 +122,9 @@ const USE_WINDOW_MS = 1200;
 const COOLDOWN_SLACK_MS = 1000;
 /** Herenet's report (docs/awakenings.md) counts only this soon after a blow the server sent: the blow it turned. */
 const HERENET_REPORT_MS = 1500;
+/** Embâcle's report counts only this soon after a blow from that enemy (a second, with latency's slack), and that near it. */
+const EMBACLE_REPORT_MS = 1500;
+const EMBACLE_REACH = 8;
 /**
  * Shots land after a flight, so a later, closer one can arrive right behind an earlier, farther one: they may run this
  * far ahead of the time their attacks take (about the longest flight, and some latency).
@@ -330,9 +336,12 @@ export class WorldRoom {
       const ttl = me.char ? shownTitle(me.char.session.data.progression)?.id : undefined;
       // So is the guild under the name (docs/guilds.md).
       const gt = me.char ? this.guilds.guildOf(me.char.accountId)?.name : undefined;
-      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}), ...(gt ? { gt } : {}) };
+      // And the awakened abilities others see on them (docs/awakenings.md): the server's own copy for a signed-in player.
+      const aw = me.char ? awakeOn(me.char.session) : msg.s.aw;
+      msg.s = { ...msg.s, ...(ttl ? { ttl } : {}), ...(gt ? { gt } : {}), ...(aw?.length ? { aw } : {}) };
       if (!ttl) delete msg.s.ttl;
       if (!gt) delete msg.s.gt;
+      if (!aw?.length) delete msg.s.aw;
       me.state = msg.s;
       while (me.trail.length && t - me.trail[0].t > SHOT_TRAIL_MS) me.trail.shift();
       me.trail.push({ t, x: msg.s.x, y: msg.s.y, z: msg.s.z });
@@ -343,6 +352,7 @@ export class WorldRoom {
     else if (msg.t === 'hit') this.hit(me, msg.enemyId, msg.attackId, msg.damage, msg.stagger, msg.guardBreak, msg.crit);
     else if (msg.t === 'act') this.act(me, msg.id, msg.a);
     else if (msg.t === 'herenet') this.herenet(me);
+    else if (msg.t === 'embacle') this.embacle(me, msg.enemyId);
     // Local test servers only (the same setting as debug teleports).
     else if (msg.t === 'debugRaid' && this.allowTeleport) this.raids.debugStart(msg.warn);
     else if (msg.t === 'debugDepths' && this.allowTeleport) this.debugDepths(me, msg.boss === true);
@@ -616,7 +626,7 @@ export class WorldRoom {
       return null;
     }
     const id = `p${this.nextId++}`;
-    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), lastBlowAt: -Infinity, hiltUntil: 0, herenetAt: -Infinity, freeBlade: null, freeUse: null, shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, place: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
+    const m: Member = { id, name, accountId, close, state: null, send, windowStart: this.now(), msgs: 0, hits: 0, char, move: null, lastCorrectAt: 0, lastUse: new Map(), lastBlowAt: -Infinity, hiltUntil: 0, herenetAt: -Infinity, freeBlade: null, freeUse: null, lastBlowFrom: null, embacleAt: -Infinity,shotsUntil: 0, trail: [], chat: newChatBucket(this.now()), space: null, place: null, seen: new Set(), enemiesSeen: new Set(this.enemies.map((e) => e.id)), lfg: null };
     this.members.set(id, m);
     send({ t: 'welcome', id, players: this.infos(), enemies: this.enemies.map(netState), protocol: WORLD_PROTOCOL, spawns: this.raids.spawnInfos(), raid: this.raids.info(), shop: this.shopLeft() });
     // Their ignore list (signed-in players keep theirs).
@@ -765,12 +775,16 @@ export class WorldRoom {
     }
     // Hildegicel melting into a badly hurt enemy leaves a bare hilt, unless Herenet made this use ready.
     const melt = !!me.char && meltsInto(attackId, e.brain);
+    // Débâcle shatters a chilled enemy (docs/awakenings.md): from the server's own copy of the chill, guest or not.
+    const shatter = shatters(attackId, e.brain);
     used(); // only now: a hit that was refused isn't a use
     if (melt) this.melted(me);
     // Only an attack that breaks guards may (Guardbreaker, and some weapon skills).
-    const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak });
+    const res = e.brain.receiveHit({ damage, stagger, guardBreak: guardBreak && atk.guardBreak, shatter });
     // Its element, from the server's own attack table (elements.ts): a burn, a chill, a shock or a push away from the striker.
     if (atk.element && !res.ignored && !res.killed && !res.guarded) e.brain.applyElement(atk.element, res.damage, { x: p.x, z: p.z }, e.pos2);
+    // With the Moulin's pair awake, Débâcle chills what it didn't shatter, so the next one does.
+    if (attackId === 'debacle' && !shatter && !res.ignored && !res.killed && me.char && pairJoined('debacle', awakeOn(me.char.session))) e.brain.chill(DEBACLE.pairChillSeconds);
     this.stats.acceptedHits++;
     if (!res.ignored) {
       this.credit(e.id, me.id);
@@ -808,11 +822,27 @@ export class WorldRoom {
     const s = me.char?.session;
     const t = this.now();
     if (!s || t - me.lastBlowAt > HERENET_REPORT_MS || t - me.herenetAt < HERENET.restSeconds * 1000 - COOLDOWN_SLACK_MS) return;
-    const awake = [...wornAwakenings(s.gear().map((g) => g.item)), keyAwakeningOf(s.equipped()) ?? ''];
-    if (!pairJoined('herenet', awake)) return;
+    if (!pairJoined('herenet', awakeOn(s))) return;
     me.herenetAt = t;
     me.lastUse.delete('hildegicel');
     me.freeBlade = t;
+  }
+
+  /**
+   * Embâcle (docs/awakenings.md): the player's dodge carried them through this enemy's blow, so it's chilled. The browser
+   * decides the dodge, as it does the guard. The server chills the enemy only for a signed-in character wearing the
+   * awakened Moulin Sabatons, just after it sent them a blow from that very enemy, near it, and no more often than Embâcle
+   * rests. Everyone sees the chill with the enemy's state.
+   */
+  private embacle(me: Member, enemyId: string): void {
+    const s = me.char?.session;
+    const t = this.now();
+    if (!s || !me.state || me.lastBlowFrom !== enemyId || t - me.lastBlowAt > EMBACLE_REPORT_MS) return;
+    if (t - me.embacleAt < EMBACLE.restSeconds * 1000 - COOLDOWN_SLACK_MS) return;
+    if (!wornAwakenings(s.gear().map((g) => g.item)).includes('embacle')) return;
+    const e = this.enemyOf(me, enemyId);
+    if (!e || !e.brain.alive || dist2({ x: me.state.x, z: me.state.z }, e.pos2) > EMBACLE_REACH) return;
+    if (e.brain.chill(EMBACLE.chillSeconds) > 0) me.embacleAt = t;
   }
 
   private credit(enemyId: string, playerId: string): void {
@@ -931,6 +961,7 @@ export class WorldRoom {
       // The victim's client applies dodge i-frames and blocking to this raw hit.
       p.m.send({ t: 'playerHit', enemyId: e.id, damage: a.damage, heavy: !!a.heavy, attack: a.id });
       p.m.lastBlowAt = this.now();
+      p.m.lastBlowFrom = e.id;
       if (p.m.char) {
         this.pushChar(p.m, rewardHitTaken(p.m.char.session, a.damage), false);
         this.host?.changed(p.m.char);
@@ -1847,5 +1878,14 @@ export function netState(e: EnemySim): EnemyNetState {
   // What a player's element left on it (elements.ts): the browsers show it.
   const fx = statusFlags(b);
   if (fx) s.fx = fx;
+  // Chilled (docs/awakenings.md): the seconds left, in half-second steps, so the browser runs the same slower clock. It's
+  // sent again as it counts down (a refreshed chill shows within half a second), and dropped when it's over.
+  if (b.chilled) s.cd = { ch: Math.ceil(b.chilledFor * 2) / 2 };
   return s;
+}
+
+/** The awakened abilities on what a character has on: the weapon's, pressed with G, and the worn ones (docs/awakenings.md). */
+function awakeOn(s: LiveCharacter['session']): string[] {
+  const key = keyAwakeningOf(s.equipped());
+  return [...(key ? [key] : []), ...wornAwakenings(s.gear().map((g) => g.item))];
 }

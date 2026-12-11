@@ -40,6 +40,17 @@ describe('the named pieces', () => {
       expect(slotMaterial(shards.recipe!)?.lead, n.id).not.toBe(sign.lead);
     }
   });
+
+  it('give the Moulin’s each with the shard the other asks for, so the pair is worth trading', () => {
+    const [staff, sabatons] = ['moulin_staff', 'moulin_sabatons'].map((id) => NAMED_PIECES.find((n) => n.id === id)!);
+    const shardLead = (id: string) => slotMaterial(patternOf(namedBlueprint(id)!.piece)!.slots.find((s) => s.slot === 'shards')!.recipe!)?.lead;
+    const asks = (ability: string) => (AWAKENINGS[ability].signs!.find((s) => s.kind === 'shard') as { lead: string }).lead;
+    expect(shardLead(staff.id)).toBe(asks(sabatons.ability));
+    expect(shardLead(sabatons.id)).toBe(asks(staff.ability));
+    // The staff keeps its frame: core, shards, crystal, infusion and frame.
+    expect(patternOf(namedBlueprint(staff.id)!.piece)!.slots.map((s) => s.slot).sort()).toEqual(['core', 'crystal', 'frame', 'infusion', 'shards']);
+    expect(namedBlueprint(sabatons.id)!.piece.equip?.slot).toBe('feet');
+  });
 });
 
 describe('the chests’ pick', () => {
@@ -50,6 +61,16 @@ describe('the chests’ pick', () => {
       count.set(bp.name, (count.get(bp.name) ?? 0) + 1);
     }
     expect([...count.keys()].sort()).toEqual(['Hrofsele Greatsword', 'Hrofsele Mail']);
+    for (const n of count.values()) expect(n).toBeGreaterThan(900);
+  });
+
+  it('gives each character one of the Moulin’s two pieces, about half the time each', () => {
+    const count = new Map<string, number>();
+    for (let c = 0; c < 2000; c++) {
+      const bp = chestBlueprint(`pocket:${1_700_000_000_000 + c * 7919}:pocket_rimeglass`, { area: 'rimeglass', rarity: RIDX.epic, level: 22, sourceId: 'chest-pocket_rimeglass' });
+      count.set(bp.name, (count.get(bp.name) ?? 0) + 1);
+    }
+    expect([...count.keys()].sort()).toEqual(['Moulin Sabatons', 'Moulin Staff']);
     for (const n of count.values()) expect(n).toBeGreaterThan(900);
   });
 

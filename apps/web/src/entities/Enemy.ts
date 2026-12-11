@@ -3,11 +3,12 @@
  * post) the browser runs the sim; online the server runs it and this mirrors its state.
  */
 import * as THREE from 'three';
-import { angleDelta, forwardPoint, type EnemyAttackDef, type Vec2 } from '@alloy/game-rules';
+import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2 } from '@alloy/game-rules';
 import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
 import { ENEMY_POSES, POSE_DEAD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
+import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
@@ -23,7 +24,6 @@ const STYLES: Record<string, RigStyle> = {
   // cooling iron with the furnace in it; its pigs are small and still glowing.
   sow: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4a3a30', legs: '#2a2624', boots: '#201c1a', accent: '#ff6a1a', core: '#ff5a10', scale: 2.6, bulk: 1.9 },
   pig: { kind: 'construct', skin: '#5a4a40', body: '#4a3a32', armor: '#6a4a3a', legs: '#3a2e28', boots: '#2a221e', accent: '#ff8a3a', core: '#ff7a2a', scale: 0.6, bulk: 1.3 },
-  dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
   // The second roster (docs/enemies.md): stand-ins until the creative director's models. The Tuyère is a squat
   // furnace mouth with a hot core; the Clinker a slag hulk behind a slab; the Frazil small needle-ice; the Penitent a
   // tall, narrow hooded figure of packed snow; the Puckfist a pale, swollen puffball. The Woodwose wears the
@@ -39,6 +39,9 @@ const STYLES: Record<string, RigStyle> = {
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
 const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'mere_keeper']);
+/** A chilled enemy's rime (docs/awakenings.md). */
+const CHILL_TINT = new THREE.Color('#9fe8ff');
+
 /**
  * Resting tints for enemies that borrow another's model until they get their own: raiders
  * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
@@ -73,7 +76,9 @@ function poseFor(a: EnemyAttackDef): [Pose, Pose] {
 }
 
 /** An enemy's body, with what it carries. */
-function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleAnims | null; shield?: THREE.Group } {
+function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost; anims: RoleAnims | null; shield?: THREE.Group } {
+  // The Training Post: a pell of timber, sacking and straw (TrainingPost.ts).
+  if (type === 'dummy') return { body: new TrainingPost(), anims: null };
   const anims = ENEMY_ANIMS[type] ?? null;
   const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
   if (model) {
@@ -107,8 +112,9 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleA
  * The caller disposes of it.
  */
 export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
-  if (!ENEMY_ANIMS[type] && !STYLES[type]) return null;
+  if (!ENEMY_ANIMS[type] && !STYLES[type] && type !== 'dummy') return null;
   const { body, anims } = buildEnemyBody(type);
+  if (body instanceof TrainingPost) return { object: body.root, height: TrainingPost.HEIGHT, dispose: () => body.root.removeFromParent() };
   const tint = TINTS[type];
   if (tint) body.setTint(tint[0], tint[1]);
   if (body instanceof CharacterBody) {
@@ -135,7 +141,7 @@ export class Enemy {
   static fx: EnemyFxHooks | null = null;
   readonly id: string;
   readonly sim: EnemySim;
-  readonly body: Rig | CharacterBody;
+  readonly body: Rig | CharacterBody | TrainingPost;
   private readonly anims: RoleAnims | null;
   readonly object = new THREE.Group();
   position = new THREE.Vector3();
@@ -160,12 +166,6 @@ export class Enemy {
     this.anims = built.anims;
     this.shield = built.shield;
     this.object.add(this.body.root);
-    if (spawn.type === 'dummy') {
-      // A post: hide legs by planting the rig in a stake.
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.2, 6), new THREE.MeshStandardMaterial({ color: '#4a3626' }));
-      post.position.y = 0.6;
-      this.object.add(post);
-    }
     // Its death burst (the Puckfist's spores) is marked like an attack, around where it fell.
     // A thrown or cast attack's are lanes, one for each shot, as wide as what flies (docs/ranged-enemies.md).
     for (const a of def.deathBurst ? [...def.attacks, def.deathBurst] : def.attacks) {
@@ -241,6 +241,8 @@ export class Enemy {
 
   /** Local simulation (offline play and the training post). */
   update(dt: number, target: SimTarget): void {
+    this.striker.x = target.pos.x;
+    this.striker.z = target.pos.z;
     this.sim.step(dt, target);
     this.position.set(this.sim.x, this.sim.y, this.sim.z);
     this.speedNow = this.sim.speedNow;
@@ -262,7 +264,7 @@ export class Enemy {
       if (b.attack && ((b.state === 'attack' && this.lastState !== 'attack') || (burst && !this.lastBurst))) fx.attack(this, b.attack);
       if (b.attack && b.state === 'telegraph') fx.windup(this, b.attack, b.telegraphProgress(), dt);
       if (b.state === 'dead' && this.lastState !== 'dead') fx.died(this);
-      if (b.alive && (b.burn > 0 || b.chill > 0 || b.shock > 0)) fx.status(this, dt);
+      if (b.alive && (b.burn > 0 || b.shock > 0)) fx.status(this, dt);
     }
     this.lastState = b.state;
     this.lastBurst = burst;
@@ -286,10 +288,11 @@ export class Enemy {
     } else if (Math.abs(b.stateTime - s.st) > 0.25) b.stateTime = s.st;
     b.health = s.hp;
     b.phase2 = s.p2;
-    // Its elements, as the server has them: on or off is all the looks need.
+    // Chilled on the server: the same slower clock here (puppetUpdate), and the rime.
+    b.chilledFor = s.cd?.ch ?? 0;
+    // Its other elements, as the server has them: on or off is all the looks need.
     const fx = s.fx ?? '';
     b.burn = fx.includes('b') ? 1 : 0;
-    b.chill = fx.includes('c') ? 1 : 0;
     b.shock = fx.includes('s') ? 1 : 0;
     this.sim.attackCenter = s.cx !== undefined && s.cz !== undefined ? { x: s.cx, z: s.cz } : null;
     if (wasDead && b.alive) {
@@ -317,7 +320,9 @@ export class Enemy {
       this.yaw += angleDelta(this.yaw, s.yaw) * f;
       this.speedNow = Math.hypot(this.position.x - prevX, this.position.z - prevZ) / Math.max(dt, 1e-3);
     }
-    this.brain.stateTime += dt;
+    // A chill slows its wind-up, strike and recovery here as on the server; it counts down until the server's next word.
+    this.brain.stateTime += this.brain.clockStep(dt);
+    this.brain.chilledFor = Math.max(0, this.brain.chilledFor - dt);
     this.object.position.copy(this.position);
     this.object.rotation.y = this.yaw;
     this.updateTelegraphs();
@@ -364,10 +369,26 @@ export class Enemy {
     return { kind: 'loco', speed: this.speedNow };
   }
 
+  /** Where the one it's watching stood at the last step: the Training Post rocks away from them when struck. */
+  private readonly striker = { x: 0, z: 0 };
+  private lastFlash = 0;
+
   private animate(dt: number): void {
     if (this.far) return;
     const b = this.brain;
     if (b.state === 'dead') this.deadTime += dt;
+    if (this.body instanceof TrainingPost) {
+      // A blow sets hitFlash (Game.landHit), and one that breaks its poise staggers it: either rocks it.
+      const staggered = b.state === 'stagger' && this.lastState !== 'stagger';
+      if (this.hitFlash > this.lastFlash || staggered) {
+        this.body.struck(this.position.x - this.striker.x, this.position.z - this.striker.z, this.yaw, staggered);
+      }
+      this.body.update(dt);
+      this.applyTint(dt);
+      // After the flash has faded this frame: only a fresh blow raises it again.
+      this.lastFlash = this.hitFlash;
+      return;
+    }
     if (this.body instanceof CharacterBody && this.anims) {
       this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
       if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
@@ -375,8 +396,8 @@ export class Enemy {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
       }
-      // Chilled, it moves slower, and so does its animation.
-      this.body.update(dt * b.tempo(), this.animRequest(this.anims));
+      // Chilled (CHILL), its animation slows with its clock.
+      this.body.update(b.chilled ? dt / CHILL.timeMult : dt, this.animRequest(this.anims));
       this.applyTint(dt);
       return;
     }
@@ -416,9 +437,6 @@ export class Enemy {
       pose.rShoulder = [-0.4, 0, -0.1];
       pose.rElbow = [-0.6, 0, 0];
     }
-    if (this.def.kind === 'dummy') {
-      pose = { lShoulder: [0, 0, 1.4], rShoulder: [0, 0, -1.4], ...(b.state === 'stagger' ? { spine: [-0.3, 0, 0] } : {}) };
-    }
     rig.apply(pose, blend);
     this.applyTint(dt);
     if (this.shield) this.shield.visible = true;
@@ -435,6 +453,9 @@ export class Enemy {
       this.body.setTint(new THREE.Color('#ff4a1a'), glow * 0.45);
     } else if (b.state === 'stagger') {
       this.body.setTint(new THREE.Color('#ffe08a'), 0.25 + Math.sin(b.stateTime * 18) * 0.1);
+    } else if (b.chilled) {
+      // Chilled (docs/awakenings.md): rimed pale blue, shimmering, under the wind-up's red so the tell still reads first.
+      this.body.setTint(CHILL_TINT, 0.34 + Math.sin(b.chilledFor * 5) * 0.06);
     } else if (b.phase2 && this.body instanceof CharacterBody) {
       this.body.setTint(new THREE.Color('#ff5a1a'), 0.12 + Math.sin(b.stateTime * 4) * 0.05);
     } else {
