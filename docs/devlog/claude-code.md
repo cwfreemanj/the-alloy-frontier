@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 17:30 — Browser tests for #173 passed (the archer's poses)
+- **PR:** 173
+- **Asked for:** Neal (11 Dec): Yes, run them (the browser tests for #173, after the shot fix).
+- **Done:** Checked that main had not moved since 1b1d148 was merged in, that no other browser run or test server was going, and told the live sessions. Ran the full browser suite on spare ports (4198/2589), restored docs/multiplayer-view.png and docs/perf-latest.json afterwards, checked nothing from the run was left running, and told the sessions it was done.
+- **Not done / deferred:** Not merged: that waits for Neal's yes.
+- **Verified:** npm run test:e2e on #173's head f8bc988: 73 passed in 17.8 minutes, none failed. Typecheck, npm test (165 files, 1266 tests) and the build passed on the same code (29be329; f8bc988 only adds the dev log).
+
 ## 2026-12-11 17:09 — The archer's shot: no arm through the body (#173)
 - **PR:** 173
 - **Asked for:** Neal (11 Dec), looking at the raise and full-draw pictures: raising the bow, the arm is still inside the body; at the full draw it is still a little inside and needs to come out a bit more.
