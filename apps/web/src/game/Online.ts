@@ -466,6 +466,11 @@ export class Online {
     this.client?.send({ t: 'herenet' });
   }
 
+  /** Embâcle (docs/awakenings.md): our roll carried us through this enemy's blow; the server chills it if it agrees. */
+  sendEmbacle(enemyId: string): void {
+    this.client?.send({ t: 'embacle', enemyId });
+  }
+
   /** Per-frame: publish our avatar and animate other players. */
   update(dt: number): void {
     if (!this.online) return;

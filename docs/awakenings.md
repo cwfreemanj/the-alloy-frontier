@@ -1,8 +1,8 @@
 # Awakenings
 
-Abilities born of the forge (approved by Neal on 9 Dec 2026). This page covers part 2 of the plan in
-[handoff/forge-hand-and-awakenings.md](handoff/forge-hand-and-awakenings.md): the engine, and the Hrofsele's pair. Parts
-3 and 4 add the Moulin's and the Hornito's pairs, with the enemy conditions they need.
+Abilities born of the forge (approved by Neal on 9 Dec 2026). This page covers parts 2 and 3 of the plan in
+[handoff/forge-hand-and-awakenings.md](handoff/forge-hand-and-awakenings.md): the engine, the Hrofsele's pair, and the
+Moulin's pair with the chill it needs. Part 4 adds the Hornito's pair and scorch.
 
 ## What a player sees
 
@@ -71,6 +71,39 @@ mail saved Beowulf; then he found the giants' sword.
 only where the metal still holds stress woke Hildegicel on 60 of 60 boards at bright heat from Smithing 20, on 28 of
 60 at cherry, and on none at dull. The Hint button doesn't strike clean, so the hand is the player's to learn.
 
+## The Moulin's pair
+
+The Moulin is the shaft meltwater bores down through a glacier: the Rimeglass path's hidden way, under the Icefall Shelf.
+Both abilities are river ice: a jam, then the break-up.
+
+| Piece | Ability | What it does | Signs | Notes (placeholders) |
+|---|---|---|---|---|
+| Moulin Staff | **Débâcle** (G) | A lane of breaking ice 9 m ahead, at 1.3 times the weapon's damage. A chilled enemy in it **shatters**: 2.5 times the weapon's damage, staggered, and the chill spent. Waits 12 s, costs 5 stamina. | grain-led shard, water quench, spread only | "Slabs, not needles." "Back to the water it came from." "Never the hammer's point." |
+| Moulin Sabatons | **Embâcle** (worn) | When your dodge carries you through an enemy's blow, that enemy is **chilled** for 5 s. Rests 8 s. | dull heat, cold-led shard, stop short | "Stay away from the heat." "Cold in the shard." "Stop before the iron asks you to." |
+
+**Together:** Débâcle also chills what it doesn't shatter, so the next one shatters it. Jam, then break.
+
+**The chill** (`CHILL` in `packages/game-rules/src/enemy.ts`): a chilled enemy winds up, strikes and recovers 40% slower,
+and moves 30% slower. A new chill refreshes the old one rather than adding to it, and elites and bosses shake it off in
+half the time. It shows as rime on the enemy, pale blue under the wind-up's red, so the tell still reads first.
+
+**What the chest gives:**
+- The pattern is epic, level 22, built on the game's conduit staff or crystal-heel boots, made stronger by its rarity.
+- The materials for one making. Each chest's shards are the ones the *other* piece asks for: frostglass splinters (cold)
+  with the staff, rime flint (grain) with the sabatons. So neither answers its own sign, and the pair is worth trading.
+
+**Balance, measured** (the Moulin's 7×7 board, 60 boards a row, catalysts at 0.8, bar 65%):
+- **Embâcle**, with the Hint button as the smith, stopping a strike short at dull heat: woke on 33 of 60 boards at
+  Smithing 16 (the least that can make the sabatons), 52 at 25 and 30, and all 60 from 40.
+- **Débâcle**, struck only with spreads (a greedy smith): 48 of 60 at dull heat from Smithing 16, 57 at 30, all 60 at
+  50; about 12 at cherry, and none at bright. Spreads overwork eased squares, and only dull heat forgives that, so the
+  hand's own note points the smith to the cold forge. Both of the Moulin's pieces want it.
+
+**Notes on the build:**
+- **The lane is a narrow arc** (24° over 9 m). Near the caster the target's own body widens it, so it's a lane close in
+  too, and neither the browser's hit code nor the server's reach check needed anything new.
+- **The heat comes first** in Embâcle's notes, so the note any smith can read is "Stay away from the heat."
+
 ## Who decides
 
 | What | Decided by |
@@ -79,19 +112,24 @@ only where the metal still holds stress woke Hildegicel on 60 of 60 boards at br
 | Hildegicel | **The server**, as any hit: only with the awakened piece in hand, its cooldown, the melt from the enemy's own health, and the 12 s hilt, which it enforces. |
 | Herenet | **The browser**, as armour, guard and dodge are today. It only changes what reaches the player. |
 | Herenet readying Hildegicel | **The server** accepts the browser's `{t:'herenet'}` only for a signed-in character wearing both awakened pieces, within 1.5 s of a blow it sent them, and no more often than Herenet rests. Then it lets Hildegicel go at once, and that use leaves no hilt. |
+| Débâcle and its shatter | **The server**, as any hit: only with the awakened staff in hand, its cooldown, and the shatter from its own copy of the enemy's chill. With the pair awake it chills what it didn't shatter. |
+| Embâcle | **The browser** decides the dodge, as it does the guard. **The server** chills the enemy on the browser's `{t:'embacle', enemyId}` only for a signed-in character wearing the awakened sabatons, within 1.5 s of a blow it sent them from that very enemy, within 8 m of it, and no more often than Embâcle rests. |
+| The chill | **The server's** enemy brain. It sends the seconds left with the enemy's state (`cd.ch`, in half-second steps), and the browser runs the same slower clock while it lasts. |
+| What others see | The avatar's `aw`: the awakened abilities on what a player has on. The server sets it for a signed-in player from its own copy; a guest's browser sends its own. |
 
 Guests play offline by the same rules, in the browser.
 
 ## The chests
 
 - **The pick:** `chestBlueprint` gives one of a way's named pieces, picked with a mixed hash. A way without named
-  pieces yet (the Ashfall and Rimeglass ways, until parts 3 and 4) gives a secret blueprint, as before.
+  pieces yet (the Ashfall way, until part 4) gives a secret blueprint, as before.
 - **The hash fix:** `secretPiece` now stirs every bit of the seed's hash (`mixedHash`). The old one reached 9 of its 18
   pieces and gave a character the same kind from every chest. Now all 18 come out, each way's pick independent of the
   others. Contracts' secret blueprints use the same pick, so new contracts' pieces change; nothing already found does.
-- **Opening again:** a chest has a version (`POCKET_VERSION`). The Hrofsele's is 2: a character who emptied it before can
-  open it once more for a named piece. The save marks it `pocket_thornveil@2` in `explore.looted`, which the save's
-  checks already allow (strings up to 48 characters, at most 64 of them).
+- **Opening again:** a chest has a version (`POCKET_VERSION`). The Hrofsele's and the Moulin's are 2: a character who
+  emptied one before can open it once more for a named piece. The save marks it `pocket_thornveil@2` or
+  `pocket_rimeglass@2` in `explore.looted`, which the save's checks already allow (strings up to 48 characters, at most
+  64 of them).
 
 ## Where it lives
 
@@ -102,9 +140,10 @@ Guests play offline by the same rules, in the browser.
 | The hand, and the forge handing it over | `handSigns` in `packages/crafting/src/puzzle.ts`, `planForge` in `forge.ts` | `packages/crafting/test/awakenings.test.ts` |
 | The named pieces and the chests' pick | `packages/frontier/src/named.ts`, `chestBlueprint` and `mixedHash` in `found.ts` | `packages/frontier/test/named.test.ts` |
 | The chest's version | `packages/session/src/pockets.ts` | `packages/session/test/pockets.test.ts` |
-| What the abilities do | `packages/game-rules/src/awakenings.ts`; the attack in `combat.ts`; the melt in `targetMultiplier` | `packages/game-rules/test/awakenings.test.ts` |
-| The server | `hit`, `melted` and `herenet` in `apps/server/src/worldRoom.ts`; the `herenet` message in `packages/protocol/src/world.ts` | `apps/server/test/awakenings.test.ts` |
-| The browser | `landHit`, `hitLocalPlayer`, `melted`, `herenetTurned` in `Game.ts`; the G slot and worn line in `Hud.ts`; the notes and the answer in `ForgePanel.ts`; item details | (the unit tests above; browser tests to come) |
+| What the abilities do | `packages/game-rules/src/awakenings.ts`; the attacks in `combat.ts`; the melt and the shatter in `targetMultiplier` | `packages/game-rules/test/awakenings.test.ts` |
+| The chill | `CHILL`, `chill`, `clockStep` and `receiveHit`'s `shatter` in `packages/game-rules/src/enemy.ts` | same |
+| The server | `hit`, `melted`, `herenet`, `embacle` and `netState`'s `cd` in `apps/server/src/worldRoom.ts`; the `herenet` and `embacle` messages, `cd` and `aw` in `packages/protocol/src/world.ts` | `apps/server/test/awakenings.test.ts`, `moulin.test.ts` |
+| The browser | `landHit`, `hitLocalPlayer`, `melted`, `herenetTurned`, `shattered`, `embacle` in `Game.ts`; the mirror's chill in `Enemy.ts`; the looks in `fx/moulin.ts`; the G slot and worn line in `Hud.ts`; the notes and the answer in `ForgePanel.ts`; item details | (the unit tests above; browser tests to come) |
 
 `item-gen` can't import `game-rules`, so the plan's single registry is in two halves: what wakes an ability (item-gen)
 and what it does in a fight (game-rules).
@@ -119,15 +158,26 @@ Both are proposals, from the way's own language, Old English. Each is used in on
 - **Herenet**: "war-net", Beowulf's mail shirt. It's found only once, at line 1553; in the same fight it turned the
   hag's blade and saved his life. Source: [CLASP, Oxford](https://clasp.ell.ox.ac.uk/db-latest/word/herenet).
 
-The pieces' own names stay plain: Hrofsele Greatsword, Hrofsele Mail.
+The Moulin's are French river words, as Quebec's rivers use them:
+- **Débâcle**: a river's ice breaking up in the thaw, from *débâcler*, "to unbar". It's English "debacle"'s first
+  sense (1802); "rout" came later, and fits too. Sources:
+  [Merriam-Webster](https://www.merriam-webster.com/dictionary/debacle),
+  [OQLF](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/26522622/debacle).
+- **Embâcle**: an ice jam, broken ice piling up until it blocks a river. Source:
+  [OQLF](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/26522620/embacle).
+
+The pieces' own names stay plain: Hrofsele Greatsword, Hrofsele Mail, Moulin Staff, Moulin Sabatons.
 
 ## Not done yet
 
 - **The creative director's part** (NEEDED, their item 27): the notes' words, the two pieces' looks and models (the
   mail borrows the lamellar chest for now), and the abilities' final looks. Today Hildegicel borrows the leaping
   overhead's animation, its melt is an icy burst, and Herenet is a white flash with "TURNED ASIDE".
-- **Others see less than you do:** the avatar's `aw` field from the plan (worn abilities, for other players' effects)
-  is left for part 3, where the enemy conditions need the same channel.
+- **The Moulin's looks** (the creative director's, NEEDED): the two pieces borrow the conduit staff and the
+  sabatons in the frostglass colours; Débâcle borrows the blast's swing, with slabs heaving up along the lane; the chill
+  is a pale-blue rime with drifting motes; a shatter is a burst of shards with a ring.
+- **Others see what's awake on a player** through `aw`, but nothing draws it yet beyond the abilities' own effects (a
+  frost glint on worn sabatons, say): the channel is there for the looks.
 - **The blade isn't hidden** during the bare hilt; the HUD says so instead.
-- **Browser tests** for the notes and an awakened piece.
-- Parts 3 and 4: enemy conditions (chill, scorch, shatter) and the Moulin's and Hornito's pairs, with their chests.
+- **A browser test** for Débâcle and Embâcle.
+- Part 4: the Hornito's pair and scorch, with its chest.

@@ -51,7 +51,11 @@ export interface NamedPiece {
 /**
  * The Hrofsele (Old English "roofed hall"): the Merewife's hall under the Deepwood, the Thornveil's hidden way. In
  * Beowulf the fight in Grendel's mother's hall gives both its abilities: the giants' sword and the war-net.
- * Parts 3 and 4 of the plan add the Moulin's and the Hornito's.
+ *
+ * The Moulin: the shaft meltwater bores down through a glacier, the Rimeglass path's hidden way. Each of its pieces comes
+ * with the shard the other's ability asks for, so the pair is something to trade for.
+ *
+ * Part 4 of the plan adds the Hornito's.
  */
 export const NAMED_PIECES: readonly NamedPiece[] = [
   {
@@ -94,6 +98,47 @@ export const NAMED_PIECES: readonly NamedPiece[] = [
     ],
     look: { shape: 'lamellar', blend: 'briarheart' },
     lore: 'A shirt from the Merewife’s hall, ring through ring, still supple. Its smith left three notes in the margin, the last two in a hand that takes some reading.',
+  },
+  {
+    id: 'moulin_staff',
+    pocket: 'pocket_rimeglass',
+    area: 'rimeglass',
+    name: 'Moulin Staff',
+    base: 'ironglass_staff',
+    branch: 'staff',
+    ability: 'debacle',
+    rarity: 'epic',
+    level: 22,
+    // Its shards are cold (the sabatons' sign): the ability asks for grain ones. Core, shards, crystal, infusion, frame.
+    materials: [
+      { materialId: 'frostpine', quantity: 3 },
+      { materialId: 'frost_glass', quantity: 2 },
+      { materialId: 'aurora_beryl', quantity: 3 },
+      { materialId: 'tidal_brine', quantity: 1 },
+      { materialId: 'pallid_mithril', quantity: 1 },
+    ],
+    look: { shape: 'cage', blend: 'frostglass' },
+    lore: 'A staff cut where the meltwater drops into the glacier, its cage still beaded with ice. Its smith left three notes in the margin, the last two in a hand that takes some reading.',
+  },
+  {
+    id: 'moulin_sabatons',
+    pocket: 'pocket_rimeglass',
+    area: 'rimeglass',
+    name: 'Moulin Sabatons',
+    base: 'ironglass_sabatons',
+    branch: 'sabatons',
+    ability: 'embacle',
+    rarity: 'epic',
+    level: 22,
+    // Its shards are grain (the staff's sign): the ability asks for cold ones.
+    materials: [
+      { materialId: 'pallid_mithril', quantity: 3 },
+      { materialId: 'rime_flint', quantity: 2 },
+      { materialId: 'glacial_heart', quantity: 1 },
+      { materialId: 'cryo_silver', quantity: 1 },
+    ],
+    look: { shape: 'sabatons', blend: 'frostglass' },
+    lore: 'Boots shod for the ice at the bottom of the shaft, the plates frosted where the water never stops. Their smith left three notes in the margin, the last two in a hand that takes some reading.',
   },
 ];
 
