@@ -75,8 +75,8 @@ export interface AwakeningDef {
 const STORM_ARC = 'Material-born ability: discharge the ironglass edge in a ring of lightning around you.';
 
 /**
- * Every ability a piece can wake. Parts 3 and 4 of the plan add the Moulin's and the Hornito's pairs.
- * Hrofsele: Old English "roofed hall", Grendel's mother's hall in Beowulf, where both of these come from.
+ * Every ability a piece can wake: the Storm Arc, the Hrofsele's pair and the Moulin's. Part 4 of the plan adds the
+ * Hornito's. Hrofsele: Old English "roofed hall", Grendel's mother's hall in Beowulf, where both of its pair come from.
  */
 export const AWAKENINGS: Readonly<Record<string, AwakeningDef>> = {
   storm_arc: {
@@ -140,6 +140,55 @@ export const AWAKENINGS: Readonly<Record<string, AwakeningDef>> = {
     pair: 'hildegicel',
     staminaCost: 0,
     cooldown: 90,
+    radius: 0,
+    damageMultiplier: 0,
+    staggerMultiplier: 0,
+  },
+  // The Moulin (the shaft meltwater bores down through a glacier), the Rimeglass path's hidden way. French river words,
+  // as Quebec's rivers have them (OQLF): a débâcle is the ice breaking up in the thaw, an embâcle the ice jamming.
+  debacle: {
+    id: 'debacle',
+    name: 'Débâcle',
+    kind: 'key',
+    description: 'A lane of breaking ice, 9 metres ahead. A chilled enemy in it shatters: two and a half times the damage, staggered, and the chill spent.',
+    element: 'frost',
+    icon: 'floes',
+    rating: 100,
+    bar: 0.65,
+    signs: [
+      { kind: 'shard', lead: 'grain' },
+      { kind: 'quench', temper: 'water' },
+      { kind: 'hand', hand: 'spread_only' },
+    ],
+    notes: ['Slabs, not needles.', 'Back to the water it came from.', 'Never the hammer’s point.'],
+    way: 'moulin',
+    pair: 'embacle',
+    staminaCost: 5,
+    cooldown: 12,
+    radius: 9,
+    damageMultiplier: 1.3,
+    staggerMultiplier: 1.5,
+  },
+  embacle: {
+    id: 'embacle',
+    name: 'Embâcle',
+    kind: 'worn',
+    description: 'When your dodge carries you through an enemy’s blow, that enemy is chilled for 5 seconds: slower to strike and to move. It rests 8 seconds before it can again.',
+    element: 'frost',
+    icon: 'snowflake',
+    rating: 90,
+    bar: 0.65,
+    // The heat first: the note any smith can read is the one the forge's own fire works against.
+    signs: [
+      { kind: 'heat', heat: 'dull' },
+      { kind: 'shard', lead: 'cold' },
+      { kind: 'hand', hand: 'stop_short' },
+    ],
+    notes: ['Stay away from the heat.', 'Cold in the shard.', 'Stop before the iron asks you to.'],
+    way: 'moulin',
+    pair: 'debacle',
+    staminaCost: 0,
+    cooldown: 8,
     radius: 0,
     damageMultiplier: 0,
     staggerMultiplier: 0,
