@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 10:29 — Browser run on the elements stack: green once #165's stale test word is fixed
+- **PR:** 166
+- **Asked for:** Neal (11 Dec): if the conflicts are fixed, run the browser checks; once everything is green, merge and push.
+- **Done:**
+  - Brought main (#168, the held weapons) into #166, #167 and #169. Only this log conflicted, plus loose() in #169: #168's arrow now starts from the one on the string (Player.shotFrom), in front of #169's aimTarget(). Pointed #167 and #169 at main.
+  - Ran the whole browser suite on #169's head 2fc63fe, which contains #166, #167 and main with #168: ports 4188/2579, test Chrome muted, the other Alloy sessions told first and holding theirs.
+  - The one failure was the weapon-skills test (slice.spec.ts), which still expected a passive you have to read 'Always'. #165 changed that status to 'Passive' (Neal's notes) and merged without a browser run, so this test has failed on main since #165. Changed the test's word to 'Passive'; .taken marks only a passive you have, so the check still means what it did.
+  - Put back docs/multiplayer-view.png and docs/perf-latest.json, which the run rewrites.
+- **Not done / deferred:** Not merged as of this entry: #166, #167 and #169 merge in that order, on Neal's word, once GitHub's required check passes on each new head.
+- **Verified:**
+  - After main came in: npm run typecheck, npm test and npm run build passed on each branch (#166: 1,242 tests; #167: 1,251; #169: 1,258).
+  - Whole browser run on 2fc63fe: 72 passed, 1 failed (18.0 min), the weapon-skills test at slice.spec.ts:448 (expected 'Always', got '+4% chance of a critical hit' and 'Passive').
+  - With the word changed, that test passed on its own on the same code (31 s).
+
 ## 2026-12-10 21:24 — Elements (#166) now use the Moulin's chill (#164)
 - **PR:** 166
 - **Asked for:** Once #164 merged, make #166's ice use its chill (agreed with the session that wrote #164) instead of a second chill.
