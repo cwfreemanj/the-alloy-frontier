@@ -221,6 +221,8 @@ export interface SkillTarget {
   state: string;
   health: number;
   def: { maxHealth: number };
+  /** Chilled now (Débâcle shatters it). */
+  chilled?: boolean;
 }
 /** In an attack, or just out of one: from its first tell until it has recovered. */
 const ATTACKING = ['telegraph', 'attack', 'recover'];
@@ -231,7 +233,7 @@ export function targetMultiplier(attackId: string, target: SkillTarget): number 
   let m = 1;
   if (s?.finisher && (target.state === 'stagger' || target.health / target.def.maxHealth < s.finisher.belowHealth)) m *= s.finisher.multiplier;
   if (s?.opening && ATTACKING.includes(target.state)) m *= s.opening;
-  // An awakened ability's own (Hildegicel melts into a badly hurt enemy).
+  // An awakened ability's own (Hildegicel melts into a badly hurt enemy, Débâcle shatters a chilled one).
   return m * awakeningMultiplier(attackId, target);
 }
 

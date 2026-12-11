@@ -189,6 +189,46 @@ reviewed it. These dated items come before everything below.
    - The lore lines on the two patterns.
 
    See [awakenings.md](awakenings.md). About 20 minutes to read, longer for models.
+28. **The Training Post and the grass** (your area: world art).
+   - The Training Post is now a pell: a timber post and crossbar on crossed feet, and a sack stuffed with straw, tied with
+     rope, with a target painted on it. It's built in code from the workshop's parts and materials (`TrainingPost.ts`), and
+     rocks back on its feet when hit.
+   - The village's wind grass is now the MegaKit's grass, clover and flowers (CC0), in patches: meadow, dry grass, clover,
+     flowers, long grass by the paths, and the Deepwood's undergrowth. Each kind's colour, mix and size is in `PATCHES` in
+     `GrassField.ts`.
+
+   **What to do:**
+   - Walk the village and the Ironwood Trail, and hit the post a few times.
+   - Say what to change: the post's look, and the grass's colours, sizes and how much of it there is.
+   - With the technical director, pick which stand-ins to replace next from [stand-ins.md](stand-ins.md) (his item 18).
+
+   About 15 minutes.
+29. **Bodies for three townsfolk** (your areas: models and animation). Neal approved three townsfolk on 10 Dec. Their
+   names are Cornish, like the mine's, and `packages/world/src/townsfolk.ts` gives each one's meaning:
+   - **Pasco**, the lamplighter, tends the square's lamps.
+   - **Loveday**, the water-carrier, goes from the well to two cottages' doors.
+   - **Jory**, the carter, goes between the south road and the forge's yard.
+
+   They already walk their rounds (`TOWNSFOLK` in that file), but they aren't drawn until they have bodies: no model we
+   have fits without doubling Orla, Ubrella or the players' Maria.
+
+   **What to do:** make a model for each, as you did for Ubrella. Then add it to `NPC_ANIMS` in
+   `apps/web/src/entities/models/animSets.ts` (the model, its height and an idle clip), and they appear on their rounds.
+   They walk with the players' walk clip, and stop to face anyone who comes near.
+
+30. **The Moulin's named pieces and their abilities** (your areas: words, models and the look of things). The Rimeglass
+   path's hidden way now gives the Moulin Staff or the Moulin Sabatons. The staff can wake Débâcle (G: a lane of
+   breaking ice that shatters a chilled enemy), the sabatons Embâcle (worn: a roll through an enemy's blow chills it).
+
+   **What to do:**
+   - The notes' words are placeholders ("Stay away from the heat.", "Never the hammer's point."): rewrite them as the
+     smith would have.
+   - The two pieces' looks and models: they borrow the conduit staff and the sabatons, in the frostglass colours.
+   - The looks of the abilities and the chill: Débâcle's slabs heaving up along the lane, the chill's pale-blue rime and
+     drifting motes, the shatter's burst of shards, Embâcle's puff of frost.
+   - The lore lines on the two patterns.
+
+   See "The Moulin's pair" in [awakenings.md](awakenings.md). About 15 minutes to read, longer for models.
 
 ## Technical director (git name `Neal`)
 
@@ -305,5 +345,25 @@ reviewed it. These dated items come before everything below.
        sent, once per rest;
      - the Hrofsele's chest opens once more (`pocket_thornveil@2` in `explore.looted`);
      - the chests' pick has a mixed hash, so new contracts' secret pieces change.
+
+   About 15 minutes.
+18. **Pick the next stand-ins to replace**, with the creative director (their item 28). [stand-ins.md](stand-ins.md) lists
+   what's left, with the quickest way to replace each. Some take an hour from the MegaKit (CC0, already downloaded): the
+   Emberleaf herb, the paths' gather patches and timber trees. The rest need the creative director's models. About 10
+   minutes.
+19. **The Moulin's pair: the names, the numbers, then the server side** (your areas: names, numbers, protocol and
+   authority).
+   - **The names** Débâcle and Embâcle are proposals (French river ice: the break-up and the jam), with their sources
+     in [awakenings.md](awakenings.md): keep them or choose others.
+   - **The numbers:** a 65% bar; Débâcle's 9 m lane at 1.3 times the weapon's damage, its shatter at 2.5, its 12-second
+     wait and 5 stamina; the chill's 5 seconds, 40% slower attacks and 30% slower feet, half for elites and bosses;
+     Embâcle's 8-second rest.
+   - **The server side:**
+     - the shatter from the server's own copy of the chill, and the pair's chill on what Débâcle doesn't shatter;
+     - a new `{t:'embacle'}` message, accepted only for the awakened sabatons, within 1.5 s of a blow the server sent
+       from that very enemy, within 8 m, once per rest (signed-in only, like Herenet's);
+     - enemies carry `cd` (the chill left, in half-second steps), and avatars `aw` (what's awake on them, set by the
+       server for signed-in players); both optional, so no protocol bump;
+     - the Moulin's chest opens once more (`pocket_rimeglass@2`).
 
    About 15 minutes.

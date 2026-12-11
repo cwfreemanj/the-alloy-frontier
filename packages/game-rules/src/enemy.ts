@@ -25,6 +25,16 @@ export type EnemyState =
   | 'dead';
 
 /**
+ * Chilled (docs/awakenings.md, the Moulin's pair): its wind-up, strike and recovery take 40% longer, and it moves 30%
+ * slower. A new chill refreshes the old one rather than adding to it; elites and bosses shake it off in half the time.
+ * Débâcle shatters a chilled enemy: the chill is spent and it's staggered (`shatterStagger`, as a guard break's 1.8 is).
+ */
+export const CHILL = { timeMult: 1.4, moveMult: 0.7, eliteShare: 0.5, shatterStagger: 1.5 } as const;
+
+/** The states a chill slows: winding up, striking and recovering. */
+const CHILL_SLOWS: ReadonlySet<EnemyState> = new Set<EnemyState>(['telegraph', 'attack', 'recover']);
+
+/**
  * A thrown or cast attack (docs/ranged-enemies.md). As it goes off the enemy looses `count` of them (one, unless it's a
  * volley fanned over `spreadDeg`) along the line it committed to. Each flies straight at `speed` (m/s) for the attack's
  * `range`, and stops at the first player whose body it crosses (`radius`: its own size), a wall or the ground
@@ -365,6 +375,8 @@ export interface EnemyHitInput {
   damage: number;
   stagger: number;
   guardBreak: boolean;
+  /** Débâcle shattering a chilled enemy: the chill is spent and it's staggered (CHILL). */
+  shatter?: boolean;
 }
 
 export interface EnemyHitResult {
@@ -392,12 +404,12 @@ export class EnemyBrain {
   openerUsed = false;
   /** Seconds during which poise damage is ignored (prevents stagger-locking). */
   staggerImmunity = 0;
-  // ---- Elements on it (elements.ts): what a player's fire, ice, thunder and wind left behind ----
+  /** Seconds of chill left (CHILL). A player's ice (elements.ts) chills through the same chill(). */
+  chilledFor = 0;
+  // ---- Elements on it (elements.ts): what a player's fire, thunder and wind left behind (ice is the chill above) ----
   /** Seconds of burning left, and the damage a second it does. */
   burn = 0;
   burnDps = 0;
-  /** Seconds chilled: it moves and acts slower meanwhile (tempo). */
-  chill = 0;
   /** Seconds a shock shows for; and the seconds before another can stun it. */
   shock = 0;
   shockImmunity = 0;
@@ -421,6 +433,27 @@ export class EnemyBrain {
 
   get guarding(): boolean {
     return this.state === 'guard';
+  }
+
+  /** Chilled now (CHILL): slower to wind up, strike, recover and move. */
+  get chilled(): boolean {
+    return this.chilledFor > 0 && this.state !== 'dead';
+  }
+
+  /**
+   * Chill it for `seconds` (half that for an elite or a boss). A new chill refreshes the old one, never adds to it. Returns
+   * the seconds it's chilled for now (0: it can't be, being dead or gone home).
+   */
+  chill(seconds: number): number {
+    if (!(seconds > 0) || this.state === 'dead' || this.state === 'return' || this.def.kind === 'dummy') return 0;
+    const s = seconds * (this.def.kind === 'elite' ? CHILL.eliteShare : 1);
+    this.chilledFor = Math.max(this.chilledFor, s);
+    return this.chilledFor;
+  }
+
+  /** How far its clock runs in `dt`: a chill slows its wind-up, strike and recovery (the browser's mirror runs it too). */
+  clockStep(dt: number): number {
+    return this.chilled && CHILL_SLOWS.has(this.state) ? dt / CHILL.timeMult : dt;
   }
 
   /** Windup duration, accelerated in phase 2. */
@@ -475,26 +508,21 @@ export class EnemyBrain {
     return this.phase2 && this.def.phase2 ? this.def.phase2.speedMult : 1;
   }
 
-  /** How fast it moves and acts: slower while chilled (elements.ts). */
-  tempo(): number {
-    return this.chill > 0 ? ELEMENT.ice.tempo : 1;
-  }
-
   /**
-   * One step: its elements first (a burn hurts, a chill and a shock wear off), then the state machine at its pace, and its
-   * intent at that pace too. A chilled enemy's windups, blows and recoveries all take longer, and it walks slower.
+   * One step: its elements first (a burn hurts, a shock wears off), then the state machine. A chill slows its clock (the
+   * wind-up, the strike and the recovery) and its feet (CHILL), and wears off.
    */
   update(dt: number, p: EnemyPerception): EnemyIntent {
     this.burnedOut = false;
     if (dt > 0) this.tickElements(dt);
     if (this.burnedOut) return { move: 'none', speed: 0, facePlayer: false, turnRate: this.def.turnRate };
-    const tempo = this.tempo();
-    const intent = this.think(dt * tempo, p);
-    return tempo === 1 ? intent : { ...intent, speed: intent.speed * tempo, turnRate: intent.turnRate * tempo };
+    const slowed = this.chilled;
+    const intent = this.think(dt, p);
+    if (dt > 0) this.chilledFor = this.state === 'dead' ? 0 : Math.max(0, this.chilledFor - dt);
+    return slowed && intent.speed > 0 ? { ...intent, speed: intent.speed * CHILL.moveMult } : intent;
   }
 
   private tickElements(dt: number): void {
-    this.chill = Math.max(0, this.chill - dt);
     this.shock = Math.max(0, this.shock - dt);
     this.shockImmunity = Math.max(0, this.shockImmunity - dt);
     if (this.burn <= 0) return;
@@ -527,7 +555,8 @@ export class EnemyBrain {
         return;
       }
       case 'ice':
-        this.chill = ELEMENT.ice.seconds;
+        // The Moulin's own chill (CHILL): half as long on an elite or a boss, and never on the training post.
+        this.chill(ELEMENT.ice.seconds);
         return;
       case 'thunder':
         this.shock = ELEMENT.thunder.stun;
@@ -566,7 +595,7 @@ export class EnemyBrain {
   private clearElements(): void {
     this.burn = 0;
     this.burnDps = 0;
-    this.chill = 0;
+    this.chilledFor = 0;
     this.shock = 0;
     this.shockImmunity = 0;
     this.push = null;
@@ -575,7 +604,7 @@ export class EnemyBrain {
   private think(dt: number, p: EnemyPerception): EnemyIntent {
     const idle: EnemyIntent = { move: 'none', speed: 0, facePlayer: false, turnRate: this.def.turnRate };
     if (!(dt > 0)) return idle;
-    this.stateTime += dt;
+    this.stateTime += this.clockStep(dt);
     this.timeSinceHit += dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.staggerImmunity = Math.max(0, this.staggerImmunity - dt);
@@ -729,6 +758,11 @@ export class EnemyBrain {
     let stagger = Number.isFinite(hit.stagger) ? Math.max(0, hit.stagger) : 0;
     this.timeSinceHit = 0;
     let forceStagger = 0;
+    // Débâcle shatters a chilled enemy: the chill is spent, and it reels (CHILL).
+    if (hit.shatter && this.chilled) {
+      this.chilledFor = 0;
+      forceStagger = CHILL.shatterStagger;
+    }
 
     if (this.state === 'guard' && this.def.guard) {
       if (hit.guardBreak) {
@@ -782,6 +816,7 @@ export class EnemyBrain {
   reset(): void {
     this.health = this.def.maxHealth;
     this.poiseDamage = 0;
+    this.chilledFor = 0;
     this.attack = null;
     this.phase2 = false;
     this.openerUsed = false;

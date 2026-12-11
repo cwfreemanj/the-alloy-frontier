@@ -6,7 +6,7 @@
 import type { WeaponStats } from '@alloy/item-gen';
 import { incomingContest } from './attributes';
 import type { SkillElement } from './elements';
-import { HILDEGICEL, isKeyAwakening } from './awakenings';
+import { DEBACLE, HILDEGICEL, isKeyAwakening } from './awakenings';
 import { SKILL_ATTACKS, isSkill, type SkillAttackId } from './skills';
 import {
   STAMINA_CONFIG,
@@ -20,11 +20,11 @@ import {
   type StaminaState,
 } from './stamina';
 
-export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | 'hildegicel' | 'shield_throw' | SkillAttackId | RangedAttackId;
+export type AttackId = 'light1' | 'light2' | 'light3' | 'heavy' | 'guardbreaker' | 'storm_arc' | 'hildegicel' | 'debacle' | 'shield_throw' | SkillAttackId | RangedAttackId;
 /** Bows shoot arrows and staves cast bolts (playtest 3 Dec): the light and heavy attacks of a ranged weapon. */
 export type RangedAttackId = 'shot' | 'power_shot' | 'bolt' | 'blast';
 export type RangedKind = 'bow' | 'staff';
-export type ActionKind = 'light' | 'heavy' | 'guardbreaker' | 'dodge' | 'storm_arc' | 'hildegicel' | 'shield_throw' | SkillAttackId;
+export type ActionKind = 'light' | 'heavy' | 'guardbreaker' | 'dodge' | 'storm_arc' | 'hildegicel' | 'debacle' | 'shield_throw' | SkillAttackId;
 
 export interface AttackDefinition {
   id: AttackId;
@@ -78,6 +78,9 @@ export const ATTACKS: Record<AttackId, AttackDefinition> = {
   shield_throw: { id: 'shield_throw', name: 'Shield Throw', stamina: 'shield_throw', windup: 0.3, active: 0.06, recovery: 0.4, damageMult: 1.6, staggerMult: 2.6, range: 14, arcDeg: 24, lunge: 0, guardBreak: false, cooldown: 12, heavy: true, thrown: { speed: 22 }, spread: { kind: 'chain', targets: 2, reach: 8 } },
   // Hildegicel (docs/awakenings.md): an overhead blow from the awakened Hrofsele Greatsword. awakenings.ts has its melt.
   hildegicel: { id: 'hildegicel', name: 'Hildegicel', stamina: 'hildegicel', windup: 0.55, active: 0.18, recovery: 0.6, damageMult: HILDEGICEL.blow, staggerMult: 3, range: 3, arcDeg: 90, lunge: 1, guardBreak: false, cooldown: 40, heavy: true },
+  // Débâcle (docs/awakenings.md): a lane of breaking ice from the awakened Moulin Staff, 9 m ahead. Its narrow arc is a lane
+  // close in too, as `inArc` widens by the target's body near the caster. awakenings.ts has its shatter.
+  debacle: { id: 'debacle', name: 'Débâcle', stamina: 'debacle', windup: 0.4, active: 0.22, recovery: 0.5, damageMult: DEBACLE.blow, staggerMult: 1.5, range: 9, arcDeg: 24, lunge: 0, guardBreak: false, cooldown: 12, heavy: true },
   // Ranged (playtest 3 Dec): a bow's shot and drawn shot, a staff's bolt and blast. Narrow arcs: they aim.
   shot: { id: 'shot', name: 'Shot', stamina: 'light', windup: 0.3, active: 0.06, recovery: 0.32, damageMult: 1, staggerMult: 0.6, range: 24, arcDeg: 14, lunge: 0, guardBreak: false, heavy: false, projectile: { kind: 'arrow', speed: 38, weapon: 'bow' } },
   power_shot: { id: 'power_shot', name: 'Drawn Shot', stamina: 'heavy', windup: 0.72, active: 0.06, recovery: 0.42, damageMult: 2.1, staggerMult: 1.8, range: 28, arcDeg: 10, lunge: 0, guardBreak: false, heavy: true, projectile: { kind: 'arrow', speed: 50, weapon: 'bow' } },

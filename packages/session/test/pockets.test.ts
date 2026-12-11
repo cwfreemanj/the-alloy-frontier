@@ -127,6 +127,23 @@ describe('the hidden ways', () => {
     expect(validExplore(old.data.explore)).toBe(true);
   });
 
+  it('gives one of the Moulin’s named pieces with all it takes to make one, and opens once more for one who emptied it before', () => {
+    const fresh = new Session(newSessionData(3000));
+    expect(open(fresh, 'pocket_rimeglass').ok).toBe(true);
+    const got = Object.values(fresh.data.inventory.scrolls ?? {})[0];
+    expect(['Moulin Staff', 'Moulin Sabatons']).toContain(got.name);
+    expect(fresh.data.explore?.looted).toEqual(['pocket_rimeglass@2']);
+    // The chest holds the materials for one making, the shards included.
+    for (const m of got.piece.materials) expect(have(fresh, m.materialId), m.materialId).toBeGreaterThanOrEqual(m.quantity);
+
+    const old = new Session(newSessionData(4000));
+    (old.data.explore ??= {}).looted = ['pocket_rimeglass'];
+    expect(pocketLooted(old, 'pocket_rimeglass')).toBe(false);
+    expect(open(old, 'pocket_rimeglass').ok).toBe(true);
+    expect(Object.values(old.data.inventory.scrolls ?? {})[0].name).toMatch(/^Moulin /);
+    expect(open(old, 'pocket_rimeglass')).toMatchObject({ ok: false, error: 'searched' });
+  });
+
   it('has a portal for every way, each with its chest', () => {
     expect(POCKET_PORTALS.map((p) => p.id).sort()).toEqual(['pocket_ashfall', 'pocket_rimeglass', 'pocket_thornveil']);
     for (const p of POCKET_PORTALS) expect(chestOf(p.id)).toBeTruthy();

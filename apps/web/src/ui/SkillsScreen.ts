@@ -17,6 +17,7 @@ import {
   WEAPON_MASTERY_MAX,
   choiceAt,
   chosenOption,
+  isKeyAwakening,
   isSkill,
   lessonsOf,
   rangedOf,
@@ -45,7 +46,7 @@ export interface SkillsDeps {
   choose: (family: WeaponFamily, level: number, pick: string) => Promise<unknown>;
 }
 
-const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', hildegicel: 'G', shield_throw: 'V', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
+const ATTACK_KEYS: Record<string, string> = { light1: 'LMB / J', light2: 'LMB / J', light3: 'LMB / J', heavy: 'F / K', guardbreaker: 'R', storm_arc: 'G', hildegicel: 'G', debacle: 'G', shield_throw: 'V', shot: 'LMB / J', bolt: 'LMB / J', power_shot: 'F / K', blast: 'F / K' };
 const ATTACK_INFO: Record<string, { icon: string; text: string }> = {
   light1: { icon: 'slash', text: 'A quick opening cut. Chains into Light II.' },
   light2: { icon: 'slash', text: 'A second cut, a little stronger. Chains into Light III.' },
@@ -305,7 +306,7 @@ export class SkillsScreen {
       // Light and heavy are the weapon's in hand: a bow or staff shoots, anything else swings.
       if (a.projectile ? a.projectile.weapon !== ranged : ranged && ['light1', 'light2', 'light3', 'heavy'].includes(a.id)) continue;
       // An awakened ability only with a weapon that has woken it; the Shield Throw only with a shield on the arm.
-    const known = a.id === 'storm_arc' || a.id === 'hildegicel' ? imbued.includes(a.id) : a.id === 'shield_throw' ? holdsShield(s) : true;
+    const known = isKeyAwakening(a.id) ? imbued.includes(a.id) : a.id === 'shield_throw' ? holdsShield(s) : true;
       const info = ATTACK_INFO[a.id] ?? { icon: 'slash', text: '' };
       list.append(
         tip(

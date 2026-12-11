@@ -84,9 +84,9 @@ export function pocketOpen(s: Session, id: PocketId): boolean {
 
 /**
  * What each way's chest holds now, by version (docs/awakenings.md). When a chest's contents change, a character who
- * emptied it before may open it once more: the Hrofsele's chest holds its named pieces from version 2.
+ * emptied it before may open it once more: the Hrofsele's and the Moulin's chests hold their named pieces from version 2.
  */
-export const POCKET_VERSION: Readonly<Partial<Record<PocketId, number>>> = { pocket_thornveil: 2 };
+export const POCKET_VERSION: Readonly<Partial<Record<PocketId, number>>> = { pocket_thornveil: 2, pocket_rimeglass: 2 };
 
 /** The mark a character's save keeps once this way's chest, as it is now, has been emptied ("pocket_thornveil@2"). */
 export const lootMark = (id: PocketId): string => {

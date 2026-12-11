@@ -357,7 +357,7 @@ export function enemyHooks(fx: Effects): EnemyFxHooks {
     attack: (e, a) => enemyAttackFx(fx, foe(e), a),
     windup: (e, a, k, dt) => enemyWindupFx(fx, foe(e), a, k, dt),
     died: (e) => enemyDeathFx(fx, foe(e)),
-    status: (e, dt) => statusFx(fx, { position: e.position, scale: e.def.scale, radius: e.def.radius, burn: e.brain.burn > 0, chill: e.brain.chill > 0, shock: e.brain.shock > 0 }, dt),
+    status: (e, dt) => statusFx(fx, { position: e.position, scale: e.def.scale, radius: e.def.radius, burn: e.brain.burn > 0, shock: e.brain.shock > 0 }, dt),
   };
 }
 

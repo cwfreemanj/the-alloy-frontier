@@ -1,6 +1,6 @@
 /** Elements on enemies (elements.ts, Neal's combat pass of 10 Dec 2026): fire burns, ice chills, thunder stuns, wind pushes. */
 import { describe, expect, it } from 'vitest';
-import { ELEMENT, ENEMIES, EnemyBrain, statusFlags, type EnemyPerception } from '../src';
+import { CHILL, ELEMENT, ENEMIES, EnemyBrain, statusFlags, type EnemyPerception } from '../src';
 
 const sees = (d: number): EnemyPerception => ({ distToPlayer: d, angleToPlayer: 0, playerAlive: true, distFromHome: 0, atWaypoint: false, hasPatrol: false });
 const nobody: EnemyPerception = { ...sees(99), playerAlive: false };
@@ -53,22 +53,27 @@ describe('elements on enemies', () => {
     expect(post.health).toBeGreaterThan(0);
   });
 
-  it('ice slows everything it does for 3 s: it takes longer to come for you, and walks slower', () => {
+  it('ice is the Moulin’s chill: slower to strike and to walk for 3 s, half as long on an elite, never on the training post', () => {
     const fast = brain();
     const slow = brain();
     slow.applyElement('ice', 10, null, null);
-    const p = sees(8); // seen, but out of its reach
+    expect(slow.chilled).toBe(true);
+    expect(slow.chilledFor).toBe(ELEMENT.ice.seconds);
+    const p = sees(8); // seen, but out of its reach: it chases
     run(fast, 0.6, p);
     run(slow, 0.6, p);
-    expect(fast.state).toBe('chase');
-    expect(slow.state).toBe('alert'); // 0.6 s at 60% pace is under its 0.45 s of alert
-    run(slow, 0.3, p);
     expect(slow.state).toBe('chase');
     const a = fast.update(0.05, p);
     const b = slow.update(0.05, p);
-    expect(b.speed).toBeCloseTo(a.speed * ELEMENT.ice.tempo, 5);
+    expect(b.speed).toBeCloseTo(a.speed * CHILL.moveMult, 5);
     run(slow, ELEMENT.ice.seconds, p);
-    expect(slow.tempo()).toBe(1);
+    expect(slow.chilled).toBe(false);
+    const elite = brain('warden');
+    elite.applyElement('ice', 10, null, null);
+    expect(elite.chilledFor).toBeCloseTo(ELEMENT.ice.seconds * CHILL.eliteShare, 5);
+    const post = brain('dummy');
+    post.applyElement('ice', 10, null, null);
+    expect(post.chilled).toBe(false);
   });
 
   it('thunder stuns for half a second, then not again for a while; the training post only shows it', () => {
@@ -105,11 +110,15 @@ describe('elements on enemies', () => {
     const b = brain();
     b.applyElement('fire', 50, null, null);
     b.applyElement('ice', 50, null, null);
-    expect(statusFlags(b)).toBe('bc');
+    expect(statusFlags(b)).toBe('b'); // the chill goes as cd, not a flag
+    expect(b.chilled).toBe(true);
     b.reset();
     expect(statusFlags(b)).toBe('');
+    expect(b.chilled).toBe(false);
+    b.applyElement('fire', 50, null, null);
     b.applyElement('ice', 50, null, null);
     b.receiveHit({ damage: 1e9, stagger: 0, guardBreak: false });
     expect(statusFlags(b)).toBe('');
+    expect(b.chilled).toBe(false);
   });
 });
