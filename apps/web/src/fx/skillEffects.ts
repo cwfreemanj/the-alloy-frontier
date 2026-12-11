@@ -321,7 +321,7 @@ export function skillEffect(fx: Effects, a: AttackDefinition, at: THREE.Vector3,
         fx.sound('skillBell', p, 1);
         fx.sound('skillSlam', p, 0.45);
       } else {
-        // A leap that lands on them (Springboard): the landing.
+        // The axe brought down at the end of a rush (Rushing Chop): the landing.
         const p = onGround(ahead(at, yaw, 1.2), at.y);
         fx.after(a.active * 0.8, () => {
           groundBlow(fx, p, 1.2 * big, col, true, a.range);

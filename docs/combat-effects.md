@@ -85,13 +85,13 @@ them.
 
 | Motion | Its look | Skills |
 | --- | --- | --- |
-| Thrust | A lance of light down the line, tapering to its point, with air rings along it | Lunging Thrust, Slip Under, In the Gap, Misericorde, Half-Sword, Home Thrust, Forlorn Hope, Bowl Over, Rammer |
-| Cut | A flare where it cuts, sparks thrown forward | Riposte, Cutpurse, Quillon |
-| Sweep | A wave of dust rolling out as wide as the cut, and sparks | Hew, Wide Berth |
-| Knock | An impact star, shards of shield, a ring at their feet | Beat, Beard Hook, Stave In, Thwart |
-| Overhead | Driven into the ground in front as the blade lands: cracks, dust, debris, a ring, sparks. Felling Cut, the hardest blow, has a second ring and light | Final Slash, Murder Stroke, Felling Cut, Kindling, Pestle, Forestall, Kerf, Mortar |
-| Spin | A swirl of dust and sparks carried round, a ring as wide as the reach | Moulinet, Clear the Ground, Besom, Rondel |
-| Slam | Knell: the ground rings like a struck bell, three golden rings one after another. Springboard: the landing, in dust and cracks | Knell, Springboard |
+| Thrust | A lance of light down the line, tapering to its point, with air rings along it | Lunging Thrust, Slip Under, Find the Gap, Misericorde, Half-Sword, Home Thrust, Breakthrough, Bowl Over, Rammer |
+| Cut | A flare where it cuts, sparks thrown forward | Riposte, Cutpurse, Parry and Stab |
+| Sweep | A wave of dust rolling out as wide as the cut, and sparks | Hew, Wide Cut |
+| Knock | An impact star, shards of shield, a ring at their feet | Beat Aside, Beard Hook, Stave In, Thwart |
+| Overhead | Driven into the ground in front as the blade lands: cracks, dust, debris, a ring, sparks. Felling Cut, the hardest blow, has a second ring and light | Final Slash, Murder Stroke, Felling Cut, Headsman, Last Rites, Forestall, Bite, Overhead Smash |
+| Spin | A swirl of dust and sparks carried round, a ring as wide as the reach | Full Circle, Clear the Ground, Besom, Spinning Stab |
+| Slam | Knell: the ground rings like a struck bell, three golden rings one after another. Rushing Chop: the landing, in dust and cracks | Knell, Rushing Chop |
 | Shot, cast, burn | The arrow or bolt is the effect (below) | the bow's and the staff's |
 
 | Trait (from the rules) | Accent | Colour |
@@ -107,7 +107,7 @@ them.
 **Every skill's trail is its colour,** longer and brighter the later it's learned. A full turn shows its bright edge more
 than its body, so it reads as a ring of light, not a sheet over the player.
 
-**Long wind-ups build on the weapon** (Final Slash, Felling Cut, Knell, Mortar, Clout and more): motes of the skill's
+**Long wind-ups build on the weapon** (Final Slash, Felling Cut, Knell, Overhead Smash, Clout and more): motes of the skill's
 colour are drawn in, faster as it comes. Slow Match gathers fire at the staff's end for its second of wind-up.
 
 **Rings never promise more than the blow does:** a ground blow's ring goes no farther than the skill's reach.
@@ -301,7 +301,7 @@ loudest 50 ms of each was then compared with the game's own "hit":
   - later skills' trails are longer and brighter;
   - every swung skill draws something and shakes the camera only so much;
   - all 40 at once stay within the pools and are gone in seconds;
-  - Felling Cut lands bigger than Kindling.
+  - Felling Cut lands bigger than Headsman.
 - **Shots (part 2):**
   - every shot has a look;
   - a Slow Match bolt trails fire in flight and explodes where it arrives.
