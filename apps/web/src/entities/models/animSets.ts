@@ -93,12 +93,18 @@ const GREATSWORD_ATTACKS: Record<string, AttackAnim> = {
 };
 /** A staff: the casters' walk (the Magic Locomotion pack), the free hand ready; the staff hand is posed (Holds.ts). */
 const STAFF_LOCO: LocoSet = { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' };
+/**
+ * A bow (Neal, 11 Dec): the casters' upright stance and walk too, in place of the sword-and-shield crouch, until Mixamo's
+ * longbow pack comes (NEEDED.md). Both arms are posed over them (Holds.ts ArcherPose), so only the legs are the clips'.
+ */
+const BOW_LOCO: LocoSet = STAFF_LOCO;
 
-/** The player's clips for how they hold their weapon (Holds.ts Hold): a greatsword and a staff move their own way. */
+/** The player's clips for how they hold their weapon (Holds.ts Hold): a greatsword, a staff and a bow move their own way. */
 export function heldAnims(model: 'maria' | 'exo' | 'ybot' | 'xbot', hold: string | undefined): RoleAnims {
   const a = playerAnims(model);
   if (hold === 'two_hand') return { ...a, loco: GREATSWORD_LOCO, attacks: { ...a.attacks, ...GREATSWORD_ATTACKS } };
   if (hold === 'staff') return { ...a, loco: STAFF_LOCO };
+  if (hold === 'bow') return { ...a, loco: BOW_LOCO };
   return a;
 }
 

@@ -426,13 +426,20 @@ class ArcherPose extends Pose {
     const up = n(lerpV(dirOf(f, ...P.low.limb), aimUp, e));
     const toward = n(lerpV(dirOf(f, ...P.low.knuckles), f.fwd, e));
     const q = gripQuaternion(up, toward);
-    reachWithFrame(left, this.body.lHand, lerpV(lowAt, aimAt, e), q, n(lerpV(dirOf(f, ...P.low.bowElbow), dirOf(f, ...P.drawn.bowElbow), e)));
-    // The string hand: on the string at rest, drawn back to the cheek, and on past it as it lets go.
-    const nock = this.visual.group.localToWorld(this.restNock());
+    const bowElbow = n(lerpV(dirOf(f, ...P.low.bowElbow), dirOf(f, ...P.drawn.bowElbow), e));
     const after = along(anchor, f, ...P.loose);
-    const target = lerpV(lerpV(nock, anchor, d.pull), after, d.loose);
     const pole = n(lerpV(dirOf(f, ...P.low.stringElbow), dirOf(f, ...P.drawn.stringElbow), e));
-    reachWithFrame(this.arm('Right'), this.body.rHand, target, q, pole);
+    const bowAt = lerpV(lowAt, aimAt, e);
+    for (let pass = 0; pass < 3; pass++) {
+      reachWithFrame(left, this.body.lHand, bowAt, q, bowElbow);
+      // The string hand: on the string at rest, drawn back to the cheek, and on past it as it lets go.
+      const nock = this.visual.group.localToWorld(this.restNock());
+      const target = lerpV(lerpV(nock, anchor, d.pull), after, d.loose);
+      if (reachWithFrame(this.arm('Right'), this.body.rHand, target, q, pole) < 0.005) return;
+      // Short of the string at rest (a stance that turns the string hand's shoulder away, as the casters' does on a tall
+      // body): bring the bow to the hand by what was missing. Raised, the bow stays on the arrow's line.
+      bowAt.addScaledVector(this.body.rHand.getWorldPosition(new THREE.Vector3()).sub(target), 1 - e);
+    }
   }
 
   protected dress(s: HoldInput): void {

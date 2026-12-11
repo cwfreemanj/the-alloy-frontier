@@ -176,18 +176,23 @@ describe('holds', () => {
 });
 
 describe('the clips that go with a hold', () => {
-  it('moves a greatsword with the Great Sword pack and a staff like a caster, from clips in the library', () => {
+  it('moves a greatsword with the Great Sword pack, and a staff and a bow like a caster, from clips in the library', () => {
     const gs = heldAnims('maria', 'two_hand');
     expect(gs.loco).toMatchObject({ idle: 'bo_idle', walk: 'bo_walk', run: 'bo_run' });
     expect(gs.attacks.light1.clip).toBe('bo_sweep');
     const staff = heldAnims('exo', 'staff');
     expect(staff.loco.idle).toBe('mg_idle');
-    for (const r of [gs, staff]) {
+    // The bow stands upright on the casters' clips (Neal, 11 Dec), not in the sword-and-shield crouch; its shots are the player's.
+    const bow = heldAnims('xbot', 'bow');
+    expect(bow.loco).toEqual(staff.loco);
+    expect(bow.loco.idle).not.toBe(playerAnims('xbot').loco.idle);
+    expect(bow.attacks).toEqual(playerAnims('xbot').attacks);
+    for (const r of [gs, staff, bow]) {
       for (const c of [...Object.values(r.loco), ...Object.values(r.attacks).map((a) => a.clip)]) expect(manifest.clips[c!], c).toBeTruthy();
       for (const id of Object.keys(ATTACKS)) expect(r.attacks[id], id).toBeTruthy();
     }
     expect(heldAnims('ybot', 'one_hand')).toEqual(playerAnims('ybot'));
-    expect(heldAnims('xbot', 'bow')).toEqual(playerAnims('xbot'));
+    expect(playerAnimRequest({ ...STANDING_INPUT, hold: 'bow' })).toMatchObject({ kind: 'loco', set: { idle: 'mg_idle' } });
     expect(playerAnimRequest({ ...STANDING_INPUT, hold: 'two_hand' })).toMatchObject({ kind: 'loco', set: { idle: 'bo_idle' } });
     expect(playerAnimRequest({ ...STANDING_INPUT, phase: 'active', attackId: 'light2', k: 0.5, hold: 'two_hand' })).toMatchObject({ kind: 'clip', clip: 'bo_lunge' });
   });
@@ -395,6 +400,29 @@ describe('held on the four characters', () => {
       expect(axis(pieces[0], 0, 1, 0).dot(axis(pieces[1], 0, 1, 0)), `${id} string straight`).toBeGreaterThan(0.9999);
       grip.drop();
       expect(st.mesh.visible, `${id} its own string back`).toBe(true);
+      b.dispose();
+    }
+  }, 30_000);
+
+
+  it('keeps the string hand on the string standing, walking, running, strafing and stepping back on the casters’ clips', async () => {
+    // The casters' stance turns the string hand's shoulder away from the bow; on a tall body the bow comes in to meet it.
+    for (const { id } of PLAYER_CHARACTERS) {
+      const b = body(id);
+      const visual = await bow(id === 'exo' ? 'ironglass_bow' : 'ironwood_bow');
+      const grip = new Grip();
+      grip.put(b, visual);
+      const moves = [['standing', 0, 0, 1], ['walking', 1.5, 0, 1], ['running', 4.5, 0, 1], ['strafing left', 1.5, 1, 0], ['strafing right', 1.5, -1, 0], ['stepping back', 1.5, 0, -1]] as const;
+      for (const [how, speed, dirX, dirZ] of moves) {
+        const input: PlayerAnimInput = { ...STANDING_INPUT, hold: 'bow', speed, dirX, dirZ };
+        expect(playerAnimRequest(input)).toMatchObject({ kind: 'loco', set: { idle: 'mg_idle' } });
+        play(b, grip, input);
+        for (let i = 0; i < 30; i++) {
+          play(b, grip, input, 1);
+          expect(pos(b.rHand).distanceTo(stringOf(visual).nock), `${id} ${how}`).toBeLessThan(0.02);
+        }
+      }
+      grip.drop();
       b.dispose();
     }
   }, 30_000);
