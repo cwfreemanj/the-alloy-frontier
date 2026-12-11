@@ -60,12 +60,25 @@ function ownClient(): string | null {
 }
 
 /**
+ * Is this page an older copy of the game the world serves now? Only a page the world server served itself can be:
+ * a copy hosted elsewhere (the Vercel copy, the OpenGame entry) is a build of its own whose file never matches, and
+ * reloading it would only load the same copy again.
+ */
+export function olderCopy(info: WorldInfo, own: string | null, pageOrigin: string, worldHttp: string): boolean {
+  if (!info.client || !own || info.client === own) return false;
+  try {
+    return new URL(worldHttp).origin === pageOrigin;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A kept copy of an older game (docs/waking.md: the server was asleep when the page opened, and has been updated
  * since): reload for the current one, once per version, unless someone is already playing.
  */
-function reloadForNewer(info: WorldInfo, canReload: () => boolean): boolean {
-  const ours = ownClient();
-  if (!info.client || !ours || info.client === ours || !canReload()) return false;
+function reloadForNewer(info: WorldInfo, worldHttp: string, canReload: () => boolean): boolean {
+  if (!olderCopy(info, ownClient(), location.origin, worldHttp) || !canReload()) return false;
   try {
     if (sessionStorage.getItem(RELOADED) === info.client) return false;
     sessionStorage.setItem(RELOADED, info.client);
@@ -92,11 +105,11 @@ export async function findWorld(opts: FindOptions = {}): Promise<string | null> 
   if (baked) candidates.push(baked);
   if (location.protocol.startsWith('http')) candidates.push(location.origin);
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') candidates.push('http://localhost:2568');
-  const attempt = async (): Promise<{ url: string | null; info: WorldInfo } | null> => {
+  const attempt = async (): Promise<{ url: string | null; info: WorldInfo; http: string } | null> => {
     for (const c of candidates) {
       const http = c.replace(/^ws/, 'http');
       const info = await probe(http);
-      if (info) return { url: worldSocketUrl(http), info };
+      if (info) return { url: worldSocketUrl(http), info, http };
     }
     return null;
   };
@@ -110,7 +123,7 @@ export async function findWorld(opts: FindOptions = {}): Promise<string | null> 
     }
   }
   if (!found) return null;
-  if (reloadForNewer(found.info, opts.canReload ?? (() => true))) return new Promise<never>(() => {});
+  if (reloadForNewer(found.info, found.http, opts.canReload ?? (() => true))) return new Promise<never>(() => {});
   return found.url;
 }
 
