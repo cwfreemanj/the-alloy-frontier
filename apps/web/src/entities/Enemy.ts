@@ -8,6 +8,7 @@ import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
 import { ENEMY_POSES, POSE_DEAD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
+import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
@@ -23,7 +24,6 @@ const STYLES: Record<string, RigStyle> = {
   // cooling iron with the furnace in it; its pigs are small and still glowing.
   sow: { kind: 'construct', skin: '#3a3634', body: '#2e2a28', armor: '#4a3a30', legs: '#2a2624', boots: '#201c1a', accent: '#ff6a1a', core: '#ff5a10', scale: 2.6, bulk: 1.9 },
   pig: { kind: 'construct', skin: '#5a4a40', body: '#4a3a32', armor: '#6a4a3a', legs: '#3a2e28', boots: '#2a221e', accent: '#ff8a3a', core: '#ff7a2a', scale: 0.6, bulk: 1.3 },
-  dummy: { kind: 'organic', skin: '#8a6a4a', body: '#6a5038', armor: '#5a4632', legs: '#5a4632', boots: '#3a2a1e', accent: '#000000', scale: 1 },
   // The second roster (docs/enemies.md): stand-ins until the creative director's models. The Tuyère is a squat
   // furnace mouth with a hot core; the Clinker a slag hulk behind a slab; the Frazil small needle-ice; the Penitent a
   // tall, narrow hooded figure of packed snow; the Puckfist a pale, swollen puffball. The Woodwose wears the
@@ -73,7 +73,9 @@ function poseFor(a: EnemyAttackDef): [Pose, Pose] {
 }
 
 /** An enemy's body, with what it carries. */
-function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleAnims | null; shield?: THREE.Group } {
+function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost; anims: RoleAnims | null; shield?: THREE.Group } {
+  // The Training Post: a pell of timber, sacking and straw (TrainingPost.ts).
+  if (type === 'dummy') return { body: new TrainingPost(), anims: null };
   const anims = ENEMY_ANIMS[type] ?? null;
   const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
   if (model) {
@@ -107,8 +109,9 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody; anims: RoleA
  * The caller disposes of it.
  */
 export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
-  if (!ENEMY_ANIMS[type] && !STYLES[type]) return null;
+  if (!ENEMY_ANIMS[type] && !STYLES[type] && type !== 'dummy') return null;
   const { body, anims } = buildEnemyBody(type);
+  if (body instanceof TrainingPost) return { object: body.root, height: TrainingPost.HEIGHT, dispose: () => body.root.removeFromParent() };
   const tint = TINTS[type];
   if (tint) body.setTint(tint[0], tint[1]);
   if (body instanceof CharacterBody) {
@@ -133,7 +136,7 @@ export class Enemy {
   static fx: EnemyFxHooks | null = null;
   readonly id: string;
   readonly sim: EnemySim;
-  readonly body: Rig | CharacterBody;
+  readonly body: Rig | CharacterBody | TrainingPost;
   private readonly anims: RoleAnims | null;
   readonly object = new THREE.Group();
   position = new THREE.Vector3();
@@ -158,12 +161,6 @@ export class Enemy {
     this.anims = built.anims;
     this.shield = built.shield;
     this.object.add(this.body.root);
-    if (spawn.type === 'dummy') {
-      // A post: hide legs by planting the rig in a stake.
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.2, 6), new THREE.MeshStandardMaterial({ color: '#4a3626' }));
-      post.position.y = 0.6;
-      this.object.add(post);
-    }
     // Its death burst (the Puckfist's spores) is marked like an attack, around where it fell.
     // A thrown or cast attack's are lanes, one for each shot, as wide as what flies (docs/ranged-enemies.md).
     for (const a of def.deathBurst ? [...def.attacks, def.deathBurst] : def.attacks) {
@@ -239,6 +236,8 @@ export class Enemy {
 
   /** Local simulation (offline play and the training post). */
   update(dt: number, target: SimTarget): void {
+    this.striker.x = target.pos.x;
+    this.striker.z = target.pos.z;
     this.sim.step(dt, target);
     this.position.set(this.sim.x, this.sim.y, this.sim.z);
     this.speedNow = this.sim.speedNow;
@@ -356,10 +355,26 @@ export class Enemy {
     return { kind: 'loco', speed: this.speedNow };
   }
 
+  /** Where the one it's watching stood at the last step: the Training Post rocks away from them when struck. */
+  private readonly striker = { x: 0, z: 0 };
+  private lastFlash = 0;
+
   private animate(dt: number): void {
     if (this.far) return;
     const b = this.brain;
     if (b.state === 'dead') this.deadTime += dt;
+    if (this.body instanceof TrainingPost) {
+      // A blow sets hitFlash (Game.landHit), and one that breaks its poise staggers it: either rocks it.
+      const staggered = b.state === 'stagger' && this.lastState !== 'stagger';
+      if (this.hitFlash > this.lastFlash || staggered) {
+        this.body.struck(this.position.x - this.striker.x, this.position.z - this.striker.z, this.yaw, staggered);
+      }
+      this.body.update(dt);
+      this.applyTint(dt);
+      // After the flash has faded this frame: only a fresh blow raises it again.
+      this.lastFlash = this.hitFlash;
+      return;
+    }
     if (this.body instanceof CharacterBody && this.anims) {
       this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
       if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
@@ -406,9 +421,6 @@ export class Enemy {
       pose = locomotionPose(this.walkPhase, Math.min(1, this.speedNow / 2.5), this.speedNow > 3);
       pose.rShoulder = [-0.4, 0, -0.1];
       pose.rElbow = [-0.6, 0, 0];
-    }
-    if (this.def.kind === 'dummy') {
-      pose = { lShoulder: [0, 0, 1.4], rShoulder: [0, 0, -1.4], ...(b.state === 'stagger' ? { spine: [-0.3, 0, 0] } : {}) };
     }
     rig.apply(pose, blend);
     this.applyTint(dt);
