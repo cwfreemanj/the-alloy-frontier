@@ -4,7 +4,7 @@
  *
  * - The generator is loaded on demand (its own chunk), the first time someone has such an item.
  * - Each blueprint + rarity is built once, merged per material, and shared by every wearer.
- * - Held items (maces) go in the right-hand frame: grip at the origin, head along local -Y.
+ * - Held items go in a hand's grip frame: grip at the origin, head along local -Y (the bow in the left hand: Holds.ts).
  * - The shield and the helmet are placed the way the workshop fits its mannequin, using this
  *   character's own rest skeleton (T-pose), then parented to a bone so they follow the animation.
  *   The helmet is fitted to this character's head as modelled (measured from the skin's own
@@ -22,6 +22,7 @@ import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { toneArmour } from './ArmourTone';
 import { CharacterBody } from './models/Characters';
+import { gripShift, holdOf, holdTurn, type Hold } from './Holds';
 import type { Rig } from './Rig';
 
 export interface GearLook {
@@ -94,7 +95,14 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
           .then(({ generateEquipment }) => {
             // The seed is the blueprint, so every copy of a blueprint looks alike at a given rarity.
             const recipe = toneArmour(generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) }));
-            const group = optimizeForGame(buildModel(recipe, gearBank()));
+            // A bow's string is kept out of the merge, as its own mesh, so a bow in hand can draw it (Holds.ts).
+            const string = recipe.meta.type === 'bow' ? recipe.parts.find((p) => p.name === 'String') : undefined;
+            const group = optimizeForGame(buildModel(string ? { ...recipe, parts: recipe.parts.filter((p) => p !== string) } : recipe, gearBank()));
+            if (string) {
+              const mesh = buildModel({ ...recipe, parts: [string] }, gearBank()).children[0];
+              mesh.name = 'String';
+              group.add(mesh);
+            }
             group.traverse((o) => {
               if ((o as THREE.Mesh).isMesh) o.castShadow = true;
             });
@@ -109,16 +117,17 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
 }
 
 /**
- * A held item in the right-hand frame: the workshop builds it standing on y = 0 with meta.grip and
- * meta.tip; the game holds the grip at the origin with the head along -Y.
+ * A held item in a hand's grip frame: the workshop builds it standing on y = 0 with meta.grip and meta.tip; the game
+ * holds the grip at the origin with the head along -Y, turned for its hold (Holds.ts: a bow's string toward the archer).
  */
-export function holdable(look: GearLook): { group: THREE.Group; reach: number } {
+export function holdable(look: GearLook, hold: Hold = holdOf(look.meta.type)): { group: THREE.Group; reach: number } {
   const grip = new THREE.Vector3(...((look.meta.grip ?? look.meta.mount?.point ?? [0, 0.1, 0]) as [number, number, number]));
+  grip.y += gripShift(hold);
   const tip = new THREE.Vector3(...((look.meta.tip ?? [0, 0.8, 0]) as [number, number, number]));
   const inner = look.group.clone();
   inner.position.copy(grip).negate();
   const outer = new THREE.Group();
-  outer.rotation.z = Math.PI; // +Y (toward the head) becomes -Y
+  outer.rotation.copy(holdTurn(hold)); // +Y (toward the head) becomes -Y
   outer.add(inner);
   return { group: outer, reach: tip.distanceTo(grip) };
 }

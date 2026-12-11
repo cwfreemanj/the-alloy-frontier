@@ -85,10 +85,10 @@ export class InspectPanel {
       const found = s.wpn?.lk ? lookFromNet(s.wpn.lk) : undefined;
       const weapon = s.wpn
         ? found
-          ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb).group
-          : buildSword({ blueprintId: s.wpn.bp, forge: { specialization: s.wpn.spec }, result: { imbuements: s.wpn.imb ? ['storm_arc'] : [], rarity: s.wpn.rar } } as unknown as ItemInstance).group
+          ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb)
+          : buildSword({ blueprintId: s.wpn.bp, forge: { specialization: s.wpn.spec }, result: { imbuements: s.wpn.imb ? ['storm_arc'] : [], rarity: s.wpn.rar } } as unknown as ItemInstance)
         : undefined;
-      this.preview = new CharacterPreview(mdl, null, weapon ?? buildSword(null).group);
+      this.preview = new CharacterPreview(mdl, null, weapon ?? buildSword(null));
       this.preview.canvas.setAttribute('aria-label', `${name}`);
       this.preview.canvas.setAttribute('data-testid', 'inspect-preview');
       this.preview.setGear(wornFromNet(s.gr, s.ar));

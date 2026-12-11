@@ -903,7 +903,7 @@ export class Game {
     if (a.projectile) {
       // Their arrow or bolt, for show: at whatever is in front of them in reach, or straight ahead.
       const dir = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw));
-      const from = r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
+      const from = r.shotFrom() ?? r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
       const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
       const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
       this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff', a.id);
@@ -1932,7 +1932,8 @@ export class Game {
 
   private loose(a: AttackDefinition): void {
     const p = a.projectile!;
-    const from = this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
+    // From the arrow that was on the string (entities/Holds.ts), else just ahead at the rules' height. Only for show.
+    const from = this.player.shotFrom() ?? this.player.position.clone().add(new THREE.Vector3(Math.sin(this.player.yaw) * 0.5, SHOT_HEIGHT, Math.cos(this.player.yaw) * 0.5));
     const { target, inRange } = this.aimTarget(a);
     const colour = this.weapon()?.result.imbuements.length ? '#7ff0ff' : p.kind === 'bolt' ? '#c9a2ff' : '#ffe6c8';
     // A skill that hits several: a volley, a rain or a burst, a chain (SpreadShots.ts).
