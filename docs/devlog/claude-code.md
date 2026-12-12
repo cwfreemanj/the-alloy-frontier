@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 15:03 — #179's dev log conflict cleared
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "Yes, clear it" (the conflict in #179, the creative director's Quarry Sentinel skeleton and animations).
+- **Done:** Merged main (4112150) into their branch, sentinel-animations, as one commit, 8ecae0b: all five entries of this log are kept, newest first. Their change is otherwise as it was: 8 files, +362/-18.
+- **Not done / deferred:** #179 isn't merged: that waits on Neal's word. The browser suite hasn't run on the combined version.
+- **Verified:** On the combined version: npm run typecheck passed, npm test passed (172 files, 1,297 tests), npm run build passed. No line of either side's log is missing. GitHub shows #179 as mergeable; its own checks had only just started.
+
 ## 2026-12-12 14:51 — Three merges logged (#176, #180, #181), all live
 - **PR:** 181
 - **Asked for:** Neal, 12 Dec: "Yes, merge it" (#181), after "Yes" for #176 (11 Dec) and "Yes, merge it" for #180 (12 Dec).
