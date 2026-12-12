@@ -3,6 +3,17 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 14:51 — Three merges logged (#176, #180, #181), all live
+- **PR:** 181
+- **Asked for:** Neal, 12 Dec: "Yes, merge it" (#181), after "Yes" for #176 (11 Dec) and "Yes, merge it" for #180 (12 Dec).
+- **Done:**
+  - #176 (records): merged as 3e69f8c on 11 Dec at 20:55, live by 20:57.
+  - #180 (the playtest, its five fixes and the week's scores): merged as c89e9a4 on 12 Dec at 10:52, live by 10:54.
+  - #181 (the three balance changes): merged as 4112150 on 12 Dec at 14:49, live by 14:50. GitHub's required check had passed on its last commit, ecaeb65.
+- **Not done / deferred:** #179 (the Quarry Sentinel's skeleton and animations, the creative director's) has conflicted with main since #180 merged, in this log only: both sides added entries at the top, and both stay. Left for them or for Neal's word, as it's their branch.
+- **Verified:** On the live site after #181: the new build is served (index-D8zMHAnj.js) with Orla's new line, the skill hint and growsWithParty in it, and the Quarry Sentinel at 210 health; healthz is ok with accounts on Postgres; the world's WebSocket answers (101).
+- **Notes:** The merge records of #176 and #180 should have gone in with #181 and didn't. This entry isn't in its own pull request, as each merge restarts the live server: it goes in with the next one.
+
 ## 2026-12-12 12:53 — #181's browser tests passed
 - **PR:** 181
 - **Asked for:** Neal, 12 Dec: "Yes" (the browser tests for #181).
