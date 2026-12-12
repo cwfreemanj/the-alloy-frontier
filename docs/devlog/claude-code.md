@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-11 21:06 — Enemy models from the creative director's downloads
+- **PR:** 177
 - **Asked for:** The creative director (11 Dec, 20:49) attached seven downloads (a minotaur, a lizardman, two dragons, the Silver Dragonkin from MIR4, Mogenar, and Boss Emiss Test) and asked to replace the block placeholders with whichever fit, using the versions that take the least memory.
 - **Done:**
   - Four placeholders now wear a model of their own: the Clinker the minotaur, the Tuyère the lizardman, the Glass Wisp the flying dragon (glass-tinted, always in flight), the Quarry Sentinel the Boss Emiss Test knight (hovering, glowing).
