@@ -27,8 +27,15 @@ describe('creature models', () => {
       // Memory: each model well under a megabyte on disk (they were 3 to 37 MB as downloaded).
       expect(statSync(resolve(DIR, spec.file)).size, spec.file).toBeLessThan(700 * 1024);
       const names = new Set((gltfJson(spec.file).animations ?? []).map((a) => a.name));
-      for (const part of [spec.idle, spec.move, spec.attack]) if (part) expect(names.has(part.clip), `${type}: ${part.clip}`).toBe(true);
+      for (const part of [spec.idle, spec.move, spec.attack, spec.guard, spec.stagger, spec.death, ...Object.values(spec.attacks ?? {})]) if (part) expect(names.has(part.clip), `${type}: ${part.clip}`).toBe(true);
     }
+  });
+
+  it("give the Quarry Sentinel a clip for each of its attacks (its model came without any)", () => {
+    const names = new Set((gltfJson(CREATURES.sentinel.file).animations ?? []).map((a) => a.name));
+    for (const n of ['Idle', 'Walk', 'Jab', 'Quake', 'Guard', 'Stagger', 'Death']) expect(names.has(n), n).toBe(true);
+    const sentinel = (ENEMIES as Record<string, { attacks: Array<{ id: string }> }>).sentinel;
+    for (const a of sentinel.attacks) expect(CREATURES.sentinel.attacks?.[a.id], a.id).toBeTruthy();
   });
 
   it('are written down with their source and licence, and credited', () => {

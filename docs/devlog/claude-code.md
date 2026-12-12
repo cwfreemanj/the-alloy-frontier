@@ -55,6 +55,16 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - In the running game: the same three players fought a raid they could see and won it within 35 seconds of the horn; 190 of 190 raiders placed round the gate got home (85 before); knocked out with the bag open, they were back up in 3.5 s, also with it opened again; the six close skills hit with the body turned away (all six missed before); a new character held nothing.
 - **Notes:** I first told Neal the raid fault was live for players. It isn't, as far as the repo shows: raids are off in render.yaml. They can be switched on once this is in.
 
+## 2026-12-12 03:29 — The Quarry Sentinel's skeleton and animations
+- **PR:** 179
+- **Asked for:** The creative director (12 Dec, 03:15): the Quarry Sentinel's model has no animations; take time to make them and apply them to every enemy using that model.
+- **Done:**
+  - tools/asset-pipeline/sentinel-rig.mjs builds the still mesh a 14-bone skeleton (hips, chest, head, pauldrons, upper arms, forearms, thighs, shins) at joints measured from its parts, skin weights blended across each joint, and seven clips sampled at 30 fps: Idle (breathing, a slow look about), Walk (a heavy stomp with a bob and swinging arms), Jab (the Piston Jab: chambers the right fist and twists, drives it straight out), Quake (both fists overhead with the back arched, then a slam to the ground with the knees giving), Guard (forearms crossed), Stagger (rocked back), Death (knees buckle, falls on its front). The attack clips are laid out for CreatureBody's wind-up, strike and recovery split.
+  - Creatures.ts plays a clip per attack id, and a guard, stagger or death clip by the state's own clock; the Sentinel uses all of them and no longer hovers. Only the Quarry Sentinel uses this model.
+  - The file stays small: 120 KB.
+- **Not done / deferred:** Nothing else uses the model. Browser tests not run (they time out on this machine, on main too).
+- **Verified:** npm run typecheck passed; npm test passed (168 files, 1,280 tests; the creatures test checks the Sentinel has a clip for each of its attacks); npm run build passed. Each clip drawn frame by frame from front and side (the poses as intended), and a Sentinel in game winding up, slamming, recovering, guarding, staggering and falling; no console errors.
+
 ## 2026-12-12 00:57 — Lower hill walls, no loose ridges, the Puckfist's cyclops, and hits you can't miss
 - **PR:** 178
 - **Asked for:** The creative director (12 Dec, 00:39), with screenshots: trim the mountains at the map's edges to half or less (they look closed-in and cost rendering); remove the rock formations sitting loose on the mountain faces; give the Puckfist the attached Cyclops Rig, keeping its attacks; make taking damage more visible, and the damage numbers for enemies and the player larger and more noticeable. Merge into the game.

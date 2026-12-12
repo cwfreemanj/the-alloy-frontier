@@ -26,7 +26,13 @@ export interface CreatureSpec {
   fit: 'height' | 'length';
   idle?: ClipPart;
   move?: ClipPart;
+  /** Any attack's clip; `attacks` names one per attack id (its wind-up, strike and recovery laid out as `attack`'s). */
   attack?: ClipPart;
+  attacks?: Record<string, ClipPart>;
+  /** Played through once, from the moment it starts; where a model has none, the whole body moves instead. */
+  guard?: ClipPart;
+  stagger?: ClipPart;
+  death?: ClipPart;
   /** How fast it travels in its move clip (m/s): the clip plays faster or slower to keep its feet with the ground. */
   moveSpeed?: number;
   /** The bone that carries its travel through a clip: kept in place, since the game moves the enemy itself. */
@@ -58,9 +64,22 @@ export const CREATURES: Record<string, CreatureSpec> = {
   // The Puckfist (the Deepwood), squat and quick to burst: DM-913's Cyclops Rig (CC BY 4.0), idle only; its puff and
   // its burst keep their rules, the body rears and lunges as a whole (12 Dec 2026).
   puckfist: { file: 'cyclops.glb', size: 1.8, fit: 'height', idle: { clip: 'Idle' } },
-  // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0), a statue that
-  // hovers a hand's breadth off the ground and is moved whole.
-  sentinel: { file: 'sentinel_knight.glb', size: 2.5, fit: 'height', hover: 0.12 },
+  // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0). It came as a
+  // still mesh; tools/asset-pipeline/sentinel-rig.mjs gave it a skeleton and its clips (12 Dec 2026): a breathing idle,
+  // a stomping walk, the Piston Jab, the Ironglass Quake's overhead slam, a crossed-arm guard, a stagger and a fall.
+  sentinel: {
+    file: 'sentinel_knight.glb',
+    size: 2.5,
+    fit: 'height',
+    idle: { clip: 'Idle' },
+    move: { clip: 'Walk' },
+    moveSpeed: 0.9,
+    attack: { clip: 'Jab' },
+    attacks: { piston: { clip: 'Jab' }, quake: { clip: 'Quake' } },
+    guard: { clip: 'Guard' },
+    stagger: { clip: 'Stagger' },
+    death: { clip: 'Death' },
+  },
 };
 
 interface Template {
@@ -138,8 +157,16 @@ export function loadCreatures(): Promise<boolean> {
         const gltf = await byFile.get(spec.file)!;
         const source = new Map(gltf.animations.map((a) => [a.name, a]));
         const clips = new Map<string, THREE.AnimationClip>();
-        for (const key of ['idle', 'move', 'attack'] as const) {
-          const part = spec[key];
+        const parts: Array<[string, ClipPart | undefined]> = [
+          ['idle', spec.idle],
+          ['move', spec.move],
+          ['attack', spec.attack],
+          ['guard', spec.guard],
+          ['stagger', spec.stagger],
+          ['death', spec.death],
+          ...Object.entries(spec.attacks ?? {}).map(([id, part]): [string, ClipPart] => [`attack:${id}`, part]),
+        ];
+        for (const [key, part] of parts) {
           const src = part && source.get(part.clip);
           if (part && src) clips.set(key, partOf(src, part, spec.travelBone));
         }
@@ -171,8 +198,10 @@ export interface CreatureRequest {
   state: 'idle' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger' | 'guard' | 'dead';
   /** Ground speed (m/s), while moving. */
   speed: number;
-  /** How far through the wind-up, strike or recovery (0..1); seconds into a stagger or death. */
+  /** How far through the wind-up, strike or recovery (0..1); seconds into a guard, stagger or death. */
   k: number;
+  /** Which attack, while attacking (its own clip, where the model has one). */
+  attack?: string;
 }
 
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
@@ -222,7 +251,7 @@ export class CreatureBody {
     return (this.t.spec.fit === 'height' ? this.t.spec.size : this.t.spec.size * 0.45) + (this.t.spec.hover ?? 0);
   }
 
-  private play(key: 'idle' | 'move' | 'attack', fade: number): THREE.AnimationAction | null {
+  private play(key: string, fade: number): THREE.AnimationAction | null {
     const a = this.actions.get(key) ?? this.actions.get('idle') ?? null;
     if (!a || a === this.current) return a;
     a.reset().play();
@@ -251,12 +280,13 @@ export class CreatureBody {
       }
       pitch = 0.06 * Math.min(1, r.speed / 3);
     } else if (r.state === 'windup' || r.state === 'strike' || r.state === 'recover') {
-      const atk = this.actions.get('attack');
+      const key = r.attack && this.actions.has(`attack:${r.attack}`) ? `attack:${r.attack}` : 'attack';
+      const atk = this.actions.get(key);
       if (atk) {
-        // The attack clip spread over the three phases: its first half winds up, the rest strikes and settles.
+        // The attack clip spread over the three phases: its first 45% winds up, the next 25% strikes, the rest settles.
         const d = atk.getClip().duration;
         const at = r.state === 'windup' ? r.k * 0.45 : r.state === 'strike' ? 0.45 + r.k * 0.25 : 0.7 + r.k * 0.3;
-        this.play('attack', 0.1);
+        this.play(key, 0.1);
         atk.timeScale = 0;
         atk.time = Math.min(d - 1e-3, at * d);
       } else {
@@ -274,6 +304,8 @@ export class CreatureBody {
           forward = 0.35 * (1 - r.k);
         }
       }
+    } else if (this.held(r)) {
+      // A clip of its own for this (guard, stagger, death): played through by the state's own clock, then held.
     } else if (r.state === 'stagger') {
       this.play('idle', 0.1);
       pitch = -0.22 * Math.max(0, 1 - r.k * 2);
@@ -295,6 +327,18 @@ export class CreatureBody {
     p.rotation.set(pitch, 0, roll);
     p.position.set(0, lift, forward);
     this.mixer.update(dt);
+  }
+
+  /** Play a guard, stagger or death clip at the state's time, if the model has one. True if it did. */
+  private held(r: CreatureRequest): boolean {
+    if (r.state !== 'guard' && r.state !== 'stagger' && r.state !== 'dead') return false;
+    const key = r.state === 'dead' ? 'death' : r.state;
+    const a = this.actions.get(key);
+    if (!a) return false;
+    this.play(key, r.state === 'dead' ? 0.12 : 0.1);
+    a.timeScale = 0;
+    a.time = Math.min(a.getClip().duration - 1e-3, Math.max(0, r.k));
+    return true;
   }
 
   setTint(color: THREE.Color | null, intensity = 0): void {
