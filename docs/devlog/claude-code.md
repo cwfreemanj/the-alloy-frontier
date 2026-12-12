@@ -3,6 +3,16 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 16:07 — A clip of the Quarry Sentinel's new animations, and two things it showed
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "record a clip of the new Sentinel animations".
+- **Done:**
+  - Filmed the running game (main at 77a7d33, offline, muted, without the real mouse) and sent him 54 seconds: the seven animations close up, with the two attacks again at half speed, then one fight through the game's own camera. The Sentinel's own rules played every move; the close-ups chose which one, hid the attack marks and were brightened a little.
+  - The stagger moves for 0.8 s, then the Sentinel stands still while it's stunned: 1.3 s after hits, 2.3 s after a broken guard. Measured on its bones.
+  - Not from #179: the longsword's third light swing (p_light3) leaps, and draws the player up to 1.4 m ahead of where they stand, so close up they go inside what they hit for about half a second.
+- **Not done / deferred:** Neither is fixed: told Neal.
+- **Verified:** The Ironglass Quake's fists land within 0.07 s of its burst. No page errors in any take.
+
 ## 2026-12-12 15:29 — #179's browser tests passed; merged and live
 - **PR:** 179
 - **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #179), then "merge it once the tests pass".
