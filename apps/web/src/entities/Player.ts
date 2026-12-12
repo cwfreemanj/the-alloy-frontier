@@ -9,7 +9,7 @@ import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
 import { HILL_REACH, playableSdf } from '@alloy/world';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, toolVisual, type SwordVisual } from './Weapons';
+import { buildSword, toolVisual, weaponInHand, type SwordVisual } from './Weapons';
 import type { ToolKind } from '@alloy/item-gen';
 import { GearRack, type WornGear } from './Gear';
 import { Grip, type Hold } from './Holds';
@@ -190,7 +190,7 @@ export class Player {
 
   setWeapon(item: ItemInstance | null): void {
     this.grip.drop();
-    this.sword = buildSword(item);
+    this.sword = weaponInHand(item);
     this.sword.group.visible = !this.heldTool;
     this.grip.put(this.body, this.sword);
   }

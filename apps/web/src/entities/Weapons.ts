@@ -26,6 +26,18 @@ export interface SwordVisual {
   hold: Hold;
 }
 
+/** Nothing in hand: a new player before Orla gives them a sword, or one who put their weapon away. */
+export function emptyHand(): SwordVisual {
+  const tip = new THREE.Object3D();
+  tip.position.y = -0.2;
+  const group = new THREE.Group();
+  group.add(tip);
+  return { group, bladeMaterial: new THREE.MeshStandardMaterial(), tip, hold: 'one_hand' };
+}
+
+/** The weapon someone holds, or an empty hand. (`buildSword(null)` is Orla's sword, for the title screen and the forge.) */
+export const weaponInHand = (item: ItemInstance | null): SwordVisual => (item ? buildSword(item) : emptyHand());
+
 /** Sword attaches to a hand; the blade extends along local -Y. */
 export function buildSword(item: ItemInstance | null): SwordVisual {
   // The item's own blueprint (found ones travel with it); an unknown one (another player's found sword) is
