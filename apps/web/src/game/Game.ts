@@ -2120,6 +2120,7 @@ export class Game {
     this.player.gathering = 0;
     this.gatherTarget = null;
     this.player.hitFlash = 0.15;
+    this.hud.hurt(out.damage / Math.max(1, c.maxHealth), out.blocked);
     this.feel(struckFeel({ heavy, blocked: out.blocked, dodged: false, guardBroken: out.guardBroken, killed: out.killed }));
     const p = this.player.position.clone();
     p.y += 1.2;

@@ -83,6 +83,7 @@ export class DuelPlay {
       const p = this.d.player;
       if (!m.dodged) {
         p.hitFlash = 0.15;
+        this.d.hud.hurt(m.damage / Math.max(1, p.combat.maxHealth), m.blocked);
         this.d.effects.sparks(p.position.clone().setY(p.position.y + 1.2), m.blocked ? '#7fdcff' : '#ff5a3a', m.blocked ? 10 : 8);
         this.d.sfx(m.blocked ? 'block' : 'hurt');
         // A heavy blow that isn't blocked staggers, as an enemy's does (this player's own body; the server decides the rest).

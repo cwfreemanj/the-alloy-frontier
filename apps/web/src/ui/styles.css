@@ -117,11 +117,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .npc-label .nm { font-size: 13px; font-weight: 600; }
 .npc-label .rl { font-size: 10px; color: var(--muted); }
 .npc-label .mk { color: var(--ember); font-size: 18px; font-weight: 800; line-height: 1; }
-.dmg { position: absolute; font-weight: 800; font-family: var(--mono); text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; animation: dmg 0.8s ease-out forwards; transform: translate(-50%, -50%); }
-.dmg.crit { color: var(--ember); font-size: 20px; }
-.dmg.player { color: var(--bad); }
-.dmg.info { color: #ffd27a; font-size: 12px; }
-@keyframes dmg { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -40px; } }
+/* Damage numbers (12 Dec 2026: bigger and easier to see): heavy, outlined, popping in before they rise. */
+.dmg { position: absolute; font-weight: 900; font-family: var(--mono); font-size: 24px; color: #fff4dc; letter-spacing: 0.02em; -webkit-text-stroke: 1px rgba(0,0,0,0.85); text-shadow: 0 2px 4px #000, 0 0 3px #000, 0 0 10px rgba(0,0,0,0.6); pointer-events: none; animation: dmg 1.1s ease-out forwards; transform: translate(-50%, -50%); white-space: nowrap; z-index: 2; }
+.dmg.crit { color: #ffb347; font-size: 34px; text-shadow: 0 2px 4px #000, 0 0 3px #000, 0 0 14px rgba(255,138,61,0.85); }
+.dmg.player { color: #ff4a3a; font-size: 32px; text-shadow: 0 2px 4px #000, 0 0 3px #000, 0 0 14px rgba(255,40,20,0.8); animation: dmg-hurt 1.1s ease-out forwards; }
+.dmg.info { color: #ffd27a; font-size: 15px; font-weight: 800; -webkit-text-stroke: 0; }
+@keyframes dmg { 0% { opacity: 1; margin-top: 0; transform: translate(-50%, -50%) scale(1.7); } 14% { transform: translate(-50%, -50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -56px; transform: translate(-50%, -50%) scale(0.95); } }
+@keyframes dmg-hurt { 0% { opacity: 1; margin-top: 0; transform: translate(-50%, -50%) scale(1.9); } 12% { transform: translate(-55%, -50%) scale(1.05); } 20% { transform: translate(-45%, -50%) scale(1); } 28% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; margin-top: 48px; transform: translate(-50%, -50%) scale(0.95); } }
+.hurt-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,10,0,0) 45%, rgba(190,20,10,0.55) 78%, rgba(220,30,15,0.9) 100%); }
+.hurt-flash.blocked { background: radial-gradient(ellipse at center, rgba(120,200,255,0) 55%, rgba(127,220,255,0.35) 100%); }
 .lock-reticle { position: absolute; width: 26px; height: 26px; border: 2px solid var(--ember); border-radius: 50%; transform: translate(-50%, -50%) rotate(45deg); display: none; box-shadow: 0 0 6px rgba(255,138,61,0.6); }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,0.5); }
 .hint-line { position: absolute; bottom: 4px; right: 10px; font-size: 11px; color: var(--dim); }
@@ -285,7 +289,8 @@ button.btn.small { padding: 4px 9px; font-size: 12px; }
 select, input[type=number] { background: var(--panel-2); color: var(--text); border: 1px solid var(--steel-light); padding: 4px 6px; border-radius: 3px; font: inherit; }
 .summary { width: min(760px, 94vw); }
 .prov { font-family: var(--mono); font-size: 11px; color: var(--muted); background: #0e0f11; border: 1px solid var(--steel); padding: 8px; border-radius: 3px; max-height: 180px; overflow: auto; white-space: pre-wrap; }
-@media (prefers-reduced-motion: reduce) { .toast, .dmg { animation-duration: 0.01s; } .zone-banner { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .dmg { animation-duration: 0.01s; } .dmg, .dmg.player { animation-name: dmg-still; } .zone-banner { transition: none; } }
+@keyframes dmg-still { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 /* Shared world */
 .world-status { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 12px; padding: 4px 12px 4px 22px; border-radius: 999px; background: rgba(14,15,18,0.72); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; z-index: 5; }
 .world-status::before { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #777; }

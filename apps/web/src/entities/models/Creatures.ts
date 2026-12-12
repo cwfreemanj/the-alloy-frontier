@@ -55,6 +55,9 @@ export const CREATURES: Record<string, CreatureSpec> = {
   tuyere: { file: 'lizardman.glb', size: 2.0, fit: 'height', idle: { clip: 'idleloop' } },
   // The Glass Wisp, a hovering caster: LasquetiSpice's Animated Dragon (CC BY 4.0), always in flight, glass-tinted.
   glass_wisp: { file: 'wyrm.glb', size: 2.4, fit: 'length', idle: { clip: 'Flying' }, hover: 1.5 },
+  // The Puckfist (the Deepwood), squat and quick to burst: DM-913's Cyclops Rig (CC BY 4.0), idle only; its puff and
+  // its burst keep their rules, the body rears and lunges as a whole (12 Dec 2026).
+  puckfist: { file: 'cyclops.glb', size: 1.8, fit: 'height', idle: { clip: 'Idle' } },
   // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0), a statue that
   // hovers a hand's breadth off the ground and is moved whole.
   sentinel: { file: 'sentinel_knight.glb', size: 2.5, fit: 'height', hover: 0.12 },

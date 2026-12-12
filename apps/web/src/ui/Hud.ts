@@ -73,6 +73,9 @@ export class Hud {
   readonly perf: HTMLElement;
   private death: HTMLElement;
   private vignette: HTMLElement;
+  /** A red rush in from the screen's edges when you're hit (hurt). */
+  private hurtFlash: HTMLElement;
+  private hpBar: HTMLElement;
   readonly minimap: HTMLCanvasElement;
   private mapCtx: CanvasRenderingContext2D;
   private bannerTimer = 0;
@@ -91,6 +94,7 @@ export class Hud {
     this.hpFill = hp.fill;
     this.hpGhost = hp.ghost;
     this.hpLabel = hp.label;
+    this.hpBar = hp.el;
     this.stFill = st.fill;
     this.stLabel = st.label;
     this.stBar = st.el;
@@ -156,10 +160,12 @@ export class Hud {
     this.perf = h('div', { class: 'perf', 'data-testid': 'perf' });
     this.death = h('div', { class: 'death' }, 'YOU HAVE FALLEN');
     this.vignette = h('div', { class: 'vignette' });
+    this.hurtFlash = h('div', { class: 'hurt-flash', 'data-testid': 'hurt-flash' });
     this.root = h(
       'div',
       { class: 'hud' },
       this.vignette,
+      this.hurtFlash,
       this.labels,
       this.reticle,
       h('div', { class: 'crosshair' }),
@@ -445,7 +451,30 @@ export class Hud {
   damageNumber(x: number, y: number, text: string, cls: string): void {
     const el = h('div', { class: `dmg ${cls}`, style: `left:${x}px;top:${y}px` }, text);
     this.labels.append(el);
-    setTimeout(() => el.remove(), 800);
+    setTimeout(() => el.remove(), 1100);
+  }
+
+  /**
+   * You've been hit (12 Dec 2026, the creative director: taking damage should be hard to miss): the screen's edges
+   * rush red, harder the bigger the share of your health it took, and the health bar shakes and glows. A blocked blow
+   * flashes a cooler, fainter blue.
+   */
+  hurt(share: number, blocked = false): void {
+    const peak = blocked ? 0.35 : Math.min(1, 0.55 + share * 3);
+    this.hurtFlash.classList.toggle('blocked', blocked);
+    this.hurtFlash.animate([{ opacity: peak }, { opacity: peak * 0.6, offset: 0.3 }, { opacity: 0 }], { duration: blocked ? 350 : 750, easing: 'ease-out' });
+    if (blocked) return;
+    this.hpBar.animate(
+      [
+        { transform: 'translateX(0)', boxShadow: '0 0 14px 2px rgba(255,60,40,0.9)' },
+        { transform: 'translateX(-5px)' },
+        { transform: 'translateX(5px)' },
+        { transform: 'translateX(-3px)' },
+        { transform: 'translateX(2px)' },
+        { transform: 'translateX(0)', boxShadow: '0 0 0 0 rgba(255,60,40,0)' },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    );
   }
 
   setReticle(p: { x: number; y: number; visible: boolean } | null): void {

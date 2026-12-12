@@ -35,7 +35,7 @@ describe('creature models', () => {
     const provenance = readFileSync(resolve(ROOT, 'ASSET_PROVENANCE.md'), 'utf8');
     const credits = readFileSync(resolve(ROOT, 'CREDITS.md'), 'utf8');
     for (const spec of Object.values(CREATURES)) expect(provenance, spec.file).toContain(`models/creatures/${spec.file}`);
-    for (const author of ['Toni García Vilche', 'DJMaesen', 'LasquetiSpice', 'BlakkMato']) expect(credits).toContain(author);
+    for (const author of ['Toni García Vilche', 'DJMaesen', 'LasquetiSpice', 'BlakkMato', 'DM-913']) expect(credits).toContain(author);
   });
 
   it("cuts a part of a clip, and keeps the travelling bone's place across the ground", () => {

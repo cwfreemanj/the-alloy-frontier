@@ -10,6 +10,15 @@ const quarry = ZONES[2];
 const foundry = ZONES[3];
 
 /** The first slice's ground (before the three new paths), exactly as it was. */
+/**
+ * How high the hills stand `s` metres outside the playable area. They still rise steeply at its edge (3 m at the 4 m a
+ * player can climb), but level off: 29 m at the far edge, where they stood 93 m (12 Dec 2026, the creative director:
+ * the walls looked off-putting and closed in; less of them to draw, too).
+ */
+export function hillRise(s: number): number {
+  return (Math.pow(s, 1.35) * 0.55) / (1 + s / 20);
+}
+
 export function baseTerrainHeight(x: number, z: number): number {
   const p = { x, z };
   let h = fbm(x / 55, z / 55, 3, 3) * 2.2 + fbm(x / 14, z / 14, 2, 9) * 0.45;
@@ -33,7 +42,7 @@ export function baseTerrainHeight(x: number, z: number): number {
   const sd = basePlayableSdf(p);
   if (sd > 0) {
     const s = Math.min(sd, 45);
-    h += Math.pow(s, 1.35) * 0.55 + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
+    h += hillRise(s) + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
   }
   return h;
 }
@@ -126,7 +135,7 @@ export function surfaceHeight(x: number, z: number): number {
   const sd = Math.min(main, br, riverWalkSdf(p));
   if (sd > 0) {
     const s = Math.min(sd, 45);
-    h += Math.pow(s, 1.35) * 0.55 + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
+    h += hillRise(s) + fbm(x / 9, z / 9, 2, 21) * Math.min(1, s / 6) * 2.2;
   }
   // The old ground stays exact inside its playable area and away from the new valleys.
   const k = Math.max(smoothstep(30, 60, br), 1 - smoothstep(-4, 3, main));

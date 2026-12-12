@@ -41,14 +41,20 @@ const golden = JSON.parse(readFileSync(new URL('../../world/test/frontier-terrai
 
 describe('the three new paths in the game world (stage 2)', () => {
   it('has the Model Workshop ground, and the first slice’s ground where it was', () => {
+    let lowered = 0;
     for (const [x, z, h, base] of golden.points) {
       // The workshop's ground, with the river's valley and channel in it (stage 4): lower near the river (the hills
-      // fall away from its banks), the same everywhere else.
-      if (riverAt({ x, z })) expect(terrainHeight(x, z), `${x},${z}`).toBeLessThan(h + 0.1);
+      // fall away from its banks), the same everywhere else, except the hill walls outside the playable area, lower
+      // since 12 Dec 2026 (hillRise: at most 29 m where they stood 93 m).
+      const hill = basePlayableSdf({ x, z }) > 0;
+      if (riverAt({ x, z }) || hill) expect(terrainHeight(x, z), `${x},${z}`).toBeLessThan(h + 0.1);
       else expect(terrainHeight(x, z), `${x},${z}`).toBeCloseTo(h, 6);
       expect(terrainHeight(x, z)).toBeLessThanOrEqual(surfaceHeight(x, z));
-      expect(baseTerrainHeight(x, z), `${x},${z}`).toBeCloseTo(base, 6);
+      if (hill) expect(baseTerrainHeight(x, z), `${x},${z}`).toBeLessThanOrEqual(base + 1e-6);
+      else expect(baseTerrainHeight(x, z), `${x},${z}`).toBeCloseTo(base, 6);
+      if (hill && base - baseTerrainHeight(x, z) > 1) lowered++;
     }
+    expect(lowered).toBeGreaterThan(0);
     // Everything inside the first slice's own playable area stands exactly where it did.
     for (const it of emberholdItems()) if (basePlayableSdf(it) < -4) expect(terrainHeight(it.x, it.z)).toBe(baseTerrainHeight(it.x, it.z));
   });

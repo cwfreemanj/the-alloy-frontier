@@ -7,7 +7,7 @@
 // - specular-glossiness materials turned into the metal-rough the game draws;
 // - clips resampled; geometry meshopt-compressed.
 //
-// Usage: node creatures.mjs <in-dir> (the uploads); writes the files and prints their sizes and triangle counts.
+// Usage: node creatures.mjs <in-dir> [id,id] (the uploads; only those ids if given); writes the files and prints their sizes and triangle counts.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
@@ -28,6 +28,8 @@ const JOBS = {
   lizardman: { src: '410fd05a-lizardman.glb', ratio: 1 },
   // Glass Wisp: LasquetiSpice's Animated Dragon Three Motion Loops (CC BY 4.0), flying.
   wyrm: { src: '648b1589-animated_dragon_three_motion_loops.glb', ratio: 0.4 },
+  // Puckfist (the Deepwood): DM-913's Cyclops Rig (CC BY 4.0), idle only (12 Dec 2026).
+  cyclops: { src: 'ba71a0c9-cyclops_rig.glb', ratio: 1 },
   // Quarry Sentinel: BlakkMato's Boss Emiss Test (CC BY 4.0), a static mesh with a glow map (from its FBX).
   sentinel_knight: { fbx: 'boss/source/BOSS_model_final.fbx', color: 'boss/textures/BOSS_model_final_phong1_AlbedoTransparency.png', glow: 'boss/textures/BOSS_model_final_phong1_Emission.png' },
 };
@@ -102,4 +104,5 @@ async function make(dir, id, job) {
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: node creatures.mjs <in-dir>');
-for (const [id, job] of Object.entries(JOBS)) await make(dir, id, job);
+const only = process.argv[3]?.split(',');
+for (const [id, job] of Object.entries(JOBS)) if (!only || only.includes(id)) await make(dir, id, job);
