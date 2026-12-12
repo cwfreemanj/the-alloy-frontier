@@ -3,6 +3,17 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 21:06 — Enemy models from the creative director's downloads
+- **Asked for:** The creative director (11 Dec, 20:49) attached seven downloads (a minotaur, a lizardman, two dragons, the Silver Dragonkin from MIR4, Mogenar, and Boss Emiss Test) and asked to replace the block placeholders with whichever fit, using the versions that take the least memory.
+- **Done:**
+  - Four placeholders now wear a model of their own: the Clinker the minotaur, the Tuyère the lizardman, the Glass Wisp the flying dragon (glass-tinted, always in flight), the Quarry Sentinel the Boss Emiss Test knight (hovering, glowing).
+  - tools/asset-pipeline/creatures.mjs makes them small: colour (and glow) textures only at 512 px WebP, the dragon thinned from 19.5k to 7.8k triangles, meshopt; 1.15 MB for all four (the downloads were 8.7, 2.9, 8.2 and 37.8 MB).
+  - Creatures.ts: a body that plays a model's own clips (the minotaur's walk and swing are cut from its one long clip, its travel held in place) and moves the whole body for what a model lacks: wind-up, lunge, stagger, a fall onto its side; loaded with the characters at start; any that fails keeps its block rig.
+  - ASSET_PROVENANCE rows and a new CREDITS.md with the CC BY credits.
+- **Not done / deferred:** Not used: the Silver Dragonkin (MIR4's own monster: its clips keep the game's internal names) and Mogenar (its textures carry an emulator's texture-dump names): hard rule 6, no assets from commercial games. The black dragon (CC BY, 3DHaupt) fits none of the remaining placeholders and is the heaviest (38k triangles). Still blocks: Frazil, Penitent, Puckfist, the Sow and her pigs (nothing among the downloads fits). The 'Chunky Knight' original that Boss Emiss Test is based on: its licence wasn't checked. Browser tests not run (they time out on this machine today, on main too).
+- **Verified:** npm run typecheck passed; npm test passed (168 files, 1,279 tests, with the new creatures test: each model belongs to a real enemy, ships under 700 KB, has the clips it names, is in ASSET_PROVENANCE and CREDITS, and a cut clip holds its travel bone); npm run build passed. In-game screenshots of all four standing, moving and winding up, and of two falling when killed; no console errors.
+- **Notes:** Benchmark 6 (every asset's source and licence written down) for the new models; CC BY needs the credits in the posted description.
+
 ## 2026-12-11 18:13 — Texture polish, colliders, the title's flythrough, the shield gap and the enemy pile
 - **PR:** 175
 - **Asked for:** The creative director (11 Dec, 16:48 and 16:51), with screenshots: hide the pile of models in the middle of the title screen; after a moment's hover, fly the title camera along the land the way the Model Workshop's flythrough does, and loop; fix the colliders of rocks, trees and other objects (the player clipped through rocks at the Cinder Steps); polish the ground (richer dirt, grass and mountain colours, debris, better blending, small grass blades); fix shields that stand off the arm. One PR.

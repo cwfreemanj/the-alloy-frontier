@@ -1,0 +1,320 @@
+/**
+ * Authored creatures (11 Dec 2026): enemies drawn with a downloaded model that has its own skeleton and its own clips,
+ * in place of the block rig they stood in until then. Each plays what its model has (an idle, a walk, an attack, a
+ * flight) and the rest is done by moving the whole body: a wind-up that rears back, a lunge, a stagger that rocks, a
+ * fall onto its side. The files are made small by tools/asset-pipeline/creatures.mjs (512 px colour, meshopt).
+ *
+ * The creative director's to change: which enemy wears which model, how big, which part of a clip is which move.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+/** A part of one of a model's clips, in seconds (all of it when no range is given). */
+export interface ClipPart {
+  clip: string;
+  from?: number;
+  to?: number;
+}
+
+export interface CreatureSpec {
+  /** File under models/creatures/. */
+  file: string;
+  /** How big it's drawn (metres): its height, or for a flier its length nose to tail. */
+  size: number;
+  fit: 'height' | 'length';
+  idle?: ClipPart;
+  move?: ClipPart;
+  attack?: ClipPart;
+  /** How fast it travels in its move clip (m/s): the clip plays faster or slower to keep its feet with the ground. */
+  moveSpeed?: number;
+  /** The bone that carries its travel through a clip: kept in place, since the game moves the enemy itself. */
+  travelBone?: string;
+  /** It flies this high (metres), bobbing. */
+  hover?: number;
+  /** Turned this far (radians) so it faces the way it moves. */
+  yaw?: number;
+}
+
+/** Which enemies wear which model (the block rig's placeholders, replaced). */
+export const CREATURES: Record<string, CreatureSpec> = {
+  // The Clinker, a slag hulk that blocks and slams: Toni García Vilche's Minotaur (CC BY 4.0). Its one long clip is a
+  // walk, a turn to its T-pose, a charging swing and a ready stance; the walk and the swing are used.
+  clinker: {
+    file: 'minotaur.glb',
+    size: 2.7,
+    fit: 'height',
+    idle: { clip: 'Idle' },
+    move: { clip: 'Walk/Attack', from: 0, to: 2.5 },
+    attack: { clip: 'Walk/Attack', from: 4.25, to: 5.6 },
+    moveSpeed: 1.4,
+    travelBone: 'Position_01',
+  },
+  // The Tuyère, which keeps its distance and breathes a long blast: DJMaesen's Lizardman (CC BY 4.0), idle only.
+  tuyere: { file: 'lizardman.glb', size: 2.0, fit: 'height', idle: { clip: 'idleloop' } },
+  // The Glass Wisp, a hovering caster: LasquetiSpice's Animated Dragon (CC BY 4.0), always in flight, glass-tinted.
+  glass_wisp: { file: 'wyrm.glb', size: 2.4, fit: 'length', idle: { clip: 'Flying' }, hover: 1.5 },
+  // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0), a statue that
+  // hovers a hand's breadth off the ground and is moved whole.
+  sentinel: { file: 'sentinel_knight.glb', size: 2.5, fit: 'height', hover: 0.12 },
+};
+
+interface Template {
+  spec: CreatureSpec;
+  scene: THREE.Object3D;
+  clips: Map<string, THREE.AnimationClip>;
+  /** Scale and offset that stand it on the ground at its size, facing +z. */
+  scale: number;
+  offset: THREE.Vector3;
+}
+
+const templates = new Map<string, Template>();
+let loading: Promise<boolean> | null = null;
+
+/** Cut a part of a clip into its own clip, with the travel bone held where it starts. */
+export function partOf(source: THREE.AnimationClip, part: ClipPart, travelBone?: string): THREE.AnimationClip {
+  const from = part.from ?? 0;
+  const to = part.to ?? source.duration;
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const t of source.tracks) {
+    const times: number[] = [];
+    const values: number[] = [];
+    const n = t.getValueSize();
+    for (let i = 0; i < t.times.length; i++) {
+      if (t.times[i] < from - 1e-4 || t.times[i] > to + 1e-4) continue;
+      times.push(t.times[i] - from);
+      for (let k = 0; k < n; k++) values.push(t.values[i * n + k]);
+    }
+    if (!times.length) continue;
+    // The travel stays out: the bone keeps its first place across the ground (its height still moves).
+    if (travelBone && t.name === `${travelBone}.position`)
+      for (let i = 1; i < times.length; i++) {
+        values[i * 3] = values[0];
+        values[i * 3 + 2] = values[2];
+      }
+    const Track = t.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
+    tracks.push(new Track(t.name, times, values));
+  }
+  return new THREE.AnimationClip(`${source.name}|${from}-${to}`, to - from, tracks);
+}
+
+/** Its bounds as drawn at the start of a clip (skinned), so the size and footing are its posed ones. */
+function posedBounds(scene: THREE.Object3D, clip: THREE.AnimationClip | null): THREE.Box3 {
+  if (clip) {
+    const mixer = new THREE.AnimationMixer(scene);
+    mixer.clipAction(clip).play();
+    mixer.setTime(0);
+  }
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isMesh) return;
+    const p = m.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i += 3) {
+      v.fromBufferAttribute(p, i);
+      if (m.isSkinnedMesh) m.applyBoneTransform(i, v);
+      box.expandByPoint(v.applyMatrix4(m.matrixWorld));
+    }
+  });
+  return box;
+}
+
+/** Load every creature's model once (with the characters, at start). False if any failed: those keep the block rig. */
+export function loadCreatures(): Promise<boolean> {
+  if (loading) return loading;
+  const base = `${import.meta.env.BASE_URL}models/creatures/`;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const byFile = new Map<string, Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }>>();
+  loading = Promise.all(
+    Object.entries(CREATURES).map(async ([type, spec]) => {
+      try {
+        if (!byFile.has(spec.file)) byFile.set(spec.file, loader.loadAsync(`${base}${spec.file}`));
+        const gltf = await byFile.get(spec.file)!;
+        const source = new Map(gltf.animations.map((a) => [a.name, a]));
+        const clips = new Map<string, THREE.AnimationClip>();
+        for (const key of ['idle', 'move', 'attack'] as const) {
+          const part = spec[key];
+          const src = part && source.get(part.clip);
+          if (part && src) clips.set(key, partOf(src, part, spec.travelBone));
+        }
+        const scene = cloneSkinned(gltf.scene);
+        const box = posedBounds(scene, clips.get('idle') ?? clips.get('move') ?? null);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = spec.size / Math.max(1e-6, spec.fit === 'height' ? size.y : Math.max(size.x, size.z));
+        const centre = box.getCenter(new THREE.Vector3());
+        const offset = new THREE.Vector3(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.castShadow = true;
+          m.frustumCulled = false; // skinned bounds don't follow the animation
+        });
+        templates.set(type, { spec, scene, clips, scale, offset });
+        return true;
+      } catch (e) {
+        console.warn(`Creature model for ${type} unavailable, using the block rig.`, e);
+        return false;
+      }
+    }),
+  ).then((ok) => ok.every(Boolean));
+  return loading;
+}
+
+/** What the enemy is doing, for its body to show. */
+export interface CreatureRequest {
+  state: 'idle' | 'move' | 'windup' | 'strike' | 'recover' | 'stagger' | 'guard' | 'dead';
+  /** Ground speed (m/s), while moving. */
+  speed: number;
+  /** How far through the wind-up, strike or recovery (0..1); seconds into a stagger or death. */
+  k: number;
+}
+
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+
+/** One enemy's creature: its model, its clips, and the whole-body moves around them. */
+export class CreatureBody {
+  readonly root = new THREE.Group();
+  /** The model, scaled and stood on the ground; the root's own transform is left to the enemy (respawn, sinking). */
+  private readonly pivot = new THREE.Group();
+  private readonly model: THREE.Object3D;
+  private readonly mixer: THREE.AnimationMixer;
+  private readonly actions = new Map<string, THREE.AnimationAction>();
+  private current: THREE.AnimationAction | null = null;
+  private readonly materials: THREE.MeshStandardMaterial[] = [];
+  private time = Math.random() * 10;
+  readonly coreMaterial = undefined;
+  readonly spec: CreatureSpec;
+
+  constructor(private readonly t: Template) {
+    this.spec = t.spec;
+    this.model = cloneSkinned(t.scene);
+    this.model.scale.setScalar(t.scale);
+    this.model.position.copy(t.offset);
+    this.model.rotation.y = t.spec.yaw ?? 0;
+    // Its own materials, so a tint on one enemy doesn't tint the rest.
+    this.model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const list = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => {
+        const c = (x as THREE.MeshStandardMaterial).clone();
+        c.userData.baseEmissive = '#' + c.emissive.getHexString();
+        c.userData.baseIntensity = c.emissiveIntensity;
+        this.materials.push(c);
+        return c;
+      });
+      m.material = Array.isArray(m.material) ? list : list[0];
+    });
+    this.pivot.add(this.model);
+    this.root.add(this.pivot);
+    this.mixer = new THREE.AnimationMixer(this.model);
+    for (const [k, clip] of t.clips) this.actions.set(k, this.mixer.clipAction(clip));
+    this.play('idle', 0);
+  }
+
+  /** How tall it stands (metres), with any hover. */
+  get height(): number {
+    return (this.t.spec.fit === 'height' ? this.t.spec.size : this.t.spec.size * 0.45) + (this.t.spec.hover ?? 0);
+  }
+
+  private play(key: 'idle' | 'move' | 'attack', fade: number): THREE.AnimationAction | null {
+    const a = this.actions.get(key) ?? this.actions.get('idle') ?? null;
+    if (!a || a === this.current) return a;
+    a.reset().play();
+    if (this.current && fade > 0) this.current.crossFadeTo(a, fade, false);
+    else this.current?.stop();
+    this.current = a;
+    return a;
+  }
+
+  update(dt: number, r: CreatureRequest): void {
+    this.time += dt;
+    const p = this.pivot;
+    const hover = this.t.spec.hover ?? 0;
+    // Whole-body pose this frame: rear back, lean in, rock, fall.
+    let pitch = 0;
+    let roll = 0;
+    let lift = hover > 0 ? hover + Math.sin(this.time * 2.2) * Math.min(0.12, hover * 0.25) : 0;
+    let forward = 0;
+    if (r.state === 'move') {
+      const a = this.actions.get('move') ? this.play('move', 0.2) : this.play('idle', 0.2);
+      if (a) a.timeScale = this.t.spec.moveSpeed ? Math.max(0.4, r.speed / this.t.spec.moveSpeed) : 1;
+      // No walk of its own: a heavy bob and sway with its stride.
+      if (!this.actions.get('move') && !hover) {
+        lift += Math.abs(Math.sin(this.time * 6)) * 0.06 * Math.min(1, r.speed / 2);
+        roll = Math.sin(this.time * 6) * 0.04 * Math.min(1, r.speed / 2);
+      }
+      pitch = 0.06 * Math.min(1, r.speed / 3);
+    } else if (r.state === 'windup' || r.state === 'strike' || r.state === 'recover') {
+      const atk = this.actions.get('attack');
+      if (atk) {
+        // The attack clip spread over the three phases: its first half winds up, the rest strikes and settles.
+        const d = atk.getClip().duration;
+        const at = r.state === 'windup' ? r.k * 0.45 : r.state === 'strike' ? 0.45 + r.k * 0.25 : 0.7 + r.k * 0.3;
+        this.play('attack', 0.1);
+        atk.timeScale = 0;
+        atk.time = Math.min(d - 1e-3, at * d);
+      } else {
+        this.play('idle', 0.15);
+        // Rear back as it winds up, a tremble at the end; lunge on the strike; settle.
+        if (r.state === 'windup') {
+          pitch = -0.28 * easeOut(r.k);
+          lift += 0.1 * easeOut(r.k);
+          if (r.k > 0.8) roll = Math.sin(this.time * 40) * 0.025;
+        } else if (r.state === 'strike') {
+          pitch = -0.28 + 0.6 * easeOut(Math.min(1, r.k * 1.5));
+          forward = 0.35 * easeOut(Math.min(1, r.k * 1.5));
+        } else {
+          pitch = 0.32 * (1 - r.k);
+          forward = 0.35 * (1 - r.k);
+        }
+      }
+    } else if (r.state === 'stagger') {
+      this.play('idle', 0.1);
+      pitch = -0.22 * Math.max(0, 1 - r.k * 2);
+      roll = Math.sin(r.k * 24) * 0.08 * Math.max(0, 1 - r.k);
+    } else if (r.state === 'guard') {
+      this.play('idle', 0.15);
+      pitch = 0.12;
+    } else if (r.state === 'dead') {
+      // Falls onto its side over half a second; a flier drops to the ground first.
+      this.play('idle', 0.2);
+      const f = easeOut(Math.min(1, r.k * 2));
+      roll = f * (Math.PI / 2) * 0.95;
+      lift = hover * (1 - f);
+      if (this.current) this.current.timeScale = Math.max(0, 1 - r.k * 2);
+    } else {
+      const a = this.play('idle', 0.25);
+      if (a) a.timeScale = 1;
+    }
+    p.rotation.set(pitch, 0, roll);
+    p.position.set(0, lift, forward);
+    this.mixer.update(dt);
+  }
+
+  setTint(color: THREE.Color | null, intensity = 0): void {
+    for (const m of this.materials) {
+      if (color) {
+        m.emissive.copy(color);
+        m.emissiveIntensity = intensity;
+      } else {
+        m.emissive.set(m.userData.baseEmissive as string);
+        m.emissiveIntensity = m.userData.baseIntensity as number;
+      }
+    }
+  }
+
+  dispose(): void {
+    this.mixer.stopAllAction();
+    this.root.removeFromParent();
+    for (const m of this.materials) m.dispose();
+  }
+}
+
+/** A creature body for an enemy type, or null (no model, or it didn't load). */
+export function createCreature(type: string): CreatureBody | null {
+  const t = templates.get(type);
+  return t ? new CreatureBody(t) : null;
+}

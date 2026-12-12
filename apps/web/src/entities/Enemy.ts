@@ -12,6 +12,7 @@ import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
+import { CREATURES, CreatureBody, createCreature, type CreatureRequest } from './models/Creatures';
 
 const STYLES: Record<string, RigStyle> = {
   scavenger: { kind: 'organic', skin: '#a77d62', body: '#5a3b2a', armor: '#4a4038', legs: '#3a2e24', boots: '#2a1e16', accent: '#c06030', scale: 1 },
@@ -55,6 +56,11 @@ const TINTS: Record<string, [THREE.Color, number]> = {
   slaghound: [new THREE.Color('#ff4a12'), 0.1],
   magma_warden: [new THREE.Color('#ff4a12'), 0.12],
   frost_colossus: [new THREE.Color('#bfeaff'), 0.16],
+  // The authored creatures (Creatures.ts): the Glass Wisp's dragon glass-blue, the Clinker's minotaur slag-hot, the
+  // Tuyère's lizardman furnace-lit.
+  glass_wisp: [new THREE.Color('#7fd8ff'), 0.32],
+  clinker: [new THREE.Color('#ff5a1a'), 0.07],
+  tuyere: [new THREE.Color('#ff7a2e'), 0.08],
   thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.06],
   bramble_beast: [new THREE.Color('#5a8a2a'), 0.1],
   // Wheal Orla's guardian: the pale green of the copper in its rock (docs/mine.md), faint on its own body.
@@ -76,9 +82,12 @@ function poseFor(a: EnemyAttackDef): [Pose, Pose] {
 }
 
 /** An enemy's body, with what it carries. */
-function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost; anims: RoleAnims | null; shield?: THREE.Group } {
+function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost | CreatureBody; anims: RoleAnims | null; shield?: THREE.Group } {
   // The Training Post: a pell of timber, sacking and straw (TrainingPost.ts).
   if (type === 'dummy') return { body: new TrainingPost(), anims: null };
+  // A model of its own, with its own clips (Creatures.ts), where one has loaded.
+  const creature = createCreature(type);
+  if (creature) return { body: creature, anims: null };
   const anims = ENEMY_ANIMS[type] ?? null;
   const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
   if (model) {
@@ -112,11 +121,15 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPos
  * The caller disposes of it.
  */
 export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
-  if (!ENEMY_ANIMS[type] && !STYLES[type] && type !== 'dummy') return null;
+  if (!ENEMY_ANIMS[type] && !STYLES[type] && !CREATURES[type] && type !== 'dummy') return null;
   const { body, anims } = buildEnemyBody(type);
   if (body instanceof TrainingPost) return { object: body.root, height: TrainingPost.HEIGHT, dispose: () => body.root.removeFromParent() };
   const tint = TINTS[type];
   if (tint) body.setTint(tint[0], tint[1]);
+  if (body instanceof CreatureBody) {
+    for (let i = 0; i < 3; i++) body.update(0.2, { state: 'idle', speed: 0, k: 0 });
+    return { object: body.root, height: body.height, dispose: () => body.dispose() };
+  }
   if (body instanceof CharacterBody) {
     // Long enough for the standing pose to have faded all the way in.
     for (let i = 0; i < 3; i++) body.update(0.2, { kind: 'loco', speed: 0 });
@@ -141,7 +154,7 @@ export class Enemy {
   static fx: EnemyFxHooks | null = null;
   readonly id: string;
   readonly sim: EnemySim;
-  readonly body: Rig | CharacterBody | TrainingPost;
+  readonly body: Rig | CharacterBody | TrainingPost | CreatureBody;
   private readonly anims: RoleAnims | null;
   readonly object = new THREE.Group();
   position = new THREE.Vector3();
@@ -182,7 +195,7 @@ export class Enemy {
     this.alertMarker.scale.y = 2;
     this.alertMarker.visible = false;
     this.object.add(this.alertMarker);
-    this.alertMarker.position.y = 2.3 * def.scale;
+    this.alertMarker.position.y = this.body instanceof CreatureBody ? this.body.height + 0.35 : 2.3 * def.scale;
     this.respawn();
     scene.add(this.object);
   }
@@ -356,6 +369,21 @@ export class Enemy {
   /** Idle presentation while the game isn't simulating (title screen). */
   presentIdle(dt: number): void {
     if (this.body instanceof CharacterBody && this.brain.alive) this.body.update(dt, { kind: 'loco', speed: 0 });
+    if (this.body instanceof CreatureBody && this.brain.alive) this.body.update(dt, { state: 'idle', speed: 0, k: 0 });
+  }
+
+  /** Brain state -> what a creature body shows. */
+  private creatureRequest(): CreatureRequest {
+    const b = this.brain;
+    if (b.state === 'dead') return { state: 'dead', speed: 0, k: this.deadTime };
+    if (b.state === 'stagger') return { state: 'stagger', speed: 0, k: b.stateTime };
+    if (b.state === 'guard') return { state: 'guard', speed: 0, k: 0 };
+    if ((b.state === 'telegraph' || b.state === 'attack' || b.state === 'recover') && b.attack) {
+      if (b.state === 'telegraph') return { state: 'windup', speed: 0, k: b.telegraphProgress() };
+      if (b.state === 'attack') return { state: 'strike', speed: 0, k: Math.min(1, b.stateTime / b.attack.active) };
+      return { state: 'recover', speed: 0, k: Math.min(1, b.stateTime / b.attack.recovery) };
+    }
+    return this.speedNow > 0.15 ? { state: 'move', speed: this.speedNow, k: 0 } : { state: 'idle', speed: 0, k: 0 };
   }
 
   /** Brain state -> animation request for a skinned model. */
@@ -391,6 +419,17 @@ export class Enemy {
       this.applyTint(dt);
       // After the flash has faded this frame: only a fresh blow raises it again.
       this.lastFlash = this.hitFlash;
+      return;
+    }
+    if (this.body instanceof CreatureBody) {
+      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
+      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      if (b.state === 'dead' && this.deadTime > 3) {
+        this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
+        if (this.deadTime > 5.5) this.object.visible = false;
+      }
+      this.body.update(b.chilled ? dt / CHILL.timeMult : dt, this.creatureRequest());
+      this.applyTint(dt);
       return;
     }
     if (this.body instanceof CharacterBody && this.anims) {
