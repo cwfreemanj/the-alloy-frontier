@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 10:42 — #180's browser tests passed
+- **PR:** 180
+- **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #180).
+- **Done:** Ran the full browser suite on 1171192, alone, on ports 4188/2579 with the test Chrome muted. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+- **Not done / deferred:** Not merged: that waits on Neal's word, once GitHub's required check passes on the latest head. This entry is the only change since the run.
+- **Verified:** 74 passed, none failed or retried, in 18.7 minutes: among them the two new ones (raiders walk in on the player's screen; knocked out with the bag open).
+
 ## 2026-12-12 09:57 — Three new players at once: the playtest, its five fixes, and this week's scores
 - **PR:** 180
 - **Asked for:**
