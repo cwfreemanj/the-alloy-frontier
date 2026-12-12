@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 12:53 — #181's browser tests passed
+- **PR:** 181
+- **Asked for:** Neal, 12 Dec: "Yes" (the browser tests for #181).
+- **Done:** Ran the full browser suite on 6e53c59, alone, on ports 4188/2579 with the test Chrome muted. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+- **Not done / deferred:** Not merged: that waits on Neal's word, once GitHub's required check passes on the latest head. This entry is the only change since the run.
+- **Verified:** 74 passed (19.8m), none failed or retried.
+
 ## 2026-12-12 11:26 — Three balance changes from the playtest: a first skill, a Warden that grows with the party, and Orla on staffs and bows
 - **PR:** 181
 - **Asked for:** Neal, 12 Dec: "You can put three of the balance changes in except for reducing the health of the Quarry Sentinel."
