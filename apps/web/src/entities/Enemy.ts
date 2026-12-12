@@ -40,37 +40,9 @@ const STYLES: Record<string, RigStyle> = {
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
 const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'mere_keeper']);
-/** A chilled enemy's rime (docs/awakenings.md). */
-const CHILL_TINT = new THREE.Color('#9fe8ff');
 
-/**
- * Resting tints for enemies that borrow another's model until they get their own: raiders
- * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
- */
-const TINTS: Record<string, [THREE.Color, number]> = {
-  raider: [new THREE.Color('#c0280a'), 0.1],
-  // The creative director's models (9 Dec 2026, animSets.ts) carry their own look: only a touch of their path's colour,
-  // where two enemies share a body (the Survivor's scavengers, Ch25's beasts).
-  raider_captain: [new THREE.Color('#c0280a'), 0.04],
-  cinder_scavenger: [new THREE.Color('#ff6a2a'), 0.06],
-  slaghound: [new THREE.Color('#ff4a12'), 0.1],
-  magma_warden: [new THREE.Color('#ff4a12'), 0.12],
-  frost_colossus: [new THREE.Color('#bfeaff'), 0.16],
-  // The authored creatures (Creatures.ts): the Glass Wisp's dragon glass-blue, the Clinker's minotaur slag-hot, the
-  // Tuyère's lizardman furnace-lit.
-  glass_wisp: [new THREE.Color('#7fd8ff'), 0.32],
-  clinker: [new THREE.Color('#ff5a1a'), 0.07],
-  tuyere: [new THREE.Color('#ff7a2e'), 0.08],
-  thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.06],
-  bramble_beast: [new THREE.Color('#5a8a2a'), 0.1],
-  // Wheal Orla's guardian: the pale green of the copper in its rock (docs/mine.md), faint on its own body.
-  knocker: [new THREE.Color('#9fe8d8'), 0.06],
-  // The Deepwood's secret boss (docs/pockets.md): the dark green of the water it came up through.
-  mere_keeper: [new THREE.Color('#2f7a5a'), 0.3],
-  // The Depths: still glowing from the furnace, so the pigs stand out in the dark.
-  sow: [new THREE.Color('#ff4a12'), 0.18],
-  pig: [new THREE.Color('#ff6a1a'), 0.45],
-};
+// No resting tints (11 Dec 2026): the creative director wants every enemy in its model's own colours, without the red
+// or blue wash the borrowed bodies wore (applyTint).
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   // Thrown or cast (docs/ranged-enemies.md): an arm driven forward, as it lets go.
@@ -124,8 +96,6 @@ export function enemyFigure(type: string): { object: THREE.Object3D; height: num
   if (!ENEMY_ANIMS[type] && !STYLES[type] && !CREATURES[type] && type !== 'dummy') return null;
   const { body, anims } = buildEnemyBody(type);
   if (body instanceof TrainingPost) return { object: body.root, height: TrainingPost.HEIGHT, dispose: () => body.root.removeFromParent() };
-  const tint = TINTS[type];
-  if (tint) body.setTint(tint[0], tint[1]);
   if (body instanceof CreatureBody) {
     for (let i = 0; i < 3; i++) body.update(0.2, { state: 'idle', speed: 0, k: 0 });
     return { object: body.root, height: body.height, dispose: () => body.dispose() };
@@ -489,21 +459,14 @@ export class Enemy {
     const b = this.brain;
     // Telegraph glow: weapon arms and core heat up as the attack approaches.
     const glow = b.state === 'telegraph' ? b.telegraphProgress() : b.state === 'attack' ? 1 : 0;
+    // The model's own colours, always: a hit's brief white flash is the only wash (11 Dec 2026, the creative director:
+    // no red or blue over the models). The wind-up still shows in its ground ring and the core's heat, a chill in its
+    // status marker.
     if (this.hitFlash > 0) {
       this.hitFlash = Math.max(0, this.hitFlash - dt);
       this.body.setTint(new THREE.Color('#ffffff'), this.hitFlash * 3);
-    } else if (glow > 0) {
-      this.body.setTint(new THREE.Color('#ff4a1a'), glow * 0.45);
-    } else if (b.state === 'stagger') {
-      this.body.setTint(new THREE.Color('#ffe08a'), 0.25 + Math.sin(b.stateTime * 18) * 0.1);
-    } else if (b.chilled) {
-      // Chilled (docs/awakenings.md): rimed pale blue, shimmering, under the wind-up's red so the tell still reads first.
-      this.body.setTint(CHILL_TINT, 0.34 + Math.sin(b.chilledFor * 5) * 0.06);
-    } else if (b.phase2 && this.body instanceof CharacterBody) {
-      this.body.setTint(new THREE.Color('#ff5a1a'), 0.12 + Math.sin(b.stateTime * 4) * 0.05);
     } else {
-      const tint = TINTS[this.spawn.type];
-      this.body.setTint(tint ? tint[0] : null, tint ? tint[1] : 0);
+      this.body.setTint(null, 0);
     }
     if (this.body.coreMaterial) this.body.coreMaterial.emissiveIntensity = 1.2 + glow * 2.5 + (b.phase2 ? 0.8 : 0);
   }

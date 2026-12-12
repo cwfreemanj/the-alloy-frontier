@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 22:28 — Enemies in their models' own colours
+- **PR:** 177
+- **Asked for:** The creative director (11 Dec, 22:19): some enemy models wear a red or blue wrapper; remove it in PR #177 so enemies show the colours and models they're loaded with; then push and merge any outstanding PR.
+- **Done:** Removed the resting tints (raiders, scavengers, slaghounds, the Magma Warden and the Sow's pigs red or orange; the Frost Colossus and the Glass Wisp blue; the Knocker, the Mere-Keeper and the Thornveil's green) and the boss's phase-two red, and the whole-body washes during a wind-up (red), a stagger (yellow) and a chill (blue). Only a hit's brief white flash colours a body now. The wind-up still shows in its ground ring and the block rigs' core heat.
+- **Not done / deferred:** The block rigs' own colours (Frazil, Penitent, Puckfist, the Sow and her pigs) are their placeholder look, not a tint, so they stay. Browser tests not run (they time out on this machine today, on main too).
+- **Verified:** npm run typecheck passed; npm test passed (168 files, 1,279 tests); npm run build passed. Screenshots of the Glass Wisp, the Tuyère and the Clinker idle and winding up: their own textures, no wash; no console errors.
+
 ## 2026-12-11 21:06 — Enemy models from the creative director's downloads
 - **PR:** 177
 - **Asked for:** The creative director (11 Dec, 20:49) attached seven downloads (a minotaur, a lizardman, two dragons, the Silver Dragonkin from MIR4, Mogenar, and Boss Emiss Test) and asked to replace the block placeholders with whichever fit, using the versions that take the least memory.
