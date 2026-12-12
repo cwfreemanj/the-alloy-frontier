@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, mostExtraTargets, spreadExtent, statusFlags, targetsOf, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings,scaledArchetype, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, mostExtraTargets, spreadExtent, statusFlags, targetsOf, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings, scaledArchetype, forPlayers, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -184,6 +184,8 @@ export class WorldRoom {
   /** The place each of the world's enemies keeps (null: the world above); Wheal Orla's keepers are sent only to players on their level. */
   private enemyPlace = new Map<string, PlaceId | null>();
   private contributors = new Map<string, Map<string, number>>();
+  /** The most players a boss that grows with a party has fought at once, this fight (growBoss). */
+  private bossFights = new Map<string, number>();
   private lastSent = new Map<string, string>();
   /** What players are doing, area by area (adaptive world). */
   readonly observer: WorldObserver;
@@ -886,9 +888,7 @@ export class WorldRoom {
 
   private kill(e: EnemySim): void {
     const t = this.now();
-    const hitters = [...(this.contributors.get(e.id) ?? new Map<string, number>()).entries()].filter(([id, at]) => t - at < CREDIT_WINDOW_MS && this.members.has(id)).map(([id]) => id);
-    // Party members close to the kill share the credit (docs/parties.md).
-    const list = [...new Set([...hitters, ...hitters.flatMap((id) => this.parties.mates(id)).filter((id) => this.nearKill(id, e))])];
+    const list = this.fighters(e);
     this.contributors.delete(e.id);
     this.stats.kills++;
     const copy = this.copyWith(e);
@@ -919,6 +919,27 @@ export class WorldRoom {
   }
 
   /** A player in the world within the party share range of an enemy. */
+  /** Whose fight an enemy is: those who hit it lately, and their party members close by (docs/parties.md). */
+  private fighters(e: EnemySim): string[] {
+    const t = this.now();
+    const hitters = [...(this.contributors.get(e.id) ?? new Map<string, number>()).entries()].filter(([id, at]) => t - at < CREDIT_WINDOW_MS && this.members.has(id)).map(([id]) => id);
+    return [...new Set([...hitters, ...hitters.flatMap((id) => this.parties.mates(id)).filter((id) => this.nearKill(id, e))])];
+  }
+
+  /**
+   * A boss that grows with a party (enemy.ts): its health follows the most players who have fought it at once, and its
+   * share of it left stays the same. Once it's calm and whole again, it's the plain one.
+   */
+  private growBoss(e: EnemySim): void {
+    if (!e.def.growsWithParty || !e.brain.alive) return;
+    const st = e.brain.state;
+    const calm = (st === 'idle' || st === 'patrol' || st === 'return') && e.brain.health >= e.def.maxHealth;
+    const n = calm ? 1 : Math.max(this.bossFights.get(e.id) ?? 1, this.fighters(e).length);
+    this.bossFights.set(e.id, n);
+    const want = forPlayers(scaledArchetype(ENEMIES[e.spawn.type], e.level), n);
+    if (want.maxHealth !== e.def.maxHealth) e.brain.setDef(want);
+  }
+
   private nearKill(id: string, e: EnemySim): boolean {
     const m = this.members.get(id);
     const s = m?.state;
@@ -966,6 +987,7 @@ export class WorldRoom {
           target = p;
         }
       }
+      this.growBoss(e);
       e.step(dt, target ? { pos: target.pos, alive: true, y: target.y } : { pos: e.home, alive: false });
       if (e.brain.burnedOut) this.kill(e);
       this.resolveEnemyAttack(e, players);

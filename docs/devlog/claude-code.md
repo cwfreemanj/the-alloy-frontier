@@ -3,6 +3,28 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 12:53 — #181's browser tests passed
+- **PR:** 181
+- **Asked for:** Neal, 12 Dec: "Yes" (the browser tests for #181).
+- **Done:** Ran the full browser suite on 6e53c59, alone, on ports 4188/2579 with the test Chrome muted. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+- **Not done / deferred:** Not merged: that waits on Neal's word, once GitHub's required check passes on the latest head. This entry is the only change since the run.
+- **Verified:** 74 passed (19.8m), none failed or retried.
+
+## 2026-12-12 11:26 — Three balance changes from the playtest: a first skill, a Warden that grows with the party, and Orla on staffs and bows
+- **PR:** 181
+- **Asked for:** Neal, 12 Dec: "You can put three of the balance changes in except for reducing the health of the Quarry Sentinel."
+- **Done:**
+  - Equipping the first weapon a character forged (the first quest's "Your Own Edge") teaches its first skill: the practice left to mastery 3 is given as if from hits (session.ts). The quest's next step says it's on key 1.
+  - The Foundry Warden's health grows with the players fighting it, by a full share each: 760 for one, 1,520 for two, 2,280 for three, up to five (growsWithParty; worldRoom.ts). The Sow's gentler numbers came first; Neal said yes to tougher. Whoever hit it lately counts, with their party close by; a passer-by doesn't. The browser goes back to the plain health when the server does.
+  - Orla says at the start that a staff or a bow is theirs to forge later. The quest's two forging steps say any weapon counts, as it always did.
+  - Docs: the playtest notes' decisions, weapon-skills.md, enemies.md, and NEEDED TD item 21 removed, decided.
+- **Not done / deferred:**
+  - The Quarry Sentinel keeps its 210 health, as Neal said. Characters already past that quest step don't get the skill; they learn it at mastery 3 as before.
+  - The browser suite: it takes over Neal's mouse, so it waits for his go.
+- **Verified:**
+  - npm run typecheck passed; npm test passed (172 files, 1,296 tests), with new tests for the first skill (once, for each weapon, and not past it) and for the Warden alone, with others, with a party, and calm again. npm run build passed.
+  - In the running game, the three scripted players' first session again: each had their first skill as they equipped their own weapon, and used it on the Warden, which lasted 23 s with 2,280 health (9 s before; 13 s with the Sow's numbers), and hit the Longsword for 228.
+
 ## 2026-12-12 10:42 — #180's browser tests passed
 - **PR:** 180
 - **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #180).

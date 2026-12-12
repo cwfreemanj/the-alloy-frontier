@@ -112,7 +112,10 @@ import {
   createProgression,
   createQuestState,
   currentStep,
-  type QuestEvent, chooseTitle, earnHonour } from '@alloy/game-rules';
+  type QuestEvent, chooseTitle, earnHonour,
+  SKILL_LEVELS,
+  weaponXpToNext,
+} from '@alloy/game-rules';
 import { RARITY_LABEL, type Rarity, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
@@ -426,6 +429,7 @@ export class Session {
       const next = this.step();
       this.emit({ type: 'quest_step', title: s.title, next: next?.title ?? null, ...(def.tier ? { tier: def.tier } : {}) });
       this.gainAdventurer(s.xp ?? 40);
+      if (def === QUEST_LINE[0] && s.id === 'equip') this.teachFirstLesson();
     }
     if (u.questCompleted) {
       if (def === QUEST_LINE[0]) this.data.stats.completedAt = Date.now();
@@ -434,6 +438,21 @@ export class Session {
       if (def.honour) this.earnHonour(def.honour);
     }
     this.settleStep();
+  }
+
+  /**
+   * Equipping the first weapon they forged teaches its first skill (Neal, 12 Dec 2026), so everyone has one for the
+   * Foundry Warden: from hits alone a whole first quest left most at mastery 1. The rest of the practice to that lesson
+   * is given as if from hits, so the level, the skill and its key come the usual way. Once a character, for the weapon
+   * in hand; one already past it learns nothing more.
+   */
+  private teachFirstLesson(): void {
+    const family = this.weaponFamily;
+    if (!family) return;
+    const m = this.data.progression.weaponMastery[family] ?? { level: 1, xp: 0 };
+    let need = -m.xp;
+    for (let l = m.level; l < SKILL_LEVELS[0]; l++) need += weaponXpToNext(l);
+    if (m.level < SKILL_LEVELS[0]) this.gainWeaponXp(need);
   }
 
   /**
