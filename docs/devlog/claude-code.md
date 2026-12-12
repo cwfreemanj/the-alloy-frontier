@@ -3,6 +3,30 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 20:21 — Six merges logged (#164, #165, #168, #171, #173, #174), all live; the Awakenings handoff brought up to date
+- **PR:** 176
+- **Asked for:** Neal, 11 Dec: check the side sessions. "Make sure all of them are complete and that nothing is overdue for anything, so that we can condense it back down to one chat."
+- **Done:**
+  - Checked the eight side sessions: each one's pull request is merged, none is running, and none has a question waiting for Neal. Their worktrees are clean and in main.
+  - Logged six merges that had no record of their own (their sessions left them for the next pull request), as GitHub shows them, all merged from Neal's account on 11 Dec:
+  - #171 (the town's light and people): 00:11 UTC, merge 3c72eb0, head 4597865.
+  - #165 (the Skills screen's words): 01:09 UTC, merge 06e1ea0, head a836c19.
+  - #164 (Awakenings part 3, the Moulin's pair): 02:20 UTC, merge 8cc1885, head f918dee.
+  - #168 (held weapons): 12:21 UTC, merge 9c22d48, head 1f584d6.
+  - #174 (the OpenGame copy): 20:07 UTC, merge 1b1d148, head 15131b0.
+  - #173 (the archer's poses): 23:19 UTC, merge eeaa2e3, head d07bd2b.
+  - docs/handoff: part 3 of the forge's hand and Awakenings is marked merged (#164) and live, and part 4, the Hornito pair, waits for Neal's go. The note that #166 would use part 3's chill once it merged now says it does.
+- **Not done / deferred:**
+  - No code changed, so typecheck, unit tests and build weren't run locally; GitHub's required check runs on this pull request.
+  - Nobody has played the archer's new poses (#173) on the live site yet.
+  - The OpenGame copy (#174) reaches the live server only once its upload is rebuilt with VITE_WORLD_URL and published as a new release (README, A copy hosted elsewhere).
+  - The side sessions aren't archived: that's Neal's call.
+- **Verified:**
+  - gh pr view for each of the six: merged at the times and commits above. Each merge commit is in main (git merge-base --is-ancestor against bb95c46).
+  - At 01:17 UTC on 12 Dec the live site served the build of bb95c46 (#175's merge): index-CjA9CkRc.js carries that commit, and healthz answered ok with accounts on Postgres. So all six are live.
+  - #174 after its deploy (11 Dec, 20:09 UTC): the OpenGame address and the Vercel copy were let in (401 from /api/me without a sign-in, 101 on the world socket), and another opengame.gg game was refused (403 and 401). Render's Blueprint sync applied the new ALLOWED_ORIGINS about a minute after the deploy.
+- **Notes:** The 4 Dec social-menus draft (worktree optimistic-jackson-1c1dc7, uncommitted) is kept as it is.
+
 ## 2026-12-11 18:13 — Texture polish, colliders, the title's flythrough, the shield gap and the enemy pile
 - **PR:** 175
 - **Asked for:** The creative director (11 Dec, 16:48 and 16:51), with screenshots: hide the pile of models in the middle of the title screen; after a moment's hover, fly the title camera along the land the way the Model Workshop's flythrough does, and loop; fix the colliders of rocks, trees and other objects (the player clipped through rocks at the Cinder Steps); polish the ground (richer dirt, grass and mountain colours, debris, better blending, small grass blades); fix shields that stand off the arm. One PR.
