@@ -9,6 +9,13 @@ import type { ColliderWorld } from './Colliders';
 import type { EnemySpawn } from './Layout';
 import { terrainHeight } from './Terrain';
 
+/**
+ * How long an enemy may head home without getting nearer before it's put there. It walks home in a straight line, so a
+ * wall can hold it; and on the way home it can't be hurt and heals, so one held there would stay so for good (a raider
+ * that turned back outside Emberhold's gate did).
+ */
+export const HOME_STUCK_SECONDS = 4;
+
 export interface SimTarget {
   pos: Vec2;
   alive: boolean;
@@ -32,6 +39,9 @@ export class EnemySim {
   deadFor = 0;
   /** Whom it went for at its last step (the server's nearest player; offline, the player): its shots aim at them. */
   target: SimTarget | null = null;
+  /** On the way home: the nearest it has come, and how long since it came nearer. */
+  private homeNearest = Infinity;
+  private homeHeld = 0;
 
   constructor(
     readonly spawn: EnemySpawn,
@@ -73,6 +83,8 @@ export class EnemySim {
     this.attackCenter = null;
     this.deadFor = 0;
     this.target = null;
+    this.homeNearest = Infinity;
+    this.homeHeld = 0;
   }
 
   /**
@@ -100,6 +112,20 @@ export class EnemySim {
       }
     }
     if (p.left <= 1e-3) this.brain.push = null;
+  }
+
+  /** Heading home but held (a wall in its straight way): home it goes, whole again, as if it had walked. */
+  private headHome(dt: number): void {
+    if (this.brain.state !== 'return') {
+      this.homeNearest = Infinity;
+      this.homeHeld = 0;
+      return;
+    }
+    const d = dist2(this.pos2, this.home);
+    if (d < this.homeNearest - 0.2) {
+      this.homeNearest = d;
+      this.homeHeld = 0;
+    } else if ((this.homeHeld += dt) > HOME_STUCK_SECONDS) this.reset();
   }
 
   step(dt: number, target: SimTarget): void {
@@ -154,6 +180,7 @@ export class EnemySim {
       }
       this.y = terrainHeight(this.x, this.z);
       this.pushStep(dt);
+      this.headHome(dt);
     }
 
     // Commit circle-attack centre at the start of the active window.

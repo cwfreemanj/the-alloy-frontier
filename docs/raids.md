@@ -105,7 +105,9 @@ winnable, while four players still face ten raiders and a Captain.
 - **The raid** runs on the server: `RaidDirector` in `apps/server/src/raids.ts`, owned by the world room.
   Raiders are server enemies like the others (the server does the damage, kill credit and rewards), with
   three differences: they are added and removed during play, they keep the raid's level instead of the
-  area's, and they never respawn. Their home is the village square, so they never leave the village.
+  area's, and they never respawn. Their home is the village square, so they never leave the village. One that turns
+  back outside the gate walks home in a straight line and can be held by the wall; after 4 seconds no nearer, it's put
+  there (`HOME_STUCK_SECONDS`, as for any enemy).
 - **Rewards:** normal kill rewards; the win bonus (`raidReward`) for every signed-in player who hit a raider;
   the Captain's Binding Flux (`CAPTAIN_FLUX`) for everyone who helped defeat him. Guests roll their own kill
   rewards as before and get no win bonus.

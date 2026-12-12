@@ -7,7 +7,7 @@ import type { AvatarState } from '@alloy/protocol';
 import { GAME_NODES, toolFor } from '@alloy/session';
 import type { ItemInstance, ToolKind } from '@alloy/item-gen';
 import { ATTACK_POSES, POSE_BLOCK, POSE_DEAD, POSE_DODGE, POSE_GATHER, POSE_GUARD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose } from './Rig';
-import { buildSword, buildTool, buildWorkshopWeapon, type SwordVisual } from './Weapons';
+import { buildTool, buildWorkshopWeapon, weaponInHand, type SwordVisual } from './Weapons';
 import { GearRack, lookFromNet, wornFromNet } from './Gear';
 import { Grip } from './Holds';
 import { makePlayerBody, playerAnimRequest, type PlayerAnimInput } from './Player';
@@ -88,7 +88,7 @@ export class RemotePlayer {
     this.palette = PALETTES[index % PALETTES.length];
     this.body = makePlayerBody(this.character, this.palette);
     this.object.add(this.body.root);
-    this.sword = buildSword(null);
+    this.sword = weaponInHand(null);
     this.grip.put(this.body, this.sword);
     this.object.visible = false;
   }
@@ -200,7 +200,7 @@ export class RemotePlayer {
       : null;
     // A found weapon, or one made of other materials: its look comes with it (this browser can’t work it out).
     const found = s.wpn?.lk ? lookFromNet(s.wpn.lk) : undefined;
-    this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb) : buildSword(look);
+    this.sword = found && s.wpn ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb) : weaponInHand(look);
     this.sword.group.visible = !this.heldTool;
     this.grip.put(this.body, this.sword);
   }

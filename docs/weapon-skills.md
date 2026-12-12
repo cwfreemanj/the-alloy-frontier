@@ -43,6 +43,8 @@ with the same weapon played the same. That kept Builds at 4 when the target was 
 
 **The rules.**
 - **Mastery 3 teaches everyone the same first skill,** so the first hour is the same for everyone ([first-hour.md](first-hour.md)).
+  Equipping the first weapon you forged takes you there (the first quest's "Your Own Edge", 12 Dec 2026), so everyone has a
+  skill for the Foundry Warden.
 - **At 6 and 12 you take one of two skills; at 9 and 18, one of two passives.**
   - The two skills at a level do different jobs: a finisher or a guard-breaker, a crowd or armour, a counter or a charge.
     Whichever you take, no two of your skills do the same job (a test in `skills.test.ts` checks all four sets of each weapon).

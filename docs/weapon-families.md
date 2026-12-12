@@ -36,7 +36,8 @@ The forge's blueprint tabs are now Swords, Axes & maces, Bows & staves, Shields,
   A shot picks its target when it's let go: the enemy you're locked onto, else the enemy nearest the middle of the view
   (within 7°), else the nearest straight ahead. The arrow or bolt flies to it (`game/Projectiles.ts`) and lands when it
   arrives, if the target is still alive and in range. With nothing to hit it flies on and fades. With no lock-on the
-  player turns to where the camera looks. The light and heavy buttons read Shoot and Drawn shot, or Bolt and Blast.
+  player turns to where the camera looks. A swing or a close skill does the same when you're standing still (`game/aim.ts`,
+  11 Dec); moving, it goes the way you move. The light and heavy buttons read Shoot and Drawn shot, or Bolt and Blast.
 - **The world server checks** a shot like any hit (range from the attack, its own copy of the weapon's damage). It also
   refuses a shot unless the signed-in character holds the bow or staff it comes from, and refuses sword swings made
   with a bow or staff in hand.

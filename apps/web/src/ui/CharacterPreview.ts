@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { ItemInstance } from '@alloy/item-gen';
 import { STANDING_INPUT, makePlayerBody, playerAnimRequest } from '../entities/Player';
 import { CharacterBody, type PlayerCharacterId } from '../entities/models/Characters';
-import { buildSword, type SwordVisual } from '../entities/Weapons';
+import { weaponInHand, type SwordVisual } from '../entities/Weapons';
 import { GearRack, type WornGear } from '../entities/Gear';
 import { Grip } from '../entities/Holds';
 
@@ -56,7 +56,7 @@ export class CharacterPreview {
 
     const body = makePlayerBody(character);
     this.body = body;
-    this.grip.put(body, weaponModel ?? buildSword(weapon));
+    this.grip.put(body, weaponModel ?? weaponInHand(weapon));
     this.gearRack = new GearRack(() => body);
     this.pivot.add(body.root);
     this.scene.add(this.pivot);

@@ -14,7 +14,7 @@ import { getBlueprint, RARITY_LABEL, type ItemInstance, type Rarity } from '@all
 import { ATTRIBUTES, type AttributeId } from '@alloy/game-rules';
 import type { AvatarState, InspectView } from '@alloy/protocol';
 import { isPlayerCharacter, DEFAULT_PLAYER_CHARACTER } from '../entities/models/Characters';
-import { RARITY_COLORS, buildSword, buildWorkshopWeapon } from '../entities/Weapons';
+import { RARITY_COLORS, buildSword, buildWorkshopWeapon, weaponInHand } from '../entities/Weapons';
 import { lookFromNet, wornFromNet } from '../entities/Gear';
 import { CharacterPreview } from './CharacterPreview';
 import { clear, h } from './dom';
@@ -88,7 +88,7 @@ export class InspectPanel {
           ? buildWorkshopWeapon(s.wpn.bp, s.wpn.rar, found, s.wpn.imb)
           : buildSword({ blueprintId: s.wpn.bp, forge: { specialization: s.wpn.spec }, result: { imbuements: s.wpn.imb ? ['storm_arc'] : [], rarity: s.wpn.rar } } as unknown as ItemInstance)
         : undefined;
-      this.preview = new CharacterPreview(mdl, null, weapon ?? buildSword(null));
+      this.preview = new CharacterPreview(mdl, null, weapon ?? weaponInHand(null));
       this.preview.canvas.setAttribute('aria-label', `${name}`);
       this.preview.canvas.setAttribute('data-testid', 'inspect-preview');
       this.preview.setGear(wornFromNet(s.gr, s.ar));

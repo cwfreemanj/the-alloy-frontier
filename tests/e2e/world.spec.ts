@@ -220,6 +220,8 @@ test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves th
   await expect.poll(async () => (await raiders()).length, { timeout: 10_000 }).toBe(3);
   await expect(banner).toContainText('Raiders in the village');
   await expect(banner).toContainText('3 raiders left');
+  // They walk in on the player's screen too, not only on the server: until 12 Dec 2026 they stood there where they came in.
+  await expect.poll(async () => Math.max(...(await raiders()).map((r) => Math.hypot(r.x - 3, r.z - 42))), { timeout: 20_000 }).toBeGreaterThan(8);
 
   // Fight one: the server takes hits on raiders like any enemy.
   const target = (await raiders())[0].id;
@@ -254,6 +256,27 @@ test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves th
   const camp = (await state(p)).enemies.find((e) => e.type === 'raider_captain');
   expect(camp?.id).toMatch(/^raid-camp-/);
   expect(Math.hypot(camp!.x - 12, camp!.z - 68)).toBeLessThan(2);
+  await ctx.close();
+});
+
+test('knocked out with the bag open: it closes, "You have fallen" shows, and you come round (playtest, 11 Dec 2026)', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const p = await ctx.newPage();
+  await enter(p, 'Sleeper');
+  type G = { state: () => { modal: string | null }; game: { player: { combat: { alive: boolean } }; enemies: Array<{ id: string }>; hitLocalPlayer: (e: { id: string }, damage: number, heavy: boolean) => void } };
+  const modal = () => p.evaluate(() => (window as unknown as { __alloy: G }).__alloy.state().modal);
+  await p.keyboard.press('KeyI');
+  await expect.poll(modal).toBe('inventory');
+  // A blow lands while the bag is open: online, the world goes on behind it.
+  await p.evaluate(() => {
+    const g = (window as unknown as { __alloy: G }).__alloy.game;
+    g.hitLocalPlayer(g.enemies.find((e) => e.id === 'scav-1')!, 9999, true);
+  });
+  await expect.poll(modal).toBeNull();
+  await expect(p.locator('.death')).toBeVisible();
+  // Opening it again while down doesn't keep them there.
+  await p.keyboard.press('KeyI');
+  await expect.poll(() => p.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.player.combat.alive), { timeout: 10_000 }).toBe(true);
   await ctx.close();
 });
 

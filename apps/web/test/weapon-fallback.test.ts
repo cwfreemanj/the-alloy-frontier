@@ -8,7 +8,7 @@ vi.mock('../src/world/workshop/equipment.js', () => ({
     throw new Error('no look (test)');
   },
 }));
-import { buildSword, buildWorkshopWeapon, toolVisual } from '../src/entities/Weapons';
+import { buildSword, buildWorkshopWeapon, toolVisual, weaponInHand } from '../src/entities/Weapons';
 
 const meshes = (g: THREE.Object3D): number => {
   let n = 0;
@@ -26,5 +26,11 @@ describe('a look that fails to load', () => {
     const pick = toolVisual('mining', { blueprintId: 'iron_pickaxe', result: { rarity: 'common', imbuements: [] } } as unknown as Parameters<typeof toolVisual>[1]);
     for (const g of [sword.group, other.group, pick]) await vi.waitFor(() => expect(meshes(g)).toBeGreaterThan(1));
     warn.mockRestore();
+  });
+});
+
+describe('someone without a weapon', () => {
+  it('holds nothing: a new player before Orla gives them a sword (playtest, 11 Dec 2026)', () => {
+    expect(meshes(weaponInHand(null).group)).toBe(0);
   });
 });

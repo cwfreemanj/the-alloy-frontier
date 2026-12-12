@@ -28,6 +28,47 @@ Owners:
 **Timing:** New World: Aeternum's servers close on 2027-01-31. Its players valued crafting, gathering and a
 player-run economy. The "next" column is what we'd want ready for them.
 
+## Where we are (12 Dec 2026)
+
+Scored again five days on, by Claude's judgement as before, at Neal's asking. Since the 7 Dec scores, 41 pull requests have
+merged (#138 to #178), and three scripted players played a whole first session ([playtest-2026-12-11.md](playtest-2026-12-11.md)).
+The other three games' scores haven't changed.
+
+| Area | WoW | GW2 | New World | Alloy, 30 Nov | Alloy, 7 Dec | **Alloy, 12 Dec** | Next target |
+|---|---|---|---|---|---|---|---|
+| Content | 10 | 9 | 7 | 1 | 3 | **4** | 3, passed |
+| World size and art | 9 | 9 | 10 | 3 | 4 | **5** | 4, passed |
+| Combat feel | 8 | 8 | 8 | 5 | 6 | **7** | 6, passed |
+| Builds and classes | 9 | 9 | 7 | 3 | 4 | **5** | 5, reached |
+| Crafting | 6 | 7 | 9 | 7 | 8 | **8** | 8, reached |
+| Economy and trading | 9 | 9 | 8 | 3 | 6 | **6** | 6, reached |
+| Social and guilds | 9 | 9 | 6 | 4 | 6 | **6** | 6, reached |
+| Group endgame | 10 | 8 | 6 | 1 | 3 | **3** | 3, reached |
+| Getting in | 6 | 8 | 2 | 9 | 9 | **9** | 9, reached |
+| Servers and scale | 10 | 9 | 6 | 3 | 4 | **4** | 5, not yet |
+| Future | 9 | 7 | 0 | 6 | 7 | **7** | 7, reached |
+| **Total (of 110)** | **95** | **92** | **69** | **45** | **60** | **64** | |
+
+The gap to New World has gone from 9 points to 5. Ten of the eleven "next" targets are reached; Servers isn't.
+
+**What moved:**
+- **Content (3 to 4):** Wheal Orla's three deep levels and the Knocker, the river, and the hidden ways with a secret boss and a
+  legendary chest.
+- **World and art (4 to 5):** townsfolk who walk their rounds, light that follows the time of day, the ground and grass, lower
+  hills at the edges, and more enemies with models of their own in place of block figures.
+- **Combat (6 to 7):** an effect and a sound for every skill, elements that burn, chill, stun and push, the new bow and staff
+  kits, Shield Throw, enemies that shoot and cast, and weapons held properly.
+- **Builds (4 to 5):** a choice of two at four mastery levels, and the Awakenings. New players don't meet this yet: after the
+  whole first quest, none of the playtest's three had a skill.
+
+**What held, and why:**
+- **Group endgame (3):** two more bosses, but the Foundry Warden fell to three new players in ten seconds, and raids are
+  switched off on the live server (their faults, found on 11 Dec, are fixed).
+- **Servers (4):** nothing changed. The always-on server is waiting on the owner, by Mon 14 Dec.
+
+**What would move them most before 16 Dec:** the always-on server; bosses whose health grows with the party, and raids
+switched on; and a first skill before the Warden.
+
 ## Where we are (7 Dec 2026)
 
 Scored again a week later, the same way: what each game offers players today, out of 10, by Claude's judgement. The three
@@ -189,7 +230,7 @@ still to do.**
 skills and two passives). Everyone learns the first; at mastery 6, 9, 12 and 18 each lesson is one of two (16 new skills, 16
 new passives). The first choice is free and changing one costs 20 coins, on the Skills screen. The server refuses a skill
 that isn't chosen. See [weapon-skills.md](weapon-skills.md), section 2. This is what Builds missed its 5 for on 7 Dec; it
-hasn't been scored again.**
+reached it on 12 Dec.**
 - Each weapon family (sword, mace, spear, axe, shield) gets a discipline tree, levelled by using it. Each tree has
   2-3 active skills on the skill bar and passives.
 - Weapon XP and the skill bar already exist, so this builds on them.

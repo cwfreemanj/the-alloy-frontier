@@ -141,6 +141,26 @@ describe('raids on Emberhold', () => {
     expect(p.inbox.filter((m) => m.t === 'despawn').flatMap((m) => (m as { ids: string[] }).ids)).toHaveLength(6);
   });
 
+  it('sends players the raiders as they move, not only where they arrived', async () => {
+    const ctx = setup();
+    const p = await signedIn(ctx, 'acct-see', 3);
+    p.send({ t: 'debugRaid', warn: 1 });
+    ctx.run(1.5);
+    ctx.room.publish();
+    const r = raiders(ctx.room)[0];
+    p.inbox.length = 0;
+    for (let i = 0; i < 20; i++) {
+      ctx.run(0.5);
+      ctx.room.publish(); // the world server sends everyone what changed, 15 times a second
+    }
+    const seen = p.inbox.flatMap((m) => (m.t === 'enemies' ? m.list : [])).filter((s) => s.id === r.id);
+    expect(seen.length).toBeGreaterThan(5);
+    // The last word the player had is where the raider is now, in the village, well past where it came in.
+    const last = seen.at(-1)!;
+    expect(Math.hypot(last.x - r.x, last.z - r.z)).toBeLessThan(1);
+    expect(Math.hypot(last.x - RAID_POINTS.entry.x, last.z - RAID_POINTS.entry.z)).toBeGreaterThan(5);
+  });
+
   it('is lost when nobody defends the village; the Captain then camps on the trail until defeated', async () => {
     const ctx = setup();
     const p = await signedIn(ctx, 'acct-lose', 2);
