@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-12 03:29 — The Quarry Sentinel's skeleton and animations
+- **PR:** 179
 - **Asked for:** The creative director (12 Dec, 03:15): the Quarry Sentinel's model has no animations; take time to make them and apply them to every enemy using that model.
 - **Done:**
   - tools/asset-pipeline/sentinel-rig.mjs builds the still mesh a 14-bone skeleton (hips, chest, head, pauldrons, upper arms, forearms, thighs, shins) at joints measured from its parts, skin weights blended across each joint, and seven clips sampled at 30 fps: Idle (breathing, a slow look about), Walk (a heavy stomp with a bob and swinging arms), Jab (the Piston Jab: chambers the right fist and twists, drives it straight out), Quake (both fists overhead with the back arched, then a slam to the ground with the knees giving), Guard (forearms crossed), Stagger (rocked back), Death (knees buckle, falls on its front). The attack clips are laid out for CreatureBody's wind-up, strike and recovery split.
