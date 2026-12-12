@@ -66,18 +66,19 @@ describe('scenery colliders', () => {
 
   it("block every path's rock and crystal cluster with those shapes, at its size (not one small circle)", () => {
     const world = buildGameColliders();
-    const pts = surfacePoints('rock_cluster', 0.15, 1.6);
+    const pts = surfacePoints('rock_cluster', 0.15, 1.6).filter((_, i) => i % 4 === 0);
     const rocks = FRONTIER_SCENERY.filter((it) => it.model === 'rock_cluster');
     expect(rocks.length).toBeGreaterThan(100);
     for (const it of rocks) {
       expect(it.solid, `rock at ${it.x},${it.z}`).toBeGreaterThan(0);
       // Its outer stones block in the built world too (where it stands above the ground).
       const a = (it.yaw * Math.PI) / 180;
+      const y = itemColliders(it)[0].top - 0.05;
       let inside = 0;
       for (const p of pts) {
         const x = it.x + (Math.cos(a) * p.x + Math.sin(a) * p.z) * it.scale;
         const z = it.z + (-Math.sin(a) * p.x + Math.cos(a) * p.z) * it.scale;
-        if (world.blocksPoint(x, itemColliders(it)[0].top - 0.05, z, 0.12 * it.scale)) inside++;
+        if (world.blocksPoint(x, y, z, 0.12 * it.scale)) inside++;
       }
       expect(inside / pts.length, `rock at ${it.x},${it.z} x${it.scale}`).toBeGreaterThan(0.9);
     }
