@@ -3,6 +3,36 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 10:42 — #180's browser tests passed
+- **PR:** 180
+- **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #180).
+- **Done:** Ran the full browser suite on 1171192, alone, on ports 4188/2579 with the test Chrome muted. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+- **Not done / deferred:** Not merged: that waits on Neal's word, once GitHub's required check passes on the latest head. This entry is the only change since the run.
+- **Verified:** 74 passed, none failed or retried, in 18.7 minutes: among them the two new ones (raiders walk in on the player's screen; knocked out with the bag open).
+
+## 2026-12-12 09:57 — Three new players at once: the playtest, its five fixes, and this week's scores
+- **PR:** 180
+- **Asked for:**
+  - Neal, 11 Dec: a play-by-play of what a new player goes through, with several players at once (one on a longsword, one on a staff, one on a bow), every skill checked, and the play recorded in 4-minute clips. Then also party and guild invites, the leaderboards, forging, buying, selling, trading, mining, harvesting, cutting wood and combat.
+  - Neal, 12 Dec: where we stand against last week, compared with the same games; then "Yes, finish it" (the report and its fixes).
+- **Done:**
+  - The playtest: three scripted players in a private copy of main on this laptop, recorded side by side with a running play-by-play. They went from new accounts to the end of the first quest in 9:42; every system asked about worked. The write-up, its timeline and the numbers: docs/playtest-2026-12-11.md.
+  - Every skill: on copies of the same characters moved to mastery 18, all 15 skills of the three weapons hit live enemies.
+  - Raids: players were never sent a raider's moves after it arrived, so raiders stood still on screen while the server had them fighting in the village (since #138). The server now notes each raider's place as it joins (worldRoom.ts).
+  - Raids: a raider that turned back outside the gate was held by the wall, unhurt and healing, for good. An enemy that gets no nearer home for 4 seconds is put there (enemySim.ts).
+  - Knocked out with a window open: it closes, "You have fallen" shows, and the timer runs behind windows too (Game.ts). Before, you stayed down until you closed it.
+  - Standing still, a close attack goes where you look, as shots do, then where the body faces (game/aim.ts). After a roll, six close skills had gone off to the side.
+  - Someone without a weapon is drawn empty-handed: new characters held a sword before Orla gave them one.
+  - The roadmap's scores for 12 Dec: 64 of 110, from 60 on 7 Dec. NEEDED TD item 21: four balance choices the playtest raised.
+- **Not done / deferred:**
+  - The balance choices themselves (a first skill before the Warden, the Sentinel, the Warden's health for a party, when a staff or bow can be forged): the directors' to decide.
+  - The browser suite: it takes over Neal's mouse, so it waits for his go. The two new browser tests (raiders walk in on screen; knocked out with the bag open) haven't run yet.
+  - The test players' scripts stay out of the repo (.tmp); the clips went to Neal.
+- **Verified:**
+  - npm run typecheck passed; npm test passed (170 files, 1,288 tests), with new tests for the raiders sent as they move, an enemy held by a wall getting home, and which way a blow goes. The first two fail on the old code. npm run build passed.
+  - In the running game: the same three players fought a raid they could see and won it within 35 seconds of the horn; 190 of 190 raiders placed round the gate got home (85 before); knocked out with the bag open, they were back up in 3.5 s, also with it opened again; the six close skills hit with the body turned away (all six missed before); a new character held nothing.
+- **Notes:** I first told Neal the raid fault was live for players. It isn't, as far as the repo shows: raids are off in render.yaml. They can be switched on once this is in.
+
 ## 2026-12-12 00:57 — Lower hill walls, no loose ridges, the Puckfist's cyclops, and hits you can't miss
 - **PR:** 178
 - **Asked for:** The creative director (12 Dec, 00:39), with screenshots: trim the mountains at the map's edges to half or less (they look closed-in and cost rendering); remove the rock formations sitting loose on the mountain faces; give the Puckfist the attached Cyclops Rig, keeping its attacks; make taking damage more visible, and the damage numbers for enemies and the player larger and more noticeable. Merge into the game.

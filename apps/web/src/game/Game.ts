@@ -88,6 +88,7 @@ import { InspectPanel } from '../ui/InspectPanel';
 import { ActivityLog } from '../ui/ActivityLog';
 import { GroundItems } from './GroundItems';
 import { lookedAtPlayer, pickPlayer } from './playerPick';
+import { blowYaw } from './aim';
 import { Projectiles } from './Projectiles';
 import { looseSpread } from './SpreadShots';
 import { ShieldThrow } from './ShieldThrow';
@@ -1482,7 +1483,10 @@ export class Game {
     }
     if (this.started) {
       // Online, the world never pauses: keep mirroring it behind menus, and the server's clock (potions, deposits) with it.
-      if (this.modal !== null && this.online.online) this.updateEnemies(rawDt);
+      if (this.modal !== null && this.online.online) {
+        this.updateEnemies(rawDt);
+        this.updateDeath(rawDt); // someone down comes round even with a window open
+      }
       if (this.modal !== null && this.mode === 'account') this.session.data.playTime += rawDt;
       this.online.update(rawDt);
     }
@@ -1815,29 +1819,16 @@ export class Game {
     }
   }
 
-  /** Soft-aim: face the locked target, or the best enemy near the intended direction. */
+  /** Soft-aim: face the locked target, or the best enemy near the way the player means to strike (aim.ts). */
   private aimAttack(dir: THREE.Vector2, range: number): void {
+    const from = this.player.pos2;
     if (this.lockTarget) {
-      this.player.yaw = yawTo(this.player.pos2, this.lockTarget.pos2);
+      this.player.yaw = yawTo(from, this.lockTarget.pos2);
       return;
     }
-    const intended = dir.lengthSq() > 0.01 ? Math.atan2(dir.x, dir.y) : this.player.yaw;
-    let best: Enemy | null = null;
-    let bestScore = Infinity;
-    for (const e of this.enemies) {
-      if (!e.brain.alive || (e.def.kind === 'dummy' && dist2(e.pos2, this.player.pos2) > 4)) continue;
-      const d = dist2(e.pos2, this.player.pos2);
-      if (d > range + e.def.radius) continue;
-      const ang = Math.abs(Math.atan2(Math.sin(yawTo(this.player.pos2, e.pos2) - intended), Math.cos(yawTo(this.player.pos2, e.pos2) - intended)));
-      if (ang > 1.3) continue;
-      const score = d + ang * 3;
-      if (score < bestScore) {
-        bestScore = score;
-        best = e;
-      }
-    }
-    if (best) this.player.yaw = yawTo(this.player.pos2, best.pos2);
-    else this.player.yaw = intended;
+    const marks = this.enemies.filter((e) => e.brain.alive && (e.def.kind !== 'dummy' || dist2(e.pos2, from) <= 4)).map((e) => ({ pos: e.pos2, radius: e.def.radius }));
+    const moving = dir.lengthSq() > 0.01 ? Math.atan2(dir.x, dir.y) : null;
+    this.player.yaw = blowYaw(from, moving, this.cam.yaw, this.player.yaw, marks, range);
   }
 
   private lungeRoom(): number {
@@ -2129,6 +2120,8 @@ export class Game {
     if (sp.visible) this.hud.damageNumber(sp.x, sp.y, out.blocked ? `BLOCKED ${Math.round(out.damage)}` : out.guardBroken ? 'GUARD BROKEN' : `-${Math.round(out.damage)}`, 'player');
     if (out.killed) {
       this.deathTimer = 3.5;
+      // Online, blows land behind an open window too: close it, so they see they've fallen (playtest, 11 Dec 2026).
+      if (this.modal !== null) this.closeModal();
       if (this.mode !== 'account') this.session.data.stats.deaths++; // the server counts these for accounts
       this.lockTarget = null;
     }

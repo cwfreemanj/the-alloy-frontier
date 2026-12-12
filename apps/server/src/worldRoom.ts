@@ -271,6 +271,9 @@ export class WorldRoom {
             .map((m) => ({ id: m.id, rank: m.char?.session.data.progression.adventurer.rank ?? null, inVillage: this.observer.areaAt({ x: m.state!.x, z: m.state!.z }) === 'village', alive: m.state!.hp > 0 && m.state!.ph !== 'dead' })),
         addEnemy: (e) => {
           this.enemies.push(e);
+          // Which place it's in: publish() sends players only the enemies in their own (without this, they saw raiders
+          // stand where they arrived while the server had them fighting in the village).
+          this.enemyPlace.set(e.id, placeAt(e.spawn.pos)?.id ?? null);
           this.broadcast({ t: 'spawn', list: [spawnInfo(e)] });
           const s = netState(e);
           this.lastSent.set(e.id, JSON.stringify({ ...s, st: 0 }));
@@ -280,6 +283,7 @@ export class WorldRoom {
           const i = this.enemies.findIndex((e) => e.id === id);
           if (i >= 0) this.enemies.splice(i, 1);
           this.lastSent.delete(id);
+          this.enemyPlace.delete(id);
           this.contributors.delete(id);
           for (const m of this.members.values()) m.enemiesSeen.delete(id);
           this.broadcast({ t: 'despawn', ids: [id] });
