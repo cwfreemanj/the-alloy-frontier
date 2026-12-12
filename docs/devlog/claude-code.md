@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-12 00:57 — Lower hill walls, no loose ridges, the Puckfist's cyclops, and hits you can't miss
+- **PR:** 178
 - **Asked for:** The creative director (12 Dec, 00:39), with screenshots: trim the mountains at the map's edges to half or less (they look closed-in and cost rendering); remove the rock formations sitting loose on the mountain faces; give the Puckfist the attached Cyclops Rig, keeping its attacks; make taking damage more visible, and the damage numbers for enemies and the player larger and more noticeable. Merge into the game.
 - **Done:**
   - The hills: hillRise() levels them off, still 3 m where a player can climb (they were 3.6 m) but 29 m at the far edge where they stood 93 m, in the first slice's ground and the new paths' alike.
