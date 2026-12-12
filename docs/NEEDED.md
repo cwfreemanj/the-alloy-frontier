@@ -376,11 +376,3 @@ reviewed it. These dated items come before everything below.
      used (the Pro Melee Axe pack is from the same series), and put them in `source-assets/` in the main checkout. An
      agent will convert them (`tools/asset-pipeline`) and put them in place of the stand-ins.
    - About 10 minutes.
-21. **Decide four balance choices from the 11 Dec playtest**, with the creative director. Each has its numbers and a
-   suggestion in [playtest-2026-12-11.md](playtest-2026-12-11.md), under "For the directors to decide":
-   - a first weapon skill before the Foundry Warden (now nobody has one by the end of the first quest);
-   - a gentler Quarry Sentinel, which knocks out anyone still holding Orla's sword;
-   - a Warden whose health grows with the party (three new players beat it in ten seconds);
-   - whether a mage or an archer should wait for step 6 of the first quest for a staff or a bow.
-
-   Before the freeze at the end of Mon 14 Dec, if any should be in the submission. About 10 minutes.

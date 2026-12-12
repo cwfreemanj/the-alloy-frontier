@@ -45,6 +45,11 @@ Names are the creative director's call: change any of them freely. Ids (`tuyere`
 
 ## 3. How they work
 
+**A boss for one or for a party:** the Foundry Warden's health grows with the players fighting it (`growsWithParty`, 12 Dec
+2026): 760 for one, then as much again for each other, up to five. Whoever hit it lately counts, with their party close by; a
+passer-by doesn't. The share of its health that's left stays the same as it grows, and it's the plain one again once it's
+calm. The Sow grows in its own fight too, by 45% for each ([foundry-depths.md](foundry-depths.md)).
+
 Three new behaviours, in the shared rules (`packages/game-rules/src/enemy.ts`), so the server and offline play run the
 same thing:
 

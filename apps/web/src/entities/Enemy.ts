@@ -3,7 +3,7 @@
  * post) the browser runs the sim; online the server runs it and this mirrors its state.
  */
 import * as THREE from 'three';
-import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2 } from '@alloy/game-rules';
+import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2, ENEMIES, scaledArchetype } from '@alloy/game-rules';
 import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
@@ -264,8 +264,10 @@ export class Enemy {
   applyNet(s: EnemyNetState): void {
     // The server's level for this enemy's area (adaptive world): same scaled stats here.
     if (s.lv !== undefined && s.lv !== this.sim.level) this.sim.setLevel(s.lv);
-    // A boss scaled to the party (the Sow): its full health as the server has it.
-    if (s.mh !== undefined && s.mh !== this.def.maxHealth) this.brain.setDef({ ...this.def, maxHealth: s.mh });
+    // A boss scaled to the party (the Sow, the Foundry Warden): its full health as the server has it, and the plain one
+    // once it's back to that (then none is sent).
+    const full = s.mh ?? (this.def.growsWithParty ? scaledArchetype(ENEMIES[this.spawn.type], this.sim.level).maxHealth : this.def.maxHealth);
+    if (full !== this.def.maxHealth) this.brain.setDef({ ...this.def, maxHealth: full });
     const b = this.brain;
     const wasDead = !b.alive;
     if (s.s !== b.state || s.a !== (b.attack?.id ?? null)) {

@@ -22,7 +22,7 @@ export function orlaDialogue(s: Session): DialogueSpec {
         lines: [
           '"You\'re the new apprentice. Good. The Survey has commissioned a blade for the Dormant Foundry, and I want you to make it."',
           '"Take this old training sword. Learn to fight on the Ironwood Trail — scavengers there will test you. Bring me iron ore and ironwood from the trail, and ironglass shards from the quarry."',
-          '"Then we\'ll see what your hands can do with ordinary steel."',
+          '"Then we\'ll see what your hands can do with ordinary steel. Rather a staff or a bow? You\'ll forge your own, once you\'ve brought me the makings and seen what Bram charges."',
         ],
         options: [{ label: 'Accept the commission (receive Worn Longsword)', kind: 'talk', primary: true }],
       };
