@@ -160,8 +160,11 @@ export interface EnemyArchetype {
   attributes: AttributeLevels;
   /** Damage-type multipliers after defense (missing = x1). */
   resist?: Partial<Record<DamageType, number>>;
-  /** Its health grows with the players fighting it (`forPlayers`): a boss meant for a party as well as for one. */
-  growsWithParty?: boolean;
+  /**
+   * How much of its health each other player fighting it adds (`forPlayers`): a boss meant for a party as well as for one.
+   * Missing: it's the same however many fight it.
+   */
+  growsWithParty?: number;
   /**
    * Materials it drops: [material id, chance, min, max]. Frontier enemies (frontierEnemies.ts);
    * enemies with no list drop Binding Flux as before.
@@ -177,15 +180,15 @@ export function respawnSecondsOf(def: { respawnSeconds: number | null }): number
   return def.respawnSeconds;
 }
 
-/** A boss's health for a fight with this many players: one alone faces the plain one, five nearly three times it. */
-export function partyHealthScale(players: number): number {
+/** A boss's health for a fight with this many players (up to five), when each after the first adds this share of it. */
+export function partyHealthScale(players: number, each: number): number {
   const n = Math.max(1, Math.min(5, Math.floor(players) || 1));
-  return 0.55 + 0.45 * n;
+  return 1 + each * (n - 1);
 }
 
 /** An enemy as it fights that many players at once: only one that `growsWithParty` changes. */
 export function forPlayers(def: EnemyArchetype, players: number): EnemyArchetype {
-  return def.growsWithParty ? { ...def, maxHealth: Math.round(def.maxHealth * partyHealthScale(players)) } : def;
+  return def.growsWithParty ? { ...def, maxHealth: Math.round(def.maxHealth * partyHealthScale(players, def.growsWithParty)) } : def;
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
@@ -268,7 +271,7 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
     ],
     hyperArmorActive: true,
     phase2: { healthFraction: 0.5, windupMult: 0.8, speedMult: 1.15 },
-    growsWithParty: true, // playtest 11 Dec: three new players beat it in ten seconds
+    growsWithParty: 1, // a full share each (Neal, 12 Dec): three new players beat the plain one in ten seconds
     xp: 200,
     coins: [40, 40],
     respawnSeconds: BOSS_RESPAWN_SECONDS, // playtest 3 Dec: bosses come back, offline too

@@ -8,7 +8,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Asked for:** Neal, 12 Dec: "You can put three of the balance changes in except for reducing the health of the Quarry Sentinel."
 - **Done:**
   - Equipping the first weapon a character forged (the first quest's "Your Own Edge") teaches its first skill: the practice left to mastery 3 is given as if from hits (session.ts). The quest's next step says it's on key 1.
-  - The Foundry Warden's health grows with the players fighting it, by the Sow's numbers: 760 for one, 1,102 for two, 1,444 for three, up to five (growsWithParty; worldRoom.ts). Whoever hit it lately counts, with their party close by; a passer-by doesn't. The browser goes back to the plain health when the server does.
+  - The Foundry Warden's health grows with the players fighting it, by a full share each: 760 for one, 1,520 for two, 2,280 for three, up to five (growsWithParty; worldRoom.ts). The Sow's gentler numbers came first; Neal said yes to tougher. Whoever hit it lately counts, with their party close by; a passer-by doesn't. The browser goes back to the plain health when the server does.
   - Orla says at the start that a staff or a bow is theirs to forge later. The quest's two forging steps say any weapon counts, as it always did.
   - Docs: the playtest notes' decisions, weapon-skills.md, enemies.md, and NEEDED TD item 21 removed, decided.
 - **Not done / deferred:**
@@ -16,7 +16,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - The browser suite: it takes over Neal's mouse, so it waits for his go.
 - **Verified:**
   - npm run typecheck passed; npm test passed (172 files, 1,296 tests), with new tests for the first skill (once, for each weapon, and not past it) and for the Warden alone, with others, with a party, and calm again. npm run build passed.
-  - In the running game, the three scripted players' first session again: each had their first skill as they equipped their own weapon, and used it on the Warden, which lasted 12.9 s (9 s before) with 1,444 health.
+  - In the running game, the three scripted players' first session again: each had their first skill as they equipped their own weapon, and used it on the Warden, which lasted 23 s with 2,280 health (9 s before; 13 s with the Sow's numbers), and hit the Longsword for 228.
 
 ## 2026-12-12 10:42 — #180's browser tests passed
 - **PR:** 180

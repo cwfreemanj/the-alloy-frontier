@@ -82,8 +82,8 @@ export const SOW_FIGHT = {
   hardenMax: 6,
 };
 
-/** The Sow's health for a fight with this many players, as any boss's that grows with a party (enemy.ts). */
-export const sowHealthScale = (players: number): number => partyHealthScale(players);
+/** The Sow's health for a fight with this many players: one alone faces the plain one, five nearly three times it. */
+export const sowHealthScale = (players: number): number => partyHealthScale(players, 0.45);
 
 /** The Sow as it fights with this many players, and this many pigs in it (more health; harder while pigs are in it). */
 export function sowFor(base: EnemyArchetype, players: number, hardened: number): EnemyArchetype {

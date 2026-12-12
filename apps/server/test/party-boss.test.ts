@@ -1,9 +1,9 @@
 /**
- * The Foundry Warden's health grows with the players fighting it (Neal, 12 Dec 2026), as the Sow's does: three new players
- * had beaten the plain one in ten seconds.
+ * The Foundry Warden's health grows by a full share for each other player fighting it (Neal, 12 Dec 2026): three new
+ * players had beaten the plain one in ten seconds.
  */
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, partyHealthScale } from '@alloy/game-rules';
+import { ENEMIES } from '@alloy/game-rules';
 import type { AvatarState, WorldServerMsg } from '@alloy/protocol';
 import { terrainHeight } from '@alloy/world';
 import { WorldRoom } from '../src/worldRoom';
@@ -60,19 +60,19 @@ describe('the Foundry Warden and a party', () => {
     expect(left).toBeLessThan(1);
     ps[1].hit();
     f.tick();
-    expect(f.warden.def.maxHealth).toBe(Math.round(PLAIN * partyHealthScale(2)));
+    expect(f.warden.def.maxHealth).toBe(PLAIN * 2);
     ps[2].hit();
     f.tick();
-    expect(f.warden.def.maxHealth).toBe(Math.round(PLAIN * 1.9));
+    expect(f.warden.def.maxHealth).toBe(PLAIN * 3);
     expect(f.warden.brain.health / f.warden.def.maxHealth).toBeLessThan(left);
     expect(f.warden.brain.health / f.warden.def.maxHealth).toBeGreaterThan(left - 0.06);
     // The players' own browsers are told its full health, for the bar over its head.
     const told = ps[0].inbox.flatMap((m) => (m.t === 'enemies' ? m.list : [])).filter((s) => s.id === 'warden').at(-1)!;
-    expect(told.mh).toBe(Math.round(PLAIN * 1.9));
+    expect(told.mh).toBe(PLAIN * 3);
     // One leaving the fight doesn't make it easier for the others.
     ps[2].at(2, 100);
     f.tick();
-    expect(f.warden.def.maxHealth).toBe(Math.round(PLAIN * 1.9));
+    expect(f.warden.def.maxHealth).toBe(PLAIN * 3);
   });
 
   it('counts a party standing close by, and is the plain one again once it has calmed', () => {
@@ -82,7 +82,7 @@ describe('the Foundry Warden and a party', () => {
     expect(f.room.parties.accept(b.id, a.id, f.now())).not.toHaveProperty('error');
     a.hit();
     f.tick();
-    expect(f.warden.def.maxHealth).toBe(Math.round(PLAIN * partyHealthScale(2)));
+    expect(f.warden.def.maxHealth).toBe(PLAIN * 2);
     // They leave, and it goes home and heals.
     for (const p of [a, b]) p.at(0, 4);
     f.warden.brain.reset();
