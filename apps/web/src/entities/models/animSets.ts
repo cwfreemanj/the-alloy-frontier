@@ -18,6 +18,8 @@ export interface RoleAnims {
   loco: LocoSet;
   attacks: Record<string, AttackAnim>;
   stagger?: string;
+  /** Seconds of the stagger clip (most rocked back, half) it sways between, where it's stunned for longer than that (reel.ts). */
+  reel?: [number, number];
   death?: string;
   guard?: string;
   block?: string;
@@ -159,6 +161,9 @@ export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
       lunge: { clip: 'bo_lunge', shape: { lead: 0.45, before: 0.1, after: 0.25, tail: 0.7 } },
     },
     stagger: 'bo_stagger',
+    // Most rocked back at 0.38 s, half of it at 0.2. (It lasts 0.83 s, and an elite is stunned for 1.6. Past 0.42 its right
+    // arm spins all the way round in the clip.)
+    reel: [0.38, 0.2],
     death: 'bo_death',
   },
 };

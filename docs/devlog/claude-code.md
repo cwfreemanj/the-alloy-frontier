@@ -3,6 +3,22 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 16:32 — Two visual glitches fixed: a frozen stagger, and a swing that leapt into the enemy
+- **PR:** 182
+- **Asked for:** Neal, 12 Dec: "Yes, fix both" (the two glitches the Sentinel's clip showed).
+- **Done:**
+  - A stunned enemy reels until the stun ends (reel.ts). The Quarry Sentinel's clip ran out after 0.8 s of a 1.3 to 2.3 s stun. The Foundry Warden, Magma Warden, Frost Colossus and Merewife had the same freeze for 0.8 s of 1.6, so they're fixed too.
+  - The Warden's reel keeps before 0.42 s of its clip: after that its right arm spins all the way round, a flicker it had in every stagger.
+  - The player's swings draw the body at most half a metre from where they stand (SWING_REACH, Characters.ts). The third swing's clip leapt 1.3 m, and 16 other moves share it, Lunging Thrust and Fireball among them.
+  - Docs: combat-feel.md. This pull request also carries the log of today's merges (#176, #179, #180, #181) and of the Sentinel clip.
+- **Not done / deferred:**
+  - The Clinker and other enemies without a stagger clip still rock for up to a second, then stand in their idle: not asked for, and they do keep moving.
+  - Some big enemies' own swings reach ahead of where they stand (the Knocker's slam by 1.8 m). Left as they are.
+  - The browser suite: it takes over Neal's mouse, so it waits for his go.
+- **Verified:**
+  - npm run typecheck passed; npm test passed (173 files, 1,321 tests); npm run build passed. The new tests fail on the old drawing code for exactly the five enemies and all four player bodies.
+  - Filmed in the running game before and after, muted: the third swing up close and in the open, the Sentinel's broken guard, the Warden stunned, and a Fireball. No page errors. The side-by-side clip went to Neal.
+
 ## 2026-12-12 16:07 — A clip of the Quarry Sentinel's new animations, and two things it showed
 - **PR:** 179
 - **Asked for:** Neal, 12 Dec: "record a clip of the new Sentinel animations".

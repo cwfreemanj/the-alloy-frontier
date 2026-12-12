@@ -12,6 +12,7 @@ import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
+import { reelTime } from './models/reel';
 import { CREATURES, CreatureBody, createCreature, type CreatureRequest } from './models/Creatures';
 
 const STYLES: Record<string, RigStyle> = {
@@ -363,7 +364,7 @@ export class Enemy {
   private animRequest(A: RoleAnims): AnimRequest {
     const b = this.brain;
     if (b.state === 'dead') return { kind: 'clip', clip: A.death!, time: this.deadTime, fade: 0.1 };
-    if (b.state === 'stagger') return { kind: 'clip', clip: A.stagger!, time: b.stateTime, fade: 0.06 };
+    if (b.state === 'stagger') return { kind: 'clip', clip: A.stagger!, time: A.reel ? reelTime(b.stateTime, A.reel) : b.stateTime, fade: 0.06 };
     if (b.state === 'guard' && A.guard) return { kind: 'loop', clip: A.guard, fade: 0.12 };
     if ((b.state === 'telegraph' || b.state === 'attack' || b.state === 'recover') && b.attack) {
       const a = A.attacks[b.attack.id] ?? Object.values(A.attacks)[0];
