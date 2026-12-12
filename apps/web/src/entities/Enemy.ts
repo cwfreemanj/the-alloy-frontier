@@ -233,6 +233,10 @@ export class Enemy {
   respawn(): void {
     this.sim.reset();
     this.position.set(this.sim.x, this.sim.y, this.sim.z);
+    // Stand the body where it spawns now, not at the map's middle (0, 0) until the first update: behind the title screen
+    // nothing updates enemies, and every one of them stood in a pile in front of the player (11 Dec 2026).
+    this.object.position.copy(this.position);
+    this.object.rotation.y = this.yaw;
     this.deadTime = 0;
     this.object.visible = true;
     this.body.root.rotation.set(0, 0, 0);

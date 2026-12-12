@@ -4,10 +4,43 @@
  * `screen()`, calls `update()` every frame the title is up, and `played()` once the player goes into the world.
  */
 import type * as THREE from 'three';
-import { terrainHeight } from '@alloy/world';
+import { PATH, terrainHeight, type Collider, type ColliderWorld } from '@alloy/world';
 import { TitleStage } from '../ui/TitleStage';
-import { TITLE_SEEN_KEY, TitleOpening, openingKind, type OpeningKind } from '../ui/titleOpening';
-import { TITLE_PATH, titleShot, titleShotStart } from './titleCamera';
+import { SETTLED, TITLE_SEEN_KEY, TitleOpening, openingKind, type OpeningKind } from '../ui/titleOpening';
+import { TITLE_PATH, TITLE_TOUR, titleShotStart, titleTourShot, type Trail } from './titleCamera';
+
+/** Is (x, z) within `pad` of a collider's footprint? */
+function within(c: Collider, x: number, z: number, pad: number): boolean {
+  if (c.type === 'circle') return Math.hypot(x - c.x, z - c.z) < c.r + pad;
+  if (c.type === 'box') return x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad;
+  const ox = x - c.x;
+  const oz = z - c.z;
+  return Math.abs(c.cos * ox - c.sin * oz) < c.hw + pad && Math.abs(c.sin * ox + c.cos * oz) < c.hd + pad;
+}
+
+/** The trail the tour flies (the same path as the workshop's "Fly the trail"). */
+const TRAIL: Trail = (() => {
+  const segs = PATH.slice(1).map((b, i) => {
+    const a = PATH[i];
+    return { a, b, L: Math.hypot(b.x - a.x, b.z - a.z) };
+  });
+  const length = segs.reduce((n, sg) => n + sg.L, 0);
+  return {
+    length,
+    at(s: number) {
+      let acc = 0;
+      for (let i = 0; i < segs.length; i++) {
+        const { a, b, L } = segs[i];
+        if (acc + L >= s || i === segs.length - 1) {
+          const u = Math.max(0, Math.min(1, (s - acc) / L));
+          return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
+        }
+        acc += L;
+      }
+      return { x: 0, z: 0, tx: 0, tz: 1 };
+    },
+  };
+})();
 
 /** A longer lens than the game's 60°, for the title's shots. */
 const TITLE_FOV = 46;
@@ -35,6 +68,22 @@ export class TitleSequence {
   private camera: THREE.PerspectiveCamera | null = null;
   private gameFov = 60;
   private lastNow: number | null = null;
+  private lastVeil = 0;
+  /** The world's colliders (Game sets them): the flight rises over the buildings and walls by the trail. */
+  colliders: ColliderWorld | null = null;
+  /** The ground under the flight, with what stands on it: not slim things (trunks, posts), which it passes. */
+  private readonly flyGround = (x: number, z: number): number => {
+    const g = terrainHeight(x, z);
+    let h = g;
+    for (const c of this.colliders?.near(x, z, 3) ?? []) {
+      if (c.type === 'circle' && c.r < 1) continue;
+      if (!within(c, x, z, 3)) continue;
+      if (c.top > h && c.top < g + 30 && (c.bottom === undefined || c.bottom < g + 6)) h = c.top;
+    }
+    return h;
+  };
+  /** Where the camera is over the ground, while the title flies it (the world shows what's near it); null after. */
+  focus: { x: number; y: number; z: number } | null = null;
 
   constructor(kind: OpeningKind = chooseKind()) {
     this.opening = new TitleOpening(kind);
@@ -83,15 +132,20 @@ export class TitleSequence {
       camera.updateProjectionMatrix();
     }
     this.camT += dt;
-    const s = titleShot(this.camT, terrainHeight, TITLE_PATH, this.still);
+    const { shot: s, veil } = titleTourShot(this.camT, terrainHeight, TRAIL, TITLE_PATH, TITLE_TOUR, this.still, this.flyGround);
     camera.position.set(s.pos.x, s.pos.y, s.pos.z);
     camera.lookAt(s.look.x, s.look.y, s.look.z);
+    this.focus = { x: s.pos.x, y: 0, z: s.pos.z };
+    // The dip to black at the trail's end (once the opening is done: it has its own black).
+    if (this.opening.done && (veil > 0 || this.lastVeil > 0)) this.stage.apply({ ...SETTLED, veil });
+    this.lastVeil = veil;
   }
 
   /** The player went into the world: settle the title for good, and give the camera back. */
   played(): void {
     if (this.wasPlayed) return;
     this.wasPlayed = true;
+    this.focus = null;
     this.stopListening();
     this.opening = new TitleOpening('none');
     this.stage.apply();

@@ -5,7 +5,7 @@
  *
  * Pure placement maths (deterministic), used by EmberholdWorld.
  */
-import { basePlayableSdf, branchSdf, terrainHeight, type WorldItem } from '@alloy/world';
+import { ROCK_LOOKS, basePlayableSdf, branchSdf, hash01, terrainHeight, type WorldItem } from '@alloy/world';
 import type { FoliageLook } from './Foliage';
 
 export interface Swap {
@@ -23,7 +23,8 @@ export const SWAPS: Record<string, Swap> = {
   broadleaf_tree: { variants: ['oak_autumn', 'tree_golden'], outside: ['pine_wide', 'oak_autumn', 'pine_tall'], fit: 'y' },
   gilded_birch: { variants: ['tree_golden', 'pine_young'], fit: 'y' },
   shrub: { variants: ['shrub', 'ferns', 'shrub'], fit: 'y' },
-  rock_cluster: { variants: ['boulder', 'stones', 'slab'], fit: 'x' },
+  // The order is the world's (ROCK_LOOKS): its colliders know which rock is drawn where.
+  rock_cluster: { variants: [...ROCK_LOOKS], fit: 'x' },
   cliff_wall: { variants: ['cliff', 'rockwall'], fit: 'x' },
   ridge_chunk: { variants: ['ridge'], fit: 'x' },
   forge_anvil: { variants: ['forge_anvil'], fit: 'y' },
@@ -187,11 +188,8 @@ export function hiddenScenery(model: string, x: number, z: number): boolean {
   return CLUTTER.has(model) && basePlayableSdf({ x, z }) > 0 && slopeAt(x, z) > 0.6;
 }
 
-/** A stable pseudo-random number in [0, 1) for a position. */
-export function hash01(x: number, z: number, salt = 0): number {
-  const s = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453;
-  return s - Math.floor(s);
-}
+/** A stable pseudo-random number in [0, 1) for a position (shared with the world's colliders: rockLook). */
+export { hash01 };
 
 export function variantFor(swap: Swap, it: WorldItem): string {
   const list = swap.outside && basePlayableSdf({ x: it.x, z: it.z }) > 0 ? swap.outside : swap.variants;

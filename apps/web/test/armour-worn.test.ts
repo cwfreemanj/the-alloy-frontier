@@ -389,17 +389,26 @@ describe('worn on a base body', () => {
         };
         const upper = bone('LeftArm');
         const fore = bone('LeftForeArm');
-        // The shield's back and outline in its own frame, at the mount (before any push).
-        const inFront = () => {
+        // How far the upper arm stands out through the shield's real back (cast through its triangles here, not the
+        // game's grid), beyond where the strapped forearm itself is (the elbow where it was before any push: the push
+        // moves the shield, not the arm).
+        const meshes: THREE.Object3D[] = [];
+        piece.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) meshes.push(o);
+        });
+        const ray = new THREE.Raycaster();
+        const backAt = (p: THREE.Vector3): number => {
+          let z = Infinity;
+          for (const dz of [1000, -1000]) {
+            const from = piece.localToWorld(new THREE.Vector3(p.x, p.y, p.z + dz));
+            const to = piece.localToWorld(new THREE.Vector3(p.x, p.y, p.z - dz));
+            ray.set(from, to.sub(from).normalize());
+            for (const h of ray.intersectObjects(meshes, false)) z = Math.min(z, piece.worldToLocal(h.point.clone()).z);
+          }
+          return z;
+        };
+        const inFront = (pushed = 0) => {
           piece.updateMatrixWorld(true);
-          const box = new THREE.Box3();
-          const inv = piece.matrixWorld.clone().invert();
-          piece.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (!m.isMesh) return;
-            m.geometry.computeBoundingBox();
-            box.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
-          });
           const ws = piece.getWorldScale(new THREE.Vector3());
           const r = (ARM_RADIUS * 0.6) / ws.z; // a little inside the counted thickness
           const a = piece.worldToLocal(upper.getWorldPosition(new THREE.Vector3()));
@@ -407,11 +416,14 @@ describe('worn on a base body', () => {
           let worst = 0;
           for (let i = 0; i < 8; i++) {
             const p = new THREE.Vector3().lerpVectors(a, c, i / 8);
-            if (p.x < box.min.x || p.x > box.max.x || p.y < box.min.y || p.y > box.max.y) continue;
-            worst = Math.max(worst, (p.z + r - box.min.z) * ws.z);
+            const back = backAt(p);
+            if (back === Infinity) continue; // not over the shield
+            worst = Math.max(worst, (p.z + r - Math.max(back, c.z + pushed / ws.z + r)) * ws.z);
           }
           return worst;
         };
+        let pushes = 0;
+        let frames = 0;
         for (const c of clips) {
           for (let k = 0; k < 12; k++) {
             if (typeof c === 'string') b.update(1 / 12, { kind: 'loco', speed: c === 'idle' ? 0 : c === 'walk' ? 1.6 : 4 });
@@ -419,12 +431,17 @@ describe('worn on a base body', () => {
             b.root.updateMatrixWorld(true);
             // Without the guard (where the mount alone leaves it), then with it settled.
             const pushed = settle();
+            frames++;
+            if (c === 'idle' || c === 'walk' || c === 'run') pushes = Math.max(pushes, pushed);
             piece.position.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion), -pushed / (piece.parent!.getWorldScale(new THREE.Vector3()).x || 1));
             worstBefore = Math.max(worstBefore, inFront());
-            settle();
-            expect(inFront(), `${b.id} ${id} ${typeof c === 'string' ? c : c.clip} frame ${k}`).toBeLessThan(0.004);
+            expect(inFront(settle()), `${b.id} ${id} ${typeof c === 'string' ? c : c.clip} frame ${k}`).toBeLessThan(0.004);
           }
         }
+        // Standing, walking and running, the arm is behind the shield: it stays strapped to the forearm, not held out off
+        // it (11 Dec 2026: measured against its bounding box, the guard held every shield ~10 cm off the arm).
+        expect(pushes, `${b.id} ${id} pushed out while moving`).toBeLessThan(0.01);
+        expect(frames).toBeGreaterThan(0);
         piece.removeFromParent();
       }
     }

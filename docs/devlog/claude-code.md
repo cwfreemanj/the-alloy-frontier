@@ -3,6 +3,19 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-11 18:13 — Texture polish, colliders, the title's flythrough, the shield gap and the enemy pile
+- **PR:** 175
+- **Asked for:** The creative director (11 Dec, 16:48 and 16:51), with screenshots: hide the pile of models in the middle of the title screen; after a moment's hover, fly the title camera along the land the way the Model Workshop's flythrough does, and loop; fix the colliders of rocks, trees and other objects (the player clipped through rocks at the Cinder Steps); polish the ground (richer dirt, grass and mountain colours, debris, better blending, small grass blades); fix shields that stand off the arm. One PR.
+- **Done:**
+  - Enemy.respawn() stands each body where it spawns (they stood at the map's middle until their first update, and nothing updates them behind the title).
+  - Title: after the crane and a 6 s hover it flies the trail beside the path like the workshop's 'Fly the trail' (speed 4.2, 2.5 m aside, 5.5 m up, looking 16 m ahead, to 8 m before the end), dips to black, comes back over the square and loops; it rises over buildings and walls by the trail; the world draws what's near the camera while it flies.
+  - Colliders: every path's rocks and crystal clusters block with fitted multi-circle shapes at their size and turn (they had one 0.7 m circle, and rocks near the edge had none); all the paths' trees block; the first slice's rocks block as the authored rock each is drawn as (boulder, stones or slab, picked by place the same way in the world and the browser); trunks 0.45 m (were 0.35). Two spawns stepped 0.75 m out of rocks (the ids tripwire is updated with the reason); world nodes and herbs did not move.
+  - Shield: the arm guard measured the arm against the shield's bounding box, whose depth is the curved edges', so it held every shield ~10 cm off the forearm; it now measures against the shield's real back (a cast map) and lets the upper arm come as far out as the forearm.
+  - Ground: a terrain shader (TerrainLook.ts) gives each surface its own detail at two scales, rock cast from the side on slopes with strata, noise-broken edges between surfaces, pebbles and grit on bare ground, a gentle vibrance and warm and cool patches; the palette is a little richer. GroundCover.ts scatters short grass blades and pebbles and twigs near the camera (medium and high only).
+- **Not done / deferred:** Logs, shrubs and ferns stay walk-through, as before. Some trees' low branches and the twisted trees' lean still reach past their trunk colliders (the trunks block). Low quality keeps the old ground (no shader, no cover). Not merged, not deployed; the OpenGame copy is untouched.
+- **Verified:** npm run typecheck passed; npm test passed (167 files, 1,273 tests, after the map fix); npm run build passed. New tests: scenery-colliders (drawn footprints covered >93% at any turn and size; every path's rock blocks; the first slice's rock looks match what the browser draws), ground-polish, the title tour, and the shield guard against the shield's real back. An in-browser audit of the drawn scenery found no reachable rock without collision afterwards. Screenshots: the title (no pile; the flight along the trail and over the gate), the shield against the forearm, and the ground before and after in five places. Browser tests (ports 4281/2681): of 13 related tests, 4 passed (boot, walk-in forge, both waking tests) and 9 failed on timeouts; the three I re-ran on main's code (WASD, combat, pointer lock) fail the same way on this machine today (about 1.5 to 1.7 frames a second in SwiftShader), so they say nothing either way here.
+- **Notes:** Benchmarks: 2 (no known blockers: walking into rocks) and the creative director's playtest notes. Benchmark 4 needs a performance report: the ground shader and cover add GPU work.
+
 ## 2026-12-11 17:30 — Browser tests for #173 passed (the archer's poses)
 - **PR:** 173
 - **Asked for:** Neal (11 Dec): Yes, run them (the browser tests for #173, after the shot fix).
@@ -32,6 +45,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Merged main (1b1d148, #174) into the branch first, so the run covers what would land: only the dev log clashed, and both sides' entries are kept, newest first. Told the live sessions, checked that no other browser run or test server was going, ran the full browser suite on spare ports (4198/2589), then restored docs/multiplayer-view.png and docs/perf-latest.json (the run rewrites them) and told the sessions it was done.
 - **Not done / deferred:** Not merged: that waits for Neal's yes.
 - **Verified:** On the merged head f0b0891: typecheck passed; npm test 165 files, 1264 tests passed; npm run test:e2e 73 passed in 19.6 minutes, none failed. Nothing from the run was left running afterwards.
+
 
 ## 2026-12-11 14:51 — #174's browser tests passed
 - **PR:** 174

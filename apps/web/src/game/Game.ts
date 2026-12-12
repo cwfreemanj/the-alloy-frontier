@@ -198,6 +198,7 @@ export class Game {
   private readonly stones = new BenchMarkStones();
   /** The title screen and its opening (TitleSequence.ts). */
   private readonly title = new TitleSequence();
+  private readonly titleFocus = new THREE.Vector3();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
   /** The shield on the arm, thrown and coming back (ShieldThrow.ts). */
@@ -323,6 +324,7 @@ export class Game {
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
+    this.title.colliders = this.world.colliders;
     this.effects = new Effects(this.scene, { camera: this.camera, lights: this.world.lightPool });
     this.effects.sounds = (name, volume) => this.audio.sfx(name, volume);
     this.combatFx = new CombatFx(this.effects);
@@ -1484,7 +1486,9 @@ export class Game {
       if (this.modal !== null && this.mode === 'account') this.session.data.playTime += rawDt;
       this.online.update(rawDt);
     }
-    this.world.update(this.time, this.player.position);
+    // Behind the title, the world shows what's near the camera as it tours the trail (TitleSequence).
+    const tf = this.modal === 'title' && !this.started ? this.title.focus : null;
+    this.world.update(this.time, tf ? this.titleFocus.set(tf.x, 0, tf.z) : this.player.position);
     this.depths.update(this.time, rawDt);
     this.mine.update(this.time, this.session);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);

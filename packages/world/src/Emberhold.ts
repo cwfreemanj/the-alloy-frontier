@@ -95,7 +95,8 @@ export const GROVE_NODES: NodeDef[] = bakedItems()
 /** Collision shapes in a model's own metres: circles [x, z, r, height] and rectangles [x, z, halfW, halfD, height]. */
 type Opts = { bottom?: number; walk?: boolean };
 type Shape = ['c', number, number, number, number, Opts?] | ['r', number, number, number, number, number, Opts?];
-const TRUNK: Shape[] = [['c', 0, 0, 0.35, 8]];
+// The authored trees' trunks and root flares reach ~0.6 m at ankle height (11 Dec 2026: 0.35 let players into them).
+const TRUNK: Shape[] = [['c', 0, 0, 0.45, 8]];
 const SHAPES: Partial<Record<EmberholdModel, Shape[]>> = {
   // Walk-in: walls, hearth, loft and stairs (see forge.ts).
   forge_hall: FORGE_SHAPES,
@@ -153,24 +154,79 @@ const SHAPES: Partial<Record<EmberholdModel, Shape[]>> = {
     ['c', 3.25, -3.25, 0.6, 6.5],
     ['c', -3.25, -3.25, 0.6, 6.5],
   ],
-  iron_ore_node: [['c', 0, 0, 0.85, 1.5]],
-  ironglass_cluster: [['c', 0, 0, 0.85, 2]],
+  // Fitted to the drawn models' footprints between ankle and head height (11 Dec 2026: one circle covered 72% of a
+  // rock cluster, and players walked into its outer stones). apps/web/test/scenery-colliders.test.ts checks them.
+  iron_ore_node: [
+    ['c', -0.05, -0.05, 0.95, 1.5],
+    ['c', 0.25, -0.15, 0.75, 1.5],
+    ['c', 0.95, 0.55, 0.35, 1.5],
+  ],
+  ironglass_cluster: [
+    ['c', 0.05, 0.05, 1.1, 2],
+    ['c', 0.35, 0.05, 0.95, 2],
+    ['c', -0.35, 0.05, 0.85, 2],
+  ],
   fallen_log: [['r', 0, 0.2, 2.0, 0.45, 1.0]],
-  rock_cluster: [['c', 0.05, 0, 1.15, 1.3]],
+  rock_cluster: [
+    ['c', -0.05, 0.05, 1.1, 1.3],
+    ['c', 0.45, -0.05, 0.85, 1.3],
+    ['c', 1.25, 0.55, 0.5, 1.3],
+    ['c', -0.95, 0.55, 0.5, 1.3],
+  ],
 };
+
+/** A stable pseudo-random number in [0, 1) for a position (the browser picks scenery looks with it, too). */
+export function hash01(x: number, z: number, salt = 0): number {
+  const s = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/** The first slice's rocks are drawn as one of three authored rocks (apps/web AuthoredScenery SWAPS), picked by place. */
+export const ROCK_LOOKS = ['boulder', 'stones', 'slab'] as const;
+export function rockLook(it: { x: number; z: number }): (typeof ROCK_LOOKS)[number] {
+  return ROCK_LOOKS[Math.floor(hash01(it.x, it.z) * ROCK_LOOKS.length) % ROCK_LOOKS.length];
+}
+
+/**
+ * Each authored rock's shapes, in the rock cluster's frame (they're drawn at its width): fitted to their footprints
+ * between ankle and head height (11 Dec 2026: drawn up to 1.5 m wider than the one circle they had, players walked into
+ * them; measured from the meshes the game draws). apps/web/test/scenery-colliders.test.ts checks that the browser draws
+ * the look these are picked for.
+ */
+export const ROCK_LOOK_SHAPES: Record<(typeof ROCK_LOOKS)[number], Shape[]> = {
+  boulder: [
+    ['c', 0.03, -0.08, 1.55, 3.0],
+    ['c', -0.18, 0.23, 1.3, 3.0],
+  ],
+  slab: [
+    ['c', 0.03, -0.08, 1.45, 1.6],
+    ['c', 0.83, -0.58, 0.75, 1.6],
+    ['c', -0.48, -0.38, 1.05, 1.6],
+  ],
+  stones: [
+    ['c', 0.43, 0.03, 1.05, 2.3],
+    ['c', -0.88, 0.33, 0.65, 2.3],
+    ['c', -0.38, -0.38, 0.5, 2.3],
+    ['c', 1.23, -0.58, 0.35, 2.3],
+  ],
+};
+
+/** One of the first slice's items' colliders as the world builds them: its rocks by the authored rock drawn there. */
+export function placedColliders(it: WorldItem): Collider[] {
+  return itemColliders(it, it.model === 'rock_cluster' ? ROCK_LOOK_SHAPES[rockLook(it)] : undefined);
+}
 
 /** Add one item's colliders. */
 function addItem(world: ColliderWorld, it: WorldItem): void {
-  for (const c of itemColliders(it)) world.add(c);
+  for (const c of placedColliders(it)) world.add(c);
 }
 
 /**
  * One item's colliders (rotation matches three.js: world = Ry(yaw) * local): what the world is built of, and what the
  * map of the area draws (apps/web MapData.ts).
  */
-export function itemColliders(it: WorldItem): Collider[] {
+export function itemColliders(it: WorldItem, shapes = SHAPES[it.model]): Collider[] {
   const out: Collider[] = [];
-  const shapes = SHAPES[it.model];
   if (!shapes) return out;
   const a = (it.yaw * Math.PI) / 180;
   const cos = Math.cos(a);

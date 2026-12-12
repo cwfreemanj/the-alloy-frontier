@@ -41,6 +41,7 @@ import {
   fordStones,
   inDeepWater,
   itemColliders,
+  placedColliders,
   mouthColliders,
   placeAt,
   playableSdf,
@@ -54,7 +55,7 @@ import {
   type PlaceRect,
   type RiverCrossing,
 } from '@alloy/world';
-import { FRONTIER_NODES, FRONTIER_POOLS, FRONTIER_SCENERY, addFrontierColliders } from '@alloy/frontier';
+import { FRONTIER_NODES, FRONTIER_POOLS, FRONTIER_SCENERY, addFrontierColliders, frontierSceneryColliders } from '@alloy/frontier';
 import { groundColor } from './EmberholdTerrain';
 
 export interface Bounds {
@@ -416,14 +417,15 @@ const key = (x: number, z: number) => `${x},${z}`;
  */
 export function surfaceObstacles(): Obstacle[] {
   const out: Obstacle[] = [];
-  for (const it of emberholdItems()) for (const c of itemColliders(it)) out.push({ kind: itemKind(it.model, c), shape: c, model: it.model });
+  for (const it of emberholdItems()) for (const c of placedColliders(it)) out.push({ kind: itemKind(it.model, c), shape: c, model: it.model });
   // The quest's hand-placed ironwood trees, as buildWorldColliders adds them.
   for (const n of RESOURCE_NODES) if (n.material === 'ironwood') for (const c of itemColliders({ model: 'ironwood_tree', x: n.pos.x, z: n.pos.z, y: 0, yaw: 0, scale: 1.15 })) out.push({ kind: 'tree', shape: c, model: 'ironwood_tree' });
   const river = new Recorder();
   addRiverColliders(river);
   for (const c of river.got) out.push({ kind: c.walk ? (c.type === 'circle' ? 'stone' : 'deck') : c.bottom !== undefined ? 'rail' : 'water', shape: c });
   // The new paths: what their builder adds, told apart by where it stands.
-  const scenery = new Map(FRONTIER_SCENERY.filter((it) => it.solid > 0).map((it) => [key(it.x, it.z), it.model]));
+  // Every collider a piece of scenery adds (a rock's several circles), by where it stands.
+  const scenery = new Map(FRONTIER_SCENERY.flatMap((it) => frontierSceneryColliders(it).flatMap((c) => (c.type === 'box' ? [] : [[key(c.x, c.z), it.model] as const]))));
   const nodes = new Map(FRONTIER_NODES.filter((n) => n.kind !== 'patch').map((n) => [key(n.pos.x, n.pos.z), n.kind]));
   const pools = new Set(FRONTIER_POOLS.map((p) => key(p.x, p.z)));
   const frontier = new Recorder();

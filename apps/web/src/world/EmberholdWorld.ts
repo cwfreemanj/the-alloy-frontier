@@ -7,6 +7,7 @@
 import { ContainerProps } from './ContainerProps';
 import { FOLIAGE, authoredModels, type AuthoredModel } from './AuthoredModels';
 import { GRASS_MODEL_IDS, GrassField, scatterGrass, type GrassSpot } from './GrassField';
+import { GroundCover } from './GroundCover';
 import { AUTHORED_SCENERY_IDS, FIRST_SLICE_MEGAKIT, FRONTIER_SWAPS, LOG, MEGAKIT_IDS, SWAPS, cliffSpots, hash01, hiddenScenery, treeVariant, variantFor, type TreeVariant } from './AuthoredScenery';
 import { addWind, foliageMaterial, windTime, type FoliageLook } from './Foliage';
 import type { InstanceHandle } from '../entities/WorldObjects';
@@ -158,6 +159,8 @@ export class EmberholdWorld {
   private lights: HotLight[] = [];
   /** The grass, clover and flowers near the camera (GrassField.ts), once the kit has loaded; none on low. */
   private grass: GrassField | null = null;
+  /** Short blades, pebbles and twigs near the camera (GroundCover.ts); none on low. */
+  private cover: GroundCover | null = null;
   private grassModels: Map<string, AuthoredModel> | null = null;
   /** Where this preset's clumps stand (scattered while the world loads: it takes a moment). */
   private grassSpots: GrassSpot[] = [];
@@ -239,7 +242,8 @@ export class EmberholdWorld {
 
     // Ground + models.
     const detail = themeMaterial('grass').map ?? null;
-    this.group.add(buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2));
+    const surfaces = { grass: detail, dirt: themeMaterial('dirt').map ?? null, rock: themeMaterial('rock').map ?? null };
+    this.group.add(buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2, quality === 'low' ? undefined : surfaces));
     // The river (stage 4): its water, bridge, jetty and stepping stones; its mist joins the particles below.
     const rivers = buildRivers(quality, new THREE.Color(t.horizon));
     this.group.add(rivers.group);
@@ -707,6 +711,10 @@ export class EmberholdWorld {
     const q = this.quality;
     this.grassSpots = scatterGrass(q);
     this.buildGrass();
+    this.cover?.dispose();
+    this.cover?.group.removeFromParent();
+    this.cover = q === 'low' ? null : new GroundCover(q, (x, y, z) => this.colliders.blocksPoint(x, y + 0.3, z, 0.15));
+    if (this.cover) this.group.add(this.cover.group);
     // Fewer per-pixel lights on lower presets: the pool lights only the nearest lamps.
     this.lightPool?.setSize(poolSize(q));
     this.post?.dispose();
@@ -796,6 +804,7 @@ export class EmberholdWorld {
     // A chunk is 96 m across: keep those whose centre is within 125 m (anything nearer than ~55 m shows).
     for (const c of this.frontierChunks) c.mesh.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < 125;
     this.grass?.update(this.camera);
+    this.cover?.update(this.camera);
     this.forge?.update(time);
     this.forge?.setInside(insideForge(focus.x, focus.z));
     for (const l of this.lights) {
