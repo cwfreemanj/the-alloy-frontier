@@ -64,8 +64,8 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
     conditions;
   - [x] a browser test for the notes and an awakened Hildegicel (`slice.spec.ts`, "awakenings: …");
   - [x] the browser suite on this branch (Neal's go, 10 Dec): 71 passed, none failed, on c1131ed.
-- [ ] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), the protocol's `aw`, and its
-  chest. Started 10 Dec on Neal's go, on branch `moulin`; a stretch for posting on 16 Dec, so live by Sun 13 or after.
+- [x] **3. Enemy conditions and the Moulin pair** (Embâcle, Débâcle; chill and shatter), the protocol's `aw`, and its
+  chest (merged as #164 on 11 Dec, live). Started 10 Dec on Neal's go, on branch `moulin`.
   - [x] the chill and shatter in the enemy's brain (`CHILL`, `chill`, `clockStep`, `receiveHit`'s `shatter`); scorch
     stays with part 4, which uses it;
   - [x] Débâcle and Embâcle: the registry (signs, notes), the rules (`DEBACLE`, `EMBACLE`, `shatters`), the attack;
@@ -79,17 +79,20 @@ puzzle and the protocol, so they can't run in parallel. Part 1's page is [../for
   - [x] the browser suite on Neal's go (10 Dec): 71 passed and 2 failed on a busy machine. The full-loop test passed
     when rerun alone, and the map test's failure is main's (below);
   - [x] main merged in (aa16eee: #165, #170, #171), with the typecheck, unit tests and build passing;
-  - [ ] the pull request's merge on Neal's word.
+  - [x] the pull request's merge on Neal's word (11 Dec, 02:20 UTC, merge 8cc1885).
 - [ ] **4. The Hornito pair** (Malpaís, Reventón; scorch), and its chest.
 
 ## Current state
 
-**Part 1 merged as #152 on 9 Dec, and part 2 as #160 on 10 Dec (merge 5f60bc4); both are live. Part 3 started on 10 Dec
-on Neal's go ("Yes, start part 3"), on `moulin` from main d3185e1 (#162, the submission plan, merged first). It's a
-stretch for posting on 16 Dec ([submission.md](../submission.md)): live by Sun 13 or it waits.**
+**Parts 1 to 3 are merged and live: part 1 as #152 on 9 Dec, part 2 as #160 on 10 Dec (merge 5f60bc4), and part 3 as
+#164 on 11 Dec (merge 8cc1885). Next: part 4, the Hornito pair (Malpaís, Reventón; scorch) and its chest, on Neal's
+go.**
 
-Part 3 so far (10 Dec): built, with unit tests, docs and a browser test. The browser suite has run, and main is merged
-in. It waits for Neal's word to merge.
+Part 3 started on 10 Dec on Neal's go ("Yes, start part 3"), on `moulin` from main d3185e1 (#162, the submission plan,
+merged first).
+
+Part 3's notes, as merged: built, with unit tests, docs and a browser test. The browser suite ran, main was merged in,
+and it merged on Neal's word on 11 Dec.
 - **Checks:** typecheck, every unit test (150 files, 1,188 tests) and the build pass.
 - **A silent local check** (offline, `?debug&world=off&noaudio`, the browser pane): with the abilities on a worn staff
   and boots, G read "Débâcle", the worn line "Embâcle ready"; G on a chilled scavenger showed SHATTERED (46 damage, the
@@ -108,9 +111,7 @@ in. It waits for Neal's word to merge.
 - **Main merged in** (aa16eee: #165, #170, #171). Only NEEDED.md and the dev log conflicted. The Moulin's items are now
   NEEDED CD 30 and TD 19. On the merged code, the typecheck, every unit test (155 files, 1,208 tests) and the build
   pass. The browser tests haven't run on the merged code.
-- **The lead's #166 (elements) will use this chill** once part 3 is on main.
-  - Until then, keep `chill()`, `chilledFor`, `chilled`, `clockStep` and `CHILL` as they are, and tell the lead's
-    session when part 3 merges.
+- **The lead's #166 (elements) uses this chill:** its ice calls `chill(3)` (merged 11 Dec).
   - Débâcle shatters any chill, so #167's Frost then Débâcle is an area shatter. This was raised with Neal on 10 Dec;
     any chill counts unless he says otherwise.
 
