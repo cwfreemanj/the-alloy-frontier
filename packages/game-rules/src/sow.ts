@@ -5,7 +5,7 @@
  * every so often casts pigs from the moulds; a pig that crawls back to it is taken in, healing it and hardening it for a
  * while. Someone has to break them off while others fight it. Numbers are stand-ins until people have fought it.
  */
-import type { EnemyArchetype } from './enemy';
+import { partyHealthScale, type EnemyArchetype } from './enemy';
 
 export const SOW: EnemyArchetype = {
   id: 'sow',
@@ -82,11 +82,8 @@ export const SOW_FIGHT = {
   hardenMax: 6,
 };
 
-/** The Sow's health for a fight with this many players: one alone faces the plain one, five nearly three times it. */
-export function sowHealthScale(players: number): number {
-  const n = Math.max(1, Math.min(5, Math.floor(players) || 1));
-  return 0.55 + 0.45 * n;
-}
+/** The Sow's health for a fight with this many players, as any boss's that grows with a party (enemy.ts). */
+export const sowHealthScale = (players: number): number => partyHealthScale(players);
 
 /** The Sow as it fights with this many players, and this many pigs in it (more health; harder while pigs are in it). */
 export function sowFor(base: EnemyArchetype, players: number, hardened: number): EnemyArchetype {

@@ -160,6 +160,8 @@ export interface EnemyArchetype {
   attributes: AttributeLevels;
   /** Damage-type multipliers after defense (missing = x1). */
   resist?: Partial<Record<DamageType, number>>;
+  /** Its health grows with the players fighting it (`forPlayers`): a boss meant for a party as well as for one. */
+  growsWithParty?: boolean;
   /**
    * Materials it drops: [material id, chance, min, max]. Frontier enemies (frontierEnemies.ts);
    * enemies with no list drop Binding Flux as before.
@@ -173,6 +175,17 @@ export interface EnemyArchetype {
  */
 export function respawnSecondsOf(def: { respawnSeconds: number | null }): number | null {
   return def.respawnSeconds;
+}
+
+/** A boss's health for a fight with this many players: one alone faces the plain one, five nearly three times it. */
+export function partyHealthScale(players: number): number {
+  const n = Math.max(1, Math.min(5, Math.floor(players) || 1));
+  return 0.55 + 0.45 * n;
+}
+
+/** An enemy as it fights that many players at once: only one that `growsWithParty` changes. */
+export function forPlayers(def: EnemyArchetype, players: number): EnemyArchetype {
+  return def.growsWithParty ? { ...def, maxHealth: Math.round(def.maxHealth * partyHealthScale(players)) } : def;
 }
 
 export const ENEMIES: Record<string, EnemyArchetype> = {
@@ -255,6 +268,7 @@ export const ENEMIES: Record<string, EnemyArchetype> = {
     ],
     hyperArmorActive: true,
     phase2: { healthFraction: 0.5, windupMult: 0.8, speedMult: 1.15 },
+    growsWithParty: true, // playtest 11 Dec: three new players beat it in ten seconds
     xp: 200,
     coins: [40, 40],
     respawnSeconds: BOSS_RESPAWN_SECONDS, // playtest 3 Dec: bosses come back, offline too

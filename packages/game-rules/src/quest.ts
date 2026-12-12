@@ -59,10 +59,10 @@ export const QUEST_EDGE_YOU_MAKE: QuestDef = {
     { id: 'gather', title: 'Raw Materials', description: 'Gather iron ore and ironwood on the trail, and ironglass in the quarry.', objective: { type: 'have', items: { iron_ore: 5, ironwood: 2, ironglass: 3 } }, marker: 'quarry' },
     { id: 'return', title: 'Back to the Anvil', description: 'Return to Orla at the forge.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
     { id: 'compare', title: 'Know the Market', description: 'Compare Bram\'s merchant stock with what you could forge.', objective: { type: 'event', event: 'open_merchant' }, marker: 'bram' },
-    { id: 'quick_forge', title: 'Quick Forge', description: 'Forge a longsword at the anvil using Quick Forge.', objective: { type: 'event', event: 'craft_quick' }, marker: 'forge' },
-    { id: 'masterwork', title: 'Masterwork', description: 'Forge a longsword in the Masterwork Forge (heat, hammer, temper).', objective: { type: 'event', event: 'craft_masterwork' }, marker: 'forge' },
+    { id: 'quick_forge', title: 'Quick Forge', description: 'Forge a weapon at the anvil using Quick Forge: a longsword, a staff, a bow, any kind.', objective: { type: 'event', event: 'craft_quick' }, marker: 'forge' },
+    { id: 'masterwork', title: 'Masterwork', description: 'Forge a weapon in the Masterwork Forge (heat, hammer, temper). Any kind counts.', objective: { type: 'event', event: 'craft_masterwork' }, marker: 'forge' },
     { id: 'equip', title: 'Your Own Edge', description: 'Equip a weapon you forged (Inventory: I).', objective: { type: 'event', event: 'equip_crafted' } },
-    { id: 'foundry', title: 'The Dormant Foundry', description: 'Defeat the Foundry Warden in the ruins beyond the quarry.', objective: { type: 'kill', enemy: 'warden', count: 1 }, marker: 'foundry' },
+    { id: 'foundry', title: 'The Dormant Foundry', description: 'Defeat the Foundry Warden in the ruins beyond the quarry. Your weapon’s first skill is on key 1.', objective: { type: 'kill', enemy: 'warden', count: 1 }, marker: 'foundry' },
     { id: 'report', title: 'The Edge You Made', description: 'Report to Orla.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
   ],
 };
