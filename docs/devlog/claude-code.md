@@ -3,6 +3,15 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 15:29 — #179's browser tests passed; merged and live
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #179), then "merge it once the tests pass".
+- **Done:**
+  - Ran the full browser suite on 8ecae0b, alone, on ports 4188/2579 with the test Chrome muted: the first browser run for #179, as it times out on the creative director's computer. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+  - Merged as 77a7d33 on 12 Dec at 15:28, live by 15:29. Main's files are the ones that were tested.
+- **Not done / deferred:** The new animations weren't watched here: no browser test looks at them, and the creative director checked each one in the game for #179.
+- **Verified:** 74 passed (20.4m), none failed or retried. GitHub's required check passed on 8ecae0b. On the live site: the new build is served (index-CsFlHvOR.js), the Sentinel's model is the tested file (123,136 bytes, 14 bones, seven clips), the balance changes of #181 are still in, healthz is ok with accounts on Postgres, and the world's WebSocket answers (101).
+
 ## 2026-12-12 15:03 — #179's dev log conflict cleared
 - **PR:** 179
 - **Asked for:** Neal, 12 Dec: "Yes, clear it" (the conflict in #179, the creative director's Quarry Sentinel skeleton and animations).
