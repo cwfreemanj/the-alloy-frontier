@@ -1,0 +1,52 @@
+/**
+ * Enemies with models of their own (11 Dec 2026, Creatures.ts): each is a real enemy type, its file ships and is small,
+ * its clips are in the file, its source and licence are written down, and a clip's part keeps the enemy in place.
+ */
+import { describe, expect, it } from 'vitest';
+import { readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import * as THREE from 'three';
+import { ENEMIES } from '@alloy/game-rules';
+import { CREATURES, partOf } from '../src/entities/models/Creatures';
+
+const DIR = resolve(__dirname, '../public/models/creatures');
+const ROOT = resolve(__dirname, '../../..');
+
+/** A GLB's JSON chunk. */
+function gltfJson(file: string): { animations?: Array<{ name: string }>; meshes: unknown[] } {
+  const b = readFileSync(resolve(DIR, file));
+  const n = b.readUInt32LE(12);
+  return JSON.parse(b.subarray(20, 20 + n).toString('utf8'));
+}
+
+describe('creature models', () => {
+  it('belong to real enemies, ship small, and have the clips they name', () => {
+    const defs = ENEMIES as Record<string, unknown>;
+    for (const [type, spec] of Object.entries(CREATURES)) {
+      expect(defs[type], type).toBeTruthy();
+      // Memory: each model well under a megabyte on disk (they were 3 to 37 MB as downloaded).
+      expect(statSync(resolve(DIR, spec.file)).size, spec.file).toBeLessThan(700 * 1024);
+      const names = new Set((gltfJson(spec.file).animations ?? []).map((a) => a.name));
+      for (const part of [spec.idle, spec.move, spec.attack]) if (part) expect(names.has(part.clip), `${type}: ${part.clip}`).toBe(true);
+    }
+  });
+
+  it('are written down with their source and licence, and credited', () => {
+    const provenance = readFileSync(resolve(ROOT, 'ASSET_PROVENANCE.md'), 'utf8');
+    const credits = readFileSync(resolve(ROOT, 'CREDITS.md'), 'utf8');
+    for (const spec of Object.values(CREATURES)) expect(provenance, spec.file).toContain(`models/creatures/${spec.file}`);
+    for (const author of ['Toni García Vilche', 'DJMaesen', 'LasquetiSpice', 'BlakkMato']) expect(credits).toContain(author);
+  });
+
+  it("cuts a part of a clip, and keeps the travelling bone's place across the ground", () => {
+    const pos = new THREE.VectorKeyframeTrack('Position_01.position', [0, 1, 2, 3], [0, 0, 0, 0, 0.1, 1, 0, 0, 2, 0, 0, 3]);
+    const rot = new THREE.NumberKeyframeTrack('Hips.foo', [0, 1, 2, 3], [0, 1, 2, 3]);
+    const clip = partOf(new THREE.AnimationClip('walk', 3, [pos, rot]), { clip: 'walk', from: 1, to: 3 }, 'Position_01');
+    expect(clip.duration).toBe(2);
+    const p = clip.tracks.find((t) => t.name === 'Position_01.position')!;
+    expect(Array.from(p.times)).toEqual([0, 1, 2]);
+    // x and z held where the part starts; its height (bob) still moves.
+    expect(Array.from(p.values).map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 0.1, 1, 0, 0, 1, 0, 0, 1]);
+    expect(Array.from(clip.tracks.find((t) => t.name === 'Hips.foo')!.values)).toEqual([1, 2, 3]);
+  });
+});

@@ -4,6 +4,7 @@ import './ui/stations.css';
 import './ui/station-look.css';
 import { Game } from './game/Game';
 import { loadCharacters } from './entities/models/Characters';
+import { loadCreatures } from './entities/models/Creatures';
 import { keepLoaded, startKeeping } from './net/keep';
 
 const bootStart = performance.now();
@@ -18,11 +19,13 @@ async function boot(): Promise<void> {
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
   const armourLab = new URLSearchParams(location.search).has('armorlab');
-  await loadCharacters(
-    (f) => {
+  // With them, the enemies' own models (Creatures.ts, ~1.2 MB): any that fails keeps its block rig.
+  await Promise.all([
+    loadCharacters((f) => {
       if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
-    },
-  );
+    }),
+    armourLab ? Promise.resolve(true) : loadCreatures(),
+  ]);
   // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
   if (armourLab) {
     const { startArmourLab } = await import('./dev/ArmourLab');

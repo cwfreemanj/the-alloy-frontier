@@ -12,6 +12,7 @@ import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
+import { CREATURES, CreatureBody, createCreature, type CreatureRequest } from './models/Creatures';
 
 const STYLES: Record<string, RigStyle> = {
   scavenger: { kind: 'organic', skin: '#a77d62', body: '#5a3b2a', armor: '#4a4038', legs: '#3a2e24', boots: '#2a1e16', accent: '#c06030', scale: 1 },
@@ -39,32 +40,9 @@ const STYLES: Record<string, RigStyle> = {
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
 const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'mere_keeper']);
-/** A chilled enemy's rime (docs/awakenings.md). */
-const CHILL_TINT = new THREE.Color('#9fe8ff');
 
-/**
- * Resting tints for enemies that borrow another's model until they get their own: raiders
- * (AF-011) ember-red, and each new path's enemies its own colour (stage 2).
- */
-const TINTS: Record<string, [THREE.Color, number]> = {
-  raider: [new THREE.Color('#c0280a'), 0.1],
-  // The creative director's models (9 Dec 2026, animSets.ts) carry their own look: only a touch of their path's colour,
-  // where two enemies share a body (the Survivor's scavengers, Ch25's beasts).
-  raider_captain: [new THREE.Color('#c0280a'), 0.04],
-  cinder_scavenger: [new THREE.Color('#ff6a2a'), 0.06],
-  slaghound: [new THREE.Color('#ff4a12'), 0.1],
-  magma_warden: [new THREE.Color('#ff4a12'), 0.12],
-  frost_colossus: [new THREE.Color('#bfeaff'), 0.16],
-  thorn_scavenger: [new THREE.Color('#6fbf4a'), 0.06],
-  bramble_beast: [new THREE.Color('#5a8a2a'), 0.1],
-  // Wheal Orla's guardian: the pale green of the copper in its rock (docs/mine.md), faint on its own body.
-  knocker: [new THREE.Color('#9fe8d8'), 0.06],
-  // The Deepwood's secret boss (docs/pockets.md): the dark green of the water it came up through.
-  mere_keeper: [new THREE.Color('#2f7a5a'), 0.3],
-  // The Depths: still glowing from the furnace, so the pigs stand out in the dark.
-  sow: [new THREE.Color('#ff4a12'), 0.18],
-  pig: [new THREE.Color('#ff6a1a'), 0.45],
-};
+// No resting tints (11 Dec 2026): the creative director wants every enemy in its model's own colours, without the red
+// or blue wash the borrowed bodies wore (applyTint).
 
 function poseFor(a: EnemyAttackDef): [Pose, Pose] {
   // Thrown or cast (docs/ranged-enemies.md): an arm driven forward, as it lets go.
@@ -76,9 +54,12 @@ function poseFor(a: EnemyAttackDef): [Pose, Pose] {
 }
 
 /** An enemy's body, with what it carries. */
-function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost; anims: RoleAnims | null; shield?: THREE.Group } {
+function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPost | CreatureBody; anims: RoleAnims | null; shield?: THREE.Group } {
   // The Training Post: a pell of timber, sacking and straw (TrainingPost.ts).
   if (type === 'dummy') return { body: new TrainingPost(), anims: null };
+  // A model of its own, with its own clips (Creatures.ts), where one has loaded.
+  const creature = createCreature(type);
+  if (creature) return { body: creature, anims: null };
   const anims = ENEMY_ANIMS[type] ?? null;
   const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
   if (model) {
@@ -112,11 +93,13 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPos
  * The caller disposes of it.
  */
 export function enemyFigure(type: string): { object: THREE.Object3D; height: number; dispose: () => void } | null {
-  if (!ENEMY_ANIMS[type] && !STYLES[type] && type !== 'dummy') return null;
+  if (!ENEMY_ANIMS[type] && !STYLES[type] && !CREATURES[type] && type !== 'dummy') return null;
   const { body, anims } = buildEnemyBody(type);
   if (body instanceof TrainingPost) return { object: body.root, height: TrainingPost.HEIGHT, dispose: () => body.root.removeFromParent() };
-  const tint = TINTS[type];
-  if (tint) body.setTint(tint[0], tint[1]);
+  if (body instanceof CreatureBody) {
+    for (let i = 0; i < 3; i++) body.update(0.2, { state: 'idle', speed: 0, k: 0 });
+    return { object: body.root, height: body.height, dispose: () => body.dispose() };
+  }
   if (body instanceof CharacterBody) {
     // Long enough for the standing pose to have faded all the way in.
     for (let i = 0; i < 3; i++) body.update(0.2, { kind: 'loco', speed: 0 });
@@ -141,7 +124,7 @@ export class Enemy {
   static fx: EnemyFxHooks | null = null;
   readonly id: string;
   readonly sim: EnemySim;
-  readonly body: Rig | CharacterBody | TrainingPost;
+  readonly body: Rig | CharacterBody | TrainingPost | CreatureBody;
   private readonly anims: RoleAnims | null;
   readonly object = new THREE.Group();
   position = new THREE.Vector3();
@@ -182,7 +165,7 @@ export class Enemy {
     this.alertMarker.scale.y = 2;
     this.alertMarker.visible = false;
     this.object.add(this.alertMarker);
-    this.alertMarker.position.y = 2.3 * def.scale;
+    this.alertMarker.position.y = this.body instanceof CreatureBody ? this.body.height + 0.35 : 2.3 * def.scale;
     this.respawn();
     scene.add(this.object);
   }
@@ -356,6 +339,21 @@ export class Enemy {
   /** Idle presentation while the game isn't simulating (title screen). */
   presentIdle(dt: number): void {
     if (this.body instanceof CharacterBody && this.brain.alive) this.body.update(dt, { kind: 'loco', speed: 0 });
+    if (this.body instanceof CreatureBody && this.brain.alive) this.body.update(dt, { state: 'idle', speed: 0, k: 0 });
+  }
+
+  /** Brain state -> what a creature body shows. */
+  private creatureRequest(): CreatureRequest {
+    const b = this.brain;
+    if (b.state === 'dead') return { state: 'dead', speed: 0, k: this.deadTime };
+    if (b.state === 'stagger') return { state: 'stagger', speed: 0, k: b.stateTime };
+    if (b.state === 'guard') return { state: 'guard', speed: 0, k: 0 };
+    if ((b.state === 'telegraph' || b.state === 'attack' || b.state === 'recover') && b.attack) {
+      if (b.state === 'telegraph') return { state: 'windup', speed: 0, k: b.telegraphProgress() };
+      if (b.state === 'attack') return { state: 'strike', speed: 0, k: Math.min(1, b.stateTime / b.attack.active) };
+      return { state: 'recover', speed: 0, k: Math.min(1, b.stateTime / b.attack.recovery) };
+    }
+    return this.speedNow > 0.15 ? { state: 'move', speed: this.speedNow, k: 0 } : { state: 'idle', speed: 0, k: 0 };
   }
 
   /** Brain state -> animation request for a skinned model. */
@@ -391,6 +389,17 @@ export class Enemy {
       this.applyTint(dt);
       // After the flash has faded this frame: only a fresh blow raises it again.
       this.lastFlash = this.hitFlash;
+      return;
+    }
+    if (this.body instanceof CreatureBody) {
+      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
+      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      if (b.state === 'dead' && this.deadTime > 3) {
+        this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
+        if (this.deadTime > 5.5) this.object.visible = false;
+      }
+      this.body.update(b.chilled ? dt / CHILL.timeMult : dt, this.creatureRequest());
+      this.applyTint(dt);
       return;
     }
     if (this.body instanceof CharacterBody && this.anims) {
@@ -450,21 +459,14 @@ export class Enemy {
     const b = this.brain;
     // Telegraph glow: weapon arms and core heat up as the attack approaches.
     const glow = b.state === 'telegraph' ? b.telegraphProgress() : b.state === 'attack' ? 1 : 0;
+    // The model's own colours, always: a hit's brief white flash is the only wash (11 Dec 2026, the creative director:
+    // no red or blue over the models). The wind-up still shows in its ground ring and the core's heat, a chill in its
+    // status marker.
     if (this.hitFlash > 0) {
       this.hitFlash = Math.max(0, this.hitFlash - dt);
       this.body.setTint(new THREE.Color('#ffffff'), this.hitFlash * 3);
-    } else if (glow > 0) {
-      this.body.setTint(new THREE.Color('#ff4a1a'), glow * 0.45);
-    } else if (b.state === 'stagger') {
-      this.body.setTint(new THREE.Color('#ffe08a'), 0.25 + Math.sin(b.stateTime * 18) * 0.1);
-    } else if (b.chilled) {
-      // Chilled (docs/awakenings.md): rimed pale blue, shimmering, under the wind-up's red so the tell still reads first.
-      this.body.setTint(CHILL_TINT, 0.34 + Math.sin(b.chilledFor * 5) * 0.06);
-    } else if (b.phase2 && this.body instanceof CharacterBody) {
-      this.body.setTint(new THREE.Color('#ff5a1a'), 0.12 + Math.sin(b.stateTime * 4) * 0.05);
     } else {
-      const tint = TINTS[this.spawn.type];
-      this.body.setTint(tint ? tint[0] : null, tint ? tint[1] : 0);
+      this.body.setTint(null, 0);
     }
     if (this.body.coreMaterial) this.body.coreMaterial.emissiveIntensity = 1.2 + glow * 2.5 + (b.phase2 ? 0.8 : 0);
   }
