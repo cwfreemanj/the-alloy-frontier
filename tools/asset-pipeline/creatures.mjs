@@ -17,6 +17,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { parseFile } from './lib.mjs';
 import { OUT as MODELS } from './paths.mjs';
+import { rigSentinel } from './sentinel-rig.mjs';
 
 const OUT = path.join(MODELS, 'creatures');
 
@@ -30,8 +31,9 @@ const JOBS = {
   wyrm: { src: '648b1589-animated_dragon_three_motion_loops.glb', ratio: 0.4 },
   // Puckfist (the Deepwood): DM-913's Cyclops Rig (CC BY 4.0), idle only (12 Dec 2026).
   cyclops: { src: 'ba71a0c9-cyclops_rig.glb', ratio: 1 },
-  // Quarry Sentinel: BlakkMato's Boss Emiss Test (CC BY 4.0), a static mesh with a glow map (from its FBX).
-  sentinel_knight: { fbx: 'boss/source/BOSS_model_final.fbx', color: 'boss/textures/BOSS_model_final_phong1_AlbedoTransparency.png', glow: 'boss/textures/BOSS_model_final_phong1_Emission.png' },
+  // Quarry Sentinel: BlakkMato's Boss Emiss Test (CC BY 4.0), a still mesh with a glow map (from its FBX), given a
+  // skeleton and clips by sentinel-rig.mjs.
+  sentinel_knight: { fbx: 'boss/source/BOSS_model_final.fbx', color: 'boss/textures/BOSS_model_final_phong1_AlbedoTransparency.png', glow: 'boss/textures/BOSS_model_final_phong1_Emission.png', rig: rigSentinel },
 };
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
@@ -79,6 +81,7 @@ async function fromFbx(dir, job) {
 
 async function make(dir, id, job) {
   const doc = job.fbx ? await fromFbx(dir, job) : await io.read(path.join(dir, job.src));
+  if (job.rig) job.rig(doc);
   if (!job.fbx) {
     await doc.transform(metalRough());
     keepColourAndGlow(doc);

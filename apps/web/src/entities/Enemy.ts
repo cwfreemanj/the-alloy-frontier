@@ -347,11 +347,12 @@ export class Enemy {
     const b = this.brain;
     if (b.state === 'dead') return { state: 'dead', speed: 0, k: this.deadTime };
     if (b.state === 'stagger') return { state: 'stagger', speed: 0, k: b.stateTime };
-    if (b.state === 'guard') return { state: 'guard', speed: 0, k: 0 };
+    if (b.state === 'guard') return { state: 'guard', speed: 0, k: b.stateTime };
     if ((b.state === 'telegraph' || b.state === 'attack' || b.state === 'recover') && b.attack) {
-      if (b.state === 'telegraph') return { state: 'windup', speed: 0, k: b.telegraphProgress() };
-      if (b.state === 'attack') return { state: 'strike', speed: 0, k: Math.min(1, b.stateTime / b.attack.active) };
-      return { state: 'recover', speed: 0, k: Math.min(1, b.stateTime / b.attack.recovery) };
+      const attack = b.attack.id;
+      if (b.state === 'telegraph') return { state: 'windup', speed: 0, k: b.telegraphProgress(), attack };
+      if (b.state === 'attack') return { state: 'strike', speed: 0, k: Math.min(1, b.stateTime / b.attack.active), attack };
+      return { state: 'recover', speed: 0, k: Math.min(1, b.stateTime / b.attack.recovery), attack };
     }
     return this.speedNow > 0.15 ? { state: 'move', speed: this.speedNow, k: 0 } : { state: 'idle', speed: 0, k: 0 };
   }
