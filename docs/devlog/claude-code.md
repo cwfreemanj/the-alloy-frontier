@@ -3,6 +3,16 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-12 00:57 — Lower hill walls, no loose ridges, the Puckfist's cyclops, and hits you can't miss
+- **Asked for:** The creative director (12 Dec, 00:39), with screenshots: trim the mountains at the map's edges to half or less (they look closed-in and cost rendering); remove the rock formations sitting loose on the mountain faces; give the Puckfist the attached Cyclops Rig, keeping its attacks; make taking damage more visible, and the damage numbers for enemies and the player larger and more noticeable. Merge into the game.
+- **Done:**
+  - The hills: hillRise() levels them off, still 3 m where a player can climb (they were 3.6 m) but 29 m at the far edge where they stood 93 m, in the first slice's ground and the new paths' alike.
+  - The loose pieces: the seven rock ridges and two mesas laid on the hill walls are no longer placed (their ids are counted from the baked scene, so nothing else moves).
+  - The Puckfist wears DM-913's Cyclops Rig (CC BY 4.0, 264 KB from 4.9 MB, 11.3k triangles) through Creatures.ts; its puff and burst keep their rules; it rears and lunges as a whole. ASSET_PROVENANCE and CREDITS updated.
+  - Damage numbers: 24 px (crits 34 px, hits on you 32 px red), outlined, popping in and staying 1.1 s. A hit on you rushes the screen's edges red (harder the bigger its share of your health) and shakes the health bar; a blocked one flashes faint blue. Duels too.
+- **Not done / deferred:** The Model Workshop artifact's own ground still has the old, taller hills (the ground test now allows the game's to be lower outside the playable area). The valley-edge cliff faces stay. Browser tests not run (they time out on this machine, on main too).
+- **Verified:** npm run typecheck passed; npm test passed (168 files, 1,279 tests; the ids and nodes tripwires unchanged); npm run build passed. Screenshots: the village and trail before and after (sky over lower hills where walls stood), the Puckfist's cyclops, and the hit flash with the new numbers; no console errors.
+
 ## 2026-12-11 22:28 — Enemies in their models' own colours
 - **PR:** 177
 - **Asked for:** The creative director (11 Dec, 22:19): some enemy models wear a red or blue wrapper; remove it in PR #177 so enemies show the colours and models they're loaded with; then push and merge any outstanding PR.

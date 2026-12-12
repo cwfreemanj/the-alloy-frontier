@@ -37,6 +37,9 @@ const GATES = FRONTIER_BIOMES.flatMap((b) => (b.gateBearing === null ? [] : [b.g
  */
 function makesWay(it: WorldItem): boolean {
   if (waterSdf(it) < RIVER_CLEAR) return true;
+  // The rock ridges and mesas laid on the hill walls: they sat on the slopes like loose pieces (12 Dec 2026, the creative
+  // director), and nothing reaches them.
+  if (it.model === 'ridge_chunk' || it.model === 'mesa_tile') return true;
   if (it.model === 'palisade') return GATES.some((g) => Math.abs(((bearing(it.x, it.z) - g + 540) % 360) - 180) < GATE_HALF_WIDTH);
   return basePlayableSdf(it) > 0 && branchSdf(it) < 6;
 }
