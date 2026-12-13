@@ -55,6 +55,23 @@ Before an enemy attacks, the ground shows where the attack will land, and the fi
   at the start, 7 at the end). These are the ones to dodge.
 - Heavy attacks also keep the yellow marker over the enemy's head.
 
+## Swings and staggers as drawn (12 Dec 2026)
+
+The rules decide where a player stands and how long an enemy is stunned; an animation only shows it. Filming the Quarry
+Sentinel showed two places where it didn't:
+
+- **A swing keeps to where the player stands.** The overhead finisher leaps 1.3 m in its clip, so the third longsword
+  swing drew the player inside a close enemy, then slid them back. Sixteen other moves share that clip, Lunging Thrust and
+  Fireball among them. A player's swing now draws the body at most half a metre away (`SWING_REACH` in `Characters.ts`),
+  and the attack's lunge does the travelling.
+- **A stunned enemy reels until the stun ends.** The Sentinel's and the Foundry Warden's stagger clips last 0.8 s and their
+  stuns 1.3 to 2.3 s, so they stood still for the rest, and so did the Warden's kin. They now sway between two moments of
+  the clip, less each time (`reel`, in `Creatures.ts` and `animSets.ts`: the creative director's to tune). The Warden's
+  keeps before 0.42 s, as its right arm spins all the way round in the clip after that.
+
+`apps/web/test/stun-and-swing.test.ts` checks both on the real models: every enemy with a stagger clip, and all four player
+bodies.
+
 ## The rest of roadmap section 7
 
 Duels between players are in [duels.md](duels.md), and the two new enemy types for each path in [enemies.md](enemies.md).

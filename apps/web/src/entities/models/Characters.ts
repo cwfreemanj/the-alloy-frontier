@@ -107,7 +107,7 @@ class Library {
       const src = this.source.get(id);
       const t = this.templates.get(char);
       if (!src || !t) return null;
-      c = retargetClip(src, t.rest);
+      c = retargetClip(src, t.rest, SWINGS.has(id) ? SWING_REACH : Infinity);
       m.set(id, c);
     }
     return c;
@@ -132,8 +132,24 @@ function captureRest(root: THREE.Object3D): Rest {
   return rest;
 }
 
-/** Rebuild a rest-relative library clip for one skeleton's rest pose. */
-export function retargetClip(clip: THREE.AnimationClip, rest: Rest): THREE.AnimationClip {
+/**
+ * The player's swings, and the furthest one may draw the body from where the player stands (hip-heights, about a metre
+ * each). The pipeline takes a clip's travel out as a steady drift, so one that stands, leaps and lands still leaps: the
+ * overhead finisher (a third swing, a thrust, a slam, a fireball) drew the player 1.3 m ahead, inside whatever was close,
+ * then slid them back (Neal, 12 Dec 2026). The rules move the player (an attack's lunge); the clip only leans into it.
+ */
+const SWINGS = new Set(['p_light1', 'p_light2', 'p_light3', 'p_heavy', 'p_guardbreaker', 'p_storm_arc']);
+const SWING_REACH = 0.5;
+
+/** How much of its travel across the ground a clip keeps, to stay within `reach` hip-heights of its place. */
+function travelKept(hips: ArrayLike<number>, reach: number): number {
+  let furthest = 0;
+  for (let i = 0; i < hips.length; i += 3) furthest = Math.max(furthest, Math.hypot(hips[i], hips[i + 2]));
+  return furthest > reach ? reach / furthest : 1;
+}
+
+/** Rebuild a rest-relative library clip for one skeleton's rest pose, keeping within `reach` hip-heights of its place. */
+export function retargetClip(clip: THREE.AnimationClip, rest: Rest, reach = Infinity): THREE.AnimationClip {
   const hipsH = rest.Hips?.p.y ?? 100;
   const tracks: THREE.KeyframeTrack[] = [];
   const d = new THREE.Quaternion();
@@ -153,10 +169,11 @@ export function retargetClip(clip: THREE.AnimationClip, rest: Rest): THREE.Anima
       tracks.push(new THREE.QuaternionKeyframeTrack(t.name, Array.from(t.times), Array.from(v)));
     } else if (prop === 'position' && bone === 'Hips') {
       const v = new Float32Array(t.values.length);
+      const kept = travelKept(t.values, reach);
       for (let i = 0; i < v.length; i += 3) {
-        v[i] = r.p.x + t.values[i] * hipsH;
+        v[i] = r.p.x + t.values[i] * hipsH * kept;
         v[i + 1] = r.p.y + t.values[i + 1] * hipsH;
-        v[i + 2] = r.p.z + t.values[i + 2] * hipsH;
+        v[i + 2] = r.p.z + t.values[i + 2] * hipsH * kept;
       }
       tracks.push(new THREE.VectorKeyframeTrack(t.name, Array.from(t.times), Array.from(v)));
     }

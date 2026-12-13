@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { reelTime } from './reel';
 
 /** A part of one of a model's clips, in seconds (all of it when no range is given). */
 export interface ClipPart {
@@ -33,6 +34,8 @@ export interface CreatureSpec {
   guard?: ClipPart;
   stagger?: ClipPart;
   death?: ClipPart;
+  /** Seconds of its stagger clip (most rocked back, half) it sways between for as long as it's stunned (reel.ts). */
+  reel?: [number, number];
   /** How fast it travels in its move clip (m/s): the clip plays faster or slower to keep its feet with the ground. */
   moveSpeed?: number;
   /** The bone that carries its travel through a clip: kept in place, since the game moves the enemy itself. */
@@ -78,6 +81,7 @@ export const CREATURES: Record<string, CreatureSpec> = {
     attacks: { piston: { clip: 'Jab' }, quake: { clip: 'Quake' } },
     guard: { clip: 'Guard' },
     stagger: { clip: 'Stagger' },
+    reel: [0.12, 0.3],
     death: { clip: 'Death' },
   },
 };
@@ -453,7 +457,8 @@ export class CreatureBody {
     if (!a) return false;
     this.play(key, r.state === 'dead' ? 0.12 : 0.1);
     a.timeScale = 0;
-    a.time = Math.min(a.getClip().duration - 1e-3, Math.max(0, r.k));
+    const t = r.state === 'stagger' && this.t.spec.reel ? reelTime(r.k, this.t.spec.reel) : Math.max(0, r.k);
+    a.time = Math.min(a.getClip().duration - 1e-3, t);
     return true;
   }
 

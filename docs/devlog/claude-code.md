@@ -3,11 +3,76 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 14:50 — #182's browser tests passed, on top of #183
+- **PR:** 182
+- **Asked for:** Neal, 13 Dec: "Yes, run them" (clear the dev log conflict on #182, then run its browser tests).
+- **Done:**
+  - Merged main into the branch (781ca19). Only the dev log clashed, with #183's entry: both sides' entries are kept and no line was lost. The code merged by itself, and the two changes don't meet: a stunned enemy uses this PR's code, a dying one uses #183's.
+  - Filmed both fixes again on the combined build, muted: the Sentinel's broken guard, the Warden stunned, the third swing up close and in the open, and a Fireball. They look as they did before the merge, with no page errors.
+- **Not done / deferred:** Not merged: that waits for Neal's word.
+- **Verified:**
+  - npm run typecheck, npm test (174 files, 1,327 tests) and npm run build pass on 781ca19.
+  - npm run test:e2e on 781ca19: 74 passed in 23.0 minutes. #183 was merged without this suite, so this is its first run too.
+  - The run took about 3 minutes longer than yesterday's, mostly in the two-player tests, so I timed the game from before #183 (77a7d33) against this branch, turn about, in a hidden browser. Script time a frame with a shield on: 23.1 ms before, 19.0 ms now. Loading: 12.6 s before, 12.7 s now. Neither change slows the game; the computer was probably busier.
+
 ## 2026-12-12 22:05 — Shields fit every shape to the forearm; enemies die with a crumple, not a plank
 - **Asked for:** Fix the arm and fist showing through the tower shield, and shields cutting into the leg, for every shield shape; give the enemies that fell over stiff as a board real deaths; note that fishing comes later; open the PR and merge it.
 - **Done:** Shields: shieldBack now also maps each shield's front face. A new fitToForearm moves the shield out along its face normal until the forearm and the fist (elbow to knuckles) sit 2 cm behind the face, whatever the shape. Each frame, guardArm cants the shield about the forearm (up to 30 degrees) just enough to keep both legs out of it, then pushes it clear of the upper arm, forearm and fist. Creature deaths (Clinker, Tuyere, Glass Wisp, Puckfist): deathMotion runs in stages: rear at the blow, legs buckle and the body squashes, a topple that speeds up, one bounce and a settle. Each enemy falls its own way (forward, back, left or right). As it falls, its limbs, head and tail go slack toward the ground but never through it. Block-rig enemies now drop to their knees (POSE_KNEEL) and then topple onto their back or front. Fishing: noted as section 3 of docs/design-backlog.md.
 - **Not done / deferred:** No in-game screenshot of a tower shield: found shields take their shape from a seed, so I could not equip one. The fit is measured by the new test on both bodies. Browser e2e tests not run: they time out on this machine, on main's code too. The crescent's fingers still close into its grip bar (up to 3 cm on the slim body), as they did before this change; the test exempts it, with a comment.
 - **Verified:** npm run typecheck passed. npm test: 173 files, 1303 tests passed, including the new armour-worn test (all 9 shapes on both bodies, standing, walking, running and blocking: arm through the face under 2 mm, legs inside the shield under 4 mm) and creature-death.test.ts. npm run build passed. On main the tower shield had the arm 3.0 to 4.3 cm through its face and the legs 2.1 to 8.5 cm inside it. I rendered all four creature deaths frame by frame in a clean scene and checked them by eye: the limbs ended through the ground at first, which I fixed.
+
+## 2026-12-12 16:32 — Two visual glitches fixed: a frozen stagger, and a swing that leapt into the enemy
+- **PR:** 182
+- **Asked for:** Neal, 12 Dec: "Yes, fix both" (the two glitches the Sentinel's clip showed).
+- **Done:**
+  - A stunned enemy reels until the stun ends (reel.ts). The Quarry Sentinel's clip ran out after 0.8 s of a 1.3 to 2.3 s stun. The Foundry Warden, Magma Warden, Frost Colossus and Merewife had the same freeze for 0.8 s of 1.6, so they're fixed too.
+  - The Warden's reel keeps before 0.42 s of its clip: after that its right arm spins all the way round, a flicker it had in every stagger.
+  - The player's swings draw the body at most half a metre from where they stand (SWING_REACH, Characters.ts). The third swing's clip leapt 1.3 m, and 16 other moves share it, Lunging Thrust and Fireball among them.
+  - Docs: combat-feel.md. This pull request also carries the log of today's merges (#176, #179, #180, #181) and of the Sentinel clip.
+- **Not done / deferred:**
+  - The Clinker and other enemies without a stagger clip still rock for up to a second, then stand in their idle: not asked for, and they do keep moving.
+  - Some big enemies' own swings reach ahead of where they stand (the Knocker's slam by 1.8 m). Left as they are.
+  - The browser suite: it takes over Neal's mouse, so it waits for his go.
+- **Verified:**
+  - npm run typecheck passed; npm test passed (173 files, 1,321 tests); npm run build passed. The new tests fail on the old drawing code for exactly the five enemies and all four player bodies.
+  - Filmed in the running game before and after, muted: the third swing up close and in the open, the Sentinel's broken guard, the Warden stunned, and a Fireball. No page errors. The side-by-side clip went to Neal.
+
+## 2026-12-12 16:07 — A clip of the Quarry Sentinel's new animations, and two things it showed
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "record a clip of the new Sentinel animations".
+- **Done:**
+  - Filmed the running game (main at 77a7d33, offline, muted, without the real mouse) and sent him 54 seconds: the seven animations close up, with the two attacks again at half speed, then one fight through the game's own camera. The Sentinel's own rules played every move; the close-ups chose which one, hid the attack marks and were brightened a little.
+  - The stagger moves for 0.8 s, then the Sentinel stands still while it's stunned: 1.3 s after hits, 2.3 s after a broken guard. Measured on its bones.
+  - Not from #179: the longsword's third light swing (p_light3) leaps, and draws the player up to 1.4 m ahead of where they stand, so close up they go inside what they hit for about half a second.
+- **Not done / deferred:** Neither is fixed: told Neal.
+- **Verified:** The Ironglass Quake's fists land within 0.07 s of its burst. No page errors in any take.
+
+## 2026-12-12 15:29 — #179's browser tests passed; merged and live
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "Yes, run them" (the browser tests for #179), then "merge it once the tests pass".
+- **Done:**
+  - Ran the full browser suite on 8ecae0b, alone, on ports 4188/2579 with the test Chrome muted: the first browser run for #179, as it times out on the creative director's computer. Put back docs/multiplayer-view.png and docs/perf-latest.json, which it rewrites.
+  - Merged as 77a7d33 on 12 Dec at 15:28, live by 15:29. Main's files are the ones that were tested.
+- **Not done / deferred:** The new animations weren't watched here: no browser test looks at them, and the creative director checked each one in the game for #179.
+- **Verified:** 74 passed (20.4m), none failed or retried. GitHub's required check passed on 8ecae0b. On the live site: the new build is served (index-CsFlHvOR.js), the Sentinel's model is the tested file (123,136 bytes, 14 bones, seven clips), the balance changes of #181 are still in, healthz is ok with accounts on Postgres, and the world's WebSocket answers (101).
+
+## 2026-12-12 15:03 — #179's dev log conflict cleared
+- **PR:** 179
+- **Asked for:** Neal, 12 Dec: "Yes, clear it" (the conflict in #179, the creative director's Quarry Sentinel skeleton and animations).
+- **Done:** Merged main (4112150) into their branch, sentinel-animations, as one commit, 8ecae0b: all five entries of this log are kept, newest first. Their change is otherwise as it was: 8 files, +362/-18.
+- **Not done / deferred:** #179 isn't merged: that waits on Neal's word. The browser suite hasn't run on the combined version.
+- **Verified:** On the combined version: npm run typecheck passed, npm test passed (172 files, 1,297 tests), npm run build passed. No line of either side's log is missing. GitHub shows #179 as mergeable; its own checks had only just started.
+
+## 2026-12-12 14:51 — Three merges logged (#176, #180, #181), all live
+- **PR:** 181
+- **Asked for:** Neal, 12 Dec: "Yes, merge it" (#181), after "Yes" for #176 (11 Dec) and "Yes, merge it" for #180 (12 Dec).
+- **Done:**
+  - #176 (records): merged as 3e69f8c on 11 Dec at 20:55, live by 20:57.
+  - #180 (the playtest, its five fixes and the week's scores): merged as c89e9a4 on 12 Dec at 10:52, live by 10:54.
+  - #181 (the three balance changes): merged as 4112150 on 12 Dec at 14:49, live by 14:50. GitHub's required check had passed on its last commit, ecaeb65.
+- **Not done / deferred:** #179 (the Quarry Sentinel's skeleton and animations, the creative director's) has conflicted with main since #180 merged, in this log only: both sides added entries at the top, and both stay. Left for them or for Neal's word, as it's their branch.
+- **Verified:** On the live site after #181: the new build is served (index-D8zMHAnj.js) with Orla's new line, the skill hint and growsWithParty in it, and the Quarry Sentinel at 210 health; healthz is ok with accounts on Postgres; the world's WebSocket answers (101).
+- **Notes:** The merge records of #176 and #180 should have gone in with #181 and didn't. This entry isn't in its own pull request, as each merge restarts the live server: it goes in with the next one.
 
 ## 2026-12-12 12:53 — #181's browser tests passed
 - **PR:** 181
