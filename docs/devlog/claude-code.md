@@ -3,6 +3,18 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 14:50 — #182's browser tests passed, on top of #183
+- **PR:** 182
+- **Asked for:** Neal, 13 Dec: "Yes, run them" (clear the dev log conflict on #182, then run its browser tests).
+- **Done:**
+  - Merged main into the branch (781ca19). Only the dev log clashed, with #183's entry: both sides' entries are kept and no line was lost. The code merged by itself, and the two changes don't meet: a stunned enemy uses this PR's code, a dying one uses #183's.
+  - Filmed both fixes again on the combined build, muted: the Sentinel's broken guard, the Warden stunned, the third swing up close and in the open, and a Fireball. They look as they did before the merge, with no page errors.
+- **Not done / deferred:** Not merged: that waits for Neal's word.
+- **Verified:**
+  - npm run typecheck, npm test (174 files, 1,327 tests) and npm run build pass on 781ca19.
+  - npm run test:e2e on 781ca19: 74 passed in 23.0 minutes. #183 was merged without this suite, so this is its first run too.
+  - The run took about 3 minutes longer than yesterday's, mostly in the two-player tests, so I timed the game from before #183 (77a7d33) against this branch, turn about, in a hidden browser. Script time a frame with a shield on: 23.1 ms before, 19.0 ms now. Loading: 12.6 s before, 12.7 s now. Neither change slows the game; the computer was probably busier.
+
 ## 2026-12-12 22:05 — Shields fit every shape to the forearm; enemies die with a crumple, not a plank
 - **Asked for:** Fix the arm and fist showing through the tower shield, and shields cutting into the leg, for every shield shape; give the enemies that fell over stiff as a board real deaths; note that fishing comes later; open the PR and merge it.
 - **Done:** Shields: shieldBack now also maps each shield's front face. A new fitToForearm moves the shield out along its face normal until the forearm and the fist (elbow to knuckles) sit 2 cm behind the face, whatever the shape. Each frame, guardArm cants the shield about the forearm (up to 30 degrees) just enough to keep both legs out of it, then pushes it clear of the upper arm, forearm and fist. Creature deaths (Clinker, Tuyere, Glass Wisp, Puckfist): deathMotion runs in stages: rear at the blow, legs buckle and the body squashes, a topple that speeds up, one bounce and a settle. Each enemy falls its own way (forward, back, left or right). As it falls, its limbs, head and tail go slack toward the ground but never through it. Block-rig enemies now drop to their knees (POSE_KNEEL) and then topple onto their back or front. Fishing: noted as section 3 of docs/design-backlog.md.
