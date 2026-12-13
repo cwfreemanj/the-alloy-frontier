@@ -4,6 +4,7 @@
  */
 import { buildLabel } from '../buildInfo';
 import { freeze, frozen, thaw } from '../core/still';
+import { AutoGraphics, graphicsNote, type Preset } from '../core/AutoGraphics';
 import { Sight } from './Sight';
 import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
@@ -167,14 +168,39 @@ type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'm
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
 
-function loadSettings(): Settings {
+/** The settings as they're kept. `picked`: the player picked the graphics preset; otherwise it's automatic (AutoGraphics.ts). */
+type Kept = Settings & { picked: boolean };
+
+function loadSettings(): Kept {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) } : { ...DEFAULT_SETTINGS };
+    const kept = raw ? (JSON.parse(raw) as Partial<Kept>) : {};
+    const s = { ...DEFAULT_SETTINGS, ...kept };
+    // Until automatic graphics (13 Dec 2026) nothing said whether it was picked: any preset but the default was.
+    return { ...s, picked: kept.picked ?? s.quality !== DEFAULT_SETTINGS.quality };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, picked: false };
   }
 }
+
+/** How far automatic graphics had to go, for the rest of the day (a computer that was only busy starts afresh tomorrow). */
+const AUTO_KEY = 'alloy-frontier.graphics.v1';
+function autoStep(): number {
+  try {
+    const a = JSON.parse(localStorage.getItem(AUTO_KEY) ?? 'null') as { step: number; day: string } | null;
+    return a?.day === new Date().toDateString() ? a.step : 0;
+  } catch {
+    return 0;
+  }
+}
+function keepAutoStep(step: number): void {
+  try {
+    localStorage.setItem(AUTO_KEY, JSON.stringify({ step, day: new Date().toDateString() }));
+  } catch {
+    /* storage unavailable: it finds its step again next time */
+  }
+}
+const presetFor = (s: Kept, auto: AutoGraphics): Preset => (s.picked ? s.quality : auto.step.preset);
 
 /** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)". */
 function countSkinnedArmour(o: THREE.Object3D): number {
@@ -195,7 +221,7 @@ export interface Stage {
 }
 
 export function raiseStage(canvas: HTMLCanvasElement): Stage {
-  const { quality } = loadSettings();
+  const quality = presetFor(loadSettings(), new AutoGraphics(autoStep()));
   // No smoothing of the canvas itself: with post-processing only a finished picture is drawn to it, and low has none.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -306,7 +332,20 @@ export class Game {
   /** The player let go of the mouse with Alt (to click a player): not a pause. */
   private cursorFree = false;
   private lastSave = 'Not saved yet this session.';
-  settings: Settings = loadSettings();
+  settings: Kept = loadSettings();
+  /** What the graphics do by themselves while the player hasn't picked a preset. */
+  private readonly auto = new AutoGraphics(autoStep());
+  /** The graphics preset that's wanted, and the one being drawn (they differ while its shaders are built). */
+  get preset(): Preset {
+    return presetFor(this.settings, this.auto);
+  }
+  private drawn: Preset | null = null;
+  /** How much of the preset's width and height is wanted (automatic graphics), and how much is drawn. */
+  private get scale(): number {
+    return this.settings.picked ? 1 : this.auto.step.scale;
+  }
+  private drawnScale = 1;
+  private lastFrameAt = 0;
   /** Music and sound effects (silent until the first click or key press). */
   readonly audio = new GameAudio();
   /** Chooses the music: the area's, battle music in a fight, a boss's own (audio/music.ts). */
@@ -344,8 +383,8 @@ export class Game {
     const t0 = performance.now();
     this.ui = uiRoot;
     ({ renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world } = stage);
-    this.depths = new DepthsClient(this.scene, this.world.colliders, this.settings.quality);
-    this.mine = new MineClient(this.scene, this.settings.quality);
+    this.depths = new DepthsClient(this.scene, this.world.colliders, this.preset);
+    this.mine = new MineClient(this.scene, this.preset);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
@@ -963,9 +1002,28 @@ export class Game {
   // ---------------- Setup ----------------
   applySettings(): void {
     this.audio.setVolumes(this.settings.musicVolume, this.settings.sfxVolume);
-    const q = this.settings.quality;
-    const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) * 0.75 : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2));
+    if (this.drawn === null) this.usePreset(this.preset);
+    else if (this.preset !== this.drawn) void this.changePreset(this.preset);
+    else if (this.scale !== this.drawnScale) this.resize();
+    if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
+    this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
+    this.hud.perf.style.display = this.settings.showPerf ? 'block' : 'none';
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Change to another preset. Its shaders are built first, while this one is still drawn. */
+  private async changePreset(q: Preset): Promise<void> {
+    await this.world.rehearse(q);
+    if (q === this.preset && q !== this.drawn) this.usePreset(q);
+  }
+
+  /** Draw with a preset: its lamps and shadows, its grass and post-processing, and how far one sees. */
+  private usePreset(q: Preset): void {
+    this.drawn = q;
     this.renderer.shadowMap.enabled = q !== 'low';
     const size = q === 'high' ? 2048 : 1024;
     if (this.sun && this.sun.shadow.mapSize.x !== size) {
@@ -979,26 +1037,33 @@ export class Game {
     });
     this.world?.setQuality(q);
     this.effects?.setQuality(q);
-    if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
     this.camera.far = q === 'low' ? 200 : 600;
-    this.camera.updateProjectionMatrix();
-    this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
-    this.hud.perf.style.display = this.settings.showPerf ? 'block' : 'none';
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-    } catch {
-      /* ignore */
-    }
     this.resize();
   }
 
   private resize(): void {
     const w = window.innerWidth;
     const hgt = window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    // (A new preset's share of the picture comes with the preset.)
+    if (this.drawn === this.preset) this.drawnScale = this.scale;
+    const full = this.drawn === 'low' ? Math.min(dpr, 1) * 0.75 : this.drawn === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    this.renderer.setPixelRatio(full * this.drawnScale);
     this.renderer.setSize(w, hgt, false);
     this.camera.aspect = w / hgt;
     this.camera.updateProjectionMatrix();
-    this.world?.setSize(w, hgt);
+    this.world?.setSize(w, hgt, this.drawnScale);
+  }
+
+  /** Automatic graphics: while the game is played and the player hasn't picked a preset, a step simpler if it's slow. */
+  private easeGraphics(now: number): void {
+    const seconds = (now - this.lastFrameAt) / 1000;
+    this.lastFrameAt = now;
+    if (this.settings.picked) return;
+    if (!this.started || this.modal !== null || this.preset !== this.drawn) return this.auto.pause();
+    if (!this.auto.frame(seconds)) return;
+    keepAutoStep(this.auto.index);
+    this.applySettings();
   }
 
   // ---------------- Session ----------------
@@ -1279,13 +1344,12 @@ export class Game {
     if (this.modal !== null) return;
     this.pauseOpenedAt = performance.now();
     this.save('pause');
-    this.setModal(
-      'pause',
+    const panel =
       pausePanel({
-        settings: this.settings,
+        settings: { ...this.settings, quality: this.preset },
         saveInfo: this.lastSave,
         build: buildLabel(),
-        onPerfReport: () => this.perf.report({ build: buildLabel(), quality: this.settings.quality, area: this.zone.name, players: 1 + this.online.remotes.size }),
+        onPerfReport: () => this.perf.report({ build: buildLabel(), quality: this.settings.picked ? this.preset : `${this.preset}, automatic at ${Math.round(this.drawnScale * 100)}% size`, area: this.zone.name, players: 1 + this.online.remotes.size }),
         onResume: () => this.closeModal(),
         onSave: () => {
           this.save('manual');
@@ -1294,11 +1358,18 @@ export class Game {
         onLoad: () => this.continueGame(),
         onNewGame: () => this.newGame(),
         onSettings: (s) => {
-          this.settings = s;
+          // A preset picked here is the player's: the graphics are no longer automatic.
+          const picked = this.settings.picked || s.quality !== this.preset;
+          this.settings = { ...s, picked, quality: picked ? s.quality : this.settings.quality };
           this.applySettings();
+          say();
         },
-      }),
-    );
+      });
+    // The line under the settings says what the graphics are doing.
+    const line = panel.querySelector('.controls-grid + .small.dim');
+    const say = () => line && (line.textContent = graphicsNote(this.settings.picked, this.auto.step));
+    say();
+    this.setModal('pause', panel);
   }
 
   openInventory(tab: CharacterTab = 'character'): void {
@@ -1366,7 +1437,7 @@ export class Game {
           if (r.ok) this.audio.sfx('anvil');
           return r;
         }),
-      () => this.settings.quality,
+      () => this.preset,
     );
     this.setModal('forge', p.el);
     this.forgePanel = p;
@@ -1379,7 +1450,7 @@ export class Game {
       return;
     }
     if (!this.atStation('bench')) return;
-    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }), () => this.settings.quality);
+    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }), () => this.preset);
     this.setModal('workbench', p.el);
     this.benchPanel = p;
   }
@@ -1482,6 +1553,7 @@ export class Game {
   // ---------------- Frame ----------------
   private frame(): void {
     const frameStart = performance.now();
+    this.easeGraphics(frameStart);
     const rawDt = Math.min(0.05, this.clock.getDelta());
     this.time += rawDt;
     this.handleGlobalKeys();
@@ -2821,9 +2893,11 @@ export class Game {
       key: (code: string, down: boolean) => this.input.simulate(code, down),
       save: () => (this.save('debug'), this.lastSave),
       settings: (s: Partial<Settings>) => {
-        this.settings = { ...this.settings, ...s };
+        this.settings = { ...this.settings, ...s, ...(s.quality ? { picked: true } : {}) };
         this.applySettings();
       },
+      /** The graphics as they're drawn now, and whether they're automatic. */
+      graphics: () => ({ preset: this.drawn, scale: this.drawnScale, automatic: !this.settings.picked, changing: this.preset !== this.drawn }),
     };
     const dev = {
       /** Type a line into the chat, as if typed and sent (docs/chat.md). */

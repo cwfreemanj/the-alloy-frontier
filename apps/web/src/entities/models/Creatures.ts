@@ -181,8 +181,9 @@ export function loadCreatures(): Promise<boolean> {
         const scale = spec.size / Math.max(1e-6, spec.fit === 'height' ? size.y : Math.max(size.x, size.z));
         const centre = box.getCenter(new THREE.Vector3());
         const offset = new THREE.Vector3(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
-        // Twice as far as the corners of its standing pose: room for its wings, its blows and its fall.
-        readySkins(scene, centre, size.length());
+        // Three times as far as the corners of its standing pose: room for its wings, its blows and its fall, and for
+        // the Clinker, whose clips carry it well away from where it stands.
+        readySkins(scene, centre, size.length() * 1.5);
         templates.set(type, { spec, scene, clips, scale, offset });
         return true;
       } catch (e) {

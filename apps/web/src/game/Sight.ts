@@ -4,13 +4,17 @@
  */
 import * as THREE from 'three';
 
-/** Farther than this (m) an enemy is a speck, a dozen pixels tall at 1080p, in the haze: it isn't drawn. */
-export const BODY_SIGHT = 130;
 /**
- * How far around its middle a body can matter to the picture, in its own heights: its reach (1.25, as in
+ * Farther than this (m) a person is a speck in the haze, a dozen pixels tall at 1080p: they aren't drawn. Bigger bodies
+ * are drawn from farther, as many times as they're taller.
+ */
+export const BODY_SIGHT = 130;
+const PERSON = 1.8;
+/**
+ * How far around its middle a body can matter to the picture, in its own heights: its farthest reach (about 2, see
  * models/skins.ts), and its shadow, which the low sun throws 1.75 heights long.
  */
-const REACH = 3;
+const REACH = 4;
 
 export class Sight {
   private readonly frustum = new THREE.Frustum();
@@ -27,7 +31,7 @@ export class Sight {
 
   /** Could a body `height` metres tall standing at `at`, or its shadow, be in the picture? */
   sees(at: THREE.Vector3, height: number): boolean {
-    if (this.eye.distanceToSquared(at) > BODY_SIGHT * BODY_SIGHT) return false;
+    if (this.eye.distanceTo(at) > BODY_SIGHT * Math.max(1, height / PERSON)) return false;
     this.ball.center.set(at.x, at.y + height / 2, at.z);
     this.ball.radius = height * REACH;
     return this.frustum.intersectsSphere(this.ball);

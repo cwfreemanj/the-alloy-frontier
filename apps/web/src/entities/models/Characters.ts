@@ -212,9 +212,9 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
         } else {
           const scene = gltf.scene;
           const meta = manifest.characters[f.key];
-          // A model unit is a centimetre. From the middle of the body, a quarter more than its height reaches past an
-          // outstretched arm, a lunge and where it lies when it has fallen.
-          readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.25, meta.base);
+          // A model unit is a centimetre. From the middle of the body, 1.6 times its height holds every move: an
+          // outstretched arm, a fall, and the hounds' leap, which goes farthest (1.5: out-of-sight.test.ts checks).
+          readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.6, meta.base);
           lib.templates.set(f.key, { meta, scene, rest: captureRest(scene) });
         }
         onProgress?.(++done / files.length);

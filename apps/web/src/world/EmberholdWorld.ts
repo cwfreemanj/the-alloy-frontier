@@ -35,6 +35,7 @@ import { buildRivers } from './RiverWorld';
 import { askForReflections, buildShaders, uploadPictures } from './Shaders';
 import { SHADOW_LAYER, bake, bakeGroup, type Piece } from './Bake';
 import { freeze, frozen } from '../core/still';
+import { Turns } from '../core/Turns';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -73,7 +74,7 @@ const BACKDROP = new Set(['ridge_chunk', 'mesa_tile', 'hills_tile']);
 const NO_SHADOW = new Set(['shrub', 'arena_floor', ...BACKDROP]);
 const CHUNK = 96;
 /** Farther than this (m) an ore node, a herb or a chest is a few pixels in the haze: it isn't drawn. */
-export const PROP_SIGHT = 110;
+export const PROP_SIGHT = 140;
 
 function pathAt(s: number): { x: number; z: number; tx: number; tz: number } {
   let acc = 0;
@@ -173,6 +174,8 @@ export class EmberholdWorld {
   /** Instanced scenery per model and chunk (swapped for authored models once they load). */
   private instGroups: Array<{ id: string; items: WorldItem[]; meshes: THREE.InstancedMesh[] }> = [];
   private forge: ForgeBuilding | null = null;
+  /** Where cliff faces line the valley's edge. */
+  private readonly cliffs = cliffSpots();
   /** Chests and trail caches (searchable). */
   readonly containers = new ContainerProps((what) => this.prepare(what));
 
@@ -213,7 +216,7 @@ export class EmberholdWorld {
     // The baked scene's colliders and the three new paths' (the server builds the same).
     this.colliders = buildGameColliders();
     // The cliff faces on the valley edge block like rock (browser-side: the server doesn't check walls).
-    for (const c of cliffSpots()) {
+    for (const c of this.cliffs) {
       const depth = c.width * (c.model === 'cliff' ? 0.5 : 0.4);
       this.colliders.add({ type: 'obb', x: c.x, z: c.z, hw: c.width / 2, hd: depth / 2, cos: Math.cos(c.yaw), sin: Math.sin(c.yaw), top: c.y + c.width * 1.1 });
     }
@@ -315,11 +318,12 @@ export class EmberholdWorld {
     if (models.size === 0) return;
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
-    const shadowsOn = this.quality !== 'low';
     // What goes and what comes: swapped together at the end, once the new models' shaders are built.
     const gone: THREE.InstancedMesh[] = [];
     const fresh: THREE.InstancedMesh[] = [];
+    const turns = new Turns();
     for (const g of this.instGroups) {
+      await turns.take();
       // The preview of the MegaKit's trees here (every ironwood tree of the first slice is choppable).
       const tree = MEGAKIT_FIRST_SLICE ? FIRST_SLICE_MEGAKIT[g.id] : undefined;
       if (tree) {
@@ -367,7 +371,7 @@ export class EmberholdWorld {
             }
           });
           im.instanceMatrix.needsUpdate = true;
-          im.castShadow = shadowsOn && !NO_SHADOW.has(g.id);
+          im.castShadow = !NO_SHADOW.has(g.id);
           im.receiveShadow = true;
           im.computeBoundingSphere();
           im.name = `${g.id}:${v}`;
@@ -377,8 +381,9 @@ export class EmberholdWorld {
       }
     }
     // Cliff faces on the steep valley edges.
-    const spots = cliffSpots();
+    const spots = this.cliffs;
     for (const id of ['cliff', 'rockwall'] as const) {
+      await turns.take();
       const am = models.get(id);
       if (!am) continue;
       // In small chunks (each face is nine thousand triangles): as one mesh round the whole valley they were all drawn,
@@ -396,15 +401,15 @@ export class EmberholdWorld {
           im.setMatrixAt(i, m4.compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(UP, c.yaw), new THREE.Vector3(s, s * 1.15, s)));
         });
         im.instanceMatrix.needsUpdate = true;
-        im.castShadow = shadowsOn;
+        im.castShadow = true;
         im.receiveShadow = true;
         im.computeBoundingSphere();
         im.name = `edge:${id}`;
         fresh.push(im);
       }
     }
-    if (TREES !== 'workshop') this.upgradeFrontier(models, gone, fresh);
-    this.uploadTextures(models.values());
+    if (TREES !== 'workshop') await this.upgradeFrontier(models, gone, fresh, turns);
+    await this.uploadTextures(models.values(), turns);
     await this.prepare(fresh);
     for (const m of gone) this.group.remove(m);
     for (const m of fresh) this.group.add(m);
@@ -416,12 +421,13 @@ export class EmberholdWorld {
    * pines on the pass, broad and great twisted trees in the Thornveil. The choppable ironwoods keep the
    * ironwood's look, and their nodes still animate their own instances.
    */
-  private upgradeFrontier(models: Map<string, AuthoredModel>, out: THREE.InstancedMesh[], fresh: THREE.InstancedMesh[]): void {
+  private async upgradeFrontier(models: Map<string, AuthoredModel>, out: THREE.InstancedMesh[], fresh: THREE.InstancedMesh[], turns: Turns): Promise<void> {
     const chop = new Set(FRONTIER_TREE_NODES.map((n) => `${n.pos.x},${n.pos.z}`));
     const choppable = (it: WorldItem) => chop.has(`${it.x},${it.z}`);
     for (const g of this.frontierGroups) {
       const swap = FRONTIER_SWAPS[g.biome]?.[g.id];
       if (!swap) continue;
+      await turns.take();
       const old = g.meshes.map((m) => m.material as THREE.MeshStandardMaterial);
       const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(swap, it, playableSdfX(it), choppable(it)), choppable, models, `frontier:${g.id}`, old);
       if (!meshes) continue;
@@ -468,7 +474,7 @@ export class EmberholdWorld {
         const h = this.handles.get(`${id}|${it.x},${it.z}`);
         if (h) h.parts.length = 0;
       }
-    const shadows = this.quality !== 'low' && !NO_SHADOW.has(id);
+    const shadows = !NO_SHADOW.has(id);
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
     const shade = new THREE.Color();
@@ -534,10 +540,14 @@ export class EmberholdWorld {
   }
 
   /** Upload the new models' textures now, so the first time one comes into view (walking into a new area) doesn't stall a frame. */
-  private uploadTextures(models: Iterable<{ parts: Array<{ material: THREE.MeshStandardMaterial }> }>): void {
+  private async uploadTextures(models: Iterable<{ parts: Array<{ material: THREE.MeshStandardMaterial }> }>, turns = new Turns()): Promise<void> {
     for (const m of models)
       for (const p of m.parts)
-        for (const t of [p.material.map, p.material.normalMap, p.material.roughnessMap, p.material.metalnessMap, p.material.emissiveMap]) if (t) this.renderer.initTexture(t);
+        for (const t of [p.material.map, p.material.normalMap, p.material.roughnessMap, p.material.metalnessMap, p.material.emissiveMap]) {
+          if (!t) continue;
+          this.renderer.initTexture(t);
+          await turns.take();
+        }
   }
 
   /**
@@ -631,7 +641,6 @@ export class EmberholdWorld {
       list.push(it);
     }
     const m4 = new THREE.Matrix4();
-    const shadowsOn = this.quality !== 'low';
     const tinted = new Map<string, THREE.Material>();
     for (const [key, items] of byKey) {
       const [id, biome, tint, kStr] = key.split('|');
@@ -665,7 +674,7 @@ export class EmberholdWorld {
           }
         });
         im.instanceMatrix.needsUpdate = true;
-        im.castShadow = shadowsOn && !NO_SHADOW.has(id);
+        im.castShadow = !NO_SHADOW.has(id);
         im.receiveShadow = true;
         im.computeBoundingSphere();
         im.name = `frontier:${id}`;
@@ -734,7 +743,7 @@ export class EmberholdWorld {
     if (q === 'low' || !this.grassModels) return;
     const grass = new GrassField(this.grassSpots, this.grassModels, q);
     // Its textures and shaders are made before it's drawn.
-    this.uploadTextures(this.grassModels.values());
+    await this.uploadTextures(this.grassModels.values());
     await this.prepare([grass.group]);
     if (this.quality !== q) return grass.dispose(); // the preset changed meanwhile, and it has grass of its own
     this.clearGrass();
@@ -810,14 +819,32 @@ export class EmberholdWorld {
    * they're ready to draw with (Shaders.ts).
    */
   compileEverything(): Promise<void> {
-    const built = buildShaders(this.renderer, this.scene, this.camera, this.post);
+    const built = buildShaders(this.renderer, this.scene, this.camera, !!this.post, [this.scene], this.post);
     uploadPictures(this.renderer, this.scene);
+    return built;
+  }
+
+  /**
+   * The same for another preset, while this one is still drawn: its lamps and shadows are part of every lit shader, so
+   * without this the change would hold the game up for each of them in turn.
+   */
+  rehearse(q: Quality): Promise<void> {
+    const lights = new THREE.Scene();
+    lights.fog = this.fog;
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = this.sun.castShadow; // on low too: there the renderer draws none
+    lights.add(new THREE.HemisphereLight(), sun, ...Array.from({ length: poolSize(q) }, () => new THREE.PointLight()));
+    const { shadowMap } = this.renderer;
+    const shadows = shadowMap.enabled;
+    shadowMap.enabled = q !== 'low';
+    const built = buildShaders(this.renderer, lights, this.camera, q !== 'low', [this.scene]);
+    shadowMap.enabled = shadows;
     return built;
   }
 
   /** The same for what isn't in the scene yet: models that load late are shown once they can be drawn at once. */
   prepare(what: THREE.Object3D[]): Promise<void> {
-    return buildShaders(this.renderer, this.scene, this.camera, this.post, what);
+    return buildShaders(this.renderer, this.scene, this.camera, !!this.post, what);
   }
 
   /**
@@ -829,10 +856,13 @@ export class EmberholdWorld {
     for (const c of this.group.children) if (!moving.has(c) && !frozen(c)) freeze(c);
   }
 
-  setSize(w: number, h: number): void {
+  /** `scale`: how much of the preset's own width and height is drawn (automatic graphics). */
+  setSize(w: number, h: number, scale = 1): void {
     this.width = w;
     this.height = h;
     this.post?.setSize(w, h);
+    // Their dots are sized in pixels, so a smaller picture has smaller ones: they look the same size.
+    for (const f of this.fields) f.uniforms.uScale.value = 420 * scale;
   }
 
   /** Per frame: animate fx and keep the sun's shadow box centred on `focus` (the player). */

@@ -174,12 +174,13 @@ export function uploadPictures(renderer: THREE.WebGLRenderer, root: THREE.Object
 }
 
 /**
- * Ask for every shader `what` needs (everything in the scene by default), hidden things included, and resolve when
- * they're built. `what` may be meshes that aren't in the scene yet: they're built for its lights and fog.
+ * Ask for every shader `what` needs, hidden things included, and resolve when they're built. They're built for the lights
+ * and fog of `scene`, which `what` needn't be in (yet). `picture`: they're drawn into the post-processing's picture, not
+ * straight to the screen. `post`: ask for its own passes too.
  */
-export function buildShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, post: Post | null, what: THREE.Object3D[] = [scene]): Promise<void> {
+export function buildShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: boolean, what: THREE.Object3D[], post: Post | null = null): Promise<void> {
   const before = renderer.getRenderTarget();
-  renderer.setRenderTarget(post ? PICTURE : null);
+  renderer.setRenderTarget(picture ? PICTURE : null);
   renderer.compile(new These(oneOfEach(what, (o) => o.layers.test(camera.layers))), camera, scene);
   if (renderer.shadowMap.enabled) {
     // The shadow map draws with its own materials, and without fog.
@@ -193,7 +194,7 @@ export function buildShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     casters.forEach((o, i) => (o.material = own[i]));
     scene.fog = fog;
   }
-  if (post && what[0] === scene) {
+  if (post) {
     const quad = new THREE.BufferGeometry();
     quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
     quad.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));

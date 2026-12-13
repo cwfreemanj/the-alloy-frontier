@@ -44,6 +44,7 @@ async function boot(): Promise<void> {
     await onTheirWay;
     const stage = raiseStage(canvas);
     await models;
+    if (loading) loading.textContent = 'Kindling the forge…';
     const game = new Game(canvas, ui, stage);
     game.perf.loadMs = performance.now() - bootStart;
     await game.ready;
