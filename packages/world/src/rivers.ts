@@ -12,6 +12,7 @@
  */
 import type { Vec2 } from '@alloy/game-rules';
 import type { ColliderWorld } from './Colliders';
+import { distXZ } from './geometry2d';
 import { smoothstep } from './noise';
 
 export interface RiverKnot {
@@ -176,7 +177,7 @@ function sampleRiver(knots: RiverKnot[]): Sample[] {
   const pts: Sample[] = [];
   for (let i = 0; i < n - 1; i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const steps = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.z - p1.z) / STEP));
+    const steps = Math.max(2, Math.ceil(distXZ(p2.x - p1.x, p2.z - p1.z) / STEP));
     for (let k = 0; k < steps + (i === n - 2 ? 1 : 0); k++) {
       const t = k / steps;
       const t2 = t * t;
@@ -187,11 +188,11 @@ function sampleRiver(knots: RiverKnot[]): Sample[] {
   }
   let s = 0;
   for (let i = 0; i < pts.length; i++) {
-    if (i) s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    if (i) s += distXZ(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     pts[i].s = s;
     const a = pts[Math.max(0, i - 1)];
     const b = pts[Math.min(pts.length - 1, i + 1)];
-    const L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const L = distXZ(b.x - a.x, b.z - a.z) || 1;
     pts[i].tx = (b.x - a.x) / L;
     pts[i].tz = (b.z - a.z) / L;
   }
@@ -219,9 +220,22 @@ export interface RiverHere {
   side: 1 | -1;
 }
 
-const CELL = 8;
-const grid = new Map<string, Array<[River, number]>>();
+const CELL = 4;
+const grid = new Map<number, Array<[River, number]>>();
+const cellAt = (gx: number, gz: number): number => (gx + 1024) * 2048 + gz + 1024;
 let box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+
+/** How far a point is from one stretch of a river (squared): enough to tell which is nearest. */
+function farFrom(r: River, i: number, p: Vec2): number {
+  const a = r.samples[i];
+  const b = r.samples[i + 1];
+  const ex = b.x - a.x;
+  const ez = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.z - a.z) * ez) / (ex * ex + ez * ez || 1)));
+  const dx = p.x - (a.x + ex * t);
+  const dz = p.z - (a.z + ez * t);
+  return dx * dx + dz * dz;
+}
 
 function nearestOn(r: River, i: number, p: Vec2): RiverHere {
   const a = r.samples[i];
@@ -236,7 +250,7 @@ function nearestOn(r: River, i: number, p: Vec2): RiverHere {
   const tz = lerp(a.tz, b.tz, t);
   return {
     river: r,
-    d: Math.hypot(p.x - x, p.z - z),
+    d: distXZ(p.x - x, p.z - z),
     s: lerp(a.s, b.s, t),
     w: lerp(a.w, b.w, t),
     level: lerp(a.level, b.level, t),
@@ -250,22 +264,41 @@ function nearestOn(r: River, i: number, p: Vec2): RiverHere {
   };
 }
 
-/** The nearest river within reach of a point (its middle line, width, level and depth there), or null. */
-export function riverAt(p: Vec2): RiverHere | null {
+let lastX = NaN;
+let lastZ = NaN;
+let lastHere: RiverHere | null = null;
+/**
+ * The nearest river within reach of a point (its middle line, width, level and depth there), or null. The answer is
+ * shared with whoever asks about the same point next (the ground asks two or three times), so it's only to be read.
+ */
+export function riverAt(p: Vec2): Readonly<RiverHere> | null {
   if (p.x < box.minX || p.x > box.maxX || p.z < box.minZ || p.z > box.maxZ) return null;
-  const list = grid.get(`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
-  if (!list) return null;
-  let best: RiverHere | null = null;
-  for (const [r, i] of list) {
-    const h = nearestOn(r, i, p);
-    if (!best || h.d < best.d) best = h;
+  if (p.x !== lastX || p.z !== lastZ) {
+    lastHere = look(p);
+    lastX = p.x;
+    lastZ = p.z;
   }
-  return best && best.d < REACH ? best : null;
+  return lastHere;
+}
+
+function look(p: Vec2): RiverHere | null {
+  const list = grid.get(cellAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL)));
+  if (!list) return null;
+  let best = list[0];
+  let least = Infinity;
+  for (const s of list) {
+    const d2 = farFrom(s[0], s[1], p);
+    if (d2 < least) {
+      least = d2;
+      best = s;
+    }
+  }
+  return least < REACH * REACH ? nearestOn(best[0], best[1], p) : null;
 }
 
 function placeCrossing(r: River, c: CrossingSpec): RiverCrossing {
   let best = r.samples[0];
-  for (const q of r.samples) if (Math.hypot(q.x - c.near.x, q.z - c.near.z) < Math.hypot(best.x - c.near.x, best.z - c.near.z)) best = q;
+  for (const q of r.samples) if (distXZ(q.x - c.near.x, q.z - c.near.z) < distXZ(best.x - c.near.x, best.z - c.near.z)) best = q;
   // Across the river: the left-hand normal of the flow.
   const nx = -best.tz;
   const nz = best.tx;
@@ -299,12 +332,20 @@ for (const r of RIVERS) {
     box = { minX: Math.min(box.minX, minX), maxX: Math.max(box.maxX, maxX), minZ: Math.min(box.minZ, minZ), maxZ: Math.max(box.maxZ, maxZ) };
     for (let gx = Math.floor(minX / CELL); gx <= Math.floor(maxX / CELL); gx++)
       for (let gz = Math.floor(minZ / CELL); gz <= Math.floor(maxZ / CELL); gz++) {
-        const k = `${gx},${gz}`;
+        const k = cellAt(gx, gz);
         let list = grid.get(k);
         if (!list) grid.set(k, (list = []));
         list.push([r, i]);
       }
   }
+}
+// Keep only the stretches that can be the nearest somewhere in a square: those no farther from its middle than the
+// nearest one, give or take the way from its middle to a corner, twice.
+for (const [k, list] of grid) {
+  const mid = { x: (Math.floor(k / 2048) - 1024 + 0.5) * CELL, z: ((k % 2048) - 1024 + 0.5) * CELL };
+  const far = list.map(([r, i]) => Math.sqrt(farFrom(r, i, mid)));
+  const reach = Math.min(...far) + CELL * Math.SQRT2 + 1e-6;
+  grid.set(k, list.filter((_, n) => far[n] <= reach));
 }
 
 // ---------------------------------------------------------------- the ground, the water and walking
@@ -409,7 +450,7 @@ export function addRiverColliders(world: ColliderWorld): ColliderWorld {
       const a = S[i];
       const b = S[i + 1];
       if (Math.min(a.depth, b.depth) < BLOCK_DEPTH) continue;
-      const L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const L = distXZ(b.x - a.x, b.z - a.z) || 1;
       const tx = (b.x - a.x) / L;
       const tz = (b.z - a.z) / L;
       world.add({ type: 'obb', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hw: L / 2 + 0.3, hd: Math.max(a.w, b.w) * deepShare(Math.max(a.depth, b.depth)), cos: tx, sin: -tz, top: Math.max(a.level, b.level) + 0.15 });

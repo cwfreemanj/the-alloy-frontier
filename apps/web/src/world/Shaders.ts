@@ -111,7 +111,7 @@ function passes(post: Post): Array<[THREE.Material, boolean]> {
 const PICTURE = new THREE.WebGLRenderTarget(1, 1);
 
 /** Shaders three has made. `isReady` (three's own, not in its types) asks the browser without waiting. */
-type Built = { isReady?: () => boolean | null };
+type Built = { isReady?: () => boolean | null; getUniforms: () => unknown };
 
 /**
  * Resolves once every shader asked for so far is built. A browser that can't say (no KHR_parallel_shader_compile) counts
@@ -122,12 +122,55 @@ function built(renderer: THREE.WebGLRenderer, most = 30_000): Promise<void> {
   const until = performance.now() + most;
   return new Promise((done) => {
     const look = () => {
-      for (const p of left) if (p.isReady?.() !== false) left.delete(p);
+      for (const p of left) {
+        if (p.isReady?.() === false) continue;
+        // Read what it takes now: at its first draw this would wait for everything handed over before it.
+        p.getUniforms();
+        left.delete(p);
+      }
       if (left.size === 0 || performance.now() > until) done();
       else setTimeout(look, 8);
     };
     look();
   });
+}
+
+/**
+ * Ask for the shaders three prepares a room's reflections with (its PMREMGenerator). It makes them only when it needs
+ * them, and then waits for each: a third of a second. Asked for at the very start, they're built while the world is.
+ * Which they are is found by letting a generator loose on a renderer that only takes notes of what it would draw.
+ */
+export function askForReflections(renderer: THREE.WebGLRenderer, room: THREE.Texture): void {
+  const before = renderer.getRenderTarget();
+  const drawn = new Map<THREE.ShaderMaterial, THREE.BufferGeometry>();
+  const notes = Object.create(renderer, { render: { value: (o: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>) => void drawn.set(o.material, o.geometry) } }) as THREE.WebGLRenderer;
+  const generator = new THREE.PMREMGenerator(notes);
+  generator.fromEquirectangular(room).dispose();
+  // Copies, which are never disposed of: a shader is freed with its last material, before the real ones could ask.
+  const copies = [...drawn].map(([m, shape]) => {
+    for (const u of Object.values(m.uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) u.value = null;
+    return new THREE.Mesh(shape.clone(), m.clone());
+  });
+  generator.dispose();
+  renderer.setRenderTarget(PICTURE);
+  renderer.compile(new These(copies), new THREE.PerspectiveCamera());
+  renderer.setRenderTarget(before);
+}
+
+const PICTURES = ['map', 'alphaMap', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const;
+
+/** Send the pictures of what's in the scene to the graphics card (while its shaders are being built, there's time). */
+export function uploadPictures(renderer: THREE.WebGLRenderer, root: THREE.Object3D): void {
+  const seen = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const ms = (o as THREE.Mesh).material;
+    for (const m of ms ? (Array.isArray(ms) ? ms : [ms]) : [])
+      for (const k of PICTURES) {
+        const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[k];
+        if (t && !seen.has(t)) seen.add(t);
+      }
+  });
+  for (const t of seen) renderer.initTexture(t);
 }
 
 /**

@@ -104,13 +104,13 @@ let room: THREE.Texture | null | undefined;
  * equirectangular picture rather than a prefiltered map, so each renderer (the world's and the inventory preview's)
  * prepares its own copy. Null outside a browser (tests).
  */
-function forgeRoom(): THREE.Texture | null {
+export function forgeRoom(): THREE.Texture | null {
   if (room !== undefined) return room;
   if (typeof document === 'undefined') return (room = null);
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return (room = null);
   const sky = ctx.createLinearGradient(0, 0, 0, c.height);
   sky.addColorStop(0, '#b4b4b4');

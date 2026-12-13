@@ -13,7 +13,7 @@
  * - The grass sways in the trees' wind (Foliage.ts), and is lit mostly from above, like the ground it grows from.
  */
 import * as THREE from 'three';
-import { CONTAINERS, ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, emberholdItems, fbm, playableSdf, terrainHeight, waterSdf } from '@alloy/world';
+import { CONTAINERS, ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, distXZ, emberholdItems, fbm, playableSdf, terrainHeight, waterSdf } from '@alloy/world';
 import { BIOMES } from '@alloy/frontier';
 import type { AuthoredModel } from './AuthoredModels';
 import { groundColor } from './EmberholdTerrain';
@@ -99,12 +99,12 @@ const BACKDROP = new Set(['ridge_chunk', 'mesa_tile', 'hills_tile']);
 function biomeSdf(b: (typeof BIOMES)[number], x: number, z: number): number {
   const p = { x, z };
   let d = distToPoly(p, b.path).d - 10;
-  for (const zz of b.zones) d = Math.min(d, Math.hypot(x - zz.center.x, z - zz.center.z) - zz.radius);
-  for (const t of b.trails) d = Math.min(d, distToPoly(p, t.full).d - 4.5, Math.hypot(x - t.end.x, z - t.end.z) - t.r);
+  for (const zz of b.zones) d = Math.min(d, distXZ(x - zz.center.x, z - zz.center.z) - zz.radius);
+  for (const t of b.trails) d = Math.min(d, distToPoly(p, t.full).d - 4.5, distXZ(x - t.end.x, z - t.end.z) - t.r);
   return d;
 }
 
-const slopeAt = (x: number, z: number) => Math.hypot(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
+const slopeAt = (x: number, z: number) => distXZ(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
 
 /** What grass keeps clear of: placed scenery and the trail caches, on a 4 m grid. */
 function blockers(): (x: number, z: number) => boolean {
@@ -127,7 +127,7 @@ function blockers(): (x: number, z: number) => boolean {
     const cx = Math.floor(x / cell);
     const cz = Math.floor(z / cell);
     for (let i = -2; i <= 2; i++)
-      for (let j = -2; j <= 2; j++) for (const p of grid.get(`${cx + i},${cz + j}`) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < Math.max(0.4, p[2])) return false;
+      for (let j = -2; j <= 2; j++) for (const p of grid.get(`${cx + i},${cz + j}`) ?? []) if (distXZ(p[0] - x, p[1] - z) < Math.max(0.4, p[2])) return false;
     return true;
   };
 }
@@ -204,8 +204,8 @@ export function scatterGrass(quality: GrassQuality): GrassSpot[] {
       const bs = basePlayableSdf(p);
       if (bs > 10 || (bs > -2 && branchSdfNear(p, 4) < 4)) return false;
       if (distToPath(p) < 2.3 + margin) return false;
-      if (Math.hypot(x - V.center.x, z - V.center.z) < 16 + margin) return false;
-      if (Math.hypot(x - Q.center.x, z - Q.center.z) < Q.radius - 3 || Math.hypot(x - F.center.x, z - F.center.z) < F.radius - 2) return false;
+      if (distXZ(x - V.center.x, z - V.center.z) < 16 + margin) return false;
+      if (distXZ(x - Q.center.x, z - Q.center.z) < Q.radius - 3 || distXZ(x - F.center.x, z - F.center.z) < F.radius - 2) return false;
       return free(x, z) && slopeAt(x, z) <= 0.55 && waterSdf(p) >= 0.6;
     };
     let made = 0;
@@ -413,7 +413,7 @@ export class GrassField {
     for (let ix = cx - reach; ix <= cx + reach; ix++)
       for (let iz = cz - reach; iz <= cz + reach; iz++) {
         const c = this.cells.get(cellKey(ix, iz));
-        const d = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity;
+        const d = c ? distXZ(c.x - p.x, c.z - p.z) : Infinity;
         if (!c || d > this.far + half) continue;
         // A margin, so cells come in a little before they show as the camera turns.
         this.sphere.center.set(c.x, c.y, c.z);

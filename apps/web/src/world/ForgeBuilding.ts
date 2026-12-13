@@ -20,7 +20,7 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: 
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!; // drawn once, in ordinary memory: the graphics card is busy with shaders
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

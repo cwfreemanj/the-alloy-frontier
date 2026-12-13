@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { distXZ } from './geometry2d';
 import { fbm, smoothstep } from './noise';
 import { ZONES, basePlayableSdf, distToPath, playableSdf } from './Layout';
-import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToPoly } from './frontierGeometry';
+import { FRONTIER_BIOMES, FRONTIER_TRAILS, FRONTIER_ZONES, branchSdfNear, distToFrontierWays, distToPoly } from './frontierGeometry';
 import { placeAt } from './places';
 import { carveRivers, riverWalkSdf } from './rivers';
 
@@ -28,14 +29,14 @@ export function baseTerrainHeight(x: number, z: number): number {
   // Gentle overall rise towards the foundry plateau.
   h += smoothstep(120, 230, z) * 3.5;
   // Village is flat.
-  const dv = Math.hypot(x - village.center.x, z - village.center.z);
+  const dv = distXZ(x - village.center.x, z - village.center.z);
   h *= smoothstep(village.radius - 6, village.radius + 4, dv);
   // Quarry pit.
-  const dq = Math.hypot(x - quarry.center.x, z - quarry.center.z);
+  const dq = distXZ(x - quarry.center.x, z - quarry.center.z);
   h -= 4.5 * (1 - smoothstep(6, quarry.radius - 4, dq));
   h += 2.2 * (smoothstep(quarry.radius - 6, quarry.radius, dq) - smoothstep(quarry.radius, quarry.radius + 8, dq));
   // Foundry plateau (flat arena floor).
-  const df = Math.hypot(x - foundry.center.x, z - foundry.center.z);
+  const df = distXZ(x - foundry.center.x, z - foundry.center.z);
   const plateau = 1 - smoothstep(foundry.radius - 10, foundry.radius - 2, df);
   h = h * (1 - plateau) + 4.2 * plateau;
   // Hills rise outside the playable area (natural boundary).
@@ -84,25 +85,22 @@ export function surfaceHeight(x: number, z: number): number {
   const br = branchSdfNear(p, 60);
   if (br > 60) return baseTerrainHeight(x, z);
   let h = fbm(x / 55, z / 55, 3, 3) * 2.2 + fbm(x / 14, z / 14, 2, 9) * 0.45;
-  let dp = distToPath(p);
-  for (const b of FRONTIER_BIOMES) {
-    dp = Math.min(dp, distToPoly(p, b.path).d);
-    for (const t of b.trails) dp = Math.min(dp, distToPoly(p, t.full).d);
-  }
+  // (Beyond 7 m a path changes nothing below.)
+  const dp = distToFrontierWays(p, Math.min(distToPath(p), 7));
   h *= 0.55 + 0.45 * smoothstep(1, 7, dp);
   const offPath = smoothstep(2.5, 7, dp);
   h += smoothstep(120, 230, z) * 3.5;
-  const dv = Math.hypot(x - village.center.x, z - village.center.z);
+  const dv = distXZ(x - village.center.x, z - village.center.z);
   h *= smoothstep(village.radius - 6, village.radius + 4, dv);
-  const dq = Math.hypot(x - quarry.center.x, z - quarry.center.z);
+  const dq = distXZ(x - quarry.center.x, z - quarry.center.z);
   h -= 4.5 * (1 - smoothstep(6, quarry.radius - 4, dq));
   h += 2.2 * (smoothstep(quarry.radius - 6, quarry.radius, dq) - smoothstep(quarry.radius, quarry.radius + 8, dq));
-  const df = Math.hypot(x - foundry.center.x, z - foundry.center.z);
+  const df = distXZ(x - foundry.center.x, z - foundry.center.z);
   const plateau = 1 - smoothstep(foundry.radius - 10, foundry.radius - 2, df);
   h = h * (1 - plateau) + 4.2 * plateau;
   // Biome floors: a caldera bowl, ice hollows, a sunken grove.
   for (const zz of FRONTIER_ZONES) {
-    const d = Math.hypot(x - zz.center.x, z - zz.center.z);
+    const d = distXZ(x - zz.center.x, z - zz.center.z);
     if (d > zz.radius + 10) continue;
     const inner = 1 - smoothstep(zz.radius * 0.2, zz.radius - 2, d);
     const rim = 1 - smoothstep(zz.radius - 6, zz.radius + 6, d);
@@ -124,7 +122,7 @@ export function surfaceHeight(x: number, z: number): number {
   h += liftAt(p);
   // Side trails ramp up (or down) to their ledge.
   for (const t of FRONTIER_TRAILS) {
-    const de = Math.hypot(x - t.end.x, z - t.end.z);
+    const de = distXZ(x - t.end.x, z - t.end.z);
     if (de > 60) continue;
     const q = distToPoly(p, t.full);
     const ramp = smoothstep(0.08, 0.92, q.s / q.len);
@@ -184,11 +182,11 @@ export function buildTerrainMesh(): THREE.Mesh {
     if (sd > 0) tmp.lerp(C.rock, smoothstep(0, 14, sd) * 0.85);
     const dp = distToPath(p);
     tmp.lerp(C.dirt, (1 - smoothstep(1.6, 3.4, dp)) * 0.9);
-    const dv = Math.hypot(x - village.center.x, z - village.center.z);
+    const dv = distXZ(x - village.center.x, z - village.center.z);
     tmp.lerp(C.village, (1 - smoothstep(14, 26, dv)) * 0.7);
-    const dq = Math.hypot(x - quarry.center.x, z - quarry.center.z);
+    const dq = distXZ(x - quarry.center.x, z - quarry.center.z);
     tmp.lerp(C.quarry, (1 - smoothstep(quarry.radius - 8, quarry.radius + 2, dq)) * (0.65 + n * 0.25));
-    const df = Math.hypot(x - foundry.center.x, z - foundry.center.z);
+    const df = distXZ(x - foundry.center.x, z - foundry.center.z);
     tmp.lerp(C.basalt, (1 - smoothstep(foundry.radius - 6, foundry.radius + 3, df)) * 0.9);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;

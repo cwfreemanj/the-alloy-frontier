@@ -26,13 +26,13 @@ import {
 } from '@alloy/world';
 import { TIMES, ParticleField, createPost, createSky, sunDirection, type Emitter, type ParticlePreset, type Post, type TimeKey, type TimeOfDay } from './workshop/fx.js';
 import { rng } from './workshop/core.js';
-import { gameModel, gearBank, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
+import { forgeRoom, gameModel, gearBank, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
 import { buildEmberholdTerrain } from './EmberholdTerrain';
 import { FRONTIER_SCENERY, FRONTIER_TREE_NODES, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 import { buildRivers } from './RiverWorld';
-import { buildShaders } from './Shaders';
+import { askForReflections, buildShaders, uploadPictures } from './Shaders';
 import { SHADOW_LAYER, bake, bakeGroup, type Piece } from './Bake';
 import { freeze, frozen } from '../core/still';
 
@@ -206,6 +206,8 @@ export class EmberholdWorld {
     quality: Quality,
   ) {
     this.quality = quality;
+    const room = forgeRoom();
+    if (room) askForReflections(renderer, room);
     this.time = (EMBERHOLD_TIME in TIMES ? EMBERHOLD_TIME : 'golden') as TimeKey;
     const t = this.light();
     // The baked scene's colliders and the three new paths' (the server builds the same).
@@ -808,11 +810,13 @@ export class EmberholdWorld {
    * they're ready to draw with (Shaders.ts).
    */
   compileEverything(): Promise<void> {
-    return buildShaders(this.renderer, this.scene, this.camera, this.post);
+    const built = buildShaders(this.renderer, this.scene, this.camera, this.post);
+    uploadPictures(this.renderer, this.scene);
+    return built;
   }
 
   /** The same for what isn't in the scene yet: models that load late are shown once they can be drawn at once. */
-  private prepare(what: THREE.Object3D[]): Promise<void> {
+  prepare(what: THREE.Object3D[]): Promise<void> {
     return buildShaders(this.renderer, this.scene, this.camera, this.post, what);
   }
 

@@ -183,9 +183,38 @@ function countSkinnedArmour(o: THREE.Object3D): number {
   return n;
 }
 
+/** Debug/cheat hooks: only with ?debug AND on a local machine, never on a hosted build. */
+const debugging = (): boolean => new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+/** What's drawn, and on what: made before the rest of the game, while the characters' files are on their way (main.ts). */
+export interface Stage {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  world: EmberholdWorld;
+}
+
+export function raiseStage(canvas: HTMLCanvasElement): Stage {
+  const { quality } = loadSettings();
+  // No smoothing of the canvas itself: with post-processing only a finished picture is drawn to it, and low has none.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.3;
+  // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
+  renderer.debug.checkShaderErrors = debugging();
+  // Both are part of every lit shader, so they're set before the world asks for any.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = quality !== 'low';
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
+  // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
+  return { renderer, scene, camera, world: new EmberholdWorld(renderer, scene, camera, quality) };
+}
+
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
-  readonly scene = new THREE.Scene();
+  readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly input: Input;
   readonly cam: CameraRig;
@@ -285,8 +314,7 @@ export class Game {
   /** When the game last asked for the mouse (pointer lock). */
   private lockRequestedAt = 0;
   private readonly ui: HTMLElement;
-  /** Debug/cheat hooks: only with ?debug AND on a local machine, never on a hosted build. */
-  readonly debug = new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  readonly debug = debugging();
   private started = false;
   /** Time spent constructing the scene (ms). */
   constructMs = 0;
@@ -312,22 +340,10 @@ export class Game {
   /** Which of the account's two characters is being played. */
   private slot: CharacterSlot = 1;
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: Stage = raiseStage(canvas)) {
     const t0 = performance.now();
     this.ui = uiRoot;
-    // No smoothing of the canvas itself: with post-processing only a finished picture is drawn to it, and low has none.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
-    // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
-    this.renderer.debug.checkShaderErrors = this.debug;
-    // Both are part of every lit shader, so they're set before the world asks for any.
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.enabled = this.settings.quality !== 'low';
-    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
-    // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
-    this.world = new EmberholdWorld(this.renderer, this.scene, this.camera, this.settings.quality);
+    ({ renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world } = stage);
     this.depths = new DepthsClient(this.scene, this.world.colliders, this.settings.quality);
     this.mine = new MineClient(this.scene, this.settings.quality);
     this.sun = this.world.sun;
@@ -603,6 +619,7 @@ export class Game {
     this.ready = this.prewarm()
       .catch((e: unknown) => console.warn('Could not build the shaders ahead of time', e))
       .then(() => this.renderer.setAnimationLoop(() => this.frame()));
+    void this.ready.then(() => this.buildLooks());
     this.constructMs = performance.now() - t0;
     this.exposeDebug();
     this.updateWorldStatus();
@@ -2214,17 +2231,26 @@ export class Game {
   private brewWorking = false;
 
   /**
-   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one deposit or
-   * patch of each kind (the rest are built as you come near), one of each effect out of sight, and everything hidden.
+   * One deposit or patch of each kind (the rest are built as you come near), a few a second once the game is up: their
+   * shaders are ready long before the player walks out to the new paths, and the loading screen doesn't wait for them.
    */
-  private async prewarm(): Promise<void> {
+  private async buildLooks(): Promise<void> {
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
       if (!n.needsLook || kinds.has(k)) continue;
       kinds.add(k);
+      await new Promise((done) => setTimeout(done, 200));
       n.ensureLook();
+      await this.world.prepare([n.object]);
     }
+  }
+
+  /**
+   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one of each
+   * effect out of sight, and everything hidden.
+   */
+  private async prewarm(): Promise<void> {
     const below = new THREE.Vector3(0, -60, 0);
     this.effects.slash(below, 0, { radius: 2, arcDeg: 90, tilt: 0, color: '#ffffff' });
     this.effects.ring(below, '#ffffff', 2);

@@ -186,7 +186,7 @@ export function retargetClip(clip: THREE.AnimationClip, rest: Rest, reach = Infi
  * Load the manifest, every character and the animation library. Resolves false (and the game keeps
  * its procedural placeholder rigs) if anything is missing or fails to load.
  */
-export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean } = {}): Promise<boolean> {
+export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean; asked?: () => void } = {}): Promise<boolean> {
   if (library) return true;
   const base = `${import.meta.env.BASE_URL}models/`;
   try {
@@ -202,9 +202,11 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
     ];
     let done = 0;
     const lib = new Library(manifest);
+    const asked = files.map((f) => ({ ...f, file: loader.loadAsync(f.url) }));
+    opts.asked?.();
     await Promise.all(
-      files.map(async (f) => {
-        const gltf = await loader.loadAsync(f.url);
+      asked.map(async (f) => {
+        const gltf = await f.file;
         if (f.key === 'anims') {
           for (const a of gltf.animations) lib.source.set(a.name, a);
         } else {

@@ -115,7 +115,8 @@ function paintedTarget(): THREE.Texture | null {
   const S = 128;
   const c = document.createElement('canvas');
   c.width = c.height = S;
-  const ctx = c.getContext('2d');
+  // Kept in ordinary memory: read back from the graphics card, it waited behind every shader being built.
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return (targetTexture = null);
   const rings: Array<[number, string]> = [
     [62, '#6e2216'],

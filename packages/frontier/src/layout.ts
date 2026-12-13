@@ -3,7 +3,7 @@
  * trails to ledges and hollows, the walkable area, depth, and the seeded placement of veins, patches, chests,
  * enemies, camps and relic ruins. Rarity rises with depth (docs/frontier-systems.md).
  */
-import { FRONTIER_BIOMES, RIVER_CLEAR, basePlayableSdf, branchSdf, distToPoly, distToSegment, trailAt as trailAtGeom, waterSdf, type FrontierTrailGeom, type FrontierZoneGeom } from '@alloy/world';
+import { FRONTIER_BIOMES, RIVER_CLEAR, basePlayableSdf, branchSdf, distToPoly, distToSegment, distXZ, trailAt as trailAtGeom, waterSdf, type FrontierTrailGeom, type FrontierZoneGeom } from '@alloy/world';
 import { GATHERABLES, RESOURCES, RESOURCE_RARITY } from './data';
 import { RIDX, WOODS, materialInfo } from './rarity';
 import { clamp, lerp, pick, pickW, rng, smoothstep, type Rand } from './rng';
@@ -139,7 +139,7 @@ export function biomeAt(x: number, z: number): Where | null {
     let zone: ZoneDef | null = null;
     let zd = Infinity;
     for (const zz of b.zones) {
-      const d = Math.hypot(x - zz.center.x, z - zz.center.z) - zz.radius;
+      const d = distXZ(x - zz.center.x, z - zz.center.z) - zz.radius;
       if (d < zd) [zd, zone] = [d, zz];
     }
     const d = Math.min(q.d - 10, zd);
@@ -382,7 +382,7 @@ export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
   const camps: FrontierPlan['camps'] = [];
   const relics: FrontierPlan['relics'] = [];
   const taken: [number, number, number][] = [];
-  const free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > Math.max(r, c)) && landSdfX({ x, z }) < -1.5;
+  const free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => distXZ(a - x, b - z) > Math.max(r, c)) && landSdfX({ x, z }) < -1.5;
   const take = (x: number, z: number, r: number) => taken.push([x, z, r]);
   const addVein = (R: Rand, b: BiomeDef, cx: number, cz: number, spread: number, depth: number, zone: string | null, ri: number, o: { material?: string; count?: number; vein?: string } = {}): PlannedNode[] => {
     const anchor = o.material ?? materialOfRarity(R, b, ri, 'node');
@@ -484,7 +484,7 @@ export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
         const rr = lerp(0.45, 0.9, Math.sqrt(R()));
         const x = zone.center.x + Math.cos(a) * rr * zone.radius;
         const z = zone.center.z + Math.sin(a) * rr * zone.radius;
-        if (!free(x, z, 3) || nodes.some((q) => q.zone === zone.id && Math.hypot(q.x - x, q.z - z) < 5)) continue;
+        if (!free(x, z, 3) || nodes.some((q) => q.zone === zone.id && distXZ(q.x - x, q.z - z) < 5)) continue;
         const ri = rollRarity(R, zone.depth);
         const mat = materialOfRarity(R, b, ri, 'gather');
         patches.push({ id: `h_${b.id}_${patches.length}`, biome: b.id, zone: zone.id, depth: zone.depth, material: mat, rarity: materialInfo(mat)!.rarity, kind: 'patch', x, z, charges: 2 + Math.floor(R() * 2), seed: `${seed}|${b.id}|p${i}` });
@@ -530,7 +530,7 @@ export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
       const deepest = ti === b.trails.length - 1;
       const ri = deepest ? SURFACE_MAX_RARITY : rollRarity(R, Math.min(3, t.depth + 0.6));
       const last = t.path[t.path.length - 1];
-      const L = Math.hypot(t.end.x - last.x, t.end.z - last.z) || 1;
+      const L = distXZ(t.end.x - last.x, t.end.z - last.z) || 1;
       const ux = (t.end.x - last.x) / L;
       const uz = (t.end.z - last.z) / L;
       const n = deepest ? 3 : 2 + Math.floor(R() * 2);
@@ -570,12 +570,12 @@ export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
       const a = b.path[k - 1];
       const p = b.path[k];
       const c = b.path[k + 1];
-      const l1 = Math.hypot(p.x - a.x, p.z - a.z) || 1;
-      const l2 = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+      const l1 = distXZ(p.x - a.x, p.z - a.z) || 1;
+      const l2 = distXZ(c.x - p.x, c.z - p.z) || 1;
       // Turning from the first direction to the second, the outside of the bend lies along their difference.
       let ox = (p.x - a.x) / l1 - (c.x - p.x) / l2;
       let oz = (p.z - a.z) / l1 - (c.z - p.z) / l2;
-      const lo = Math.hypot(ox, oz);
+      const lo = distXZ(ox, oz);
       if (lo < 0.15) {
         const side = R() < 0.5 ? -1 : 1;
         [ox, oz] = [((a.z - p.z) / l1) * side, ((p.x - a.x) / l1) * side];
@@ -596,7 +596,7 @@ export function layFrontier(seed = 'FRONTIER-1'): FrontierPlan {
       const t = 0.35 + R() * 0.3;
       const tx = c.x - a.x;
       const tz = c.z - a.z;
-      const L = Math.hypot(tx, tz) || 1;
+      const L = distXZ(tx, tz) || 1;
       const side = R() < 0.5 ? -1 : 1;
       const x = lerp(a.x, c.x, t) + (-tz / L) * side * (5.5 + R() * 2.5);
       const z = lerp(a.z, c.z, t) + (tx / L) * side * (5.5 + R() * 2.5);
