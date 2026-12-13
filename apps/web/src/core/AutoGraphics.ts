@@ -112,9 +112,9 @@ export class AutoGraphics {
 
 /** The line under the settings that says what the graphics are doing by themselves. */
 export function graphicsNote(picked: boolean, step: GraphicsStep): string {
-  if (picked) return 'Graphics changes apply right away. You picked this preset, so it stays.';
+  if (picked) return 'You picked this graphics preset, so it stays. Changes apply right away.';
   const keep = 'Pick a preset to keep it.';
-  if (step.preset === 'low') return `Automatic graphics: on low, because the frame rate stayed under ${KEEP_FPS}. ${keep}`;
-  if (step.scale < 1) return `Automatic graphics: drawn at ${Math.round(step.scale * 100)}% size, because the frame rate stayed under ${KEEP_FPS}. ${keep}`;
-  return `Automatic graphics: the picture gets simpler if the frame rate stays under ${KEEP_FPS}. ${keep}`;
+  if (step.preset === 'low') return `Automatic graphics: low, as the frame rate stayed under ${KEEP_FPS}. ${keep}`;
+  if (step.scale < 1) return `Automatic graphics: ${Math.round(step.scale * 100)}% size, as the frame rate stayed under ${KEEP_FPS}. ${keep}`;
+  return `Automatic graphics: simpler if the frame rate stays under ${KEEP_FPS}. ${keep}`;
 }

@@ -108,8 +108,9 @@ describe('automatic graphics', () => {
   it('says what it is doing, in one line', () => {
     expect(graphicsNote(false, AUTO_STEPS[0])).toContain('Automatic graphics');
     expect(graphicsNote(false, AUTO_STEPS[1])).toContain('85% size');
-    expect(graphicsNote(false, AUTO_STEPS[3])).toContain('on low');
+    expect(graphicsNote(false, AUTO_STEPS[3])).toContain(': low');
     expect(graphicsNote(true, AUTO_STEPS[0])).not.toContain('Automatic');
-    for (const s of AUTO_STEPS) expect(graphicsNote(false, s)).not.toContain('\n');
+    // The settings' panel is about 95 letters wide.
+    for (const s of AUTO_STEPS) expect(graphicsNote(false, s).length).toBeLessThan(95);
   });
 });
