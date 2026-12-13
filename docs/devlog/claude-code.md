@@ -3,6 +3,24 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 16:20 — The contest copy: no sign-in, no "Prototype", credits in the game, and a proper Emberleaf
+- **PR:** 184
+- **Asked for:** Neal, 13 Dec: "What are the next steps we should be taking? What are we missing?", then "Yes, start it" (the contest version: no sign-in, no "Prototype" label, a credits screen and a proper Emberleaf).
+- **Done:**
+  - Read the contest's rules (OpenGame Game Jam #1), which nobody had written down. docs/submission.md now sums them up with where we stand on each, and NEEDED.md has what only people can do: first, settling who enters, since it takes one person per entry and no teams.
+  - The contest copy (apps/web/src/edition.ts), told by its *.opengame.gg address or ?contest on this computer: one Play button, no accounts, and no word about them. It leaves out what needs one, rewords the server's lines that tell a guest to sign in, and knows the live world's address without VITE_WORLD_URL.
+  - Every copy: no "Prototype" on the title; the credits (CREDITS.md, read by the game) from the title and the pause menu; the pause menu's two columns, which fit a small window.
+  - The game starts when the browser blocks storage (browserStore in Save.ts). Before, the first touch of localStorage stopped it before the title.
+  - The Emberleaf is the MegaKit's plant with the red-orange leaf from its own leaf sheet (Emberleaf.ts), in the village, on the trail and on the Ashfall path.
+- **Not done / deferred:**
+  - The browser suite (76 tests, two of them new) hasn't run: it waits for Neal's go.
+  - Nothing is uploaded to OpenGame: that needs the entrant's own account. Guests can't reach the mine's deep levels while online. The README still says prototype.
+  - Loading time (about 10 s to the title on this laptop, 6 s on 5 Dec) and frame rate (30 to 60 FPS at 1080p) are being worked on in a session of their own.
+- **Verified:**
+  - npm run typecheck, npm test (176 files, 1,341 tests) and npm run build pass. The 14 new unit tests fail for each of seven deliberate breaks.
+  - Run the way OpenGame would, in a hidden browser: an opengame.gg address mapped to this computer, in a sandboxed frame on another site, with no internet, with storage blocked, and with two players on a private server. Every screen opened was searched for words about accounts, and none had any. The build that's live now fails the storage check.
+  - The main site's copy, served by a local world server, still offers accounts and the trading post.
+
 ## 2026-12-13 15:03 — #182 merged and live
 - **PR:** 182
 - **Asked for:** Neal, 13 Dec: "Yes, merge it" (#182).
