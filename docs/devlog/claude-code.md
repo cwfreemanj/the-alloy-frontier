@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 15:03 — #182 merged and live
+- **PR:** 182
+- **Asked for:** Neal, 13 Dec: "Yes, merge it" (#182).
+- **Done:** Merged into main at 15:01 (cf7fed8), after GitHub's required check had passed on its last commit (3d752dd) and with main unchanged since the tests. The live game served it by 15:03.
+- **Verified:** The live game's main script is the same as the build the 74 browser tests ran on, apart from the build number, and holds both fixes (the two reels and the list of swings). The world server answers with its accounts in Postgres, and takes connections (101).
+
 ## 2026-12-13 14:50 — #182's browser tests passed, on top of #183
 - **PR:** 182
 - **Asked for:** Neal, 13 Dec: "Yes, run them" (clear the dev log conflict on #182, then run its browser tests).
