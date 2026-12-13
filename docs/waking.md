@@ -52,8 +52,26 @@ server's, and reloading it would only load the same copy again.
 
 These copies find the world at the address baked into their build (`VITE_WORLD_URL`), not at the host that served
 them. While Render's server sleeps they show the same Waking the world panel, and a guest can start playing
-meanwhile. With no connection at all, as in OpenGame's offline review, the panel stays up next to Play as guest, and
-after three minutes it says the server may be down. How to build one and let it connect is in the README, under Hosting.
+meanwhile. How to build one and let it connect is in the README, under Hosting.
+
+### The contest copy
+
+OpenGame's rules don't let a game ask a player for an account. So the copy on its addresses (`*.opengame.gg`) is for guests
+only (`apps/web/src/edition.ts`). It's told by its address, so any build uploaded there is right:
+- **The title screen** has one button, Play. There's no sign-in form and no Waking the world panel. The name other players
+  see is made up, and can be changed.
+- **While the server sleeps**, the line at the top says the player is on their own until the shared world wakes up. They join
+  by themselves when it does. With no connection at all, as in OpenGame's offline check, they keep playing alone.
+- **Left out**, because they need an account: trading, duels, friends, guilds, whispers and world chat, the trading post, the
+  hidden ways, and the mine's deep levels while online. Everything else is there. The server's lines that tell a guest to sign
+  in are reworded.
+- **The world's address** is known without `VITE_WORLD_URL`.
+- **No kept copy** (above): OpenGame serves the files itself, and never sleeps.
+- **If the browser refuses to store anything**, as private windows can for a game inside another site's page, the game still
+  starts. The title says progress lasts until the page is closed.
+
+`?contest` shows this copy on this computer. The tests are `apps/web/test/contest-copy.test.ts` and
+`tests/e2e/contest.spec.ts`.
 
 ## Turning it off
 

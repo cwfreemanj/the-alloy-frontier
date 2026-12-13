@@ -67,6 +67,21 @@ export class SaveSystem {
   }
 }
 
+/**
+ * Where this browser keeps the save. A browser set to block storage (private windows often do, for a game inside another
+ * site's page, as on OpenGame) throws at the first touch of `localStorage`: the game then starts all the same, and keeps the
+ * save only until the page is closed (`lasting` false).
+ */
+export function browserStore(open: () => KeyValueStore = () => window.localStorage): { store: KeyValueStore; lasting: boolean } {
+  try {
+    const store = open();
+    store.getItem(SAVE_KEY);
+    return { store, lasting: true };
+  } catch {
+    return { store: new MemoryStore(), lasting: false };
+  }
+}
+
 export class MemoryStore implements KeyValueStore {
   private m = new Map<string, string>();
   getItem(k: string) {

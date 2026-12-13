@@ -138,6 +138,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .panel h3 { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--steel); background: linear-gradient(180deg, rgba(255,138,61,0.06), transparent); }
 .panel-body { padding: 14px 16px; }
+/* The credits (Credits.ts): over the title screen or the pause menu. */
+.overlay.credits { z-index: 30; }
+.credits .panel { display: flex; flex-direction: column; width: min(680px, 92vw); max-height: 86vh; }
+.credits .panel-body { overflow-y: auto; line-height: 1.5; text-align: left; user-select: text; }
+.credits h3 { margin: 18px 0 6px; }
+.credits p { margin: 0 0 8px; }
+.credits ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.credits a { color: var(--cyan, #45e0ff); overflow-wrap: anywhere; }
+.credits .credit-url { color: var(--muted); overflow-wrap: anywhere; }
 .close-x { background: none; border: 1px solid var(--steel); color: var(--muted); width: 28px; height: 28px; border-radius: 3px; cursor: pointer; font-size: 14px; }
 .close-x:hover { color: var(--text); border-color: var(--steel-light); }
 button.btn { font: inherit; background: var(--panel-3); color: var(--text); border: 1px solid var(--steel-light); padding: 8px 14px; border-radius: 3px; cursor: pointer; font-size: 13px; }
@@ -282,7 +291,12 @@ button.btn.small { padding: 4px 9px; font-size: 12px; }
 .dialog p { line-height: 1.55; margin: 10px 0; }
 .dialog .opts { display: grid; gap: 6px; margin-top: 12px; }
 
-.menu { width: min(560px, 92vw); }
+/* The pause menu: settings and controls side by side, so it fits a small window (and scrolls if it still can't). */
+.menu { display: flex; flex-direction: column; width: min(980px, 94vw); max-height: 96vh; }
+.pause-body { display: grid; gap: 10px; min-height: 0; overflow-y: auto; }
+.pause-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; }
+.pause-cols section { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@media (max-width: 860px) { .pause-cols { grid-template-columns: 1fr; } }
 .controls-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
 .perf { position: absolute; top: 210px; right: 20px; background: rgba(0,0,0,0.75); border: 1px solid var(--steel); padding: 6px 8px; font-family: var(--mono); font-size: 11px; line-height: 1.45; display: none; white-space: pre; }
 .death { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient(ellipse, rgba(60,0,0,0.3), rgba(0,0,0,0.75)); font-family: var(--display); font-size: 42px; letter-spacing: 0.2em; color: #d8b8a8; }
@@ -304,7 +318,8 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .player-label .bar { width: 64px; height: 4px; margin: 2px auto 0; background: rgba(0,0,0,0.55); border-radius: 2px; overflow: hidden; }
 .player-label .fill { height: 100%; background: linear-gradient(90deg, #2e8a52, #4fd07a); }
 .player-label.down .nm { color: #b0a8a0; text-decoration: line-through; }
-.name-row { display: grid; gap: 4px; margin: 4px 0 10px; text-align: left; }
+.name-row[hidden] { display: none; }
+.name-row:not([hidden]) { display: grid; gap: 4px; margin: 4px 0 10px; text-align: left; }
 .char-row { display: grid; gap: 6px; margin: 0 0 12px; text-align: left; }
 .char-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .char-card { display: grid; gap: 2px; text-align: left; padding: 9px 11px; border-radius: 8px; cursor: pointer; font: inherit; color: var(--text, #eee); background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.15); }

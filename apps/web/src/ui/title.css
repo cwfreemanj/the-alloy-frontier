@@ -64,7 +64,14 @@
 .title-panel .guest .or::before, .title-panel .guest .or::after { background: var(--gold-line); }
 .title-panel .char-card b, .title-panel .slot-card .slot-name, .title-panel .acct-who b { font-family: var(--serif); font-size: 16px; font-weight: 600; }
 
+/* The contest copy's way in (justPlay in Panels.ts): one button to play. */
+.title-panel .just-play { gap: 8px; margin-top: 12px; }
+.title-panel .just-play .btn.primary { padding: 13px 16px; font: 600 17px / 1.1 var(--serif); letter-spacing: 0.04em; }
+.title-panel .just-play .play-as b { color: #f0d9b4; font-weight: 600; }
+
 .ts-foot { position: absolute; left: 5vw; bottom: 2.2vh; font-size: 11px; color: rgba(230, 220, 200, 0.42); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.ts-credits { pointer-events: auto; padding: 0; border: 0; background: none; font: inherit; color: rgba(236, 198, 142, 0.85); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ts-credits:hover, .ts-credits:focus-visible { color: #fff3dc; }
 .ts-hint {
   position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; pointer-events: none;
   font: 500 12px / 1 var(--caps); letter-spacing: 0.5em; text-transform: uppercase; color: rgba(214, 170, 110, 0.7);

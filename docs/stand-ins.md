@@ -7,6 +7,9 @@ replaced two of them:
 - **The village's wind grass** is now the MegaKit's grass, clover and flowers, in patches
   (`apps/web/src/world/GrassField.ts`).
 
+Since then, on 13 Dec, **the Emberleaf** became a clump of the MegaKit's plants with its red-orange leaf
+(`apps/web/src/entities/Emberleaf.ts`). It was the Meshy shrub tinted orange, and read as an orange blob.
+
 This page lists what is left, for Neal and the creative director to choose from. Each entry says:
 - what it is now;
 - where it is in the code;
@@ -28,7 +31,6 @@ This page lists what is left, for Neal and the creative director to choose from.
 
 | What | Now | Where | Quickest replacement |
 | --- | --- | --- | --- |
-| Emberleaf, the first slice's herb | The Meshy shrub tinted orange and glowing: it reads as an orange blob | `NODE_MODELS` in `apps/web/src/entities/WorldObjects.ts` | Pack: `Plant_1` (green leaves with orange tips), tinted ember. About an hour, through `megakit_grass.glb` |
 | The three paths' herb, fibre and berry patches, and the ice-fishing hole | The workshop's plant generator | `plantMesh` in `apps/web/src/world/FrontierLooks.ts` | Pack: its plants, flowers and mushrooms |
 | The nine timber trees on the paths | The workshop's trees | `treeMesh` in `FrontierLooks.ts` | Pack: the twisted, pine and dead trees already in `megakit.glb`, tinted for each wood |
 

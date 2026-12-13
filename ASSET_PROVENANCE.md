@@ -92,7 +92,7 @@ Every asset the game ships, where it came from, and its license. Add a row whene
 | `megakit_grass.glb` → `mk_grass_wispy` | Dry grass patches; meadows | MegaKit Standard `glTF/Grass_Wispy_Short.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
 | `megakit_grass.glb` → `mk_clover` | Clover patches; meadows; the Deepwood | MegaKit Standard `glTF/Clover_1.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
 | `megakit_grass.glb` → `mk_flower` | Flower patches; meadows | MegaKit Standard `glTF/Flower_3_Single.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
-| `megakit_grass.glb` → `mk_plant` | Dry patches and long grass; the Deepwood's undergrowth | MegaKit Standard `glTF/Plant_1.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
+| `megakit_grass.glb` → `mk_plant` | Dry patches and long grass; the Deepwood's undergrowth; the Emberleaf, with the sheet's red-orange leaf (`apps/web/src/entities/Emberleaf.ts`) | MegaKit Standard `glTF/Plant_1.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
 | `megakit_grass.glb` → `mk_plant_low` | Clover patches | MegaKit Standard `glTF/Plant_7.gltf` (as above) | CC0 1.0 | Stand-ins (PR E) |
 | `apps/web/src/ui/fonts/cinzel.woff2` (Cinzel) | Headings in the menus | Google Fonts' Cinzel by Natanael Gama, from the npm package `@fontsource-variable/cinzel` 5.3.0 (Latin letters only) | SIL Open Font License 1.1 (`cinzel-OFL.txt` beside it) | Proficiencies look |
 | `apps/web/src/ui/fonts/crimson-pro.woff2` (Crimson Pro) | Names and levels in the menus | Google Fonts' Crimson Pro by Jacques Le Bailly, from the npm package `@fontsource-variable/crimson-pro` 5.3.0 (Latin letters only) | SIL Open Font License 1.1 (`crimson-pro-OFL.txt` beside it) | Proficiencies look |
