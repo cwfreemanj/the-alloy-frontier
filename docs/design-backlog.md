@@ -64,3 +64,21 @@ Risks to decide on:
   players, and cap the step size.
 - Fairness for new players: adapt per area, keep starter areas fixed, or scale by player level.
 - Explainability: players should be able to see why the world changed.
+
+## 3. Fishing
+
+**Owner's intent (12 Dec 2026):** "We're going to implement fishing later." Noted here so it isn't lost; nothing is
+built, and it stays out until after the contest (feature freeze is the end of Mon 14 Dec).
+
+What exists to build on:
+- Rivers and water in the world ([rivers.md](rivers.md)).
+- Gathering (`POSE_GATHER`, gathered materials going into the inventory), which a cast and a catch could follow.
+
+Open questions for the owner:
+- What is it for: food and potions (alchemy), materials for the forge (a fish-scale or bone material), trade goods, or
+  a calm pastime with records and rare catches?
+- How does it play: a timing catch (a bite, then a tug), or something closer to the forge's hand-work?
+- A rod as a tool you craft, and does its material matter?
+
+Implementation notes:
+- Rules in `packages/game-rules`, catches decided by the server (hard rule 5), like gathering.

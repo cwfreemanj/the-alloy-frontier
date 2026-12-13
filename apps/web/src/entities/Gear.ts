@@ -306,7 +306,16 @@ const BACK_CELLS = 16;
  * curved, so its bounding box's back is its edges' depth, well behind the back where the arm is (11 Dec 2026: measured
  * against the box, the arm always counted as through it, and the shield stood 10 cm off the forearm).
  */
-export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): { at(x: number, y: number, r: number): number } {
+export interface ShieldSurfaces {
+  /** The rearmost back within r of (x, y), grips and straps included: what an arm must stay behind. NaN off the shield. */
+  at(x: number, y: number, r: number): number;
+  /** The rearmost of the shield's own back surface within r (its board, not a grip): where a forearm is strapped. */
+  surface(x: number, y: number, r: number): number;
+  /** The frontmost of its face within r: what a limb passing in front must stay in front of. */
+  front(x: number, y: number, r: number): number;
+}
+
+export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): ShieldSurfaces {
   piece.updateMatrixWorld(true);
   const meshes: THREE.Object3D[] = [];
   piece.traverse((o) => {
@@ -316,6 +325,8 @@ export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): { at(x
   const w = (box.max.x - box.min.x) / n;
   const h = (box.max.y - box.min.y) / n;
   const depth = new Float32Array(n * n).fill(NaN);
+  const board = new Float32Array(n * n).fill(NaN);
+  const face = new Float32Array(n * n).fill(NaN);
   const ray = new THREE.Raycaster();
   const o = new THREE.Vector3();
   const d = new THREE.Vector3();
@@ -329,11 +340,17 @@ export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): { at(x
       piece.localToWorld(d);
       // Both ways: a one-sided material only answers a ray from the side it faces (the back faces face backwards).
       let back = Infinity;
+      let fore = -Infinity;
       for (const [from, to] of [[o, d], [d, o]]) {
         ray.set(from, dir.copy(to).sub(from).normalize());
-        for (const hit of ray.intersectObjects(meshes, false)) back = Math.min(back, piece.worldToLocal(local.copy(hit.point)).z);
+        for (const hit of ray.intersectObjects(meshes, false)) {
+          const z = piece.worldToLocal(local.copy(hit.point)).z;
+          back = Math.min(back, z);
+          fore = Math.max(fore, z);
+        }
       }
-      if (back < Infinity) depth[i * n + j] = back;
+      if (back < Infinity) depth[i * n + j] = board[i * n + j] = back;
+      if (fore > -Infinity) face[i * n + j] = fore;
     }
   }
   // And every vertex in its cell: a narrow part (a grip, a strap) can fall between the rays.
@@ -351,22 +368,26 @@ export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): { at(x
       if (!(depth[c] <= local.z)) depth[c] = local.z;
     }
   }
-  return {
-    // The rearmost back within r of (x, y): what an arm that thick there must stay behind. NaN if none is covered.
-    at(x, y, r) {
-      let out = NaN;
-      const i0 = Math.max(0, Math.floor((x - r - box.min.x) / w));
-      const i1 = Math.min(n - 1, Math.floor((x + r - box.min.x) / w));
-      const j0 = Math.max(0, Math.floor((y - r - box.min.y) / h));
-      const j1 = Math.min(n - 1, Math.floor((y + r - box.min.y) / h));
-      for (let i = i0; i <= i1; i++) {
-        for (let j = j0; j <= j1; j++) {
-          const z = depth[i * n + j];
-          if (!Number.isNaN(z) && !(z >= out)) out = z;
-        }
+  /** Over the cells within r of (x, y): the least (rearmost) or greatest of a map, NaN if none is covered. */
+  const pick = (map: Float32Array, x: number, y: number, r: number, most: boolean): number => {
+    let out = NaN;
+    const i0 = Math.max(0, Math.floor((x - r - box.min.x) / w));
+    const i1 = Math.min(n - 1, Math.floor((x + r - box.min.x) / w));
+    const j0 = Math.max(0, Math.floor((y - r - box.min.y) / h));
+    const j1 = Math.min(n - 1, Math.floor((y + r - box.min.y) / h));
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const z = map[i * n + j];
+        if (Number.isNaN(z)) continue;
+        if (Number.isNaN(out) || (most ? z > out : z < out)) out = z;
       }
-      return out;
-    },
+    }
+    return out;
+  };
+  return {
+    at: (x, y, r) => pick(depth, x, y, r, false),
+    surface: (x, y, r) => pick(board, x, y, r, false),
+    front: (x, y, r) => pick(face, x, y, r, true),
   };
 }
 
@@ -383,7 +404,14 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
   const rb = restBones(body);
   const upper = rb?.bones.get('LeftArm')?.bone;
   const fore = rb?.bones.get('LeftForeArm')?.bone;
+  const hand = rb?.bones.get('LeftHand')?.bone;
+  let fingers: THREE.Object3D | null = null;
+  body.root.traverse((o) => {
+    if (!fingers && (o as THREE.Bone).isBone && /^(mixamorig:?)?LeftHandMiddle2$/.test(o.name)) fingers = o;
+  });
+  const legs = ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map((n) => rb?.bones.get(n)?.bone ?? null);
   const base = piece.position.clone();
+  const baseQ = piece.quaternion.clone();
   // The shield's face normal is its local +Z (the outside of the forearm, as mounted); its back is the box's -Z side.
   const box = localBox(piece);
   const back = shieldBack(piece, box);
@@ -393,10 +421,32 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
   const p = new THREE.Vector3();
   const ws = new THREE.Vector3();
   let push = 0;
+  let cant = 0;
   let last = performance.now();
+  const legPts: THREE.Vector3[] = Array.from({ length: 2 * 2 * 7 }, () => new THREE.Vector3());
+  const legR: number[] = new Array(legPts.length).fill(0);
+  const wr = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  const rot = new THREE.Quaternion();
+  const q = new THREE.Vector3();
+  /** How far the legs cut into the shield (local units) when it's canted by `angle` about the forearm. */
+  const legsIn = (n: number, angle: number, pivot: THREE.Vector3): number => {
+    rot.setFromAxisAngle(axis, -angle);
+    let worst = 0;
+    for (let i = 0; i < n; i++) {
+      const rl = legR[i];
+      q.copy(legPts[i]).sub(pivot).applyQuaternion(rot).add(pivot);
+      const lo = back.at(q.x, q.y, rl);
+      if (Number.isNaN(lo)) continue;
+      const hi = back.front(q.x, q.y, rl);
+      worst = Math.max(worst, Math.min(q.z + rl - lo, hi - (q.z - rl)));
+    }
+    return worst;
+  };
   const step = (dt: number) => {
     if (!piece.parent || !upper || !fore) return push;
     piece.position.copy(base);
+    piece.quaternion.copy(baseQ);
     piece.updateMatrixWorld(true);
     piece.getWorldScale(ws);
     const unitsPerMetre = 1 / Math.max(1e-6, ws.z); // the piece's local units, along its face normal
@@ -405,6 +455,54 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
     fore.getWorldPosition(b);
     piece.worldToLocal(a);
     piece.worldToLocal(b);
+    // The legs (12 Dec 2026: a tall, curved shield cut into the thigh standing and blocking): where one would pass
+    // through it, cant the shield about the forearm, the least that clears, so it stays strapped to the arm.
+    let cantTarget = 0;
+    if (hand) {
+      piece.worldToLocal(hand.getWorldPosition(wr));
+      axis.copy(wr).sub(b).normalize();
+      let n = 0;
+      for (let side = 0; side < 2; side++) {
+        const [hip, knee, foot] = legs.slice(side * 3, side * 3 + 3);
+        if (!hip || !knee || !foot) continue;
+        const h0 = piece.worldToLocal(hip.getWorldPosition(new THREE.Vector3()));
+        const k0 = piece.worldToLocal(knee.getWorldPosition(new THREE.Vector3()));
+        const f0 = piece.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
+        for (let k = 0; k < 7; k++) legR[n] = LEG_RADIUS * unitsPerMetre, legPts[n++].lerpVectors(h0, k0, k / 7);
+        for (let k = 0; k < 7; k++) legR[n] = LEG_RADIUS * unitsPerMetre, legPts[n++].lerpVectors(k0, f0, k / 7);
+      }
+      if (legsIn(n, 0, b) > 0.004 * unitsPerMetre) {
+        let best = 0;
+        let bestIn = Infinity;
+        for (let deg = 2; deg <= 30; deg += 2) {
+          for (const sign of [1, -1]) {
+            const ang = (sign * deg * Math.PI) / 180;
+            const into = legsIn(n, ang, b);
+            if (into < bestIn - 1e-6) {
+              bestIn = into;
+              best = ang;
+            }
+          }
+          if (bestIn <= 0.002 * unitsPerMetre) break;
+        }
+        cantTarget = Math.max(-MAX_CANT, Math.min(MAX_CANT, best));
+      }
+    }
+    cant += (cantTarget - cant) * Math.min(1, dt * SHIELD_EASE);
+    // Out quickly (as the push): a leg never shows through for long.
+    if (Math.abs(cantTarget) > Math.abs(cant) && Math.sign(cantTarget) === Math.sign(cant || cantTarget)) cant = cantTarget * Math.max(0.85, Math.abs(cant / (cantTarget || 1)));
+    if (Math.abs(cant) > 1e-4) {
+      // About the forearm's line through the elbow: that point stays where it is.
+      rot.setFromAxisAngle(axis, cant);
+      piece.quaternion.copy(baseQ).multiply(rot);
+      const s0 = piece.scale.x;
+      const shift = b.clone().sub(b.clone().applyQuaternion(rot)).multiplyScalar(s0).applyQuaternion(baseQ);
+      piece.position.copy(base).add(shift);
+      piece.updateMatrixWorld(true);
+      piece.worldToLocal(a.copy(upper.getWorldPosition(a)));
+      piece.worldToLocal(b.copy(fore.getWorldPosition(b)));
+    }
+    const pivotBase = piece.position.clone();
     let need = 0;
     // Not the elbow joint itself: it's the forearm's end, which the shield rides, and the mount already clears it.
     for (let i = 0; i < 8; i++) {
@@ -415,11 +513,29 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
       if (Number.isNaN(z)) continue;
       need = Math.max(need, p.z + r - Math.max(z, b.z + r));
     }
+    // The fist and wrist as they bend (a block flexes the fist toward the face): never out through the front.
+    if (hand) {
+      const w = piece.worldToLocal(hand.getWorldPosition(wr));
+      // The fingers as they are this frame (a fist bends at the wrist), or a fist's length on from the wrist.
+      const tips = fingers as THREE.Object3D | null;
+      const fist = tips ? piece.worldToLocal(tips.getWorldPosition(new THREE.Vector3())) : w.clone().addScaledVector(w.clone().sub(b).normalize(), 0.13 * unitsPerMetre);
+      for (let k = 0; k <= 16; k++) {
+        if (k <= 11) p.lerpVectors(b, w, k / 11);
+        else p.lerpVectors(w, fist, (k - 11) / 5);
+        const fingertip = k > 11;
+        const z = back.front(p.x, p.y, (fingertip ? 0.01 : 0.03) * unitsPerMetre);
+        if (Number.isNaN(z)) continue;
+        // A finger wholly in front of the face (before an open crescent's horn) isn't through it.
+        if (fingertip && p.z - 0.02 * unitsPerMetre >= z) continue;
+        need = Math.max(need, p.z + (fingertip ? 0.024 : Math.max(0.04, forearmTop(body, Math.min(1, Math.max(0.1, k / 11))) ?? 0) + 0.006) * unitsPerMetre - z);
+      }
+    }
     const target = need / unitsPerMetre; // metres
     push += (target - push) * Math.min(1, dt * SHIELD_EASE);
     if (target > push) push = Math.max(push, target * 0.85); // out quickly, so it never shows through for long
     const parentScale = piece.parent.getWorldScale(new THREE.Vector3()).x || 1;
-    piece.position.copy(base).addScaledVector(out, push / parentScale);
+    const outNow = out.clone().applyQuaternion(baseQ.clone().invert()).applyQuaternion(piece.quaternion);
+    piece.position.copy(pivotBase).addScaledVector(outNow, push / parentScale);
     return push;
   };
   const tick = (dt: number) => {
@@ -437,6 +553,53 @@ export function guardArm(body: CharacterBody, piece: THREE.Object3D): () => numb
     return step(Math.max(dt, 1));
   };
 }
+
+/**
+ * Set a strapped shield clear of the forearm and fist along their whole length, whatever its shape (12 Dec 2026: a
+ * curved tower shield's face, mounted at one point, came down through the arm on either side of it). Along the arm,
+ * from near the elbow to past the knuckles, the arm's own thickness there (forearmTop) must stay a board's thickness
+ * behind the shield's face; where any of it wouldn't, the shield moves out along its face by just that much.
+ * A shield that already clears (most) doesn't move. Returns how far it moved (m), for tests.
+ */
+export function fitToForearm(body: CharacterBody, piece: THREE.Object3D): number {
+  const rb = restBones(body);
+  const fore = rb?.bones.get('LeftForeArm')?.bone;
+  const hand = rb?.bones.get('LeftHand')?.bone;
+  if (!fore || !hand || !piece.parent) return 0;
+  piece.updateMatrixWorld(true);
+  const surfaces = shieldBack(piece);
+  const u = 1 / Math.max(1e-6, piece.getWorldScale(new THREE.Vector3()).z); // local units per metre
+  const elbow = piece.worldToLocal(fore.getWorldPosition(new THREE.Vector3()));
+  const wrist = piece.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
+  const along = wrist.clone().sub(elbow);
+  const knuckles = wrist.clone().addScaledVector(along.clone().normalize(), 0.09 * u);
+  const p = new THREE.Vector3();
+  let need = 0;
+  for (let k = 1; k <= 12; k++) {
+    const t = k / 12; // 0.08 .. 1 of the forearm, then on over the fist
+    const onFist = t > 0.84;
+    if (onFist) p.lerpVectors(wrist, knuckles, (t - 0.84) / 0.16);
+    else p.lerpVectors(elbow, wrist, t / 0.84);
+    const top = forearmTop(body, onFist ? 1 : Math.max(0.1, t / 0.84)) ?? 0.05;
+    // Behind the face, with a board's thickness to spare: a grip or a boss behind the board is meant to be held, so the
+    // fist may sit among them, but nothing of the arm may come out through the front.
+    const z = surfaces.front(p.x, p.y, 0.03 * u);
+    if (Number.isNaN(z)) continue;
+    need = Math.max(need, p.z + (top + FACE_SPARE) * u - z);
+  }
+  if (need <= 0) return 0;
+  const out = new THREE.Vector3(0, 0, 1).applyQuaternion(piece.quaternion);
+  piece.position.addScaledVector(out, need * piece.scale.z);
+  return need / u;
+}
+
+/** How far behind a shield's face the arm must stay (m): about a board's thickness. */
+const FACE_SPARE = 0.02;
+
+/** How thick a leg is counted, around its bones (m), for keeping a shield off it. */
+const LEG_RADIUS = 0.075;
+/** The steepest a shield is canted off the legs (radians). */
+const MAX_CANT = (30 * Math.PI) / 180;
 
 /** The worn shield's name on the body (the Shield Throw looks for it). */
 export const WORN_SHIELD = 'worn-shield';
@@ -463,6 +626,7 @@ export function wearShield(body: CharacterBody, look: GearLook): THREE.Object3D 
   if (placed) {
     // Named, so the Shield Throw can find it, take it off the arm while it flies, and put it back.
     placed.name = WORN_SHIELD;
+    fitToForearm(body, placed);
     guardArm(body, placed);
   }
   return placed;

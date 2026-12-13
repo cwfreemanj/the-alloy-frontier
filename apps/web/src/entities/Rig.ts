@@ -345,6 +345,38 @@ export const POSE_DEAD: Pose = {
   hipsY: -0.75,
 };
 
+/** Dying, first (12 Dec 2026): the legs give and it drops to its knees, slumping, before it falls. */
+export const POSE_KNEEL: Pose = {
+  hips: [0.12, 0, 0],
+  spine: [0.4, 0, 0],
+  head: [0.35, 0, 0],
+  lShoulder: [0.25, 0, 0.2],
+  rShoulder: [0.25, 0, -0.2],
+  lElbow: [-0.35, 0, 0],
+  rElbow: [-0.35, 0, 0],
+  lHip: [-0.35, 0, 0.12],
+  rHip: [-0.3, 0, -0.12],
+  lKnee: [1.75, 0, 0],
+  rKnee: [1.7, 0, 0],
+  hipsY: -0.48,
+};
+
+/** Dying, the other way down: pitched forward onto its front from its knees, arms flung ahead. */
+export const POSE_DEAD_FORWARD: Pose = {
+  hips: [1.38, 0, 0],
+  spine: [0.15, 0, 0],
+  head: [-0.45, 0.5, 0],
+  lShoulder: [-2.7, 0, 0.45],
+  rShoulder: [-2.7, 0, -0.45],
+  lElbow: [-0.3, 0, 0],
+  rElbow: [-0.2, 0, 0],
+  lHip: [0.05, 0, 0.12],
+  rHip: [0.12, 0, -0.1],
+  lKnee: [0.35, 0, 0],
+  rKnee: [0.5, 0, 0],
+  hipsY: -0.82,
+};
+
 export const POSE_GATHER: Pose = {
   spine: [0.7, 0, 0],
   chest: [0.2, 0, 0],
