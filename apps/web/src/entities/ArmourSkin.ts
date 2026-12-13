@@ -290,7 +290,7 @@ export function skinToBody(body: CharacterBody, mesh: THREE.Mesh, limit: { bones
     idx.set(s.i, n * 4);
     wts.set(s.w, n * 4);
   }
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+  g.setAttribute('skinIndex', new THREE.Float32BufferAttribute(idx, 4)); // floats: see models/skins.ts
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
   // Metres -> bind space -> the body skin's geometry space (so its bind matrix applies as it does to the body).
   g.applyMatrix4(new THREE.Matrix4().copy(t.bindMatrix).invert().multiply(new THREE.Matrix4().makeScale(skin.f, skin.f, skin.f)));

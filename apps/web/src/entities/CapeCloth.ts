@@ -542,7 +542,7 @@ export function skinCape(body: CharacterBody, meshes: THREE.Mesh[]): THREE.Skinn
       idx.set([spineIdx, first + a, first + b, 0], n * 4);
       wts.set([front, cape * (1 - w), cape * w, 0], n * 4);
     }
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    g.setAttribute('skinIndex', new THREE.Float32BufferAttribute(idx, 4)); // floats: see models/skins.ts
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
     // Metres -> bind space -> the body skin's geometry space (as skinToBody does).
     g.applyMatrix4(new THREE.Matrix4().copy(t.bindMatrix).invert().multiply(new THREE.Matrix4().makeScale(f, f, f)));

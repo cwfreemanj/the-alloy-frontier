@@ -36,6 +36,7 @@ async function boot(): Promise<void> {
   try {
     const game = new Game(canvas, ui);
     game.perf.loadMs = performance.now() - bootStart;
+    await game.ready;
     // Navigation timing: time from navigation start to the first interactive frame.
     requestAnimationFrame(() => {
       game.perf.loadMs = performance.now();

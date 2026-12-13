@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { reelTime } from './reel';
+import { readySkins } from './skins';
 
 /** A part of one of a model's clips, in seconds (all of it when no range is given). */
 export interface ClipPart {
@@ -180,12 +181,8 @@ export function loadCreatures(): Promise<boolean> {
         const scale = spec.size / Math.max(1e-6, spec.fit === 'height' ? size.y : Math.max(size.x, size.z));
         const centre = box.getCenter(new THREE.Vector3());
         const offset = new THREE.Vector3(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
-        scene.traverse((o) => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          m.castShadow = true;
-          m.frustumCulled = false; // skinned bounds don't follow the animation
-        });
+        // Twice as far as the corners of its standing pose: room for its wings, its blows and its fall.
+        readySkins(scene, centre, size.length());
         templates.set(type, { spec, scene, clips, scale, offset });
         return true;
       } catch (e) {

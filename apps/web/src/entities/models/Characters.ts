@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { readySkins } from './skins';
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
 export type CharacterId =
@@ -208,14 +209,11 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
           for (const a of gltf.animations) lib.source.set(a.name, a);
         } else {
           const scene = gltf.scene;
-          scene.traverse((o) => {
-            const m = o as THREE.SkinnedMesh;
-            if (m.isMesh) {
-              m.castShadow = true;
-              m.frustumCulled = false; // skinned bounds don't follow the animation
-            }
-          });
-          lib.templates.set(f.key, { meta: manifest.characters[f.key], scene, rest: captureRest(scene) });
+          const meta = manifest.characters[f.key];
+          // A model unit is a centimetre. From the middle of the body, a quarter more than its height reaches past an
+          // outstretched arm, a lunge and where it lies when it has fallen.
+          readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.25, meta.base);
+          lib.templates.set(f.key, { meta, scene, rest: captureRest(scene) });
         }
         onProgress?.(++done / files.length);
       }),

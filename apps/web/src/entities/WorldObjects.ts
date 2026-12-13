@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import { Rng, type MaterialId } from '@alloy/item-gen';
 import type { NodeDef } from '@alloy/world';
 import { NPCS, ROUNDS, TOWNSFOLK, roundAt, terrainHeight, type NpcId, type Round, type TownsfolkId } from '@alloy/world';
+import { freeze, thaw } from '../core/still';
 import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
 import { depositMesh, plantMesh, rarityMark, treeMesh } from '../world/FrontierLooks';
+import { oneShadow } from '../world/Bake';
 
 /**
  * How near someone comes before a townsperson stops their round and faces them (m). Those who can be talked to come
@@ -54,6 +56,20 @@ export class Npc {
   }
   get pos2() {
     return { x: this.object.position.x, z: this.object.position.z };
+  }
+  /** How tall they stand (m). */
+  get height(): number {
+    return this.body instanceof CharacterBody ? this.body.heightM : 1.9;
+  }
+  /** In the picture, or could be (Sight.ts). Out of it they walk their round, but aren't posed or drawn. */
+  private seen = true;
+  private owed = 0;
+  setSeen(seen: boolean): void {
+    if (seen === this.seen) return;
+    this.seen = seen;
+    this.body.root.visible = seen;
+    if (seen) thaw(this.object);
+    else freeze(this.object);
   }
   /** Name label height above the feet (m). */
   get labelHeight(): number {
@@ -107,6 +123,10 @@ export class Npc {
     while (turn > Math.PI) turn -= Math.PI * 2;
     while (turn < -Math.PI) turn += Math.PI * 2;
     this.object.rotation.y += turn * Math.min(1, dt * 5);
+    this.owed = Math.min(1, this.owed + dt);
+    if (!this.seen) return;
+    dt = this.owed;
+    this.owed = 0;
     if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loco', speed: this.speedNow < 0.05 ? 0 : this.speedNow });
     else {
       const walking = this.speedNow > 0.05;
@@ -180,7 +200,7 @@ export class ResourceNode {
   private readonly baseY: number;
   private readonly yawQ: THREE.Quaternion;
   private readonly fallAxis: THREE.Vector3;
-  private readonly isTree: boolean;
+  readonly isTree: boolean;
   // Animation state
   private lastT = -1;
   private lastCharges = -1;
@@ -238,6 +258,7 @@ export class ResourceNode {
         mesh.receiveShadow = true;
         this.object.add(mesh);
       }
+      oneShadow(this.object);
     }
     this.baseScale = spec.scale * (def.scale ?? 1);
     this.baseY = terrainHeight(def.pos.x, def.pos.z) + spec.y * (def.scale ?? 1);

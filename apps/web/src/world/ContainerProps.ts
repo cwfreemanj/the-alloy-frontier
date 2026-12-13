@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { CONTAINERS, terrainHeight, type ContainerDef } from '@alloy/world';
 import { authoredModel, authoredObject, fitScale } from './AuthoredModels';
+import { bakeGroup } from './Bake';
+import type { Prepare } from './Shaders';
 
 interface Prop {
   def: ContainerDef;
@@ -60,17 +62,20 @@ export function buildChest(kind: 'chest' | 'cache'): { group: THREE.Group; lid: 
   let glint: THREE.Mesh | null = null;
   if (kind === 'cache') {
     // Half-hidden: stones and a fallen branch around it, and a faint glint on the lock.
+    const nook = new THREE.Group();
     const rock = new THREE.MeshStandardMaterial({ color: '#6d665c', roughness: 1 });
     for (const [x, z, r] of [[-0.55, 0.15, 0.22], [0.5, -0.2, 0.26], [0.15, 0.42, 0.16], [-0.3, -0.38, 0.18]] as const) {
       const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r), rock);
       m.position.set(x, r * 0.5, z);
       m.castShadow = true;
-      g.add(m);
+      nook.add(m);
     }
     const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#4a3524', roughness: 1 }));
     branch.rotation.set(0, 0.6, Math.PI / 2 - 0.15);
     branch.position.set(0.05, 0.47, 0.05);
-    g.add(branch);
+    nook.add(branch);
+    bakeGroup(nook);
+    g.add(nook);
     glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: '#ffe6a0', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
     glint.position.set(0, 0.42, d / 2 + 0.05);
     g.add(glint);
@@ -82,7 +87,7 @@ export class ContainerProps {
   readonly group = new THREE.Group();
   private props: Prop[] = [];
 
-  constructor() {
+  constructor(private readonly prepare: Prepare) {
     for (const def of CONTAINERS) {
       if (def.kind === 'barrel' || def.kind === 'secret') continue;
       const { group, lid, glint, pieces, width } = buildChest(def.kind);
@@ -99,6 +104,7 @@ export class ContainerProps {
   private async upgrade(): Promise<void> {
     const m = await authoredModel('chest');
     if (!m) return;
+    await this.prepare([authoredObject(m)]);
     for (const p of this.props) {
       const o = authoredObject(m);
       o.traverse((c) => {

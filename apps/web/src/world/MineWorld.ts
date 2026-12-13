@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ADIT_MOUTH, MINE_LEVELS, PLACES, POCKET_PLACES, POCKET_PORTALS, pocketChest, terrainHeight, type Place, type PlaceId, type PlaceRoom, type PlaceSpot, type PocketId } from '@alloy/world';
+import { freeze } from '../core/still';
+import { bakeGroup } from './Bake';
 import { buildChest } from './ContainerProps';
 import { tiledBox } from './DepthsWorld';
 import { themeMaterial } from './WorkshopModels';
@@ -184,11 +186,8 @@ export class MineWorld {
     // The way down to the level below, if there is one here: a windlass over the winze.
     for (const below of PLACES) if (below.above === pl.id) this.windlass(g, below.wayDown, f, timber, iron);
 
-    for (const c of g.children) {
-      c.updateMatrixWorld(true);
-      // A portal's shimmer turns, so it keeps updating.
-      if (c.name !== 'hidden-way') c.matrixWorldAutoUpdate = false;
-    }
+    // A portal's shimmer turns, so it's still worked out every frame.
+    for (const c of g.children) if (c.name !== 'hidden-way') freeze(c);
     return g;
   }
 
@@ -279,6 +278,7 @@ export class MineWorld {
     const light = new THREE.PointLight('#ffb56a', 10, 8, 1.5);
     light.position.set(0, 2.4, 0.6);
     g.add(light);
+    bakeGroup(g);
     g.position.set(ADIT_MOUTH.x, ground, ADIT_MOUTH.z);
     // Its front faces the pit (the yaw points from the mouth into the quarry).
     g.rotation.y = ADIT_MOUTH.yaw;

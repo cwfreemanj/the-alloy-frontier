@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { volleyYaws } from '@alloy/world';
 import type { Sfx } from '../audio/GameAudio';
+import { freeze, thaw } from '../core/still';
 import { GroundMarks, type MarkSpec } from './Decals';
 import { CELL, markAtlas, particleAtlas } from './fxTextures';
 import { Particles, type ParticleSpec } from './Particles';
@@ -501,6 +502,7 @@ export class Telegraph {
       for (const m of [this.outline, this.fill, this.edge]) m.renderOrder = 2;
       this.group.add(this.outline, this.fill, this.edge);
       this.group.visible = false;
+      freeze(this.group);
       return;
     }
     const theta = Math.min(Math.PI * 2, (arcDeg * Math.PI) / 180);
@@ -536,10 +538,12 @@ export class Telegraph {
       }
     }
     this.group.visible = false;
+    freeze(this.group); // hidden, it stays put (every enemy has one for each of its attacks)
   }
 
   show(progress: number, active: boolean): void {
     this.group.visible = true;
+    thaw(this.group);
     const p = Math.max(0.02, Math.min(1, progress));
     this.fill.scale.setScalar(p);
     this.fillMat.opacity = active ? 0.6 : 0.22 + p * 0.25;
@@ -556,7 +560,10 @@ export class Telegraph {
   }
 
   hide(): void {
-    this.group.visible = false;
+    if (this.group.visible) {
+      this.group.visible = false;
+      freeze(this.group);
+    }
     this.pulse = 0;
     this.lastShown = 0;
   }

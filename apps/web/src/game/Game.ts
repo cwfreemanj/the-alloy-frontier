@@ -3,6 +3,8 @@
  * Gameplay decisions are delegated to @alloy/* packages; this file wires them together.
  */
 import { buildLabel } from '../buildInfo';
+import { freeze, frozen, thaw } from '../core/still';
+import { Sight } from './Sight';
 import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
@@ -112,7 +114,7 @@ import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontie
 const FRONTIER_DRAW_DISTANCE = 50;
 const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES, holdsShield } from '@alloy/session';
-import { EmberholdWorld } from '../world/EmberholdWorld';
+import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
@@ -200,6 +202,7 @@ export class Game {
   /** The title screen and its opening (TitleSequence.ts). */
   private readonly title = new TitleSequence();
   private readonly titleFocus = new THREE.Vector3();
+  private readonly sight = new Sight();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
   /** The shield on the arm, thrown and coming back (ShieldThrow.ts). */
@@ -287,6 +290,8 @@ export class Game {
   private started = false;
   /** Time spent constructing the scene (ms). */
   constructMs = 0;
+  /** Resolves when the first frame can be drawn (every shader is built). The loading screen stays up until then. */
+  readonly ready: Promise<void>;
   /** Shared-world connection (offline when no world server is reachable). */
   online!: Online;
   playerName = loadName();
@@ -310,13 +315,16 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     const t0 = performance.now();
     this.ui = uiRoot;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.settings.quality !== 'low', powerPreference: 'high-performance' });
+    // No smoothing of the canvas itself: with post-processing only a finished picture is drawn to it, and low has none.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3;
     // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
     this.renderer.debug.checkShaderErrors = this.debug;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Both are part of every lit shader, so they're set before the world asks for any.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = this.settings.quality !== 'low';
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
     // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
     this.world = new EmberholdWorld(this.renderer, this.scene, this.camera, this.settings.quality);
@@ -591,9 +599,11 @@ export class Game {
     this.showTitle();
     // Every lamp lights through the pool (the Depths' and the way down's too), and every shader compiles now.
     this.world.lightPool.adoptAll(this.scene);
-    this.prewarm();
+    // Drawing starts once they're built: the first frame would wait for each of them in turn.
+    this.ready = this.prewarm()
+      .catch((e: unknown) => console.warn('Could not build the shaders ahead of time', e))
+      .then(() => this.renderer.setAnimationLoop(() => this.frame()));
     this.constructMs = performance.now() - t0;
-    this.renderer.setAnimationLoop(() => this.frame());
     this.exposeDebug();
     this.updateWorldStatus();
     void this.joinWorld();
@@ -1504,6 +1514,9 @@ export class Game {
     this.shieldThrow.update(rawDt);
     // Enemies' shots: online the world never pauses; offline they wait while a menu is open.
     this.enemyShots.update(this.started && (this.modal === null || this.online.online) ? rawDt : 0, this.online.online);
+    // The camera has moved for this frame: who could be in the picture (the others aren't posed or drawn).
+    this.sight.look(this.camera);
+    for (const b of [...this.enemies, ...this.npcs]) b.setSeen(this.sight.sees(b instanceof Enemy ? b.position : b.object.position, b.height));
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1718,11 +1731,13 @@ export class Game {
     regrowNodes(this.session.data);
     let builds = 2; // at most two new deposit looks a frame, so walking into a zone doesn't hitch
     for (const n of this.nodes) {
-      // The new paths' 165 deposits and patches are drawn only near the player (like the enemies).
-      if (n.def.kind) {
-        const near = dist2(n.pos2, this.player.pos2) < FRONTIER_DRAW_DISTANCE;
+      // The new paths' 165 deposits and patches are drawn only near the player (like the enemies), the first slice's ore
+      // and herbs as far as they can be made out.
+      if (n.def.kind || !n.isTree) {
+        const near = dist2(n.pos2, this.player.pos2) < (n.def.kind ? FRONTIER_DRAW_DISTANCE : PROP_SIGHT);
         n.object.visible = near;
-        n.object.matrixWorldAutoUpdate = near;
+        if (near) thaw(n.object);
+        else if (!frozen(n.object)) freeze(n.object);
         if (!near) continue;
         if (n.needsLook) {
           if (builds-- <= 0) continue;
@@ -2202,7 +2217,7 @@ export class Game {
    * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one deposit or
    * patch of each kind (the rest are built as you come near), one of each effect out of sight, and everything hidden.
    */
-  private prewarm(): void {
+  private async prewarm(): Promise<void> {
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
@@ -2216,7 +2231,7 @@ export class Game {
     this.effects.sparks(below, '#ffffff', 4);
     this.effects.lightning(below, 2);
     this.effects.prewarm(below);
-    this.world.compileEverything();
+    await this.world.compileEverything();
   }
 
   /** E at one of Wheal Orla's ways (docs/mine.md): online the server moves us (and checks the winze's gate); offline, we go. */

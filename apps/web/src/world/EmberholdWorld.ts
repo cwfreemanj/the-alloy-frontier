@@ -8,7 +8,7 @@ import { ContainerProps } from './ContainerProps';
 import { FOLIAGE, authoredModels, type AuthoredModel } from './AuthoredModels';
 import { GRASS_MODEL_IDS, GrassField, scatterGrass, type GrassSpot } from './GrassField';
 import { GroundCover } from './GroundCover';
-import { AUTHORED_SCENERY_IDS, FIRST_SLICE_MEGAKIT, FRONTIER_SWAPS, LOG, MEGAKIT_IDS, SWAPS, cliffSpots, hash01, hiddenScenery, treeVariant, variantFor, type TreeVariant } from './AuthoredScenery';
+import { AUTHORED_SCENERY_IDS, FIRST_SLICE_MEGAKIT, FRONTIER_SWAPS, LOG, MEGAKIT_IDS, SWAPS, cliffSpots, hash01, hiddenScenery, treeVariant, variantFor, type CliffSpot, type TreeVariant } from './AuthoredScenery';
 import { addWind, foliageMaterial, windTime, type FoliageLook } from './Foliage';
 import type { InstanceHandle } from '../entities/WorldObjects';
 import { ForgeBuilding } from './ForgeBuilding';
@@ -26,12 +26,15 @@ import {
 } from '@alloy/world';
 import { TIMES, ParticleField, createPost, createSky, sunDirection, type Emitter, type ParticlePreset, type Post, type TimeKey, type TimeOfDay } from './workshop/fx.js';
 import { rng } from './workshop/core.js';
-import { gameModel, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
+import { gameModel, gearBank, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
 import { buildEmberholdTerrain } from './EmberholdTerrain';
 import { FRONTIER_SCENERY, FRONTIER_TREE_NODES, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 import { buildRivers } from './RiverWorld';
+import { buildShaders } from './Shaders';
+import { SHADOW_LAYER, bake, bakeGroup, type Piece } from './Bake';
+import { freeze, frozen } from '../core/still';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -69,6 +72,8 @@ const HOT_LIGHTS: Record<string, { at: [number, number, number]; color: string; 
 const BACKDROP = new Set(['ridge_chunk', 'mesa_tile', 'hills_tile']);
 const NO_SHADOW = new Set(['shrub', 'arena_floor', ...BACKDROP]);
 const CHUNK = 96;
+/** Farther than this (m) an ore node, a herb or a chest is a few pixels in the haze: it isn't drawn. */
+export const PROP_SIGHT = 110;
 
 function pathAt(s: number): { x: number; z: number; tx: number; tz: number } {
   let acc = 0;
@@ -169,7 +174,7 @@ export class EmberholdWorld {
   private instGroups: Array<{ id: string; items: WorldItem[]; meshes: THREE.InstancedMesh[] }> = [];
   private forge: ForgeBuilding | null = null;
   /** Chests and trail caches (searchable). */
-  readonly containers = new ContainerProps();
+  readonly containers = new ContainerProps((what) => this.prepare(what));
 
   /** The instance of a scenery model at a position (grove trees), for nodes that animate it. */
   instanceAt(model: string, x: number, z: number): InstanceHandle | null {
@@ -214,6 +219,8 @@ export class EmberholdWorld {
 
     // Sky, light, fog.
     this.sky = createSky();
+    // Drawn after everything solid, so only the sky that shows is worked out (its clouds are dear), not what's hidden.
+    this.sky.renderOrder = 10;
     this.sunDir = sunDirection(t);
     const u = this.sky.material.uniforms;
     u.uZenith.value.set(t.zenith);
@@ -231,6 +238,7 @@ export class EmberholdWorld {
     sc.right = sc.top = 48;
     sc.near = 1;
     sc.far = 320;
+    sc.layers.enable(SHADOW_LAYER);
     this.fog = new THREE.FogExp2(t.fog[0], t.fog[1]);
     this.baseFog.set(t.fog[0]);
     scene.background = new THREE.Color(t.horizon);
@@ -243,7 +251,9 @@ export class EmberholdWorld {
     // Ground + models.
     const detail = themeMaterial('grass').map ?? null;
     const surfaces = { grass: detail, dirt: themeMaterial('dirt').map ?? null, rock: themeMaterial('rock').map ?? null };
-    this.group.add(buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2, quality === 'low' ? undefined : surfaces));
+    const terrain = buildEmberholdTerrain(detail, quality === 'low' ? 3.2 : 2.2, quality === 'low' ? undefined : surfaces);
+    terrain.renderOrder = 5; // after what stands on it, for the same reason
+    this.group.add(terrain);
     // The river (stage 4): its water, bridge, jetty and stepping stones; its mist joins the particles below.
     const rivers = buildRivers(quality, new THREE.Color(t.horizon));
     this.group.add(rivers.group);
@@ -255,6 +265,7 @@ export class EmberholdWorld {
     this.buildFx();
     // The contract board on the square (docs/contracts.md); its posts block like the benches do.
     const board = buildContractBoard();
+    bakeGroup(board);
     this.group.add(board);
     for (const side of [-0.95, 0.95]) {
       const c = Math.cos(board.rotation.y);
@@ -271,6 +282,15 @@ export class EmberholdWorld {
     this.lightPool.adoptAll(this.group);
     this.freezeStatic();
     scene.add(this.group);
+    // Its shaders start building now, on the browser's other threads, while the game makes everything else (Game.prewarm
+    // asks for the rest and waits). With scraps of what gear is made of, never seen: its reflections are prepared first,
+    // and a weapon picked up later is drawn at once.
+    for (const stock of ['forged', 'polished', 'crystal']) {
+      const scrap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), gearBank().get(stock));
+      scrap.visible = false;
+      this.group.add(scrap);
+    }
+    void this.compileEverything();
     // Authored models replace the workshop scenery as they arrive (the game doesn't wait).
     void this.upgradeScenery();
     void this.loadGrass();
@@ -281,7 +301,7 @@ export class EmberholdWorld {
     const models = await authoredModels(GRASS_MODEL_IDS);
     if (models.size === 0) return;
     this.grassModels = models;
-    this.buildGrass();
+    await this.buildGrass();
   }
 
   /**
@@ -294,15 +314,18 @@ export class EmberholdWorld {
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
     const shadowsOn = this.quality !== 'low';
+    // What goes and what comes: swapped together at the end, once the new models' shaders are built.
+    const gone: THREE.InstancedMesh[] = [];
+    const fresh: THREE.InstancedMesh[] = [];
     for (const g of this.instGroups) {
       // The preview of the MegaKit's trees here (every ironwood tree of the first slice is choppable).
       const tree = MEGAKIT_FIRST_SLICE ? FIRST_SLICE_MEGAKIT[g.id] : undefined;
       if (tree) {
         const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(tree, it, basePlayableSdf({ x: it.x, z: it.z }), false), () => ANIMATED.has(g.id), models, g.id, []);
         if (meshes) {
-          for (const m of g.meshes) this.group.remove(m);
+          gone.push(...g.meshes);
           g.meshes = meshes;
-          for (const m of meshes) this.group.add(m);
+          fresh.push(...meshes);
         }
         continue;
       }
@@ -317,7 +340,7 @@ export class EmberholdWorld {
         list.push(it);
       }
       if ([...byVariant.keys()].some((v) => !models.has(v))) continue; // keep the original if any variant failed
-      for (const m of g.meshes) this.group.remove(m);
+      gone.push(...g.meshes);
       g.meshes = [];
       const animated = ANIMATED.has(g.id);
       if (animated)
@@ -346,7 +369,7 @@ export class EmberholdWorld {
           im.receiveShadow = true;
           im.computeBoundingSphere();
           im.name = `${g.id}:${v}`;
-          this.group.add(im);
+          fresh.push(im);
           g.meshes.push(im);
         }
       }
@@ -355,9 +378,16 @@ export class EmberholdWorld {
     const spots = cliffSpots();
     for (const id of ['cliff', 'rockwall'] as const) {
       const am = models.get(id);
-      const list = spots.filter((c) => c.model === id);
-      if (!am || list.length === 0) continue;
-      for (const p of am.parts) {
+      if (!am) continue;
+      // In small chunks (each face is nine thousand triangles): as one mesh round the whole valley they were all drawn,
+      // twice, wherever one looked.
+      const byChunk = new Map<string, CliffSpot[]>();
+      for (const c of spots) {
+        if (c.model !== id) continue;
+        const k = `${Math.floor(c.x / (CHUNK / 3))},${Math.floor(c.z / (CHUNK / 3))}`;
+        byChunk.set(k, [...(byChunk.get(k) ?? []), c]);
+      }
+      for (const list of byChunk.values()) for (const p of am.parts) {
         const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
         list.forEach((c, i) => {
           const s = c.width / Math.max(1e-6, am.size.x);
@@ -368,11 +398,14 @@ export class EmberholdWorld {
         im.receiveShadow = true;
         im.computeBoundingSphere();
         im.name = `edge:${id}`;
-        this.group.add(im);
+        fresh.push(im);
       }
     }
-    if (TREES !== 'workshop') this.upgradeFrontier(models);
-    this.warmUp(models.values());
+    if (TREES !== 'workshop') this.upgradeFrontier(models, gone, fresh);
+    this.uploadTextures(models.values());
+    await this.prepare(fresh);
+    for (const m of gone) this.group.remove(m);
+    for (const m of fresh) this.group.add(m);
     this.freezeStatic();
   }
 
@@ -381,7 +414,7 @@ export class EmberholdWorld {
    * pines on the pass, broad and great twisted trees in the Thornveil. The choppable ironwoods keep the
    * ironwood's look, and their nodes still animate their own instances.
    */
-  private upgradeFrontier(models: Map<string, AuthoredModel>): void {
+  private upgradeFrontier(models: Map<string, AuthoredModel>, out: THREE.InstancedMesh[], fresh: THREE.InstancedMesh[]): void {
     const chop = new Set(FRONTIER_TREE_NODES.map((n) => `${n.pos.x},${n.pos.z}`));
     const choppable = (it: WorldItem) => chop.has(`${it.x},${it.z}`);
     for (const g of this.frontierGroups) {
@@ -391,11 +424,11 @@ export class EmberholdWorld {
       const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(swap, it, playableSdfX(it), choppable(it)), choppable, models, `frontier:${g.id}`, old);
       if (!meshes) continue;
       const gone = new Set(g.meshes);
-      for (const m of g.meshes) this.group.remove(m);
+      out.push(...g.meshes);
       this.frontierChunks = this.frontierChunks.filter((c) => !gone.has(c.mesh));
       g.meshes = meshes;
       for (const m of meshes) {
-        this.group.add(m);
+        fresh.push(m);
         this.frontierChunks.push({ mesh: m, x: g.x, z: g.z });
       }
     }
@@ -498,15 +531,11 @@ export class EmberholdWorld {
     return m;
   }
 
-  /**
-   * Upload the new models' textures and compile their shaders now, so the first time one comes
-   * into view (walking into a new area) doesn't stall a frame.
-   */
-  private warmUp(models: Iterable<{ parts: Array<{ material: THREE.MeshStandardMaterial }> }>): void {
+  /** Upload the new models' textures now, so the first time one comes into view (walking into a new area) doesn't stall a frame. */
+  private uploadTextures(models: Iterable<{ parts: Array<{ material: THREE.MeshStandardMaterial }> }>): void {
     for (const m of models)
       for (const p of m.parts)
         for (const t of [p.material.map, p.material.normalMap, p.material.roughnessMap, p.material.metalnessMap, p.material.emissiveMap]) if (t) this.renderer.initTexture(t);
-    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
   }
 
   /**
@@ -530,7 +559,7 @@ export class EmberholdWorld {
     for (const it of emberholdItems()) {
       if (it.model === 'forge_hall') {
         // Drawn as the detailed forge building instead of the workshop shed.
-        this.forge = new ForgeBuilding();
+        this.forge = new ForgeBuilding((what) => this.prepare(what));
         itemMatrix(it, this.forge.group.matrix);
         this.forge.group.matrixAutoUpdate = false;
         this.group.add(this.forge.group);
@@ -545,10 +574,18 @@ export class EmberholdWorld {
       list.push(it);
     }
     const m4 = new THREE.Matrix4();
+    // The buildings, lamps, signs and other small props, by chunk: a few of each, in about twenty shared materials.
+    const props = new Map<string, Piece[]>();
     for (const [k, items] of byKey) {
-      const id = k.split('|')[0];
+      const [id, chunk] = k.split('|');
       const model = gameModel(id);
       if (!model) continue;
+      if (!SWAPS[id] && !ANIMATED.has(id) && !BACKDROP.has(id) && !model.parts.some((p) => p.material.transparent)) {
+        let list = props.get(chunk);
+        if (!list) props.set(chunk, (list = []));
+        for (const p of model.parts) for (const it of items) list.push({ geometry: p.geometry, material: p.material, matrix: itemMatrix(it, new THREE.Matrix4()), cast: !NO_SHADOW.has(id), receive: true });
+        continue;
+      }
       const group = { id, items, meshes: [] as THREE.InstancedMesh[] };
       this.instGroups.push(group);
       for (const p of model.parts) {
@@ -572,6 +609,7 @@ export class EmberholdWorld {
         group.meshes.push(im);
       }
     }
+    for (const pieces of props.values()) this.group.add(...bake(pieces));
   }
 
   /**
@@ -688,15 +726,23 @@ export class EmberholdWorld {
   }
 
   /** The grass for this preset (none on low), in patches kept off the trail, plazas, the quarry pit, the arena and anything placed. */
-  private buildGrass(): void {
+  private async buildGrass(): Promise<void> {
+    this.clearGrass();
+    const q = this.quality;
+    if (q === 'low' || !this.grassModels) return;
+    const grass = new GrassField(this.grassSpots, this.grassModels, q);
+    // Its textures and shaders are made before it's drawn.
+    this.uploadTextures(this.grassModels.values());
+    await this.prepare([grass.group]);
+    if (this.quality !== q) return grass.dispose(); // the preset changed meanwhile, and it has grass of its own
+    this.clearGrass();
+    this.grass = grass;
+    this.group.add(grass.group);
+  }
+
+  private clearGrass(): void {
     this.grass?.dispose();
     this.grass = null;
-    if (this.quality === 'low' || !this.grassModels) return;
-    this.grass = new GrassField(this.grassSpots, this.grassModels, this.quality);
-    this.group.add(this.grass.group);
-    // Its shaders and textures now, not the first time it comes into view.
-    this.warmUp(this.grassModels.values());
-    this.compileEverything();
   }
 
   /** Re-tune for a quality level: grass density, post-processing, hotspot lights. */
@@ -710,7 +756,6 @@ export class EmberholdWorld {
   private applyQuality(): void {
     const q = this.quality;
     this.grassSpots = scatterGrass(q);
-    this.buildGrass();
     this.cover?.dispose();
     this.cover?.group.removeFromParent();
     this.cover = q === 'low' ? null : new GroundCover(q, (x, y, z) => this.colliders.blocksPoint(x, y + 0.3, z, 0.15));
@@ -735,6 +780,7 @@ export class EmberholdWorld {
     }
     // Low quality: a shorter view with denser fog hides the reduced draw distance.
     if (!this.underground) this.fog.density = TIMES[this.time].fog[1] * (q === 'low' ? 1.8 : 1);
+    void this.buildGrass();
   }
 
   /**
@@ -757,32 +803,26 @@ export class EmberholdWorld {
   private underground = false;
 
   /**
-   * Compile every shader the scene can need now, hidden things included (distant scenery, enemies far away, the Depths),
-   * so none is compiled in the middle of play: a first sight of something used to stall a frame for 100-400 ms.
+   * Build every shader the scene can need, hidden things included (distant scenery, enemies far away, the Depths), so
+   * none is built in the middle of play: a first sight of something used to stall a frame for 100-400 ms. Resolves when
+   * they're ready to draw with (Shaders.ts).
    */
-  compileEverything(): void {
-    const hidden: THREE.Object3D[] = [];
-    this.scene.traverse((o) => {
-      if (o.visible || (o as THREE.Light).isLight) return;
-      hidden.push(o);
-      o.visible = true;
-    });
-    // The programs are made now (in compile); only waiting for the driver to finish is asynchronous.
-    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
-    for (const o of hidden) o.visible = false;
+  compileEverything(): Promise<void> {
+    return buildShaders(this.renderer, this.scene, this.camera, this.post);
+  }
+
+  /** The same for what isn't in the scene yet: models that load late are shown once they can be drawn at once. */
+  private prepare(what: THREE.Object3D[]): Promise<void> {
+    return buildShaders(this.renderer, this.scene, this.camera, this.post, what);
   }
 
   /**
-   * What never moves stops being recomputed every frame (three.js otherwise updates every object's matrix each frame,
-   * about a tenth of the frame): the terrain, scenery, the forge, the paths' props. Their visibility can still change.
+   * What never moves isn't worked out every frame (core/still.ts): the terrain, scenery, the forge, the paths' props.
+   * Their visibility can still change.
    */
   private freezeStatic(): void {
     const moving = new Set<THREE.Object3D>([this.sky, this.sun, this.sun.target, this.hemi, this.containers.group, this.lightPool.group]);
-    for (const c of this.group.children) {
-      if (moving.has(c) || !c.matrixWorldAutoUpdate) continue;
-      c.updateMatrixWorld(true);
-      c.matrixWorldAutoUpdate = false;
-    }
+    for (const c of this.group.children) if (!moving.has(c) && !frozen(c)) freeze(c);
   }
 
   setSize(w: number, h: number): void {
@@ -803,6 +843,7 @@ export class EmberholdWorld {
     if (this.frontierProps) for (const c of this.frontierProps.children) if (!(c as THREE.Light).isLight) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < 90;
     // A chunk is 96 m across: keep those whose centre is within 125 m (anything nearer than ~55 m shows).
     for (const c of this.frontierChunks) c.mesh.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < 125;
+    for (const c of this.containers.group.children) c.visible = Math.hypot(c.position.x - focus.x, c.position.z - focus.z) < PROP_SIGHT;
     this.grass?.update(this.camera);
     this.cover?.update(this.camera);
     this.forge?.update(time);
