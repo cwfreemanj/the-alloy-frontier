@@ -7,7 +7,7 @@ import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2, ENEMIE
 import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
-import { ENEMY_POSES, POSE_DEAD, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
+import { ENEMY_POSES, POSE_DEAD, POSE_DEAD_FORWARD, POSE_KNEEL, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
 import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
@@ -424,8 +424,12 @@ export class Enemy {
     this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
     if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
     if (b.state === 'dead') {
-      pose = POSE_DEAD;
-      blend = Math.min(1, dt * 5);
+      // Staged, not one pose eased in (12 Dec 2026): its legs give and it drops to its knees, then it topples, faster
+      // as it goes, onto its back or its front (each enemy its own way down).
+      const forward = hashString(this.spawn.id) % 2 === 0;
+      const down = Math.min(1, Math.max(0, (this.deadTime - 0.3) / 0.55));
+      pose = mixPose(POSE_KNEEL, forward ? POSE_DEAD_FORWARD : POSE_DEAD, down * down);
+      blend = Math.min(1, dt * (this.deadTime < 0.3 ? 9 : 14));
       if (this.deadTime > 2.5) {
         rig.root.position.y = -Math.min(1.5, (this.deadTime - 2.5) * 0.8);
         if (this.deadTime > 4.5) this.object.visible = false;
@@ -474,4 +478,11 @@ export class Enemy {
     }
     if (this.body.coreMaterial) this.body.coreMaterial.emissiveIntensity = 1.2 + glow * 2.5 + (b.phase2 ? 0.8 : 0);
   }
+}
+
+/** A small stable hash of a string (an enemy's id: which way it falls). */
+function hashString(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
 }

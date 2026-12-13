@@ -209,6 +209,66 @@ export interface CreatureRequest {
 }
 
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/** Bones that go slack when a creature dies: limbs, heads and necks, tails, wings, jaws, fingers. */
+const LIMB = /arm|hand|finger|thumb|leg|knee|calf|foot|toe|head|neck|tail|wing|jaw|claw|shin|thigh|clavicle|shoulder/i;
+/** Rig helpers that bend nothing themselves (IK targets, pole vectors, end markers). */
+const HELPER = /ik|pole|target|_end$|end_?\d*$/i;
+const DOWN = new THREE.Vector3(0, -1, 0);
+const sa = new THREE.Vector3();
+const sb = new THREE.Vector3();
+const sc = new THREE.Vector3();
+const sq = new THREE.Quaternion();
+const sw = new THREE.Quaternion();
+const sp = new THREE.Quaternion();
+
+/**
+ * A creature's fall when it dies and its model has no death clip of its own (12 Dec 2026, the creative director: they
+ * fell over stiff as a board). `k` is seconds since death; `fall` which way (forward, back, left, right).
+ *
+ *   0 – 0.2 s     the blow: it rears back
+ *   0.15 – 0.55   its legs give: it sinks and squats a little, leaning toward where it will fall
+ *   0.35 – 0.9    it topples, faster as it goes (gravity), its limbs going slack toward the ground
+ *   0.9 – 1.4     it hits, bounces once and settles, sliding a hand's breadth
+ *
+ * A flier drops out of the air first. Returns the whole body's pitch and roll (radians), lift and slide (metres),
+ * height squash (1 = none) and how slack the limbs are (0..1).
+ */
+export function deathMotion(k: number, fall: 0 | 1 | 2 | 3, hover: number, height: number): { pitch: number; roll: number; lift: number; slide: number; squash: number; limp: number } {
+  const recoil = smoothstep(0, 0.14, k) * (1 - smoothstep(0.14, 0.4, k));
+  const buckle = smoothstep(0.15, 0.55, k);
+  const t = clamp01((k - 0.35) / 0.55);
+  const down = t * t; // accelerating, as a body falls
+  const hit = Math.max(0, k - 0.9);
+  const bounce = k > 0.9 ? Math.sin(hit * 18) * Math.exp(-hit * 7) * 0.1 : 0;
+  const angle = down * (Math.PI / 2) * 0.93 - bounce;
+  const lean = buckle * 0.18; // toward the fall, as the legs go
+  let pitch = 0;
+  let roll = 0;
+  if (fall === 0) pitch = angle + lean - recoil * 0.3;
+  else if (fall === 1) pitch = -angle - lean - recoil * 0.35;
+  else {
+    const side = fall === 2 ? 1 : -1;
+    roll = side * (angle + lean);
+    pitch = -recoil * 0.3 + buckle * 0.12 * (1 - down);
+  }
+  // A flier falls out of the air (from its hover) before it topples; a walker's knees give.
+  const fallen = hover > 0 ? hover * (1 - smoothstep(0, 0.5, k) ** 2) : 0;
+  const sink = buckle * height * 0.08 * (1 - down);
+  return {
+    pitch,
+    roll,
+    lift: fallen + recoil * 0.05 - sink,
+    slide: down * 0.15 * (fall === 1 ? -1 : 1),
+    squash: 1 - buckle * 0.07 * (1 - down),
+    limp: smoothstep(0.3, 1.1, k) * 0.55,
+  };
+}
 
 /** One enemy's creature: its model, its clips, and the whole-body moves around them. */
 export class CreatureBody {
@@ -221,6 +281,10 @@ export class CreatureBody {
   private current: THREE.AnimationAction | null = null;
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private time = Math.random() * 10;
+  /** Which way it falls when it dies: forward, back, or to its left or right (each enemy its own). */
+  private readonly fall = Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3;
+  /** Its limb, head, tail and wing bones, outermost first (for going slack as it dies). */
+  private readonly limbs: THREE.Object3D[] = [];
   readonly coreMaterial = undefined;
   readonly spec: CreatureSpec;
 
@@ -246,6 +310,10 @@ export class CreatureBody {
     this.pivot.add(this.model);
     this.root.add(this.pivot);
     this.mixer = new THREE.AnimationMixer(this.model);
+    this.model.traverse((o) => {
+      if ((o as THREE.Bone).isBone && LIMB.test(o.name) && !HELPER.test(o.name)) this.limbs.push(o);
+    });
+    // (In traversal order: parents before children, so each child turns from where its parent left it.)
     for (const [k, clip] of t.clips) this.actions.set(k, this.mixer.clipAction(clip));
     this.play('idle', 0);
   }
@@ -274,6 +342,8 @@ export class CreatureBody {
     let roll = 0;
     let lift = hover > 0 ? hover + Math.sin(this.time * 2.2) * Math.min(0.12, hover * 0.25) : 0;
     let forward = 0;
+    let squash = 1;
+    let limp = 0;
     if (r.state === 'move') {
       const a = this.actions.get('move') ? this.play('move', 0.2) : this.play('idle', 0.2);
       if (a) a.timeScale = this.t.spec.moveSpeed ? Math.max(0.4, r.speed / this.t.spec.moveSpeed) : 1;
@@ -318,19 +388,65 @@ export class CreatureBody {
       this.play('idle', 0.15);
       pitch = 0.12;
     } else if (r.state === 'dead') {
-      // Falls onto its side over half a second; a flier drops to the ground first.
       this.play('idle', 0.2);
-      const f = easeOut(Math.min(1, r.k * 2));
-      roll = f * (Math.PI / 2) * 0.95;
-      lift = hover * (1 - f);
-      if (this.current) this.current.timeScale = Math.max(0, 1 - r.k * 2);
+      const d = deathMotion(r.k, this.fall, hover, this.height);
+      pitch = d.pitch;
+      roll = d.roll;
+      lift = d.lift;
+      forward = d.slide;
+      squash = d.squash;
+      limp = d.limp;
+      if (this.current) this.current.timeScale = Math.max(0, 1 - r.k * 1.6);
     } else {
       const a = this.play('idle', 0.25);
       if (a) a.timeScale = 1;
     }
     p.rotation.set(pitch, 0, roll);
     p.position.set(0, lift, forward);
+    p.scale.set(1, squash, 1);
     this.mixer.update(dt);
+    if (limp > 0) this.slacken(limp);
+  }
+
+  /**
+   * Let the limbs go slack toward the ground (dying): each limb, head, tail or wing bone turned part of the way from
+   * where it points toward straight down, after the clip has posed it. Works on any skeleton, whatever its bones'
+   * axes, since it turns them in the world, and never puts a limb down through the ground.
+   */
+  private slacken(amount: number): void {
+    this.model.updateMatrixWorld(true);
+    const ground = this.root.getWorldPosition(sa).y;
+    for (const bone of this.limbs) {
+      const child = bone.children.find((c) => (c as THREE.Bone).isBone);
+      if (!child || !bone.parent) continue;
+      bone.getWorldPosition(sa);
+      child.getWorldPosition(sb);
+      const from = sb.sub(sa);
+      const len = from.length();
+      if (len < 1e-5) continue;
+      from.divideScalar(len);
+      const to = sc.copy(from).lerp(DOWN, amount).normalize();
+      // Never down through the ground it lies on: lower the bone only as far as the ground lets its far end go.
+      const floor = (ground + 0.03 - sa.y) / len;
+      if (to.y < floor) {
+        const flat = Math.hypot(to.x, to.z);
+        to.y = Math.max(-1, Math.min(1, floor)); // and a limb already through it (its parent fell) comes back up
+        const h = Math.sqrt(Math.max(0, 1 - to.y * to.y));
+        if (flat > 1e-4) {
+          to.x *= h / flat;
+          to.z *= h / flat;
+        } else {
+          to.x = from.x;
+          to.z = from.z;
+          to.normalize();
+        }
+      }
+      sq.setFromUnitVectors(from, to); // the turn, in the world
+      bone.getWorldQuaternion(sw);
+      bone.parent.getWorldQuaternion(sp);
+      bone.quaternion.copy(sp.invert().multiply(sq).multiply(sw));
+      bone.updateMatrixWorld(true);
+    }
   }
 
   /** Play a guard, stagger or death clip at the state's time, if the model has one. True if it did. */
