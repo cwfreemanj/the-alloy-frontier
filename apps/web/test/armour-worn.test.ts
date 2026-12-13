@@ -370,6 +370,87 @@ describe('worn on a base body', () => {
     }
   });
 
+  it('fits every shape of shield to the forearm, and off the legs (12 Dec 2026)', async () => {
+    // A curved tower shield's face came down through the arm and fist, and its back into the thigh. Every shape the
+    // workshop makes, on both bodies: nothing of the forearm or fist out through the face, no leg inside the shield
+    // standing, walking, running or blocking, and the strap still on the arm (the board's back within 4 cm of it).
+    const named = (b: CharacterBody, n: string) => {
+      let f: THREE.Object3D | null = null;
+      b.root.traverse((o) => {
+        if (!f && (o as THREE.Bone).isBone && o.name.replace(/^mixamorig:?/, '') === n) f = o;
+      });
+      return f as THREE.Object3D | null;
+    };
+    for (const b of [body, slim])
+      for (const shape of ['round', 'heater', 'kite', 'tower', 'cog', 'crescent', 'petal', 'buckler', 'fan']) {
+        const look = await gearLook(`fit_${shape}`, 'epic', { type: 'shield', shape, blend: 'emberhold_smithy' } as never);
+        const piece = wearShield(b, look!)!;
+        const meshes: THREE.Object3D[] = [];
+        piece.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) meshes.push(o);
+        });
+        const ray = new THREE.Raycaster();
+        // The shield's rearmost and frontmost surfaces through a point (local units), cast through its triangles.
+        const through = (p: THREE.Vector3): [number, number] => {
+          let lo = Infinity;
+          let hi = -Infinity;
+          for (const dz of [1000, -1000]) {
+            const from = piece.localToWorld(new THREE.Vector3(p.x, p.y, p.z + dz));
+            const to = piece.localToWorld(new THREE.Vector3(p.x, p.y, p.z - dz));
+            ray.set(from, to.sub(from).normalize());
+            for (const h of ray.intersectObjects(meshes, false)) {
+              const z = piece.worldToLocal(h.point.clone()).z;
+              lo = Math.min(lo, z);
+              hi = Math.max(hi, z);
+            }
+          }
+          return [lo, hi];
+        };
+        const along = (names: string[], f: (p: THREE.Vector3, lo: number, hi: number) => number) => {
+          const pts = names.map((n) => piece.worldToLocal(named(b, n)!.getWorldPosition(new THREE.Vector3())));
+          let worst = -Infinity;
+          for (let i = 0; i + 1 < pts.length; i++)
+            for (let k = 0; k <= 6; k++) {
+              const p = new THREE.Vector3().lerpVectors(pts[i], pts[i + 1], k / 6);
+              const [lo, hi] = through(p);
+              if (lo !== Infinity) worst = Math.max(worst, f(p, lo, hi));
+            }
+          return worst;
+        };
+        const poses: Array<[string, () => void]> = [
+          ['standing', () => { for (let k = 0; k < 24; k++) b.update(1 / 12, { kind: 'loco', speed: 0 }); }],
+          ['walking', () => { for (let k = 0; k < 5; k++) b.update(1 / 12, { kind: 'loco', speed: 1.6 }); }],
+          ['running', () => { for (let k = 0; k < 6; k++) b.update(1 / 12, { kind: 'loco', speed: 5 }); }],
+          ['blocking', () => { for (let k = 0; k < 6; k++) b.update(1 / 12, { kind: 'clip', clip: 'p_block', time: 0.5, fade: 0 } as never); }],
+        ];
+        for (const [pose, go] of poses) {
+          go();
+          b.root.updateMatrixWorld(true);
+          const ws = piece.getWorldScale(new THREE.Vector3()).z;
+          // Out through the face: the arm reaching past the front while part of it is still behind it (an arm wholly in
+          // front of a shield, as a fist before an open crescent's horn, isn't through it).
+          const through = (r: number) => (p: THREE.Vector3, _lo: number, hi: number) => (p.z - r / ws < hi ? p.z + r / ws - hi : -1);
+          const arm = along(['LeftForeArm', 'LeftHand'], through(0.035)) * ws;
+          expect(arm, `${b.id} ${shape} ${pose}: arm out through the face (m)`).toBeLessThan(0.002);
+          // The fingers may graze a rim (a kite's point, blocking: 2 mm), but not reach through the shield. Not the open
+          // crescent's: its fist closes into the grip bar behind it (up to 3 cm on the slim body, as before 12 Dec),
+          // which doesn't show from the front.
+          const fingers = along(['LeftHand', 'LeftHandMiddle2'], through(0.02)) * ws;
+          if (shape !== 'crescent') expect(fingers, `${b.id} ${shape} ${pose}: fingers out through the face (m)`).toBeLessThan(0.01);
+          for (const side of ['Left', 'Right']) {
+            const leg = along([`${side}UpLeg`, `${side}Leg`, `${side}Foot`], (p, lo, hi) => Math.min(p.z + 0.07 / ws - lo, hi - (p.z - 0.07 / ws))) * ws;
+            expect(leg, `${b.id} ${shape} ${pose}: ${side.toLowerCase()} leg inside the shield (m)`).toBeLessThan(0.004);
+          }
+        }
+        // Still strapped on: at the wrist, the board's back within 4 cm of the arm's skin.
+        const wsz = piece.getWorldScale(new THREE.Vector3()).z;
+        const wrist = piece.worldToLocal(named(b, 'LeftHand')!.getWorldPosition(new THREE.Vector3()));
+        const [lo] = through(wrist);
+        if (lo !== Infinity) expect((lo - wrist.z) * wsz - (forearmTop(b, 0.95) ?? 0), `${b.id} ${shape}: strap gap at the wrist (m)`).toBeLessThan(0.04);
+        piece.removeFromParent();
+      }
+  }, 300_000);
+
   it('keeps the upper arm and elbow behind a shield in every pose (playtest 3 Dec)', async () => {
     const clips: Array<{ clip: string; dur: number } | 'idle' | 'walk' | 'run'> = ['idle', 'walk', 'run', { clip: 'p_block', dur: 1 }, { clip: 'p_light1', dur: 1 }, { clip: 'p_light2', dur: 1 }, { clip: 'p_heavy', dur: 1.4 }, { clip: 'p_dodge', dur: 0.6 }, { clip: 'p_stagger', dur: 0.8 }];
     let worstBefore = 0;
