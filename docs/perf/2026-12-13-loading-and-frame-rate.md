@@ -20,7 +20,11 @@ and ran at 30 to 60 FPS. This is what was slow, what changed, and what's still h
 - **The picture is the same** (section 7).
 - **A slower computer now helps itself.** While the player hasn't picked a graphics preset, the picture gets a little
   simpler if the frame rate stays under 45 (section 5).
-- **Not measured:** a slower laptop, other browsers, and the live site.
+- **On the live site** (14 Dec, the same laptop, as a new guest): the title screen came after 5.6 to 7.0 seconds in five
+  visits of six, and after 9.3 in one with the processor 81 to 99% busy. Play begins a second later. It held 50 to 60 FPS
+  for one minute at the full 1920×1080. In three others, with other programs using much of the graphics chip, it fell under
+  45 and automatic graphics stepped in.
+- **Not measured:** a slower laptop and other browsers.
 
 ## 2. How it was measured
 
@@ -143,7 +147,13 @@ The title screen gained the most, because the whole valley is in view: 75 to 77 
   under the settings says what it's doing.
 
 Changing preset used to freeze the game for 1.5 to 7.4 seconds. The new preset's shaders are now built first, while the old
-one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first time, for a game that started on low).
+one is still drawn.
+
+**Corrected on 14 Dec:** this page said the longest frame in a change was 0.15 to 0.26 seconds. That's true of later changes
+(0.12 to 0.22 measured), but **the first change to low still holds the game for about a second**: 0.8 to 1.1 with the game
+otherwise at 60 FPS, and 1.5 to 1.6 on the live site with other programs running. The browser builds the shaders on the
+side, but asking for one is work too, about 16 ms, and the 61 new ones are asked for in one go. The steps to 85% and 70%
+cost nothing.
 
 ## 6. Also faster, and memory
 

@@ -15,6 +15,21 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Browser e2e tests not run: they time out on this machine.
 - **Verified:** I sampled the uncarved ground along the falls: the water is 0.8 to 1.5 m below it from the source to the foot. npm run typecheck passed. npm test: 181 files, 1380 tests passed. npm run build passed. I took screenshots in the game from three sides: the top of the falls sits in the hillside.
 
+## 2026-12-14 14:49 — #185 merged and live
+- **PR:** 185
+- **Asked for:** Neal, 14 Dec: "Yes", to merging #185 into main and putting it live.
+- **Done:**
+  - Merged into main at 14:25 (c9e889e), after GitHub's required check had passed on its last commit (47f96d1) and with main unchanged. The live game served it by 14:26, with nobody on it just after.
+  - Corrected the speed report: it gave 0.15 to 0.26 s as the longest pause when the graphics preset changes. The first change to low takes about a second (below). Added the live site's numbers to it.
+- **Not done / deferred:**
+  - The first change to the low preset holds the game once: for 0.8 to 1.1 s with it otherwise at 60 FPS, and 1.5 to 1.6 s in all three live runs that reached it. It asks for 61 new shaders in one go, about 16 ms each. Asking for a few each frame would spread it out. Waits for Neal's word.
+  - A lost connection still puts a player who is in the mine back on the surface, at every failed attempt to reconnect (Online.ts). That's older than #185. Also waits for Neal's word.
+  - Not tried: a slower laptop, and other browsers.
+- **Verified:**
+  - All 82 files the live site serves are the same as a local build of main.
+  - As a new guest on the live site, in a hidden and muted browser at 1920×1080: the title screen after 5.6, 5.8 and 6.0 s, play 1.0 s later, then walking, a swing, the pause menu, and "Continue as guest" on a second visit. No page errors.
+  - Frame rate there: 50 to 60 FPS for one minute at full size. In three others, with other programs using much of the graphics chip, it fell under 45, and automatic graphics stepped down by itself (85%, 70%, low), as the pause menu says.
+  - The world server takes connections from the main site and from the contest entry's address (101), and refuses another opengame.gg game (401). Accounts are on the real database.
 
 ## 2026-12-14 12:14 — #185's browser tests: all 76 pass, once one test waits for its own swing
 - **PR:** 185
