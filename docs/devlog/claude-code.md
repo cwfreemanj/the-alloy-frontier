@@ -4,6 +4,7 @@ Detailed record of the work Claude did on Alloy Frontier. Newest first. Times ar
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
 ## 2026-12-14 17:01 — The mine survives a lost connection, and the drop to low graphics no longer freezes
+- **PR:** 188
 - **Asked for:** Neal, 14 Dec: "Yes, fix both" (the two bugs found while #185 went live).
 - **Done:**
   - The mine: a lost connection, and every failed attempt to reconnect, brought players up to the quarry. Now they stay where they are. When it's back, the server takes in a guest where they stand in the adit, and a signed-in character where it last saw it (comeBack in worldRoom.ts). docs/mine.md had decided the opposite, and now says this.
