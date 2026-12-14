@@ -12,6 +12,11 @@ import { OUT, SOURCE } from './paths.mjs';
 const [id, file, name] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const base = process.argv.includes('--base');
 const flipV = process.argv.includes('--flip-v');
+// --bind: put the bones back in their bind pose first (an animation downloaded with its skin stands in the clip's pose).
+const bindPose = process.argv.includes('--bind');
+// --texture=<colour.png>[,<alpha.png>]: pictures kept beside the FBX instead of in it.
+const texArg = (process.argv.find((a) => a.startsWith('--texture=')) ?? '').slice(10);
+const texture = texArg ? { color: texArg.split(',')[0], alpha: texArg.split(',')[1] } : null;
 // --small: 512 px textures (enemies seen at a distance); --join: merge primitives that share a material.
 const texSize = process.argv.includes('--small') ? 512 : 1024;
 const joinPrims = process.argv.includes('--join');
@@ -25,7 +30,7 @@ if (!id || !file || !name) {
 }
 const src = `${SOURCE}/${dir}/${file}`;
 const out = `${OUT}/${id}.glb`;
-const m = await convertCharacter({ src, out, flipV, texSize, joinPrims, simplifyRatio });
+const m = await convertCharacter({ src, out, flipV, texSize, joinPrims, simplifyRatio, bindPose, texture });
 const manifestPath = `${OUT}/manifest.json`;
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const v = crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex').slice(0, 10);

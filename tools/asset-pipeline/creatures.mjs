@@ -15,6 +15,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, resample, simplify, weld, meshopt, textureCompress, metalRough } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { parseFile } from './lib.mjs';
 import { OUT as MODELS } from './paths.mjs';
 import { rigSentinel } from './sentinel-rig.mjs';
@@ -33,6 +35,13 @@ const JOBS = {
   cyclops: { src: 'ba71a0c9-cyclops_rig.glb', ratio: 1 },
   // Quarry Sentinel: BlakkMato's Boss Emiss Test (CC BY 4.0), a still mesh with a glow map (from its FBX), given a
   // skeleton and clips by sentinel-rig.mjs.
+  // The Frazil (Rimeglass Hollow), grown big (14 Dec 2026): the Golem Animation download (CC BY 4.0), a rigged and
+  // animated FBX with its own clips (idle, a walk, four attacks, a roar), kept as they are.
+  golem: { animatedFbx: 'golem/source/Model.fbx', color: 'golem/textures/GOLEM_SKIN_rock_12.png' },
+  // A fiddler crab for the riverbanks (ambient, 14 Dec 2026): Bohdan Lvov's Dancing Crab – Uca Mjoebergi (CC BY 4.0),
+  // with its mating dance.
+  // (It stands on a ground plane of its own, which is dropped.)
+  crab: { animatedFbx: 'crab/DancingCrabDance.fbx', color: 'crab/FullyAssembled_initialShadingGroup_Diffuse.jpg', drop: ['pPlane1'] },
   sentinel_knight: { fbx: 'boss/source/BOSS_model_final.fbx', color: 'boss/textures/BOSS_model_final_phong1_AlbedoTransparency.png', glow: 'boss/textures/BOSS_model_final_phong1_Emission.png', rig: rigSentinel },
 };
 
@@ -79,10 +88,35 @@ async function fromFbx(dir, job) {
   return doc;
 }
 
+/**
+ * A rigged, animated FBX (its skeleton, skin and clips) as a glTF document, with its colour picture: three reads the FBX,
+ * its exporter writes the skinned mesh and every clip, and the picture is put on afterwards (the exporter can't read
+ * pictures in Node).
+ */
+async function fromAnimatedFbx(dir, job) {
+  const { root } = parseFile(path.join(dir, job.animatedFbx));
+  root.updateMatrixWorld(true);
+  const dropped = [];
+  root.traverse((o) => o.isMesh && job.drop?.includes(o.name) && dropped.push(o));
+  for (const o of dropped) o.removeFromParent();
+  const mat = new THREE.MeshStandardMaterial({ name: 'body', color: 0xffffff, roughness: 0.8, metalness: 0 });
+  root.traverse((o) => {
+    if (o.isMesh) o.material = mat;
+  });
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: false, animations: root.animations });
+  const doc = await io.readBinary(new Uint8Array(glb));
+  const tex = doc
+    .createTexture('body')
+    .setMimeType('image/png')
+    .setImage(await sharp(fs.readFileSync(path.join(dir, job.color))).resize(512, 512).png().toBuffer());
+  for (const m of doc.getRoot().listMaterials()) m.setBaseColorTexture(tex).setMetallicFactor(0).setRoughnessFactor(0.8);
+  return doc;
+}
+
 async function make(dir, id, job) {
-  const doc = job.fbx ? await fromFbx(dir, job) : await io.read(path.join(dir, job.src));
+  const doc = job.animatedFbx ? await fromAnimatedFbx(dir, job) : job.fbx ? await fromFbx(dir, job) : await io.read(path.join(dir, job.src));
   if (job.rig) job.rig(doc);
-  if (!job.fbx) {
+  if (!job.fbx && !job.animatedFbx) {
     await doc.transform(metalRough());
     keepColourAndGlow(doc);
   }

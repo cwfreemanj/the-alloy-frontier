@@ -45,9 +45,14 @@ export interface CreatureSpec {
   hover?: number;
   /** Turned this far (radians) so it faces the way it moves. */
   yaw?: number;
+  /** A wash over its own colours (multiplied in), with a faint glow of its own: a frost on rock, say. */
+  tint?: { color: string; glow?: string; glowStrength?: number };
 }
 
-/** Which enemies wear which model (the block rig's placeholders, replaced). */
+/** Models here that aren't enemies: ambient life (world/Critters.ts). */
+export const AMBIENT: ReadonlySet<string> = new Set(['crab']);
+
+/** Which enemies wear which model (the block rig's placeholders, replaced), and the ambient creatures (AMBIENT). */
 export const CREATURES: Record<string, CreatureSpec> = {
   // The Clinker, a slag hulk that blocks and slams: Toni García Vilche's Minotaur (CC BY 4.0). Its one long clip is a
   // walk, a turn to its T-pose, a charging swing and a ready stance; the walk and the swing are used.
@@ -63,11 +68,27 @@ export const CREATURES: Record<string, CreatureSpec> = {
   },
   // The Tuyère, which keeps its distance and breathes a long blast: DJMaesen's Lizardman (CC BY 4.0), idle only.
   tuyere: { file: 'lizardman.glb', size: 2.0, fit: 'height', idle: { clip: 'idleloop' } },
-  // The Glass Wisp, a hovering caster: LasquetiSpice's Animated Dragon (CC BY 4.0), always in flight, glass-tinted.
+  // The Newfound Wyvern (glass_wisp; the Glass Wisp until 14 Dec 2026), a hovering caster: LasquetiSpice's Animated Dragon (CC BY 4.0), always in flight, glass-tinted.
   glass_wisp: { file: 'wyrm.glb', size: 2.4, fit: 'length', idle: { clip: 'Flying' }, hover: 1.5 },
   // The Puckfist (the Deepwood), squat and quick to burst: DM-913's Cyclops Rig (CC BY 4.0), idle only; its puff and
   // its burst keep their rules, the body rears and lunges as a whole (12 Dec 2026).
   puckfist: { file: 'cyclops.glb', size: 1.8, fit: 'height', idle: { clip: 'Idle' } },
+  // Not an enemy: the fiddler crabs on the riverbanks (world/Critters.ts). Bohdan Lvov's Dancing Crab – Uca
+  // Mjoebergi (CC BY 4.0), dancing (14 Dec 2026).
+  crab: { file: 'crab.glb', size: 0.32, fit: 'length', idle: { clip: 'Dance' } },
+  // The Frazil (Rimeglass Hollow), grown to a golem's size (14 Dec 2026, the creative director): the Golem Animation
+  // download (CC BY 4.0), with its own idle, walk and attacks, and frost over its rock. Its Sliver is a backhand.
+  frazil: {
+    file: 'golem.glb',
+    size: 2.3,
+    fit: 'height',
+    idle: { clip: 'idle' },
+    move: { clip: 'walkNormal' },
+    moveSpeed: 1.3,
+    attack: { clip: 'attack6' },
+    attacks: { sliver: { clip: 'attack6' } },
+    tint: { color: '#d4ecff', glow: '#1d3a52', glowStrength: 0.35 },
+  },
   // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0). It came as a
   // still mesh; tools/asset-pipeline/sentinel-rig.mjs gave it a skeleton and its clips (12 Dec 2026): a breathing idle,
   // a stomping walk, the Piston Jab, the Ironglass Quake's overhead slam, a crossed-arm guard, a stagger and a fall.
@@ -215,6 +236,61 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 /** Bones that go slack when a creature dies: limbs, heads and necks, tails, wings, jaws, fingers. */
 const LIMB = /arm|hand|finger|thumb|leg|knee|calf|foot|toe|head|neck|tail|wing|jaw|claw|shin|thigh|clavicle|shoulder/i;
+/** The bones a made walk or blow turns: thighs, knees, upper arms, forearms, and the trunk. */
+interface Limbs {
+  thighL?: THREE.Object3D;
+  thighR?: THREE.Object3D;
+  kneeL?: THREE.Object3D;
+  kneeR?: THREE.Object3D;
+  armL?: THREE.Object3D;
+  armR?: THREE.Object3D;
+  foreL?: THREE.Object3D;
+  foreR?: THREE.Object3D;
+  spine?: THREE.Object3D;
+}
+
+/**
+ * Find a skeleton's limbs by name, whatever its rig calls them: Mixamo's LeftUpLeg/LeftLeg, a Blender rig's Thigh.L and
+ * Shin.L, a 3ds Max biped's L_Thigh and L_Calf, the lizardman's L_leg and L_knee... (an export's _07 number dropped).
+ */
+export function limbsOf(model: THREE.Object3D): Limbs | null {
+  const bones: THREE.Object3D[] = [];
+  model.traverse((o) => (o as THREE.Bone).isBone && !HELPER.test(o.name) && bones.push(o));
+  const plainName = (o: THREE.Object3D) => o.name.replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+  // (three drops a name's dots as it loads it: a Blender rig's Thigh.L comes as ThighL.)
+  const side = (n: string): 'L' | 'R' | null => (/(^|[_.\s])L($|[_.\s])|^Left|\.L$|_L_|^L_|[a-z]L$/.test(n) ? 'L' : /(^|[_.\s])R($|[_.\s])|^Right|\.R$|_R_|^R_|[a-z]R$/.test(n) ? 'R' : null);
+  const find = (re: RegExp, s: 'L' | 'R' | null) => bones.find((b) => re.test(plainName(b)) && (s === null || side(plainName(b)) === s));
+  const thigh = /UpLeg|Thigh(?![\s_]*Base)|(^|_)leg$/i;
+  const knee = /(?<!Up)Leg$|Shin|Calf|knee/i;
+  const arm = /(?<!Fore)Arm$|UpperArm|Upperarm|(^|_)arm$/i;
+  const fore = /ForeArm|Forearm|elbow/i;
+  const L: Limbs = {
+    thighL: find(thigh, 'L'),
+    thighR: find(thigh, 'R'),
+    kneeL: find(knee, 'L'),
+    kneeR: find(knee, 'R'),
+    armL: find(arm, 'L'),
+    armR: find(arm, 'R'),
+    foreL: find(fore, 'L'),
+    foreR: find(fore, 'R'),
+    spine: find(/^(Spine1?|spine|chest|Torso|Spine_?1?)$/i, null),
+  };
+  return L.thighL && L.thighR ? L : null;
+}
+
+/** Turn a bone by `angle` about a world axis, from where it stands now (its children follow). */
+function turnInWorld(bone: THREE.Object3D, axis: THREE.Vector3, angle: number): void {
+  if (!bone.parent) return;
+  sq.setFromAxisAngle(axis, angle);
+  bone.getWorldQuaternion(sw);
+  bone.parent.getWorldQuaternion(sp);
+  bone.quaternion.copy(sp.invert().multiply(sq).multiply(sw));
+  bone.updateMatrixWorld(true);
+}
+const sv = new THREE.Vector3();
+const su = new THREE.Vector3();
+const sq2 = new THREE.Quaternion();
+
 /** Rig helpers that bend nothing themselves (IK targets, pole vectors, end markers). */
 const HELPER = /ik|pole|target|_end$|end_?\d*$/i;
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -273,12 +349,18 @@ export class CreatureBody {
   readonly root = new THREE.Group();
   /** The model, scaled and stood on the ground; the root's own transform is left to the enemy (respawn, sinking). */
   private readonly pivot = new THREE.Group();
-  private readonly model: THREE.Object3D;
+  /** The model itself, under the pivot (its bones, for the made walk and its tests). */
+  readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private current: THREE.AnimationAction | null = null;
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private time = Math.random() * 10;
+  /** The bones a walk or a blow is made from, when its download has no clip for them (null: none found). */
+  private readonly limbsBy: Limbs | null;
+  /** Where it is in its stride (radians), and how much of the stride is still being let go of after it stops. */
+  private stride = Math.random() * Math.PI * 2;
+  private gaitLeft = 0;
   /** Which way it falls when it dies: forward, back, or to its left or right (each enemy its own). */
   private readonly fall = Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3;
   /** Its limb, head, tail and wing bones, outermost first (for going slack as it dies). */
@@ -298,6 +380,14 @@ export class CreatureBody {
       if (!m.isMesh) return;
       const list = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => {
         const c = (x as THREE.MeshStandardMaterial).clone();
+        const tint = t.spec.tint;
+        if (tint) {
+          c.color.multiply(new THREE.Color(tint.color));
+          if (tint.glow) {
+            c.emissive.set(tint.glow);
+            c.emissiveIntensity = tint.glowStrength ?? 0.25;
+          }
+        }
         c.userData.baseEmissive = '#' + c.emissive.getHexString();
         c.userData.baseIntensity = c.emissiveIntensity;
         this.materials.push(c);
@@ -311,6 +401,7 @@ export class CreatureBody {
     this.model.traverse((o) => {
       if ((o as THREE.Bone).isBone && LIMB.test(o.name) && !HELPER.test(o.name)) this.limbs.push(o);
     });
+    this.limbsBy = limbsOf(this.model);
     // (In traversal order: parents before children, so each child turns from where its parent left it.)
     for (const [k, clip] of t.clips) this.actions.set(k, this.mixer.clipAction(clip));
     this.play('idle', 0);
@@ -342,13 +433,19 @@ export class CreatureBody {
     let forward = 0;
     let squash = 1;
     let limp = 0;
+    // A walk or a strike made from its limbs, for a model with no clip of its own for it (see gait()).
+    let gaitAmount = 0;
+    let swing: number | null = null;
     if (r.state === 'move') {
       const a = this.actions.get('move') ? this.play('move', 0.2) : this.play('idle', 0.2);
       if (a) a.timeScale = this.t.spec.moveSpeed ? Math.max(0.4, r.speed / this.t.spec.moveSpeed) : 1;
-      // No walk of its own: a heavy bob and sway with its stride.
+      // No walk of its own: its legs stride (gait() below), and it bobs and sways with them.
       if (!this.actions.get('move') && !hover) {
-        lift += Math.abs(Math.sin(this.time * 6)) * 0.06 * Math.min(1, r.speed / 2);
-        roll = Math.sin(this.time * 6) * 0.04 * Math.min(1, r.speed / 2);
+        const pace = this.stridePace(r.speed);
+        this.stride += dt * pace;
+        gaitAmount = Math.min(1, r.speed / 1.2);
+        lift += Math.abs(Math.sin(this.stride)) * 0.05 * gaitAmount;
+        roll = Math.sin(this.stride) * 0.035 * gaitAmount;
       }
       pitch = 0.06 * Math.min(1, r.speed / 3);
     } else if (r.state === 'windup' || r.state === 'strike' || r.state === 'recover') {
@@ -363,6 +460,7 @@ export class CreatureBody {
         atk.time = Math.min(d - 1e-3, at * d);
       } else {
         this.play('idle', 0.15);
+        swing = r.state === 'windup' ? -easeOut(r.k) : r.state === 'strike' ? -1 + 1.9 * easeOut(Math.min(1, r.k * 1.6)) : 0.9 * (1 - r.k);
         // Rear back as it winds up, a tremble at the end; lunge on the strike; settle.
         if (r.state === 'windup') {
           pitch = -0.28 * easeOut(r.k);
@@ -403,7 +501,64 @@ export class CreatureBody {
     p.position.set(0, lift, forward);
     p.scale.set(1, squash, 1);
     this.mixer.update(dt);
+    if (gaitAmount > 0 || this.gaitLeft > 0) {
+      this.gaitLeft = gaitAmount > 0 ? gaitAmount : Math.max(0, this.gaitLeft - dt * 4);
+      this.gait(this.stride, gaitAmount > 0 ? gaitAmount : this.gaitLeft);
+    }
+    if (swing !== null) this.strike(swing);
     if (limp > 0) this.slacken(limp);
+  }
+
+  /** Strides per second, as radians of the step cycle: bigger bodies step slower. */
+  private stridePace(speed: number): number {
+    return Math.min(9, 3.2 + speed * 2.2) * Math.sqrt(2 / Math.max(1, this.height));
+  }
+
+  /**
+   * A walk from the model's own limbs (14 Dec 2026, the creative director: Tuyère "walks around like a stiff board"):
+   * its thighs swing fore and aft in turn, the knee of the leg coming forward bends, its arms swing against its legs and
+   * its trunk turns a little with them. For a model whose download has no walk; laid over its idle each frame. The
+   * limbs are turned in the world, about the body's own right-hand axis, so it works whatever axes its skeleton has.
+   */
+  private gait(phase: number, amount: number): void {
+    const L = this.limbsBy;
+    if (!L) return;
+    this.model.updateMatrixWorld(true);
+    const right = sv.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(sq2)).normalize();
+    const up = su.set(0, 1, 0);
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    const turns: Array<[THREE.Object3D | undefined, THREE.Vector3, number]> = [
+      [L.thighL, right, -0.42 * s * amount],
+      [L.thighR, right, 0.42 * s * amount],
+      // The knee bends while its leg swings through (forward, off the ground).
+      [L.kneeL, right, 0.75 * Math.max(0, -c) * amount],
+      [L.kneeR, right, 0.75 * Math.max(0, c) * amount],
+      [L.armL, right, 0.32 * s * amount],
+      [L.armR, right, -0.32 * s * amount],
+      [L.foreL, right, -0.25 * amount],
+      [L.foreR, right, -0.25 * amount],
+      [L.spine, up, 0.08 * s * amount],
+    ];
+    for (const [bone, axis, angle] of turns) if (bone && angle) turnInWorld(bone, axis, angle);
+  }
+
+  /**
+   * A blow from the model's own arm, for one with no attack clip: `swing` runs from −1 (wound up, the arm raised high
+   * behind the head) through 0 to +1 (struck through, low in front). The trunk twists and leans with it.
+   */
+  private strike(swing: number): void {
+    const L = this.limbsBy;
+    if (!L) return;
+    this.model.updateMatrixWorld(true);
+    const right = sv.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(sq2)).normalize();
+    const up = su.set(0, 1, 0);
+    // Raised: the arm turned up past the head; struck: swept down and forward.
+    if (L.spine) turnInWorld(L.spine, up, -0.35 * swing);
+    // (A turn of −a about the right-hand axis brings a hanging arm forward and up.)
+    if (L.armR) turnInWorld(L.armR, right, swing < 0 ? 2.4 * swing : -0.8 * swing);
+    if (L.foreR) turnInWorld(L.foreR, right, swing < 0 ? 0.9 * swing : 0.2 * swing);
+    if (L.armL) turnInWorld(L.armL, right, -0.4 * Math.abs(swing));
   }
 
   /**

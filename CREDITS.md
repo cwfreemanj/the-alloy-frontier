@@ -18,11 +18,19 @@ clips cut or added.
 - "Lizardman" by DJMaesen (https://sketchfab.com/bumstrum), CC BY 4.0:
   https://sketchfab.com/3d-models/lizardman-a710eb3eaeab4200a2ff83abc9b0c4db (the Tuyère)
 - "Animated Dragon Three Motion Loops" by LasquetiSpice (https://sketchfab.com/LasquetiSpice), CC BY 4.0:
-  https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29 (the Glass Wisp)
+  https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29 (the Newfound Wyvern)
 - "Cyclops Rig" by DM-913 (https://sketchfab.com/SuperKapoo913), CC BY 4.0:
   https://sketchfab.com/3d-models/cyclops-rig-e5cc86878c314f5bae6d7268bb7541d9 (the Puckfist)
 - "Boss Emiss Test" by BlakkMato, CC BY 4.0, based on "Chunky Knight":
   https://sketchfab.com/3d-models/boss-emiss-test-afa4846713ba4e43910f2041977ea969 (the Quarry Sentinel)
+- "Stelae knight" by Muru (https://sketchfab.com/muru), CC BY 4.0:
+  https://sketchfab.com/3d-models/stelae-knight-0a795ae613f2496e955974ca37bf1e94 (the Sow)
+- "Giant - (Mutant)" by Vampy (https://sketchfab.com/sohailshubam), CC BY 4.0 (Mixamo's Warrok):
+  https://sketchfab.com/3d-models/giant-mutant-4d70abd949af4023a87801f392c43115 (the Merewife)
+- "golem animation" by blam (https://sketchfab.com/Blam577895), CC BY 4.0:
+  https://sketchfab.com/3d-models/golem-animation-decdf5dad619408f9ff02dbf23a19a87 (the Frazil)
+- "Dancing Crab - Uca Mjoebergi" by Bohdan Lvov (https://sketchfab.com/ostapblendercg), CC BY 4.0:
+  https://sketchfab.com/3d-models/dancing-crab-uca-mjoebergi-280863886fee409ab3c8168f07caa89f (the riverbank crabs)
 
 ## Also in the game
 

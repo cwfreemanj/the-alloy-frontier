@@ -89,16 +89,9 @@ export class InventoryScreen {
     const items = this.sorted(inv.itemOrder.map((id) => inv.items[id]).filter(Boolean));
     const group = (it: ItemInstance): Show => (equipInfo(it).tool ? 'tools' : slotsFor(it)[0] === 'weapon' ? 'weapons' : 'armor');
     const of = (g: Show) => items.filter((it) => group(it) === g);
-    const mats = (Object.keys(MATERIALS) as MaterialId[])
-      .filter((id) => MATERIALS[id].kind !== 'consumable' && materialTotal(inv, id) > 0)
-      .sort(
-        (a, b) =>
-          KIND_ORDER.indexOf(MATERIALS[a].kind) - KIND_ORDER.indexOf(MATERIALS[b].kind) ||
-          RARITY_ORDER.indexOf(materialRarity(b)) - RARITY_ORDER.indexOf(materialRarity(a)) ||
-          materialName(a).localeCompare(materialName(b)),
-      );
-    const scrolls = Object.entries(inv.scrolls ?? {});
-    const recipes = forgeableFound(inv).filter((bp) => bp.brew);
+    const mats = this.sortedMaterials((Object.keys(MATERIALS) as MaterialId[]).filter((id) => MATERIALS[id].kind !== 'consumable' && materialTotal(inv, id) > 0));
+    const scrolls = this.sortedScrolls(Object.entries(inv.scrolls ?? {}));
+    const recipes = this.sortedScrolls(forgeableFound(inv).filter((bp) => bp.brew).map((bp) => [bp.id, bp] as [string, GeneratedBlueprint])).map(([, bp]) => bp);
     const potions = Object.values(BREWS).reduce((n, r) => n + materialTotal(inv, r.output), 0);
     this.settle();
 
@@ -116,7 +109,7 @@ export class InventoryScreen {
       this.show,
       (id) => ((this.show = id as Show), this.well.reset(), this.d.redraw()),
       false,
-      ['all', 'weapons', 'armor', 'tools'].includes(this.show) ? this.sortPicker() : null,
+      this.sortPicker(),
     );
 
     const gear = (list: ItemInstance[]) => list.map((it) => this.gearTile(it));
@@ -170,8 +163,39 @@ export class InventoryScreen {
     });
   }
 
+  /**
+   * Materials in the chosen order (14 Dec 2026: the sort reached only the gear): by rating, the best lot's quality;
+   * by recent, the one gathered last; by name; by rarity. Kind, rarity and name settle ties, as the shelf always had.
+   */
+  private sortedMaterials(ids: MaterialId[]): MaterialId[] {
+    const lots = this.inv.lots;
+    const best = (id: MaterialId) => lots.reduce((q, l) => (l.materialId === id && l.quantity > 0 ? Math.max(q, l.quality) : q), 0);
+    const last = (id: MaterialId) => lots.reduce((at, l, i) => (l.materialId === id && l.quantity > 0 ? i : at), -1);
+    const usual = (a: MaterialId, b: MaterialId) =>
+      KIND_ORDER.indexOf(MATERIALS[a].kind) - KIND_ORDER.indexOf(MATERIALS[b].kind) ||
+      RARITY_ORDER.indexOf(materialRarity(b)) - RARITY_ORDER.indexOf(materialRarity(a)) ||
+      materialName(a).localeCompare(materialName(b));
+    return [...ids].sort((a, b) => {
+      if (this.sort === 'rating') return best(b) - best(a) || usual(a, b);
+      if (this.sort === 'name') return materialName(a).localeCompare(materialName(b));
+      if (this.sort === 'rarity') return RARITY_ORDER.indexOf(materialRarity(b)) - RARITY_ORDER.indexOf(materialRarity(a)) || usual(a, b);
+      return last(b) - last(a) || usual(a, b);
+    });
+  }
+
+  /** Blueprints (and brewing recipes) in the chosen order: by rating or rarity, the rarest first; by recent, the newest; by name. */
+  private sortedScrolls(list: Array<[string, GeneratedBlueprint]>): Array<[string, GeneratedBlueprint]> {
+    const order = new Map(list.map(([id], i) => [id, i]));
+    const rare = (bp: GeneratedBlueprint) => RARITY_ORDER.indexOf(bp.rarity);
+    return [...list].sort(([ia, a], [ib, b]) => {
+      if (this.sort === 'name') return a.name.localeCompare(b.name);
+      if (this.sort === 'recent') return order.get(ib)! - order.get(ia)!;
+      return rare(b) - rare(a) || a.name.localeCompare(b.name);
+    });
+  }
+
   private sortPicker(): HTMLElement {
-    const sel = h('select', { class: 'cs-select', 'aria-label': 'Sort gear' }, ...(['rating', 'recent', 'name', 'rarity'] as SortKey[]).map((k) => h('option', { value: k, selected: k === this.sort }, `By ${k}`))) as HTMLSelectElement;
+    const sel = h('select', { class: 'cs-select', 'aria-label': 'Sort' }, ...(['rating', 'recent', 'name', 'rarity'] as SortKey[]).map((k) => h('option', { value: k, selected: k === this.sort }, `By ${k}`))) as HTMLSelectElement;
     sel.addEventListener('change', () => ((this.sort = sel.value as SortKey), this.d.redraw()));
     return sel;
   }

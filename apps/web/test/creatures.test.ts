@@ -7,7 +7,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { ENEMIES } from '@alloy/game-rules';
-import { CREATURES, partOf } from '../src/entities/models/Creatures';
+import { AMBIENT, CREATURES, partOf } from '../src/entities/models/Creatures';
 
 const DIR = resolve(__dirname, '../public/models/creatures');
 const ROOT = resolve(__dirname, '../../..');
@@ -23,7 +23,8 @@ describe('creature models', () => {
   it('belong to real enemies, ship small, and have the clips they name', () => {
     const defs = ENEMIES as Record<string, unknown>;
     for (const [type, spec] of Object.entries(CREATURES)) {
-      expect(defs[type], type).toBeTruthy();
+      // (Ambient creatures, the riverbank crabs, aren't enemies.)
+      if (!AMBIENT.has(type)) expect(defs[type], type).toBeTruthy();
       // Memory: each model well under a megabyte on disk (they were 3 to 37 MB as downloaded).
       expect(statSync(resolve(DIR, spec.file)).size, spec.file).toBeLessThan(700 * 1024);
       const names = new Set((gltfJson(spec.file).animations ?? []).map((a) => a.name));

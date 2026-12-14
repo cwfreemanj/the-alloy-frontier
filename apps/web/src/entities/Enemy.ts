@@ -10,7 +10,8 @@ import { Telegraph } from '../fx/Effects';
 import { freeze, thaw } from '../core/still';
 import { ENEMY_POSES, POSE_DEAD, POSE_DEAD_FORWARD, POSE_KNEEL, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
 import { TrainingPost } from './TrainingPost';
-import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
+import { buildConstructArm, buildHatchet, buildShield } from './Weapons';
+import { buildWardenBlade, WARDEN_BLADES } from './WardenBlade';
 import { CharacterBody, createBody, phaseClipTime, type AnimRequest } from './models/Characters';
 import { ENEMY_ANIMS, type RoleAnims } from './models/animSets';
 import { reelTime } from './models/reel';
@@ -41,7 +42,8 @@ const STYLES: Record<string, RigStyle> = {
 /** Enemies that carry the Scavenger's hatchet. */
 const HATCHET = new Set(['scavenger', 'raider', 'raider_captain', 'cinder_scavenger', 'thorn_scavenger']);
 /** Elites that carry the Warden's furnace blade. */
-const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus', 'mere_keeper']);
+// The Merewife (a clawed giant since 14 Dec 2026) carries no blade.
+const GREAT_BLADE = new Set(['warden', 'magma_warden', 'frost_colossus']);
 
 // No resting tints (11 Dec 2026): the creative director wants every enemy in its model's own colours, without the red
 // or blue wash the borrowed bodies wore (applyTint).
@@ -66,9 +68,27 @@ function buildEnemyBody(type: string): { body: Rig | CharacterBody | TrainingPos
   const model = anims ? createBody(anims.model, anims.heightM, anims.loco) : null;
   if (model) {
     if (HATCHET.has(type)) model.rHand.add(buildHatchet());
+    // The Frost Colossus under a rime (14 Dec 2026, the creative director: "a slight white and blue tint ... a more
+    // frosty appearance"): its colours washed toward ice-white and blue, with a faint cold glow.
+    if (type === 'frost_colossus') {
+      for (const m of model.materials) {
+        m.color.lerp(new THREE.Color('#e4f2ff'), 0.35).multiply(new THREE.Color('#d6e8ff'));
+        m.emissive.set('#16324a');
+        m.emissiveIntensity = 0.45;
+        m.userData.baseEmissive = '#16324a';
+        m.userData.baseIntensity = 0.45;
+      }
+    }
+    // A weapon the model came with (the Sow's Stelae Knight and its greatsword), a little shorter than as modelled so it
+    // swings clear of the Pig Bed's walls.
+    const own = model.prop();
+    if (own) {
+      own.scale.multiplyScalar(0.8);
+      model.rHand.add(own);
+    }
     if (GREAT_BLADE.has(type)) {
-      // A furnace-forged great blade sized to the Warden.
-      const blade = buildSword({ blueprintId: 'ironglass_longsword', forge: { specialization: 'heavy' }, result: { imbuements: [], rarity: 'common' } } as unknown as Parameters<typeof buildSword>[0]);
+      // The Warden's own great blade (WardenBlade.ts), forge-hot; the Frost Colossus's gone cold.
+      const blade = buildWardenBlade(type === 'frost_colossus' ? WARDEN_BLADES.frost : WARDEN_BLADES.forge);
       blade.group.scale.setScalar(1.7);
       model.rHand.add(blade.group);
     }

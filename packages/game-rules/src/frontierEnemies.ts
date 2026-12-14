@@ -154,7 +154,9 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
   rime_stalker: hound('rime_stalker', 'Rime Stalker', [['stalker_pelt', 0.55, 1, 1], ['frost_glass', 0.4, 1, 2]], { slash: 1.1, blunt: 0.95 }),
   glass_wisp: {
     id: 'glass_wisp',
-    name: 'Glass Wisp',
+    // Shown as the Newfound Wyvern since 14 Dec 2026 (the creative director); its id stays glass_wisp, so saves, the
+    // server and the Codex's records carry on.
+    name: 'Newfound Wyvern',
     kind: 'construct',
     level: 3,
     maxHealth: 70,
@@ -281,12 +283,13 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     detectRange: 14,
     leashRange: 32,
     attackCooldown: [0.7, 1.3],
-    attacks: [{ id: 'sliver', name: 'Sliver', windup: 0.4, active: 0.12, recovery: 0.45, damage: 6, range: 1.7, shape: 'arc', arcDeg: 70, lunge: 0.8, heavy: false, weight: 1 }],
+    // A golem's body since 14 Dec 2026 (2.3 m, the creative director wanted it bigger): its reach and girth to match.
+    attacks: [{ id: 'sliver', name: 'Sliver', windup: 0.4, active: 0.12, recovery: 0.45, damage: 6, range: 2.3, shape: 'arc', arcDeg: 70, lunge: 0.8, heavy: false, weight: 1 }],
     xp: 12,
     coins: [1, 3],
     respawnSeconds: 80,
-    radius: 0.35,
-    scale: 0.55,
+    radius: 0.75,
+    scale: 1.3,
     attributes: { strength: 1, dexterity: 4, vitality: 1, endurance: 2 },
     resist: { pierce: 0.6, blunt: 1.5, magic: 1.1 },
     drops: [['frost_glass', 0.3, 1, 1], ['rime_flint', 0.2, 1, 1]],
