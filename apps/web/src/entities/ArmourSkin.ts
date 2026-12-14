@@ -165,8 +165,9 @@ export class BodySkin {
    * point rides `fallback` alone.
    */
   sample(x: number, y: number, z: number, allow: Uint8Array | null = null, fallback = 0): { i: [number, number, number, number]; w: [number, number, number, number] } {
-    // Only skin that uses the allowed bones is looked at (all of it, without a limit).
-    const found: Array<{ d: number; j: number }> = [];
+    // The nearest skin that uses the allowed bones (any skin, without a limit), nearest first; of two as near, the one
+    // found first. Kept as it's found: round a hand there are thousands to choose six from, for each of a glove's points.
+    const near: Array<{ d: number; j: number }> = [];
     const cx = Math.floor(x / CELL);
     const cy = Math.floor(y / CELL);
     const cz = Math.floor(z / CELL);
@@ -181,18 +182,22 @@ export class BodySkin {
             const c = this.grid.get(BodySkin.cell(cx + dx, cy + dy, cz + dz));
             if (!c) continue;
             for (const j of c) {
-              if (allow && !usesAllowed(j, this.bones, this.weights, allow)) continue;
               const ex = this.pts[j * 3] - x;
               const ey = this.pts[j * 3 + 1] - y;
               const ez = this.pts[j * 3 + 2] - z;
-              found.push({ d: ex * ex + ey * ey + ez * ez, j });
+              const d = ex * ex + ey * ey + ez * ez;
+              const full = near.length === NEIGHBOURS;
+              if (full && d >= near[NEIGHBOURS - 1].d) continue;
+              if (allow && !usesAllowed(j, this.bones, this.weights, allow)) continue;
+              if (full) near.pop();
+              let n = near.length;
+              while (n > 0 && near[n - 1].d > d) n--;
+              near.splice(n, 0, { d, j });
             }
           }
-      if (extra < 0 && found.length >= NEIGHBOURS) extra = r + 1;
+      if (extra < 0 && near.length === NEIGHBOURS) extra = r + 1;
       if (extra >= 0 && r >= extra) break;
     }
-    found.sort((a, b) => a.d - b.d);
-    const near = found.slice(0, NEIGHBOURS);
     const acc = new Map<number, number>();
     for (const { d, j } of near) {
       const k = 1 / (Math.sqrt(d) + 0.004) ** 2;

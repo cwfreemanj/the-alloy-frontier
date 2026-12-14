@@ -749,6 +749,12 @@ export class GearRack {
   private gear: WornGear = {};
   private pieces: THREE.Object3D[] = [];
   private gen = 0;
+  /**
+   * Body armour as it was last fitted, by what it is, with what each part hangs on. A piece that hasn't changed goes back
+   * on as it was: fitting one takes a tenth of a second or more, and a full set took over a second at every change.
+   */
+  private fitted = new Map<string, Array<{ part: THREE.Object3D; on: THREE.Object3D | null }>>();
+  private fittedTo: CharacterBody | null = null;
 
   constructor(private body: () => Rig | CharacterBody) {}
 
@@ -790,18 +796,30 @@ export class GearRack {
       if (gen !== this.gen || this.body() !== body) return;
       // The cape last, laid over the pauldrons (playtest, 2 Dec: they came up through it).
       const order = [...list].sort((x, y) => Number(x.look.type === 'cape') - Number(y.look.type === 'cape'));
+      const had = this.fittedTo === body ? this.fitted : new Map<string, never>();
+      const fitted: typeof this.fitted = new Map();
       const shoulders: THREE.Object3D[] = [];
+      let under = '';
       for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
+        const cape = look.type === 'cape';
+        const key = JSON.stringify([a.bp, a.rar, look, cape ? under : '']);
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          const worn = wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: look.type === 'cape' ? shoulders : undefined });
-          if (look.type === 'pauldrons') shoulders.push(...worn);
+          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined }).map((part) => ({ part, on: part.parent }));
+          for (const { part, on } of parts) if (part.parent !== on) on?.add(part);
+          fitted.set(key, parts);
+          const worn = parts.map((p) => p.part);
+          if (look.type === 'pauldrons') {
+            shoulders.push(...worn);
+            under = key;
+          }
           this.pieces.push(...worn);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }
       }
+      [this.fitted, this.fittedTo] = [fitted, body];
       tuckBody(body, coversOf(this.pieces));
     });
   }
