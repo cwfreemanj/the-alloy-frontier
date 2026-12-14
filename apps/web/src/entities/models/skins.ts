@@ -69,8 +69,8 @@ function dropHandles(scene: THREE.Object3D): void {
 /**
  * Ready a loaded model: it casts shadows, and it isn't drawn when it's out of view. The bounds of a skinned mesh don't
  * follow its animation, so it's given a ball that holds the body in any pose: `centre` and `radius` in the scene's own
- * units. (Without one, every enemy in the world was drawn twice a frame, wherever it was.) Copies of the model share it.
- * `whole`: keep its pieces apart (the base bodies, whose joints have a colour of their own).
+ * units. (Without one, every enemy of the first areas was drawn twice a frame, wherever one looked.) Copies of the
+ * model share it. `whole`: keep its pieces apart (the base bodies, whose joints have a colour of their own).
  */
 export function readySkins(scene: THREE.Object3D, centre: THREE.Vector3, radius: number, whole = false): void {
   dropHandles(scene);
