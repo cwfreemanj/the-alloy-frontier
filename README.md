@@ -99,13 +99,16 @@ serves the game and the world at the same address, so players just open the link
 
 1. Build it with the world's address baked in, or it looks for the world on its own host and plays solo:
    `VITE_WORLD_URL=https://alloy-frontier.onrender.com npm run build -w @alloy/web` (in PowerShell, set
-   `$env:VITE_WORLD_URL` first), then upload `apps/web/dist`.
+   `$env:VITE_WORLD_URL` first), then upload `apps/web/dist`. The contest copy on OpenGame knows the address by itself, so a
+   plain `npm run build` is enough there.
 2. Add the copy's exact address to `ALLOWED_ORIGINS` in `render.yaml`, comma-separated, and set the same value in
    Render's dashboard if the service isn't synced from the file. A sync of the file overwrites the dashboard's value.
    A trailing slash is fine; patterns such as `*.opengame.gg` are refused. On start, the server's log lists the
    addresses it accepts.
 
-On OpenGame, only the published address (`https://<label>.opengame.gg`) is allowed: private preview links
+On OpenGame the game has no accounts, because its rules don't allow asking for one
+([docs/waking.md](docs/waking.md), "The contest copy"). Add `?contest` to a localhost address to see that copy.
+Only the published address (`https://<label>.opengame.gg`) is allowed: private preview links
 (`p-….opengame.gg`) play solo. Releases made under OpenGame's older rules can reach only OpenGame's own servers,
 so publish a new release.
 
