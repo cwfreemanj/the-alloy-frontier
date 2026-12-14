@@ -28,8 +28,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #ui-root { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
 #ui-root .panel, #ui-root button, #ui-root input, #ui-root select { pointer-events: auto; }
-/* Black, like the title's opening that follows it (ui/title.css). */
-.boot-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #050403; font: 500 15px 'Cinzel', var(--display); color: #c9974f; letter-spacing: 0.24em; text-transform: uppercase; }
+/* Black, like the title's opening that follows it (ui/title.css). Over the title, which is made a moment before it can be drawn. */
+.boot-loading { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; background: #050403; font: 500 15px 'Cinzel', var(--display); color: #c9974f; letter-spacing: 0.24em; text-transform: uppercase; }
 
 /* ---------- HUD ---------- */
 .hud-vitals { position: absolute; top: 18px; left: 20px; width: 300px; display: grid; gap: 6px; }

@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { oneShadow } from './Bake';
 import { BIOMES, FRONTIER_PLAN, FRONTIER_POOLS, RARITY, RIDX, biomeAt, materialInfo, rng, type RarityId } from '@alloy/frontier';
 import { basePlayableSdf, terrainHeight, type NodeDef } from '@alloy/world';
 import { generateResourceNode } from './workshop/ore.js';
@@ -65,6 +66,7 @@ export function mergeByMaterial(src: THREE.Object3D): THREE.Group {
     }
   }
   for (const l of keep) out.add(l);
+  oneShadow(out);
   return out;
 }
 

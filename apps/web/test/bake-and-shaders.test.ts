@@ -1,0 +1,190 @@
+/**
+ * Fewer draws with the same picture (world/Bake.ts), and shaders asked for as they'll be drawn (world/Shaders.ts):
+ * docs/perf/2026-12-13-loading-and-frame-rate.md.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { SHADOW_LAYER, bakeGroup, oneShadow } from '../src/world/Bake';
+import { buildShaders } from '../src/world/Shaders';
+import { GEAR_STUFFS, gearScraps } from '../src/world/WorkshopModels';
+import { DEFAULT_MATERIALS } from '../src/world/workshop/core.js';
+import { EQUIPMENT_TYPES, RARITIES, generateEquipment } from '../src/world/workshop/equipment.js';
+
+const stone = new THREE.MeshStandardMaterial({ name: 'stone' });
+const brass = new THREE.MeshStandardMaterial({ name: 'brass' });
+const cloth = new THREE.MeshStandardMaterial({ name: 'cloth', side: THREE.DoubleSide });
+const leaves = new THREE.MeshStandardMaterial({ name: 'leaves', alphaTest: 0.5 });
+const glass = new THREE.MeshStandardMaterial({ name: 'glass', transparent: true, opacity: 0.4 });
+
+function box(m: THREE.Material, x: number, cast = true): THREE.Mesh {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3), m);
+  b.position.set(x, x / 2, -x);
+  b.rotation.set(0.1 * x, 0.2, 0);
+  b.castShadow = cast;
+  b.receiveShadow = true;
+  return b;
+}
+
+/** Every corner of every triangle under `root`, where it is in the world, by what it's made of. */
+function corners(root: THREE.Object3D, wanted: (m: THREE.Mesh) => boolean): string[] {
+  root.updateMatrixWorld(true);
+  const out: string[] = [];
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !wanted(m)) return;
+    const pos = m.geometry.getAttribute('position');
+    const ix = m.geometry.index;
+    for (let i = 0; i < (ix ? ix.count : pos.count); i++) {
+      v.fromBufferAttribute(pos, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld);
+      out.push(v.toArray().map((n) => (Math.abs(n) < 5e-4 ? 0 : n).toFixed(2)).join());
+    }
+  });
+  return out.sort();
+}
+const drawn = (m: THREE.Mesh) => m.layers.test(new THREE.Layers());
+
+describe('baking still things together', () => {
+  const build = () => {
+    const root = new THREE.Group();
+    root.position.set(40, 2, -7);
+    root.rotation.y = 0.7;
+    const inner = new THREE.Group();
+    inner.position.y = 3;
+    root.add(box(stone, 0), box(stone, 1), box(brass, 2), box(cloth, 3), box(glass, 4), box(brass, 5, false), inner);
+    inner.add(box(stone, 6), box(leaves, 7));
+    return { root, inner };
+  };
+
+  it('keeps every triangle where it was, in one mesh a material', () => {
+    const was = corners(build().root, () => true);
+    const { root } = build();
+    bakeGroup(root);
+    expect(corners(root, drawn)).toEqual(was);
+    const names = root.children.filter((c) => (c as THREE.Mesh).isMesh && drawn(c as THREE.Mesh)).map((c) => ((c as THREE.Mesh).material as THREE.Material).name);
+    expect(names.sort()).toEqual(['brass', 'cloth', 'glass', 'leaves', 'stone']);
+  });
+
+  it('casts the same shadows, from meshes only the sun sees', () => {
+    const casts = (m: THREE.Mesh) => m.castShadow;
+    const was = corners(build().root, casts);
+    const { root } = build();
+    bakeGroup(root);
+    expect(corners(root, casts)).toEqual(was);
+    const shadows = (root.children as THREE.Mesh[]).filter((m) => m.isMesh && !drawn(m));
+    // One for what's solid, one for cloth (both of whose sides cast); leaves cast their own, with their holes.
+    expect(shadows.map((m) => (m.material as THREE.Material).side).sort()).toEqual([THREE.FrontSide, THREE.DoubleSide].sort());
+    for (const m of shadows) expect(m.layers.mask).toBe(1 << SHADOW_LAYER);
+  });
+
+  it('leaves what moves, or comes and goes, as it was', () => {
+    const { root, inner } = build();
+    const before = [...inner.children];
+    bakeGroup(root, new Set([inner]));
+    expect(inner.parent).toBe(root);
+    expect(inner.children).toEqual(before);
+  });
+
+  it('can join only the shadows of something already baked', () => {
+    const g = new THREE.Group();
+    g.add(box(stone, 0), box(brass, 1), box(leaves, 2), box(glass, 3, false));
+    const casts = (m: THREE.Mesh) => m.castShadow;
+    const was = corners(g, casts);
+    oneShadow(g);
+    expect(corners(g, casts)).toEqual(was);
+    expect((g.children as THREE.Mesh[]).filter(casts)).toHaveLength(2); // the leaves' own, and the rest's
+  });
+});
+
+describe('asking for shaders ahead of time', () => {
+  /** A renderer that only writes down what it's asked to build, and for where. */
+  function rig(enabled = true) {
+    const asked: Array<{ materials: THREE.Material[]; picture: boolean; fog: boolean }> = [];
+    let target: THREE.WebGLRenderTarget | null = null;
+    let ready = false;
+    const read = vi.fn();
+    const r = {
+      info: { programs: [{ isReady: () => ready, getUniforms: read }] },
+      shadowMap: { enabled },
+      getRenderTarget: () => target,
+      setRenderTarget: (t: THREE.WebGLRenderTarget | null) => void (target = t),
+      compile: (root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene) => {
+        const materials: THREE.Material[] = [];
+        root.traverse((o) => materials.push((o as THREE.Mesh).material as THREE.Material));
+        asked.push({ materials, picture: target !== null, fog: !!scene?.fog });
+      },
+    };
+    return { r: r as unknown as THREE.WebGLRenderer, asked, read, finish: () => (ready = true), target: () => target };
+  }
+  const camera = new THREE.PerspectiveCamera();
+  const stage = () => {
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0, 0.01);
+    const hidden = box(brass, 3);
+    hidden.visible = false;
+    scene.add(box(stone, 0), box(stone, 1), box(leaves, 2), hidden, box(glass, 4, false));
+    return scene;
+  };
+
+  it('asks once for each material, hidden things too, for the picture or for the screen', () => {
+    for (const picture of [true, false]) {
+      const { r, asked, target } = rig(false);
+      const scene = stage();
+      void buildShaders(r, scene, camera, picture, [scene]);
+      expect(asked).toHaveLength(1);
+      expect(asked[0].materials.map((m) => m.name).sort()).toEqual(['brass', 'glass', 'leaves', 'stone']);
+      expect(asked[0]).toMatchObject({ picture, fog: true });
+      expect(target()).toBeNull(); // as it was
+    }
+  });
+
+  it("asks for the shadow map's own shaders as the shadow map will use them, and puts everything back", () => {
+    const { r, asked } = rig();
+    const scene = stage();
+    const fog = scene.fog;
+    const before = scene.children.map((c) => (c as THREE.Mesh).material);
+    void buildShaders(r, scene, camera, true, [scene]);
+    expect(asked).toHaveLength(2);
+    const depth = asked[1];
+    expect(depth).toMatchObject({ picture: true, fog: false });
+    expect(depth.materials.every((m) => (m as THREE.MeshDepthMaterial).isMeshDepthMaterial)).toBe(true);
+    expect(depth.materials).toHaveLength(3); // stone, brass and leaves; the glass casts none
+    expect(depth.materials.filter((m) => m.alphaTest > 0)).toHaveLength(1);
+    expect(depth.materials.every((m) => m.side === THREE.BackSide)).toBe(true); // a solid wall's far side casts
+    expect(scene.children.map((c) => (c as THREE.Mesh).material)).toEqual(before);
+    expect(scene.fog).toBe(fog);
+  });
+
+  it('is done only when they are built', async () => {
+    const { r, read, finish } = rig();
+    const scene = stage();
+    let done = false;
+    const built = buildShaders(r, scene, camera, true, [scene]).then(() => (done = true));
+    await new Promise((res) => setTimeout(res, 40));
+    expect(done).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+    finish();
+    await built;
+    expect(done).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("gear's shaders", () => {
+  it('are all among those built once the title is up, held and worn, whatever is forged or found', () => {
+    /** What in a stuff decides its shader (workshop/core.js, MaterialBank.get). */
+    const kind = (key: string): string => {
+      const d = (DEFAULT_MATERIALS[key] ?? DEFAULT_MATERIALS.chapter_stone) as { tex?: string | null; bump?: number; flat?: boolean; double?: boolean; opacity?: number };
+      return JSON.stringify({ picture: !!d.tex, bumps: !!(d.tex && d.bump), flat: !!d.flat, double: !!d.double, clear: (d.opacity ?? 1) < 1 });
+    };
+    const built = new Set(GEAR_STUFFS.map(kind));
+    const used = new Set<string>();
+    for (const { id } of EQUIPMENT_TYPES)
+      for (const r of RARITIES)
+        for (let i = 0; i < 12; i++) for (const p of generateEquipment(id, { seed: `${id}-${i}`, rarity: r.id }).parts as Array<{ mat?: string }>) if (p.mat) used.add(p.mat);
+    expect(used.size).toBeGreaterThan(5);
+    expect([...used].filter((m) => !built.has(kind(m)))).toEqual([]);
+    const scraps = gearScraps();
+    for (const worn of [false, true]) expect(scraps.filter((s) => !!(s as THREE.SkinnedMesh).isSkinnedMesh === worn).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS]);
+  });
+});

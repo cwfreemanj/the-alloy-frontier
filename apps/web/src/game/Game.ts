@@ -3,6 +3,9 @@
  * Gameplay decisions are delegated to @alloy/* packages; this file wires them together.
  */
 import { buildLabel } from '../buildInfo';
+import { freeze, frozen, thaw } from '../core/still';
+import { AutoGraphics, graphicsNote, type Preset } from '../core/AutoGraphics';
+import { Sight } from './Sight';
 import { hiddenScenery } from '../world/AuthoredScenery';
 import { INSPECTABLES } from '../world/Inspectables';
 import { ContractBoardPanel } from '../ui/ContractBoard';
@@ -113,8 +116,9 @@ import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontie
 const FRONTIER_DRAW_DISTANCE = 50;
 const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES, holdsShield } from '@alloy/session';
-import { EmberholdWorld } from '../world/EmberholdWorld';
+import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
+import { gearScraps } from '../world/WorkshopModels';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
@@ -166,14 +170,39 @@ type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'm
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
 const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
 
-function loadSettings(): Settings {
+/** The settings as they're kept. `picked`: the player picked the graphics preset; otherwise it's automatic (AutoGraphics.ts). */
+type Kept = Settings & { picked: boolean };
+
+function loadSettings(): Kept {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) } : { ...DEFAULT_SETTINGS };
+    const kept = raw ? (JSON.parse(raw) as Partial<Kept>) : {};
+    const s = { ...DEFAULT_SETTINGS, ...kept };
+    // Until automatic graphics (13 Dec 2026) nothing said whether it was picked: any preset but the default was.
+    return { ...s, picked: kept.picked ?? s.quality !== DEFAULT_SETTINGS.quality };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, picked: false };
   }
 }
+
+/** How far automatic graphics had to go, for the rest of the day (a computer that was only busy starts afresh tomorrow). */
+const AUTO_KEY = 'alloy-frontier.graphics.v1';
+function autoStep(): number {
+  try {
+    const a = JSON.parse(localStorage.getItem(AUTO_KEY) ?? 'null') as { step: number; day: string } | null;
+    return a?.day === new Date().toDateString() ? a.step : 0;
+  } catch {
+    return 0;
+  }
+}
+function keepAutoStep(step: number): void {
+  try {
+    localStorage.setItem(AUTO_KEY, JSON.stringify({ step, day: new Date().toDateString() }));
+  } catch {
+    /* storage unavailable: it finds its step again next time */
+  }
+}
+const presetFor = (s: Kept, auto: AutoGraphics): Preset => (s.picked ? s.quality : auto.step.preset);
 
 /** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)". */
 function countSkinnedArmour(o: THREE.Object3D): number {
@@ -182,9 +211,38 @@ function countSkinnedArmour(o: THREE.Object3D): number {
   return n;
 }
 
+/** Debug/cheat hooks: only with ?debug AND on a local machine, never on a hosted build. */
+const debugging = (): boolean => new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+/** What's drawn, and on what: made before the rest of the game, while the characters' files are on their way (main.ts). */
+export interface Stage {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  world: EmberholdWorld;
+}
+
+export function raiseStage(canvas: HTMLCanvasElement): Stage {
+  const quality = presetFor(loadSettings(), new AutoGraphics(autoStep()));
+  // No smoothing of the canvas itself: with post-processing only a finished picture is drawn to it, and low has none.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.3;
+  // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
+  renderer.debug.checkShaderErrors = debugging();
+  // Both are part of every lit shader, so they're set before the world asks for any.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = quality !== 'low';
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
+  // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
+  return { renderer, scene, camera, world: new EmberholdWorld(renderer, scene, camera, quality) };
+}
+
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
-  readonly scene = new THREE.Scene();
+  readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly input: Input;
   readonly cam: CameraRig;
@@ -201,6 +259,7 @@ export class Game {
   /** The title screen and its opening (TitleSequence.ts). */
   private readonly title = new TitleSequence();
   private readonly titleFocus = new THREE.Vector3();
+  private readonly sight = new Sight();
   /** Arrows and bolts in flight (playtest 3 Dec). */
   readonly projectiles: Projectiles;
   /** The shield on the arm, thrown and coming back (ShieldThrow.ts). */
@@ -276,7 +335,20 @@ export class Game {
   /** The player let go of the mouse with Alt (to click a player): not a pause. */
   private cursorFree = false;
   private lastSave = 'Not saved yet this session.';
-  settings: Settings = loadSettings();
+  settings: Kept = loadSettings();
+  /** What the graphics do by themselves while the player hasn't picked a preset. */
+  private readonly auto = new AutoGraphics(autoStep());
+  /** The graphics preset that's wanted, and the one being drawn (they differ while its shaders are built). */
+  get preset(): Preset {
+    return presetFor(this.settings, this.auto);
+  }
+  private drawn: Preset | null = null;
+  /** How much of the preset's width and height is wanted (automatic graphics), and how much is drawn. */
+  private get scale(): number {
+    return this.settings.picked ? 1 : this.auto.step.scale;
+  }
+  private drawnScale = 1;
+  private lastFrameAt = 0;
   /** Music and sound effects (silent until the first click or key press). */
   readonly audio = new GameAudio();
   /** Chooses the music: the area's, battle music in a fight, a boss's own (audio/music.ts). */
@@ -284,11 +356,12 @@ export class Game {
   /** When the game last asked for the mouse (pointer lock). */
   private lockRequestedAt = 0;
   private readonly ui: HTMLElement;
-  /** Debug/cheat hooks: only with ?debug AND on a local machine, never on a hosted build. */
-  readonly debug = new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  readonly debug = debugging();
   private started = false;
   /** Time spent constructing the scene (ms). */
   constructMs = 0;
+  /** Resolves when the first frame can be drawn (every shader is built). The loading screen stays up until then. */
+  readonly ready: Promise<void>;
   /** Shared-world connection (offline when no world server is reachable). */
   online!: Online;
   playerName = loadName();
@@ -309,21 +382,12 @@ export class Game {
   /** Which of the account's two characters is being played. */
   private slot: CharacterSlot = 1;
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: Stage = raiseStage(canvas)) {
     const t0 = performance.now();
     this.ui = uiRoot;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.settings.quality !== 'low', powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
-    // Checking each new shader for errors makes the browser wait for it to finish compiling: only in debug builds.
-    this.renderer.debug.checkShaderErrors = this.debug;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 600);
-    // The Emberhold first area (Model Workshop scene): terrain, buildings, scatter, sky, light, fog, fx.
-    this.world = new EmberholdWorld(this.renderer, this.scene, this.camera, this.settings.quality);
-    this.depths = new DepthsClient(this.scene, this.world.colliders, this.settings.quality);
-    this.mine = new MineClient(this.scene, this.settings.quality, !GUESTS_ONLY);
+    ({ renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world } = stage);
+    this.depths = new DepthsClient(this.scene, this.world.colliders, this.preset);
+    this.mine = new MineClient(this.scene, this.preset, !GUESTS_ONLY);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
@@ -367,7 +431,7 @@ export class Game {
       // Grove trees are drawn with the scenery: the node animates its instance there.
       // Grove trees on the steep hills outside the playable area aren't drawn (nor reachable).
       if (d.instanced && hiddenScenery('ironwood_tree', d.pos.x, d.pos.z)) continue;
-      const n = new ResourceNode(d, d.instanced ? this.world.instanceAt('ironwood_tree', d.pos.x, d.pos.z) : null);
+      const n = new ResourceNode(d, d.instanced ? this.world.instanceAt('ironwood_tree', d.pos.x, d.pos.z) : null, (what) => this.world.prepare(what));
       this.nodes.push(n);
       this.scene.add(n.object);
     }
@@ -596,9 +660,12 @@ export class Game {
     this.showTitle();
     // Every lamp lights through the pool (the Depths' and the way down's too), and every shader compiles now.
     this.world.lightPool.adoptAll(this.scene);
-    this.prewarm();
+    // Drawing starts once they're built: the first frame would wait for each of them in turn.
+    this.ready = this.prewarm()
+      .catch((e: unknown) => console.warn('Could not build the shaders ahead of time', e))
+      .then(() => this.renderer.setAnimationLoop(() => this.frame()));
+    void this.ready.then(() => this.buildLooks());
     this.constructMs = performance.now() - t0;
-    this.renderer.setAnimationLoop(() => this.frame());
     this.exposeDebug();
     this.updateWorldStatus();
     void this.joinWorld();
@@ -945,9 +1012,28 @@ export class Game {
   // ---------------- Setup ----------------
   applySettings(): void {
     this.audio.setVolumes(this.settings.musicVolume, this.settings.sfxVolume);
-    const q = this.settings.quality;
-    const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) * 0.75 : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2));
+    if (this.drawn === null) this.usePreset(this.preset);
+    else if (this.preset !== this.drawn) void this.changePreset(this.preset);
+    else if (this.scale !== this.drawnScale) this.resize();
+    if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
+    this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
+    this.hud.perf.style.display = this.settings.showPerf ? 'block' : 'none';
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Change to another preset. Its shaders are built first, while this one is still drawn. */
+  private async changePreset(q: Preset): Promise<void> {
+    await this.world.rehearse(q);
+    if (q === this.preset && q !== this.drawn) this.usePreset(q);
+  }
+
+  /** Draw with a preset: its lamps and shadows, its grass and post-processing, and how far one sees. */
+  private usePreset(q: Preset): void {
+    this.drawn = q;
     this.renderer.shadowMap.enabled = q !== 'low';
     const size = q === 'high' ? 2048 : 1024;
     if (this.sun && this.sun.shadow.mapSize.x !== size) {
@@ -961,26 +1047,33 @@ export class Game {
     });
     this.world?.setQuality(q);
     this.effects?.setQuality(q);
-    if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
     this.camera.far = q === 'low' ? 200 : 600;
-    this.camera.updateProjectionMatrix();
-    this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
-    this.hud.perf.style.display = this.settings.showPerf ? 'block' : 'none';
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-    } catch {
-      /* ignore */
-    }
     this.resize();
   }
 
   private resize(): void {
     const w = window.innerWidth;
     const hgt = window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    // (A new preset's share of the picture comes with the preset.)
+    if (this.drawn === this.preset) this.drawnScale = this.scale;
+    const full = this.drawn === 'low' ? Math.min(dpr, 1) * 0.75 : this.drawn === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    this.renderer.setPixelRatio(full * this.drawnScale);
     this.renderer.setSize(w, hgt, false);
     this.camera.aspect = w / hgt;
     this.camera.updateProjectionMatrix();
-    this.world?.setSize(w, hgt);
+    this.world?.setSize(w, hgt, this.drawnScale);
+  }
+
+  /** Automatic graphics: while the game is played and the player hasn't picked a preset, a step simpler if it's slow. */
+  private easeGraphics(now: number): void {
+    const seconds = (now - this.lastFrameAt) / 1000;
+    this.lastFrameAt = now;
+    if (this.settings.picked) return;
+    if (!this.started || this.modal !== null || this.preset !== this.drawn) return this.auto.pause();
+    if (!this.auto.frame(seconds)) return;
+    keepAutoStep(this.auto.index);
+    this.applySettings();
   }
 
   // ---------------- Session ----------------
@@ -1262,13 +1355,12 @@ export class Game {
     if (this.modal !== null) return;
     this.pauseOpenedAt = performance.now();
     this.save('pause');
-    this.setModal(
-      'pause',
+    const panel =
       pausePanel({
-        settings: this.settings,
+        settings: { ...this.settings, quality: this.preset },
         saveInfo: this.lastSave,
         build: buildLabel(),
-        onPerfReport: () => this.perf.report({ build: buildLabel(), quality: this.settings.quality, area: this.zone.name, players: 1 + this.online.remotes.size }),
+        onPerfReport: () => this.perf.report({ build: buildLabel(), quality: this.settings.picked ? this.preset : `${this.preset}, automatic at ${Math.round(this.drawnScale * 100)}% size`, area: this.zone.name, players: 1 + this.online.remotes.size }),
         onResume: () => this.closeModal(),
         onSave: () => {
           this.save('manual');
@@ -1277,11 +1369,20 @@ export class Game {
         onLoad: () => this.continueGame(),
         onNewGame: () => this.newGame(),
         onSettings: (s) => {
-          this.settings = s;
+          // A preset picked here is the player's, until they pick "automatic" again.
+          const picked = (s.quality as string) !== 'automatic';
+          this.settings = { ...s, picked, quality: picked ? s.quality : this.settings.quality };
           this.applySettings();
+          say();
         },
-      }),
-    );
+      });
+    // The list of presets starts with "automatic", and the line under the settings says what that's doing.
+    const list = panel.querySelector<HTMLSelectElement>('select[aria-label="Graphics quality"]');
+    list?.prepend(new Option('automatic', 'automatic', false, !this.settings.picked));
+    const line = panel.querySelector('.controls-grid + .small.dim');
+    const say = () => line && (line.textContent = graphicsNote(this.settings.picked, this.auto));
+    say();
+    this.setModal('pause', panel);
   }
 
   openInventory(tab: CharacterTab = 'character'): void {
@@ -1349,7 +1450,7 @@ export class Game {
           if (r.ok) this.audio.sfx('anvil');
           return r;
         }),
-      () => this.settings.quality,
+      () => this.preset,
     );
     this.setModal('forge', p.el);
     this.forgePanel = p;
@@ -1362,7 +1463,7 @@ export class Game {
       return;
     }
     if (!this.atStation('bench')) return;
-    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }), () => this.settings.quality);
+    const p = new WorkbenchPanel(this.session, () => this.closeModal(), (id) => void this.act({ k: 'equip', item: id }), (req) => this.act({ k: 'forge', req }), () => this.preset);
     this.setModal('workbench', p.el);
     this.benchPanel = p;
   }
@@ -1465,6 +1566,7 @@ export class Game {
   // ---------------- Frame ----------------
   private frame(): void {
     const frameStart = performance.now();
+    this.easeGraphics(frameStart);
     const rawDt = Math.min(0.05, this.clock.getDelta());
     this.time += rawDt;
     this.handleGlobalKeys();
@@ -1514,6 +1616,9 @@ export class Game {
     this.shieldThrow.update(rawDt);
     // Enemies' shots: online the world never pauses; offline they wait while a menu is open.
     this.enemyShots.update(this.started && (this.modal === null || this.online.online) ? rawDt : 0, this.online.online);
+    // The camera has moved for this frame: who could be in the picture (the others aren't posed or drawn).
+    this.sight.look(this.camera);
+    for (const b of [...this.enemies, ...this.npcs]) b.setSeen(this.sight.sees(b instanceof Enemy ? b.position : b.object.position, b.height));
     this.world.render(this.time);
     this.updateLabels();
     if (this.settings.showPerf) this.hud.perf.textContent = this.perf.text();
@@ -1728,11 +1833,13 @@ export class Game {
     regrowNodes(this.session.data);
     let builds = 2; // at most two new deposit looks a frame, so walking into a zone doesn't hitch
     for (const n of this.nodes) {
-      // The new paths' 165 deposits and patches are drawn only near the player (like the enemies).
-      if (n.def.kind) {
-        const near = dist2(n.pos2, this.player.pos2) < FRONTIER_DRAW_DISTANCE;
+      // The new paths' 165 deposits and patches are drawn only near the player (like the enemies), the first slice's ore
+      // and herbs as far as they can be made out.
+      if (n.def.kind || !n.isTree) {
+        const near = dist2(n.pos2, this.player.pos2) < (n.def.kind ? FRONTIER_DRAW_DISTANCE : PROP_SIGHT);
         n.object.visible = near;
-        n.object.matrixWorldAutoUpdate = near;
+        if (near) thaw(n.object);
+        else if (!frozen(n.object)) freeze(n.object);
         if (!near) continue;
         if (n.needsLook) {
           if (builds-- <= 0) continue;
@@ -2209,24 +2316,39 @@ export class Game {
   private brewWorking = false;
 
   /**
-   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one deposit or
-   * patch of each kind (the rest are built as you come near), one of each effect out of sight, and everything hidden.
+   * What gear is made of, then one deposit or patch of each kind (the rest are built as you come near), a few a second once
+   * the game is up: their shaders are ready long before the player puts something on or walks out to the new paths, and the
+   * loading screen doesn't wait for them.
    */
-  private prewarm(): void {
+  private async buildLooks(): Promise<void> {
+    const rest = () => new Promise((done) => setTimeout(done, 200));
+    for (const scrap of gearScraps()) {
+      await rest();
+      await this.world.prepare([scrap]);
+    }
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
       if (!n.needsLook || kinds.has(k)) continue;
       kinds.add(k);
+      await rest();
       n.ensureLook();
+      await this.world.prepare([n.object]);
     }
+  }
+
+  /**
+   * Compile now what would otherwise compile the first time it's seen (docs/perf/2026-12-05-evaluation.md): one of each
+   * effect out of sight, and everything hidden.
+   */
+  private async prewarm(): Promise<void> {
     const below = new THREE.Vector3(0, -60, 0);
     this.effects.slash(below, 0, { radius: 2, arcDeg: 90, tilt: 0, color: '#ffffff' });
     this.effects.ring(below, '#ffffff', 2);
     this.effects.sparks(below, '#ffffff', 4);
     this.effects.lightning(below, 2);
     this.effects.prewarm(below);
-    this.world.compileEverything();
+    await this.world.compileEverything();
   }
 
   /** E at one of Wheal Orla's ways (docs/mine.md): online the server moves us (and checks the winze's gate); offline, we go. */
@@ -2790,9 +2912,11 @@ export class Game {
       key: (code: string, down: boolean) => this.input.simulate(code, down),
       save: () => (this.save('debug'), this.lastSave),
       settings: (s: Partial<Settings>) => {
-        this.settings = { ...this.settings, ...s };
+        this.settings = { ...this.settings, ...s, ...(s.quality ? { picked: true } : {}) };
         this.applySettings();
       },
+      /** The graphics as they're drawn now, and whether they're automatic. */
+      graphics: () => ({ preset: this.drawn, scale: this.drawnScale, automatic: !this.settings.picked, changing: this.preset !== this.drawn }),
     };
     const dev = {
       /** Type a line into the chat, as if typed and sent (docs/chat.md). */

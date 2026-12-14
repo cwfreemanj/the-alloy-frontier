@@ -3,16 +3,95 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-14 12:14 — #185's browser tests: all 76 pass, once one test waits for its own swing
+- **PR:** 185
+- **Asked for:** Neal, 14 Dec: "Yes" (run the browser tests on #185).
+- **Done:**
+  - npm run test:e2e on edf849d: 75 passed and 1 failed, in 20.0 minutes. The map test pressed E at the mouth of Wheal Orla and nothing happened, as once on Sunday.
+  - Repeated that test 40 times with a recorder: 8 failed, all the same way. Its first click is a sword swing if the mouse is captured by then, and an open map holds an offline game still. So the swing was still finishing when the test pressed E, and E does nothing during one. The test did wait for the swing, but before it had begun. It now waits just before E (b51be3f), as the quest log's test already did.
+  - Sunday's entry blamed a freeze for this failure. It has a correction now.
+  - Ran the repeats and the second full run without holding Neal's mouse: in a Windows window station of their own, which has no screen or cursor. The page still captures a mouse there, and Chrome is refused the real one. The script isn't in the repo yet.
+  - Read all of the game code this pull request changes, and found no bugs in it.
+  - docs/submission.md and the speed report: OpenGame counts the page's highest heap, about 0.16 GB here, not all of Chrome's memory.
+- **Not done / deferred:**
+  - Not merged: that waits for Neal's yes.
+  - A bug seen on the way, older than this and not fixed here: when the shared world goes, every failed try to reconnect (up to 10 s apart) puts a player who is in the mine back on the surface (onStatus in Online.ts). Tried on a private server: out after 1.3, 4.3, 10.3, 20.4 and 30.4 s. It gets a small pull request of its own.
+  - Still not measured: a slower laptop, other browsers and the live site.
+- **Verified:**
+  - The mended map test: 40 of 40 passed.
+  - The whole suite on b51be3f: 76 passed in one run, in 30.5 minutes, on the laptop's own graphics chip, with other projects' work running beside it. The real cursor was held in 0 of 26,880 looks.
+- **Notes:** For players: E pressed in the last part of a swing does nothing, and has to be pressed again.
+
+## 2026-12-14 06:15 — Main (#184, the contest copy) merged into #185
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 14 Dec: bring #185 up to date with main now that #184 is merged, with the resolution already prepared, and check that the contest copy still says nothing about accounts.
+- **Done:**
+  - Merged main (40e0a0b) in. Three files clashed. Game.ts keeps this branch's start and takes #184's third argument for the mine. WorldObjects.ts keeps both lines, and the Emberleaf's own plant is swapped in once its shader is built. The dev log keeps every entry of both sides, newest first.
+  - docs/submission.md: the row for loading, frame rate and memory is marked met on the development laptop, with the numbers.
+- **Not done / deferred:** The browser tests: one run on the combined branch is being asked for in the other session. Not merged into main.
+- **Verified:**
+  - npm run typecheck, npm test (181 files, 1,380 tests) and npm run build pass on the merged branch.
+  - By script, without the mouse: every text on the contest copy's title, credits, menus, bag, map, logs and shop, with the automatic graphics line in all its states. 2,316 texts, none about accounts. The full copy plays through too.
+
+## 2026-12-14 06:09 — #184 merged and live
+- **PR:** 184
+- **Asked for:** Neal, 14 Dec: "Yes, merge it" (#184).
+- **Done:** Merged into main at 06:06 (40e0a0b), after GitHub's required check had passed on its last commit (8e04c5c) and with main unchanged. The live game served it by 06:08.
+- **Not done / deferred:**
+  - The contest copy isn't uploaded to OpenGame: that needs the entrant's own account.
+  - #185 (loading and frame rate) changes some of the same files, so it has to be brought up to date with main before its browser tests.
+- **Verified:**
+  - The live game's main script is the same as a local build of main, apart from the build number and date. The live title has no Prototype label, still offers accounts, and opens and closes the credits, with no page errors.
+  - The world server takes connections from the main site and from the contest entry's address (101), and refuses another opengame.gg game (401).
+
+## 2026-12-13 23:08 — #185 timed again, the freezes in play traced, and gear changes without one
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 13 Dec: time everything again now that its browser tests are done, and check that the change also covers shaders first needed after the title (attack effects, the mine's mouth), since the page froze for over 4 s just after play began.
+- **Done:**
+  - Traced it on the old build: when the trees, cliffs and grass arrive after play has begun, it stops for 2.7 s in one go and loses 9 s in all. It also built shaders in a first fight (0.1 to 0.3 s) and on the new paths (0.8 to 1.2 s). On this branch the longest frame in the same test is 0.2 s.
+  - Tried 16 weapons with all their skills, every kind of enemy, all the gear, the mine and the bench marks, and listed every shader first built in play. Six were left, all for shields and worn armour. They're now built once the title is up, and the same run finds none.
+  - Found on the way and fixed: on the two Smiths, every change of gear fitted the whole set again, 3 to 4 s with a full set on, even for a bow. Only the piece that changed is fitted now (GearRack in entities/Gear.ts), and the fitting itself is several times faster (ArmourSkin.ts). A change takes 0.04 to 0.3 s.
+  - Timed again, old and new turn about, with other programs using nearly all of the graphics chip. Title screen: 11.8 s before, 3.4 s now. Village 40 to 69 FPS, trail 32 to 65, quarry 37 to 80.
+- **Not done / deferred:** A new chestplate or pair of gauntlets on a Smith still takes 0.2 to 0.3 s. It could be spread over several frames.
+- **Verified:**
+  - npm run typecheck, npm test (179 files, 1,366 tests, 5 of them new) and npm run build pass.
+  - The armour's fit: 48,000 points the same to the last digit, old code against new, and a set changed piece by piece is identical to one put on at once. A Smith after 15 changes looks the same in both builds.
+  - npm run test:e2e not run: it waits for Neal's go.
+
 ## 2026-12-13 21:22 — #184's two failed browser tests pass; the cause was the page freezing
 - **PR:** 184
 - **Asked for:** Neal, 13 Dec: "Yes" (run the two failed tests again with the real mouse).
 - **Done:**
   - Ran both again as they are in the repo, on f41811f: both passed. So every one of the 76 has passed on this code, though not all in one run.
   - Ran the map test eight more times with the real mouse, recording every key, click and mouse capture: 7 passed. The eighth failed at another step. The recording shows the game was ready 0.6 s after the click, then the page stopped answering for more than 4 s.
+  - **Corrected on 14 Dec:** the map test's failure was its own unfinished sword swing, not a freeze (that day's entry on #185's browser tests).
   - The first map failure looks the same: the check got one answer, then nothing until it gave up. The speed session had stopped measuring ten minutes before it, so that wasn't the cause. Tonight the laptop was also running other projects' work, a Blender job among it, and the tests took two to three times as long as this morning's.
   - playwright.config.ts: a check now waits 15 s before it fails, not 5. A check that fails for a real reason still fails, only later. Told the speed session about the freezes, as a slow laptop could meet them too.
 - **Not done / deferred:** The whole suite hasn't passed in one run on this branch. The full run planned for Tue 15 Dec covers it.
 - **Verified:** The new wait takes effect: a check that can never pass gave up after 15 s. npm run typecheck passes.
+
+## 2026-12-13 20:29 — Title screen in 3 seconds instead of 10, and twice the frame rate
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 13 Dec: make Alloy reach play sooner and hold a steadier frame rate on ordinary laptops, with no visible loss of quality. Targets: title screen in 6 s from a fresh profile, and 75 FPS without the cap in the village, on the trail and in the quarry at 1080p medium. Automatic graphics for slower computers. A pull request, not merged.
+- **Done:**
+  - Loading: every shader is built at once on several processor cores while the loading screen is up (world/Shaders.ts), and hardly any that nothing is drawn with: 88 in all, from 181. The world is laid out in about a third of the time, while the characters download. Title screen: 9.9 s before, 2.9 s now.
+  - Frame rate: people and enemies out of view aren't posed or drawn (game/Sight.ts), buildings and small props are joined (world/Bake.ts), and what never moves is really skipped (core/still.ts): the 5 Dec fix for that only worked in part. Village 45 to 88 FPS, trail 47 to 88, quarry 49 to 116.
+  - Automatic graphics (core/AutoGraphics.ts): while the player hasn't picked a preset and the frame rate stays under 45 for 4 seconds, the picture's size goes to 85%, then 70%, then the low preset. Steps that don't help are taken back. The pause menu's list of presets starts with "automatic", and one line says what it's doing.
+  - Along the way: changing preset no longer freezes the game for seconds, and putting on armour for the first time holds it up half as long.
+  - Found on the way and fixed: an enemy killed on a new path that came back to life while the player was far away lay there as a corpse until they were within 50 m. It did before this work too.
+  - Docs: docs/perf/2026-12-13-loading-and-frame-rate.md has the numbers, the causes and what's still heavy.
+- **Not done / deferred:**
+  - Simpler trees and cliffs for the distance. They'd help slower laptops most, but they're models: the creative director's area.
+  - Armour's first wearing still takes 0.4 to 1.0 seconds a piece, and the workshop's textures a quarter of a second at the start.
+  - Not measured on a slower laptop, in other browsers or on the live site.
+- **Verified:**
+  - npm run typecheck, npm test (178 files, 1,361 tests, 34 new) and npm run build pass.
+  - Two independent reviews by fresh agents, after the pull request was opened. They found ten faults, most of them small, and I fixed them all: among them, the title's black covered the loading line, automatic graphics compared one place with another, and a failed start lost its message.
+  - Twelve frozen views compared pixel by pixel, old build against new: the one difference is two overlapping walls of the mine's mouth that flickered before too.
+  - Play-throughs by script, muted and without the mouse, alone and with two players on a local server: no errors. Automatic graphics tried with the processor slowed 8 times.
+  - Merged with #184 in a scratch copy: typecheck and its 1,372 tests pass, and both copies of the game play through. The two meet in two small places, and the pull request says how to settle them.
+  - npm run test:e2e not run: it takes over Neal's mouse, so it waits for his go.
+- **Notes:** The laptop was busy all day (44 to 99% of the graphics chip taken by other programs), so old and new always ran turn about. My measuring also ran beside #184's browser tests until 18:58, which slowed them.
 
 ## 2026-12-13 19:36 — #184's browser tests: 74 of 76 passed
 - **PR:** 184
@@ -235,7 +314,6 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - #174 after its deploy (11 Dec, 20:09 UTC): the OpenGame address and the Vercel copy were let in (401 from /api/me without a sign-in, 101 on the world socket), and another opengame.gg game was refused (403 and 401). Render's Blueprint sync applied the new ALLOWED_ORIGINS about a minute after the deploy.
 - **Notes:** The 4 Dec social-menus draft (worktree optimistic-jackson-1c1dc7, uncommitted) is kept as it is.
 
-
 ## 2026-12-11 18:13 — Texture polish, colliders, the title's flythrough, the shield gap and the enemy pile
 - **PR:** 175
 - **Asked for:** The creative director (11 Dec, 16:48 and 16:51), with screenshots: hide the pile of models in the middle of the title screen; after a moment's hover, fly the title camera along the land the way the Model Workshop's flythrough does, and loop; fix the colliders of rocks, trees and other objects (the player clipped through rocks at the Cinder Steps); polish the ground (richer dirt, grass and mountain colours, debris, better blending, small grass blades); fix shields that stand off the arm. One PR.
@@ -278,7 +356,6 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Merged main (1b1d148, #174) into the branch first, so the run covers what would land: only the dev log clashed, and both sides' entries are kept, newest first. Told the live sessions, checked that no other browser run or test server was going, ran the full browser suite on spare ports (4198/2589), then restored docs/multiplayer-view.png and docs/perf-latest.json (the run rewrites them) and told the sessions it was done.
 - **Not done / deferred:** Not merged: that waits for Neal's yes.
 - **Verified:** On the merged head f0b0891: typecheck passed; npm test 165 files, 1264 tests passed; npm run test:e2e 73 passed in 19.6 minutes, none failed. Nothing from the run was left running afterwards.
-
 
 ## 2026-12-11 14:51 — #174's browser tests passed
 - **PR:** 174
@@ -1333,6 +1410,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Reputation with anyone else (contracts and the quest chain are the natural places). Common pieces cost a coin or two to mend, so the standing rises slowly from repairs: tuning (F3). The material merchant needs the creative director's character.
 - **Verified:** npm run typecheck passed; npm test 553 passed (73 files) incl. 4 new in packages/session/test/orla-standing.test.ts; npm run build passed; npm run test:e2e 40 passed. In the browser pane (guest, ?debug): the repairs list read 'Orla counts you as Valued (10% off): 240 more to Trusted.'
 - **Notes:** Found on the way and fixed on #93's branch: the trade window reset a typed material amount when the other side's offer changed (the trade test failed once in the full suite), and the repairs line showed garbled characters (Â·, â–¾) from a wrong-encoding paste. Also deleted .js files a stray 'tsc -b' had written beside the sources (never committed).
+
 ## 2026-12-03 07:21 — Trade window keeps a typed material amount
 - **PR:** 93
 - **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.

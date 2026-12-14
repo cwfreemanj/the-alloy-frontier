@@ -43,7 +43,7 @@ export function particleAtlas(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = S * PARTICLE_GRID.cols;
   c.height = S * PARTICLE_GRID.rows;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const cell = (i: number, draw: (g: CanvasRenderingContext2D) => void): void => {
     g.save();
     g.translate((i % PARTICLE_GRID.cols) * S + S / 2, Math.floor(i / PARTICLE_GRID.cols) * S + S / 2);
@@ -190,7 +190,7 @@ export function markAtlas(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = S * MARK_GRID.cols;
   c.height = S * MARK_GRID.rows;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const cell = (i: number, draw: (g: CanvasRenderingContext2D) => void): void => {
     g.save();
     g.translate((i % MARK_GRID.cols) * S + S / 2, Math.floor(i / MARK_GRID.cols) * S + S / 2);

@@ -2,7 +2,7 @@ import './ui/styles.css';
 import './ui/menus.css';
 import './ui/stations.css';
 import './ui/station-look.css';
-import { Game } from './game/Game';
+import { Game, raiseStage } from './game/Game';
 import { loadCharacters } from './entities/models/Characters';
 import { loadCreatures } from './entities/models/Creatures';
 import { keepLoaded, startKeeping } from './net/keep';
@@ -18,24 +18,37 @@ async function boot(): Promise<void> {
   // Character models and animations (~9 MB since the 9 Dec 2026 enemies). If they can't load, the game falls back to its
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
+  let failed = false;
   const armourLab = new URLSearchParams(location.search).has('armorlab');
+  let asked = () => {};
+  const onTheirWay = new Promise<void>((done) => (asked = done));
   // With them, the enemies' own models (Creatures.ts, ~1.2 MB): any that fails keeps its block rig.
-  await Promise.all([
-    loadCharacters((f) => {
-      if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
-    }),
+  const models = Promise.all([
+    loadCharacters(
+      (f) => {
+        if (loading && !failed) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
+      },
+      { asked },
+    ).finally(asked),
     armourLab ? Promise.resolve(true) : loadCreatures(),
   ]);
   // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
   if (armourLab) {
+    await models;
     const { startArmourLab } = await import('./dev/ArmourLab');
     startArmourLab(canvas, ui);
     loading?.remove();
     return;
   }
   try {
-    const game = new Game(canvas, ui);
+    // The world is raised while their files are on the way, and its shaders start building: the rest needs both.
+    await onTheirWay;
+    const stage = raiseStage(canvas);
+    await models;
+    if (loading) loading.textContent = 'Kindling the forge…';
+    const game = new Game(canvas, ui, stage);
     game.perf.loadMs = performance.now() - bootStart;
+    await game.ready;
     // Navigation timing: time from navigation start to the first interactive frame.
     requestAnimationFrame(() => {
       game.perf.loadMs = performance.now();
@@ -43,6 +56,7 @@ async function boot(): Promise<void> {
       keepLoaded();
     });
   } catch (e) {
+    failed = true; // the characters may still be arriving
     console.error(e);
     if (loading) loading.textContent = `Failed to start: ${(e as Error).message}. WebGL 2 is required.`;
   }

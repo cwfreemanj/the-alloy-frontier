@@ -1,6 +1,6 @@
 /** The painted Emberhold ground (Model Workshop terrain.js): game heights, ground colours, tiling detail. */
 import * as THREE from 'three';
-import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, fbm, riverAt, smoothstep, terrainHeight } from '@alloy/world';
+import { ZONES, basePlayableSdf, branchSdfNear, distToPath, distToPoly, distXZ, fbm, riverAt, smoothstep, terrainHeight } from '@alloy/world';
 import { BIOMES, biomeAt } from '@alloy/frontier';
 import { polishTerrain, type TerrainTextures } from './TerrainLook';
 
@@ -33,13 +33,13 @@ function baseGroundColor(x: number, z: number, slope = 0, out = new THREE.Color(
   out.lerp(C.rock, smoothstep(0.35, 0.7, slope) * 0.85);
   const dp = distToPath(p);
   out.lerp(C.dirt, (1 - smoothstep(1.4, 3.6, dp + n * 0.8)) * 0.92);
-  const dv = Math.hypot(x - village.center.x, z - village.center.z);
+  const dv = distXZ(x - village.center.x, z - village.center.z);
   out.lerp(C.plaza, (1 - smoothstep(12, 22, dv + n * 3)) * 0.75);
-  const dq = Math.hypot(x - quarry.center.x, z - quarry.center.z);
+  const dq = distXZ(x - quarry.center.x, z - quarry.center.z);
   out.lerp(C.quarry, (1 - smoothstep(quarry.radius - 8, quarry.radius + 2, dq)) * (0.65 + n * 0.25));
-  const df = Math.hypot(x - foundry.center.x, z - foundry.center.z);
+  const df = distXZ(x - foundry.center.x, z - foundry.center.z);
   out.lerp(C.basalt, (1 - smoothstep(foundry.radius - 6, foundry.radius + 3, df)) * 0.9);
-  out.lerp(C.scorch, (1 - smoothstep(4, 14, Math.hypot(x - 2, z - 266))) * 0.6);
+  out.lerp(C.scorch, (1 - smoothstep(4, 14, distXZ(x - 2, z - 266))) * 0.6);
   return out;
 }
 
@@ -85,6 +85,35 @@ function dryGroundColor(x: number, z: number, slope: number, out: THREE.Color): 
   return out.lerp(tmp, b.weight * smoothstep(-6, 2, inside));
 }
 
+/**
+ * A flat grid of ground, `width` by `depth` metres about (cx, cz): three's PlaneGeometry laid down, the same points and
+ * triangles in the same order, but written straight into its buffers (it goes by way of lists three hundred thousand long).
+ */
+function groundGrid(width: number, depth: number, nx: number, nz: number, cx: number, cz: number): THREE.BufferGeometry {
+  const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
+  const index = new Uint32Array(nx * nz * 6);
+  let p = 0;
+  for (let iz = 0; iz <= nz; iz++)
+    for (let ix = 0; ix <= nx; ix++) {
+      pos[p] = Math.fround(ix * (width / nx) - width / 2) + cx;
+      pos[p + 2] = Math.fround(iz * (depth / nz) - depth / 2) + cz;
+      p += 3;
+    }
+  let k = 0;
+  for (let iz = 0; iz < nz; iz++)
+    for (let ix = 0; ix < nx; ix++) {
+      const a = ix + (nx + 1) * iz;
+      const b = a + nx + 1;
+      index.set([a, b, a + 1, b, b + 1, a + 1], k);
+      k += 6;
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((nx + 1) * (nz + 1) * 2), 2));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+}
+
 /** The ground mesh. seg is the grid spacing in metres (coarser on low quality). */
 export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2, surfaces?: TerrainTextures): THREE.Mesh {
   // Covers the first slice and the three new paths (x -200..220, z -200..380).
@@ -92,14 +121,13 @@ export function buildEmberholdTerrain(detail: THREE.Texture | null, seg = 2.2, s
   const depth = 580;
   const cx = 10;
   const cz = 90;
-  const geo = new THREE.PlaneGeometry(width, depth, Math.round(width / seg), Math.round(depth / seg));
-  geo.rotateX(-Math.PI / 2);
+  const geo = groundGrid(width, depth, Math.round(width / seg), Math.round(depth / seg), cx, cz);
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + cx;
-    const z = pos.getZ(i) + cz;
-    pos.setXYZ(i, x, terrainHeight(x, z), z);
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, terrainHeight(x, z));
     uv.setXY(i, x / 4, z / 4);
   }
   geo.computeVertexNormals();

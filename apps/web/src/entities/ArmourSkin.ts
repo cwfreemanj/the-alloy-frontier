@@ -29,7 +29,7 @@ export class BodySkin {
   private pts: Float32Array;
   private bones: Uint16Array;
   private weights: Float32Array;
-  private grid = new Map<string, number[]>();
+  private grid = new Map<number, number[]>();
 
   private constructor(target: THREE.SkinnedMesh, f: number, pts: number[], bones: number[], weights: number[]) {
     this.target = target;
@@ -38,7 +38,7 @@ export class BodySkin {
     this.bones = Uint16Array.from(bones);
     this.weights = Float32Array.from(weights);
     for (let i = 0; i < this.pts.length / 3; i++) {
-      const k = this.key(this.pts[i * 3], this.pts[i * 3 + 1], this.pts[i * 3 + 2]);
+      const k = BodySkin.cell(Math.floor(this.pts[i * 3] / CELL), Math.floor(this.pts[i * 3 + 1] / CELL), Math.floor(this.pts[i * 3 + 2] / CELL));
       let c = this.grid.get(k);
       if (!c) this.grid.set(k, (c = []));
       c.push(i);
@@ -49,8 +49,9 @@ export class BodySkin {
     return this.pts.length / 3;
   }
 
-  private key(x: number, y: number, z: number): string {
-    return `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL)}`;
+  /** A cell of the grid as one number (a body is a few dozen cells each way). */
+  private static cell(cx: number, cy: number, cz: number): number {
+    return ((cx + 512) * 1024 + cy + 512) * 1024 + cz + 512;
   }
 
   /** Read a character's skin (cached per body). Null if it has no skinned mesh. */
@@ -164,7 +165,9 @@ export class BodySkin {
    * point rides `fallback` alone.
    */
   sample(x: number, y: number, z: number, allow: Uint8Array | null = null, fallback = 0): { i: [number, number, number, number]; w: [number, number, number, number] } {
-    const found: Array<{ d: number; j: number }> = [];
+    // The nearest skin that uses the allowed bones (any skin, without a limit), nearest first; of two as near, the one
+    // found first. Kept as it's found: round a hand there are thousands to choose six from, for each of a glove's points.
+    const near: Array<{ d: number; j: number }> = [];
     const cx = Math.floor(x / CELL);
     const cy = Math.floor(y / CELL);
     const cz = Math.floor(z / CELL);
@@ -174,23 +177,27 @@ export class BodySkin {
     for (let r = 0; r * CELL <= MAX_REACH; r++) {
       for (let dx = -r; dx <= r; dx++)
         for (let dy = -r; dy <= r; dy++)
-          for (let dz = -r; dz <= r; dz++) {
-            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== r) continue;
-            const c = this.grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+          // The ring's faces: every cell of its two end slices, and only the first and last of a row between them.
+          for (let dz = -r; dz <= r; dz += Math.abs(dx) === r || Math.abs(dy) === r || r === 0 ? 1 : 2 * r) {
+            const c = this.grid.get(BodySkin.cell(cx + dx, cy + dy, cz + dz));
             if (!c) continue;
             for (const j of c) {
               const ex = this.pts[j * 3] - x;
               const ey = this.pts[j * 3 + 1] - y;
               const ez = this.pts[j * 3 + 2] - z;
-              found.push({ d: ex * ex + ey * ey + ez * ez, j });
+              const d = ex * ex + ey * ey + ez * ez;
+              const full = near.length === NEIGHBOURS;
+              if (full && d >= near[NEIGHBOURS - 1].d) continue;
+              if (allow && !usesAllowed(j, this.bones, this.weights, allow)) continue;
+              if (full) near.pop();
+              let n = near.length;
+              while (n > 0 && near[n - 1].d > d) n--;
+              near.splice(n, 0, { d, j });
             }
           }
-      if (extra < 0 && countAllowed(found, this.bones, this.weights, allow) >= NEIGHBOURS) extra = r + 1;
+      if (extra < 0 && near.length === NEIGHBOURS) extra = r + 1;
       if (extra >= 0 && r >= extra) break;
     }
-    found.sort((a, b) => a.d - b.d);
-    // The nearest skin that uses the allowed bones (all of it, without a limit).
-    const near = (allow ? found.filter(({ j }) => usesAllowed(j, this.bones, this.weights, allow)) : found).slice(0, NEIGHBOURS);
     const acc = new Map<number, number>();
     for (const { d, j } of near) {
       const k = 1 / (Math.sqrt(d) + 0.004) ** 2;
@@ -220,13 +227,6 @@ export class BodySkin {
 function usesAllowed(j: number, bones: Uint16Array, weights: Float32Array, allow: Uint8Array): boolean {
   for (let n = 0; n < 4; n++) if (weights[j * 4 + n] > 0 && allow[bones[j * 4 + n]]) return true;
   return false;
-}
-
-function countAllowed(found: Array<{ j: number }>, bones: Uint16Array, weights: Float32Array, allow: Uint8Array | null): number {
-  if (!allow) return found.length;
-  let n = 0;
-  for (const { j } of found) if (usesAllowed(j, bones, weights, allow)) n++;
-  return n;
 }
 
 const skins = new WeakMap<CharacterBody, BodySkin | null>();
@@ -290,7 +290,7 @@ export function skinToBody(body: CharacterBody, mesh: THREE.Mesh, limit: { bones
     idx.set(s.i, n * 4);
     wts.set(s.w, n * 4);
   }
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+  g.setAttribute('skinIndex', new THREE.Float32BufferAttribute(idx, 4)); // floats: see models/skins.ts
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
   // Metres -> bind space -> the body skin's geometry space (so its bind matrix applies as it does to the body).
   g.applyMatrix4(new THREE.Matrix4().copy(t.bindMatrix).invert().multiply(new THREE.Matrix4().makeScale(skin.f, skin.f, skin.f)));

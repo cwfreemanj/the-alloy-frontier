@@ -10,6 +10,9 @@ import * as THREE from 'three';
 import { FORGE_PLAN } from '@alloy/world';
 import { buildShield, buildSword } from '../entities/Weapons';
 import { authoredModels, authoredObject, emberMask, fitScale, hotSpot } from './AuthoredModels';
+import { freeze, frozen } from '../core/still';
+import { bakeGroup } from './Bake';
+import type { Prepare } from './Shaders';
 import { buildFire } from './Fire';
 
 // ---------------- Procedural textures ----------------
@@ -17,7 +20,7 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: 
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!; // drawn once, in ordinary memory: the graphics card is busy with shaders
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -230,7 +233,7 @@ export class ForgeBuilding {
     return g;
   }
 
-  constructor() {
+  constructor(private readonly prepare: Prepare) {
     seed = 1234;
     const P = FORGE_PLAN;
     const tex = { stone: stoneTex(), wood: woodTex(), plaster: plasterTex(), shingle: shingleTex(), sign: signTex() };
@@ -482,6 +485,8 @@ export class ForgeBuilding {
     const sign = add(box(2.6, 0.8, 0.08), [signEdge, signEdge, signEdge, signEdge, signMat, signMat], 0, 2.55, 5.55);
     sign.castShadow = false;
     for (const x of [-1.1, 1.1]) add(new THREE.CylinderGeometry(0.02, 0.02, 0.55), iron, x, 3.2, 5.5);
+    // Its boxes and beams as one mesh a material (the pieces the authored models replace stay as they are).
+    bakeGroup(this.group, new Set([...this.parts.values(), this.fire]));
     void this.upgrade();
   }
 
@@ -492,6 +497,9 @@ export class ForgeBuilding {
   private async upgrade(): Promise<void> {
     const P = FORGE_PLAN;
     const models = await authoredModels(['forge_hearth', 'forge_bellows', 'forge_trough', 'forge_rack', 'forge_workbench', 'forge_grindstone', 'forge_coalbin', 'emberwake']);
+    // Everything changes at once, when the new models can be drawn.
+    const fresh: THREE.Object3D[] = [];
+    const changes: Array<() => void> = [];
     const place = (id: string, replaces: string | null, x: number, z: number, yaw: number, metres: number, axis: 'x' | 'y' | 'z' = 'x', y = 0, parent: THREE.Object3D = this.group) => {
       const m = models.get(id);
       if (!m) return null;
@@ -499,8 +507,11 @@ export class ForgeBuilding {
       o.scale.setScalar(fitScale(m, metres, axis));
       o.position.set(x, y, z);
       o.rotation.y = yaw;
-      parent.add(o);
-      if (replaces) this.parts.get(replaces)?.removeFromParent();
+      fresh.push(o);
+      changes.push(() => {
+        parent.add(o);
+        if (replaces) this.parts.get(replaces)?.removeFromParent();
+      });
       return { o, m };
     };
     // Hearth against the back wall: 2 m wide, its back on the wall.
@@ -516,9 +527,11 @@ export class ForgeBuilding {
         bed ??= mask ? hotSpot(hm, mask) : null;
       }
       // The fire sits on the model's own glowing coal bed (found from its texture), else under the hood.
-      if (bed) this.fire.position.set(P.hearth.x + bed.x * s, bed.y * s + 0.02, hz + bed.z * s);
-      else this.fire.position.set(P.hearth.x, hm.size.y * s * 0.3, hz + d * 0.1);
-      this.fire.scale.setScalar(0.7);
+      const at = bed ? new THREE.Vector3(P.hearth.x + bed.x * s, bed.y * s + 0.02, hz + bed.z * s) : new THREE.Vector3(P.hearth.x, hm.size.y * s * 0.3, hz + d * 0.1);
+      changes.push(() => {
+        this.fire.position.copy(at);
+        this.fire.scale.setScalar(0.7);
+      });
     }
     place('forge_bellows', 'bellows', P.bellows.x, P.bellows.z, Math.PI, 1.0, 'x');
     place('forge_trough', 'trough', P.trough.x, P.trough.z, Math.PI / 2, 1.4, 'x');
@@ -533,6 +546,9 @@ export class ForgeBuilding {
       const r = place('emberwake', 'emberwake', 0.11, 0, Math.PI / 2, 1.55, 'x', -(em.size.y * s) / 2 + 0.02, this.plaque);
       if (r) for (const p of em.parts) this.addGlow(p.material, 'ember');
     }
+    await this.prepare(fresh);
+    for (const change of changes) change();
+    if (frozen(this.group)) freeze(this.group); // where the new pieces stand
   }
 
   /** Make the glowing parts of an authored texture (orange-hot pixels) emissive. */

@@ -38,6 +38,7 @@ export interface Emitter {
 export class ParticleField {
   constructor(preset: ParticlePreset, emitters: Emitter[], opts?: { density?: number; pixelRatio?: number });
   points: THREE.Points;
+  uniforms: Record<string, { value: number }>;
   update(t: number): void;
   dispose(): void;
 }

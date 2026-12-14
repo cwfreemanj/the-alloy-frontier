@@ -5,7 +5,7 @@
  *
  * Pure placement maths (deterministic), used by EmberholdWorld.
  */
-import { ROCK_LOOKS, basePlayableSdf, branchSdf, hash01, terrainHeight, type WorldItem } from '@alloy/world';
+import { ROCK_LOOKS, basePlayableSdf, branchSdf, distXZ, hash01, terrainHeight, type WorldItem } from '@alloy/world';
 import type { FoliageLook } from './Foliage';
 
 export interface Swap {
@@ -180,7 +180,7 @@ export const MEGAKIT_IDS = [...new Set([...Object.values(FRONTIER_SWAPS).flatMap
 
 export const AUTHORED_SCENERY_IDS = [...new Set(Object.values(SWAPS).flatMap((s) => [...s.variants, ...(s.outside ?? [])]).concat(['cliff', 'rockwall']))];
 
-const slopeAt = (x: number, z: number) => Math.hypot(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
+const slopeAt = (x: number, z: number) => distXZ(terrainHeight(x + 1, z) - terrainHeight(x - 1, z), terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
 
 /** Loose scenery that is no longer drawn: on the steep hill walls outside the playable area. */
 const CLUTTER = new Set(['ironwood_tree', 'broadleaf_tree', 'gilded_birch', 'shrub', 'rock_cluster']);
@@ -227,7 +227,7 @@ export function cliffSpots(): CliffSpot[] {
   cand.sort((a, b) => b.s - a.s);
   const out: CliffSpot[] = [];
   for (const c of cand) {
-    if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 17)) continue;
+    if (out.some((o) => distXZ(o.x - c.x, o.z - c.z) < 17)) continue;
     const e = 1.5;
     const gx = basePlayableSdf({ x: c.x + e, z: c.z }) - basePlayableSdf({ x: c.x - e, z: c.z });
     const gz = basePlayableSdf({ x: c.x, z: c.z + e }) - basePlayableSdf({ x: c.x, z: c.z - e });

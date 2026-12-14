@@ -8,11 +8,11 @@
 import type { BlueprintArea, MaterialId } from '@alloy/item-gen';
 import type { Vec2 } from '@alloy/game-rules';
 import { FRONTIER_ZONES, branchSdf } from './frontierGeometry';
-import { distToSegment } from './geometry2d';
+import { distToSegment, distXZ } from './geometry2d';
 import { placeAt, placeSdf } from './places';
 import { riverWalkSdf } from './rivers';
 
-export { distToSegment } from './geometry2d';
+export { distToSegment, distXZ } from './geometry2d';
 export * from './frontierGeometry';
 
 /** The first slice's four areas. */
@@ -212,7 +212,7 @@ export function distToPath(p: Vec2): number {
 /** Signed distance from the first slice's playable area (negative inside). */
 export function basePlayableSdf(p: Vec2): number {
   let d = distToPath(p) - 13;
-  for (const z of BASE_ZONES) d = Math.min(d, Math.hypot(p.x - z.center.x, p.z - z.center.z) - z.radius);
+  for (const z of BASE_ZONES) d = Math.min(d, distXZ(p.x - z.center.x, p.z - z.center.z) - z.radius);
   return d;
 }
 
@@ -235,7 +235,7 @@ export function zoneAt(p: Vec2): Zone {
   const base = basePlayableSdf(p);
   const onBranch = base > 0 && branchSdf(p) < base;
   for (const z of onBranch ? ZONES.slice(BASE_ZONES.length) : BASE_ZONES) {
-    const d = Math.hypot(p.x - z.center.x, p.z - z.center.z) / z.radius;
+    const d = distXZ(p.x - z.center.x, p.z - z.center.z) / z.radius;
     if (d < bestD) {
       bestD = d;
       best = z;

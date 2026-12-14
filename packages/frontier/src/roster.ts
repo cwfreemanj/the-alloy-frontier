@@ -5,7 +5,7 @@
  * own ids, so nothing already standing moves and no save's references change. Each zone gets its share by depth;
  * a swarm comes as one group. Adding a row moves only the rows after it in the same zone.
  */
-import { distToSegment } from '@alloy/world';
+import { distToSegment, distXZ } from '@alloy/world';
 import type { Keep } from './added';
 import { BIOMES, playableSdfX, type PlannedEnemy } from './layout';
 import { rng } from './rng';
@@ -52,7 +52,7 @@ export function planRoster(seed: string, keep: readonly Keep[]): PlannedEnemy[] 
   const lines = BIOMES.flatMap((b) => [b.path, ...b.trails.map((t) => t.full)]);
   const offPath = (p: Vec2) => lines.every((l) => l.every((a, i) => i === 0 || distToSegment(p, l[i - 1], a) > PATH_CLEAR));
   const open = (p: Vec2) => playableSdfX(p) < -2 && offPath(p);
-  const free = (p: Vec2) => open(p) && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) > Math.max(k.r, ROOM));
+  const free = (p: Vec2) => open(p) && taken.every((k) => distXZ(k.x - p.x, k.z - p.z) > Math.max(k.r, ROOM));
   for (const b of BIOMES)
     for (const zone of b.zones)
       for (const entry of ROSTER[b.id] ?? [])
@@ -71,7 +71,7 @@ export function planRoster(seed: string, keep: readonly Keep[]): PlannedEnemy[] 
               const t = R() * Math.PI * 2;
               const d = 1.6 + R();
               const q = { x: p.x + Math.cos(t) * d, z: p.z + Math.sin(t) * d };
-              if (open(q) && members.every((m) => Math.hypot(m.x - q.x, m.z - q.z) > 1.2) && taken.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > o.r)) members.push(q);
+              if (open(q) && members.every((m) => distXZ(m.x - q.x, m.z - q.z) > 1.2) && taken.every((o) => distXZ(o.x - q.x, o.z - q.z) > o.r)) members.push(q);
             }
             if (members.length === entry.size) group = members;
           }

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { readySkins } from './skins';
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
 export type CharacterId =
@@ -185,7 +186,7 @@ export function retargetClip(clip: THREE.AnimationClip, rest: Rest, reach = Infi
  * Load the manifest, every character and the animation library. Resolves false (and the game keeps
  * its procedural placeholder rigs) if anything is missing or fails to load.
  */
-export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean } = {}): Promise<boolean> {
+export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean; asked?: () => void } = {}): Promise<boolean> {
   if (library) return true;
   const base = `${import.meta.env.BASE_URL}models/`;
   try {
@@ -201,21 +202,20 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
     ];
     let done = 0;
     const lib = new Library(manifest);
+    const asked = files.map((f) => ({ ...f, file: loader.loadAsync(f.url) }));
+    opts.asked?.();
     await Promise.all(
-      files.map(async (f) => {
-        const gltf = await loader.loadAsync(f.url);
+      asked.map(async (f) => {
+        const gltf = await f.file;
         if (f.key === 'anims') {
           for (const a of gltf.animations) lib.source.set(a.name, a);
         } else {
           const scene = gltf.scene;
-          scene.traverse((o) => {
-            const m = o as THREE.SkinnedMesh;
-            if (m.isMesh) {
-              m.castShadow = true;
-              m.frustumCulled = false; // skinned bounds don't follow the animation
-            }
-          });
-          lib.templates.set(f.key, { meta: manifest.characters[f.key], scene, rest: captureRest(scene) });
+          const meta = manifest.characters[f.key];
+          // A model unit is a centimetre. From the middle of the body, 1.6 times its height holds every move: an
+          // outstretched arm, a fall, and the hounds' leap, which goes farthest (1.5: out-of-sight.test.ts checks).
+          readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.6, meta.base);
+          lib.templates.set(f.key, { meta, scene, rest: captureRest(scene) });
         }
         onProgress?.(++done / files.length);
       }),

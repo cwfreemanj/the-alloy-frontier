@@ -7,6 +7,7 @@ import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2, ENEMIE
 import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
+import { freeze, thaw } from '../core/still';
 import { ENEMY_POSES, POSE_DEAD, POSE_DEAD_FORWARD, POSE_KNEEL, POSE_STAGGER, Rig, easeIn, easeOut, locomotionPose, mixPose, type Pose, type RigStyle } from './Rig';
 import { TrainingPost } from './TrainingPost';
 import { buildConstructArm, buildHatchet, buildShield, buildSword } from './Weapons';
@@ -182,8 +183,31 @@ export class Enemy {
     this.far = far;
     if (far) this.object.visible = false;
     else this.object.visible = this.brain.alive || this.deadTime < 4.5;
-    // Out of sight, its seventy-odd parts aren't recomputed every frame either.
-    this.object.matrixWorldAutoUpdate = !far;
+    this.rest();
+  }
+
+  /** In the picture, or could be (Sight.ts). Out of it, its rules run on but its body isn't posed or drawn. */
+  private seen = true;
+  setSeen(seen: boolean): void {
+    if (seen === this.seen) return;
+    this.seen = seen;
+    this.body.root.visible = seen;
+    this.rest();
+    // Back in view: standing as it should by now, not as it was when it was last seen.
+    if (seen && !this.far) this.animate(0);
+  }
+
+  /** Out of sight, its seventy-odd parts aren't worked out every frame either. */
+  private rest(): void {
+    if (this.far || !this.seen) freeze(this.object);
+    else thaw(this.object);
+  }
+
+  /** How tall it stands (m), about. */
+  get height(): number {
+    if (this.body instanceof CreatureBody) return this.body.height;
+    if (this.body instanceof CharacterBody) return this.body.heightM;
+    return 1.8 * Math.max(1, this.def.scale);
   }
 
   /** Take this enemy out of the scene (raiders the server removed). */
@@ -222,7 +246,8 @@ export class Enemy {
     this.object.position.copy(this.position);
     this.object.rotation.y = this.yaw;
     this.deadTime = 0;
-    this.object.visible = true;
+    this.speedNow = 0;
+    this.object.visible = !this.far; // (far away it isn't posed, so it would still lie there: setFar shows it)
     this.body.root.rotation.set(0, 0, 0);
     this.body.root.position.y = 0;
   }
@@ -288,7 +313,7 @@ export class Enemy {
     if (wasDead && b.alive) {
       // Respawned on the server.
       this.deadTime = 0;
-      this.object.visible = true;
+      this.object.visible = !this.far;
       this.body.root.position.y = 0;
       this.position.set(s.x, terrainHeight(s.x, s.z), s.z);
     }
@@ -341,8 +366,19 @@ export class Enemy {
 
   /** Idle presentation while the game isn't simulating (title screen). */
   presentIdle(dt: number): void {
-    if (this.body instanceof CharacterBody && this.brain.alive) this.body.update(dt, { kind: 'loco', speed: 0 });
-    if (this.body instanceof CreatureBody && this.brain.alive) this.body.update(dt, { state: 'idle', speed: 0, k: 0 });
+    if (this.brain.alive) this.pose(dt);
+  }
+
+  /** Time its body hasn't been posed for while it was out of sight (s). */
+  private owed = 0;
+  /** Pose a model's body `dt` further on. Out of sight it isn't: the time is kept for when it's seen again. */
+  private pose(dt: number): void {
+    this.owed = Math.min(1, this.owed + dt);
+    if (!this.seen) return;
+    const t = this.owed;
+    this.owed = 0;
+    if (this.body instanceof CreatureBody) this.body.update(t, this.creatureRequest());
+    else if (this.body instanceof CharacterBody && this.anims) this.body.update(t, this.animRequest(this.anims));
   }
 
   /** Brain state -> what a creature body shows. */
@@ -375,6 +411,13 @@ export class Enemy {
     return { kind: 'loco', speed: this.speedNow };
   }
 
+  /** The mark over its head as it wakes, or winds up something heavy. Not out of sight, where it would hang behind it. */
+  private markAlert(dt: number): void {
+    const b = this.brain;
+    this.alertMarker.visible = this.seen && (b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false)));
+    if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+  }
+
   /** Where the one it's watching stood at the last step: the Training Post rocks away from them when struck. */
   private readonly striker = { x: 0, z: 0 };
   private lastFlash = 0;
@@ -396,33 +439,30 @@ export class Enemy {
       return;
     }
     if (this.body instanceof CreatureBody) {
-      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      this.markAlert(dt);
       if (b.state === 'dead' && this.deadTime > 3) {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
       }
-      this.body.update(b.chilled ? dt / CHILL.timeMult : dt, this.creatureRequest());
+      this.pose(b.chilled ? dt / CHILL.timeMult : dt);
       this.applyTint(dt);
       return;
     }
     if (this.body instanceof CharacterBody && this.anims) {
-      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      this.markAlert(dt);
       if (b.state === 'dead' && this.deadTime > 3) {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
       }
       // Chilled (CHILL), its animation slows with its clock.
-      this.body.update(b.chilled ? dt / CHILL.timeMult : dt, this.animRequest(this.anims));
+      this.pose(b.chilled ? dt / CHILL.timeMult : dt);
       this.applyTint(dt);
       return;
     }
     const rig = this.body as Rig;
     let pose: Pose;
     let blend = Math.min(1, dt * 14);
-    this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-    if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+    this.markAlert(dt);
     if (b.state === 'dead') {
       // Staged, not one pose eased in (12 Dec 2026): its legs give and it drops to its knees, then it topples, faster
       // as it goes, onto its back or its front (each enemy its own way down).
@@ -458,7 +498,12 @@ export class Enemy {
       pose.rShoulder = [-0.4, 0, -0.1];
       pose.rElbow = [-0.6, 0, 0];
     }
-    rig.apply(pose, blend);
+    // Out of sight it isn't posed; seen again, it takes its pose at once.
+    if (!this.seen) this.owed = 1;
+    else {
+      rig.apply(pose, this.owed > 0 ? 1 : blend);
+      this.owed = 0;
+    }
     this.applyTint(dt);
     if (this.shield) this.shield.visible = true;
   }

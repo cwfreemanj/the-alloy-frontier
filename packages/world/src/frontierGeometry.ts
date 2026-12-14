@@ -7,7 +7,7 @@
  * The numbers are the Model Workshop's (frontier.js), unchanged.
  */
 import type { Vec2 } from '@alloy/game-rules';
-import { distToSegment } from './geometry2d';
+import { distToSegment, distXZ } from './geometry2d';
 
 export interface FrontierZoneGeom {
   id: string;
@@ -124,7 +124,7 @@ export function distToPoly(p: Vec2, path: Vec2[]): { d: number; s: number; len: 
   for (let i = 0; i < path.length - 1; i++) {
     const a = path[i];
     const b = path[i + 1];
-    const L = Math.hypot(b.x - a.x, b.z - a.z);
+    const L = distXZ(b.x - a.x, b.z - a.z);
     const dd = distToSegment(p, a, b);
     if (dd < d) {
       d = dd;
@@ -133,6 +133,29 @@ export function distToPoly(p: Vec2, path: Vec2[]): { d: number; s: number; len: 
     acc += L;
   }
   return { d, s: best, len: acc };
+}
+
+/** A line and the box it fits in: the box says cheaply when the line can't be near. */
+interface Line {
+  path: Vec2[];
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+const line = (path: Vec2[]): Line => ({ path, minX: Math.min(...path.map((p) => p.x)), maxX: Math.max(...path.map((p) => p.x)), minZ: Math.min(...path.map((p) => p.z)), maxZ: Math.max(...path.map((p) => p.z)) });
+const PATH_LINES: Line[] = FRONTIER_BIOMES.map((b) => line(b.path));
+const TRAIL_LINES: Line[] = FRONTIER_TRAILS.map((t) => line(t.full));
+
+/** At least how far a point is from anything in the box (negative inside it). */
+const boxGap = (l: Line, p: Vec2): number => Math.max(l.minX - p.x, p.x - l.maxX, l.minZ - p.z, p.z - l.maxZ);
+
+/** Distance to the nearest of the new paths and side trails, when that's under `within`; else `within`. */
+export function distToFrontierWays(p: Vec2, within: number): number {
+  let d = within;
+  for (const l of PATH_LINES) if (boxGap(l, p) < d) d = Math.min(d, distToPoly(p, l.path).d);
+  for (const l of TRAIL_LINES) if (boxGap(l, p) < d) d = Math.min(d, distToPoly(p, l.path).d);
+  return d;
 }
 
 /** A box around everything below, for a cheap early-out (the paths, zones and trails with room). */
@@ -144,11 +167,11 @@ const BOX = (() => {
 /** Signed distance to the new paths, zones and trails (negative inside). */
 export function branchSdf(p: Vec2): number {
   let d = Infinity;
-  for (const b of FRONTIER_BIOMES) {
-    d = Math.min(d, distToPoly(p, b.path).d - 10);
-    for (const z of b.zones) d = Math.min(d, Math.hypot(p.x - z.center.x, p.z - z.center.z) - z.radius);
-    for (const t of b.trails) d = Math.min(d, distToPoly(p, t.full).d - 4.5, Math.hypot(p.x - t.end.x, p.z - t.end.z) - t.r);
-  }
+  // The round ones first: with one near, most lines' boxes are already farther than it.
+  for (const z of FRONTIER_ZONES) d = Math.min(d, distXZ(p.x - z.center.x, p.z - z.center.z) - z.radius);
+  for (const t of FRONTIER_TRAILS) d = Math.min(d, distXZ(p.x - t.end.x, p.z - t.end.z) - t.r);
+  for (const l of PATH_LINES) if (boxGap(l, p) - 10 < d) d = Math.min(d, distToPoly(p, l.path).d - 10);
+  for (const l of TRAIL_LINES) if (boxGap(l, p) - 4.5 < d) d = Math.min(d, distToPoly(p, l.path).d - 4.5);
   return d;
 }
 
@@ -164,7 +187,7 @@ export function trailAt(x: number, z: number): { trail: FrontierTrailGeom; d: nu
   let best: { trail: FrontierTrailGeom; d: number; s: number } | null = null;
   for (const t of FRONTIER_TRAILS) {
     const q = distToPoly({ x, z }, t.full);
-    const de = Math.hypot(x - t.end.x, z - t.end.z) - t.r;
+    const de = distXZ(x - t.end.x, z - t.end.z) - t.r;
     const d = Math.min(q.d - 4.5, de);
     if (!best || d < best.d) best = { trail: t, d, s: de <= 0 ? 1 : q.s / q.len };
   }

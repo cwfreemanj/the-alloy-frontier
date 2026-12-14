@@ -5,7 +5,7 @@
  * server and every browser agree.
  */
 import type { MaterialId } from '@alloy/item-gen';
-import { ColliderWorld, RIVER_CLEAR, type Collider, basePlayableSdf, buildWorldColliders, itemColliders, placeColliders, distToSegment, terrainHeight, waterSdf, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
+import { ColliderWorld, RIVER_CLEAR, type Collider, basePlayableSdf, buildWorldColliders, itemColliders, placeColliders, distToSegment, distXZ, terrainHeight, waterSdf, type EmberholdModel, type EnemySpawn, type FrontierEnemyType, type NodeDef, type WorldItem } from '@alloy/world';
 import { RESOURCES } from './data';
 import { planAdded, type Keep } from './added';
 import { BIOMES, biomeAt, landSdfX, playableSdfX, planFrontier, type FrontierPlan, type PlannedNode } from './layout';
@@ -54,7 +54,7 @@ const SCATTER: FrontierScenery[] = (() => {
       return list[0][0];
     };
     const placed = [...plan.nodes, ...plan.patches, ...plan.chests, ...plan.camps, ...plan.relics].filter((n) => n.biome === b.id);
-    const nearGame = (x: number, z: number) => placed.some((n) => Math.hypot(n.x - x, n.z - z) < 3.5);
+    const nearGame = (x: number, z: number) => placed.some((n) => distXZ(n.x - x, n.z - z) < 3.5);
     for (let i = 0, count = 0; i < nTrees * 8 && count < nTrees; i++) {
       const x = rand(minX, maxX);
       const z = rand(minZ, maxZ);
@@ -93,7 +93,7 @@ const SCATTER: FrontierScenery[] = (() => {
           const rr = zone.radius * rand(0.86, 1.15);
           const x = zone.center.x + Math.cos(a) * rr;
           const z = zone.center.z + Math.sin(a) * rr;
-          if (nearGame(x, z) || plan.nodes.some((n) => n.biome === b.id && Math.hypot(n.x - x, n.z - z) < 6)) continue;
+          if (nearGame(x, z) || plan.nodes.some((n) => n.biome === b.id && distXZ(n.x - x, n.z - z) < 6)) continue;
           items.push({ model: b.id === 'rimeglass' ? 'ironglass_cluster' : 'rock_cluster', x, z, yaw: rand(0, 360), scale: rand(0.9, 1.9), y: -0.1, biome: b.id, tint: b.id === 'rimeglass' ? '#e8f8ff' : '#201816', k: 0.65, solid: 0.7 });
         }
     if (b.id === 'thornveil')

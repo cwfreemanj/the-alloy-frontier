@@ -3,6 +3,9 @@
 Neal asked for a performance evaluation before more features: is anything set up to stutter or lag? This is that
 evaluation, the fixes it led to, and what's still heavy.
 
+**Later:** [13 Dec](2026-12-13-loading-and-frame-rate.md) found that two of these fixes worked only in part, and finished
+them: most of the shaders compiled while loading were never used, and most objects were still recomputed every frame.
+
 ## 1. Verdict
 
 - **There was stutter, and it is fixed.**

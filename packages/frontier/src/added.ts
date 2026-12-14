@@ -16,7 +16,7 @@
  * the plan itself would re-roll the scenery scatter, which renumbers the choppable trees that saves refer to.
  * Adding a row can move the rows after it in the same area, so put new ones at the end of an area's list.
  */
-import { distToSegment, type FrontierZoneGeom } from '@alloy/world';
+import { distToSegment, distXZ, type FrontierZoneGeom } from '@alloy/world';
 import { BIOMES, playableSdfX, type BiomeDef, type PlannedEnemy, type PlannedNode } from './layout';
 import { RIDX, materialInfo } from './rarity';
 import { rng } from './rng';
@@ -61,7 +61,7 @@ export function planAdded(seed: string, keep: readonly Keep[]): { nodes: Planned
   const zones = new Map<string, { b: BiomeDef; zone: FrontierZoneGeom }>(BIOMES.flatMap((b) => b.zones.map((zone) => [zone.id, { b, zone }] as const)));
   const lines = BIOMES.flatMap((b) => [b.path, ...b.trails.map((t) => t.full)]);
   const offPath = (p: Vec2) => lines.every((l) => l.every((a, i) => i === 0 || distToSegment(p, l[i - 1], a) > PATH_CLEAR));
-  const free = (p: Vec2) => playableSdfX(p) < -1.5 && offPath(p) && taken.every((k) => Math.hypot(k.x - p.x, k.z - p.z) > k.r);
+  const free = (p: Vec2) => playableSdfX(p) < -1.5 && offPath(p) && taken.every((k) => distXZ(k.x - p.x, k.z - p.z) > k.r);
   for (const [zoneId, materials] of ADDED_MATERIALS) {
     const { b, zone } = zones.get(zoneId)!;
     for (const material of materials) {
@@ -88,7 +88,7 @@ export function planAdded(seed: string, keep: readonly Keep[]): { nodes: Planned
             guarded || stage === 2
               ? { x: p.x + Math.cos(t) * d, z: p.z + Math.sin(t) * d }
               : { x: zone.center.x + Math.cos(t) * (rr + (R() - 0.5) * 0.8), z: zone.center.z + Math.sin(t) * (rr + (R() - 0.5) * 0.8) };
-          if (guarded ? playableSdfX(q) > -1.5 || taken.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < o.r - 1) : !free(q)) continue;
+          if (guarded ? playableSdfX(q) > -1.5 || taken.some((o) => distXZ(o.x - q.x, o.z - q.z) < o.r - 1) : !free(q)) continue;
           spots.push(p);
           if (guarded) guard = q;
           else spots.push(q);

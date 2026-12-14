@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULDS, depthsWalls, type DepthsDoor } from '@alloy/world';
+import { freeze } from '../core/still';
+import { bakeGroup } from './Bake';
 import { gameModel, themeMaterial } from './WorkshopModels';
 
 /** A box whose texture repeats every `tile` metres on each face (the workshop's materials are detail maps). */
@@ -95,9 +97,7 @@ export class DepthsWorld {
     // Nothing here moves but the gates (and the lamps' brightness): the rest isn't recomputed every frame.
     const gates = new Set([...this.gates.values()].map((g) => g.obj));
     for (const c of this.group.children) {
-      if (gates.has(c)) continue;
-      c.updateMatrixWorld(true);
-      c.matrixWorldAutoUpdate = false;
+      if (!gates.has(c)) freeze(c);
     }
   }
 
@@ -237,6 +237,7 @@ export class DepthsWorld {
     const light = new THREE.PointLight('#ff7a34', 14, 7, 1.4);
     light.position.set(0, 0.6, 0.6);
     g.add(light);
+    bakeGroup(g);
     g.position.set(at.x, ground, at.z);
     return g;
   }
