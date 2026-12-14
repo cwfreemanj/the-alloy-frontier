@@ -5,6 +5,7 @@
  */
 import './title.css';
 import { buildLabel } from '../buildInfo';
+import { openCredits } from './Credits';
 import { h } from './dom';
 import { SETTLED, type OpeningLook } from './titleOpening';
 
@@ -27,7 +28,12 @@ export class TitleStage {
     this.mark = h('header', { class: 'ts-mark' }, this.word, this.tagline);
     this.choices = h('div', { class: 'ts-choices' });
     this.hint = h('div', { class: 'ts-hint', 'aria-hidden': 'true' }, 'Press any key');
-    this.foot = h('div', { class: 'ts-foot' }, `Prototype ${buildLabel()} · GDD v0.6 · Click the view to capture the mouse, Esc to release`);
+    this.foot = h(
+      'div',
+      { class: 'ts-foot' },
+      h('button', { class: 'ts-credits', type: 'button', 'data-testid': 'open-credits', onclick: () => openCredits() }, 'Credits'),
+      ` · ${buildLabel()} · Click the view to capture the mouse, Esc to release`,
+    );
     this.el = h(
       'div',
       { class: 'title-stage', 'data-testid': 'title-stage' },

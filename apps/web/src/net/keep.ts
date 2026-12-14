@@ -4,8 +4,11 @@
  * wakes, instead of a blank wait.
  *
  * Only for the hosted game (not local development, where files change all the time); `?sw` turns it on anyway
- * (browser tests), and `?sw=off` turns it off and deletes the copy.
+ * (browser tests), and `?sw=off` turns it off and deletes the copy. Not on OpenGame, which serves the game's files itself
+ * and never sleeps.
  */
+import { onOpenGame } from '../edition';
+
 const PREFIX = 'alloy-frontier.';
 
 const params = (): URLSearchParams => new URLSearchParams(location.search);
@@ -18,7 +21,7 @@ export function hosted(): boolean {
 function wanted(): boolean {
   const p = params().get('sw');
   if (p === 'off') return false;
-  return import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext && (hosted() || p !== null);
+  return import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext && !onOpenGame(location.hostname) && (hosted() || p !== null);
 }
 
 /** Start keeping a copy (or, with ?sw=off, stop and delete it). Never fails the game. */

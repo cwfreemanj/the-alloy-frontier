@@ -307,7 +307,7 @@ export class InventoryScreen {
             : h('button', { class: 'cs-btn primary bag-main', 'data-testid': 'inv-equip', onclick: () => this.toggle(it.itemId) }, target === 'weapon' || target === 'offhand' || equipInfo(it).tool ? 'Equip' : 'Wear'),
           this.d.giving ? this.iconBtn('give', 'Give', slot ? 'Take it off before giving it away' : 'Give it to a player next to you', { 'data-testid': 'inv-give', disabled: !!slot, onclick: () => ((this.givingTo = !this.givingTo), redraw()) }) : null,
           this.d.drop()
-            ? this.iconBtn('drop', 'Drop', slot ? 'Take it off before dropping it' : 'Drop it on the ground: anyone signed in can pick it up for ten minutes', { 'data-testid': 'inv-drop', disabled: !!slot, onclick: () => void this.d.drop()!({ item: it.itemId }).then(() => redraw()) })
+            ? this.iconBtn('drop', 'Drop', slot ? 'Take it off before dropping it' : this.d.giving ? 'Drop it on the ground: anyone signed in can pick it up for ten minutes' : 'Drop it on the ground: it stays there for ten minutes', { 'data-testid': 'inv-drop', disabled: !!slot, onclick: () => void this.d.drop()!({ item: it.itemId }).then(() => redraw()) })
             : null,
           this.iconBtn('trash', 'Discard', slot ? 'Take it off before discarding it' : 'Destroy it for good', { disabled: !!slot, onclick: () => ((this.confirmDiscard = true), redraw()) }),
         ];

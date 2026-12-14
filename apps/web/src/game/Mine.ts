@@ -36,7 +36,8 @@ export class MineClient {
   /** The hidden ways' portals on the surface. */
   private readonly portals: Map<PocketId, THREE.Group>;
 
-  constructor(scene: THREE.Scene, quality: 'low' | 'medium' | 'high') {
+  /** `ways`: this copy of the game has the hidden ways (the contest copy has no accounts, and they need one). */
+  constructor(scene: THREE.Scene, quality: 'low' | 'medium' | 'high', private readonly ways = true) {
     this.world = new MineWorld(quality);
     for (const g of this.world.groups) scene.add(g);
     scene.add(MineWorld.mouth());
@@ -77,7 +78,7 @@ export class MineClient {
       const d = dist2(here!.wayUp, p);
       return d < PLACE_REACH ? { op: 'leave', label: 'Step back through', d } : null;
     }
-    if (!here && s)
+    if (!here && s && this.ways)
       for (const w of POCKET_PORTALS) {
         const d = dist2(w.at, p);
         if (d < PLACE_REACH && pocketOpen(s, w.id)) return { op: 'enter', label: 'Step through the shimmer', d };
@@ -136,7 +137,7 @@ export class MineClient {
 
   /** The lanterns and portals move; each surface portal shows only to a character who has earned it. */
   update(time: number, s?: Session): void {
-    for (const [id, g] of this.portals) g.visible = !this.here && !!s && pocketOpen(s, id);
+    for (const [id, g] of this.portals) g.visible = this.ways && !this.here && !!s && pocketOpen(s, id);
     this.world.update(time);
   }
 }

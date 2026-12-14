@@ -17,6 +17,17 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - The armour's fit: 48,000 points the same to the last digit, old code against new, and a set changed piece by piece is identical to one put on at once. A Smith after 15 changes looks the same in both builds.
   - npm run test:e2e not run: it waits for Neal's go.
 
+## 2026-12-13 21:22 — #184's two failed browser tests pass; the cause was the page freezing
+- **PR:** 184
+- **Asked for:** Neal, 13 Dec: "Yes" (run the two failed tests again with the real mouse).
+- **Done:**
+  - Ran both again as they are in the repo, on f41811f: both passed. So every one of the 76 has passed on this code, though not all in one run.
+  - Ran the map test eight more times with the real mouse, recording every key, click and mouse capture: 7 passed. The eighth failed at another step. The recording shows the game was ready 0.6 s after the click, then the page stopped answering for more than 4 s.
+  - The first map failure looks the same: the check got one answer, then nothing until it gave up. The speed session had stopped measuring ten minutes before it, so that wasn't the cause. Tonight the laptop was also running other projects' work, a Blender job among it, and the tests took two to three times as long as this morning's.
+  - playwright.config.ts: a check now waits 15 s before it fails, not 5. A check that fails for a real reason still fails, only later. Told the speed session about the freezes, as a slow laptop could meet them too.
+- **Not done / deferred:** The whole suite hasn't passed in one run on this branch. The full run planned for Tue 15 Dec covers it.
+- **Verified:** The new wait takes effect: a check that can never pass gave up after 15 s. npm run typecheck passes.
+
 ## 2026-12-13 20:29 — Title screen in 3 seconds instead of 10, and twice the frame rate
 - **PR:** 185
 - **Asked for:** From the session working on the contest entry, 13 Dec: make Alloy reach play sooner and hold a steadier frame rate on ordinary laptops, with no visible loss of quality. Targets: title screen in 6 s from a fresh profile, and 75 FPS without the cap in the village, on the trail and in the quarry at 1080p medium. Automatic graphics for slower computers. A pull request, not merged.
@@ -39,6 +50,40 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - Merged with #184 in a scratch copy: typecheck and its 1,372 tests pass, and both copies of the game play through. The two meet in two small places, and the pull request says how to settle them.
   - npm run test:e2e not run: it takes over Neal's mouse, so it waits for his go.
 - **Notes:** The laptop was busy all day (44 to 99% of the graphics chip taken by other programs), so old and new always ran turn about. My measuring also ran beside #184's browser tests until 18:58, which slowed them.
+
+## 2026-12-13 19:36 — #184's browser tests: 74 of 76 passed
+- **PR:** 184
+- **Asked for:** Neal, 13 Dec: "Yes, run them" (the browser tests on #184).
+- **Done:**
+  - npm run test:e2e on 605d807: 74 passed, 2 failed, in 32.8 minutes. Parts of the run went up to 2.6 times slower than this morning's, with another session working on the same laptop.
+  - The new contest-copy test failed on its own wait: it gave the page 5 seconds to load again, and it was still at 82%. It now waits as long as the other tests do (up to a minute).
+  - The map test failed once: E at the mouth of Wheal Orla didn't take the player down, though the prompt was showing. It isn't explained. It passed in the last three runs, and #184 doesn't change the mine on the main copy, which this test uses.
+- **Not done / deferred:** The two tests haven't been run again with the real mouse capture: that waits for Neal's go.
+- **Verified:** With the mouse capture faked, so his mouse isn't taken: both contest tests pass, the map test passed 10 times out of 10, and E took the player down 280 times out of 280 (30 of them with the processor slowed 4 times), plus 6 of 6 with three other copies of the game running.
+
+## 2026-12-13 16:20 — The contest copy: no sign-in, no "Prototype", credits in the game, and a proper Emberleaf
+- **PR:** 184
+- **Asked for:** Neal, 13 Dec: "What are the next steps we should be taking? What are we missing?", then "Yes, start it" (the contest version: no sign-in, no "Prototype" label, a credits screen and a proper Emberleaf).
+- **Done:**
+  - Read the contest's rules (OpenGame Game Jam #1), which nobody had written down. docs/submission.md now sums them up with where we stand on each, and NEEDED.md has what only people can do: first, settling who enters, since it takes one person per entry and no teams.
+  - The contest copy (apps/web/src/edition.ts), told by its *.opengame.gg address or ?contest on this computer: one Play button, no accounts, and no word about them. It leaves out what needs one, rewords the server's lines that tell a guest to sign in, and knows the live world's address without VITE_WORLD_URL.
+  - Every copy: no "Prototype" on the title; the credits (CREDITS.md, read by the game) from the title and the pause menu; the pause menu's two columns, which fit a small window.
+  - The game starts when the browser blocks storage (browserStore in Save.ts). Before, the first touch of localStorage stopped it before the title.
+  - The Emberleaf is the MegaKit's plant with the red-orange leaf from its own leaf sheet (Emberleaf.ts), in the village, on the trail and on the Ashfall path.
+- **Not done / deferred:**
+  - The browser suite (76 tests, two of them new) hasn't run: it waits for Neal's go.
+  - Nothing is uploaded to OpenGame: that needs the entrant's own account. Guests can't reach the mine's deep levels while online. The README still says prototype.
+  - Loading time (about 10 s to the title on this laptop, 6 s on 5 Dec) and frame rate (30 to 60 FPS at 1080p) are being worked on in a session of their own.
+- **Verified:**
+  - npm run typecheck, npm test (176 files, 1,341 tests) and npm run build pass. The 14 new unit tests fail for each of seven deliberate breaks.
+  - Run the way OpenGame would, in a hidden browser: an opengame.gg address mapped to this computer, in a sandboxed frame on another site, with no internet, with storage blocked, and with two players on a private server. Every screen opened was searched for words about accounts, and none had any. The build that's live now fails the storage check.
+  - The main site's copy, served by a local world server, still offers accounts and the trading post.
+
+## 2026-12-13 15:03 — #182 merged and live
+- **PR:** 182
+- **Asked for:** Neal, 13 Dec: "Yes, merge it" (#182).
+- **Done:** Merged into main at 15:01 (cf7fed8), after GitHub's required check had passed on its last commit (3d752dd) and with main unchanged since the tests. The live game served it by 15:03.
+- **Verified:** The live game's main script is the same as the build the 74 browser tests ran on, apart from the build number, and holds both fixes (the two reels and the list of swings). The world server answers with its accounts in Postgres, and takes connections (101).
 
 ## 2026-12-13 14:50 — #182's browser tests passed, on top of #183
 - **PR:** 182
@@ -227,7 +272,6 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - #174 after its deploy (11 Dec, 20:09 UTC): the OpenGame address and the Vercel copy were let in (401 from /api/me without a sign-in, 101 on the world socket), and another opengame.gg game was refused (403 and 401). Render's Blueprint sync applied the new ALLOWED_ORIGINS about a minute after the deploy.
 - **Notes:** The 4 Dec social-menus draft (worktree optimistic-jackson-1c1dc7, uncommitted) is kept as it is.
 
-
 ## 2026-12-11 18:13 — Texture polish, colliders, the title's flythrough, the shield gap and the enemy pile
 - **PR:** 175
 - **Asked for:** The creative director (11 Dec, 16:48 and 16:51), with screenshots: hide the pile of models in the middle of the title screen; after a moment's hover, fly the title camera along the land the way the Model Workshop's flythrough does, and loop; fix the colliders of rocks, trees and other objects (the player clipped through rocks at the Cinder Steps); polish the ground (richer dirt, grass and mountain colours, debris, better blending, small grass blades); fix shields that stand off the arm. One PR.
@@ -270,7 +314,6 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:** Merged main (1b1d148, #174) into the branch first, so the run covers what would land: only the dev log clashed, and both sides' entries are kept, newest first. Told the live sessions, checked that no other browser run or test server was going, ran the full browser suite on spare ports (4198/2589), then restored docs/multiplayer-view.png and docs/perf-latest.json (the run rewrites them) and told the sessions it was done.
 - **Not done / deferred:** Not merged: that waits for Neal's yes.
 - **Verified:** On the merged head f0b0891: typecheck passed; npm test 165 files, 1264 tests passed; npm run test:e2e 73 passed in 19.6 minutes, none failed. Nothing from the run was left running afterwards.
-
 
 ## 2026-12-11 14:51 — #174's browser tests passed
 - **PR:** 174
@@ -1325,6 +1368,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Not done / deferred:** Reputation with anyone else (contracts and the quest chain are the natural places). Common pieces cost a coin or two to mend, so the standing rises slowly from repairs: tuning (F3). The material merchant needs the creative director's character.
 - **Verified:** npm run typecheck passed; npm test 553 passed (73 files) incl. 4 new in packages/session/test/orla-standing.test.ts; npm run build passed; npm run test:e2e 40 passed. In the browser pane (guest, ?debug): the repairs list read 'Orla counts you as Valued (10% off): 240 more to Trusted.'
 - **Notes:** Found on the way and fixed on #93's branch: the trade window reset a typed material amount when the other side's offer changed (the trade test failed once in the full suite), and the repairs line showed garbled characters (Â·, â–¾) from a wrong-encoding paste. Also deleted .js files a stray 'tsc -b' had written beside the sources (never committed).
+
 ## 2026-12-03 07:21 — Trade window keeps a typed material amount
 - **PR:** 93
 - **Asked for:** Continue developing; the full browser suite on the next branch caught the trade test failing.

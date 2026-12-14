@@ -1,5 +1,6 @@
 /** Browser connection to the shared world. Plain JSON over WebSocket; no secrets. */
 import { WORLD_PROTOCOL, type AvatarState, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
+import { LIVE_WORLD, onOpenGame } from '../edition';
 import { hosted } from './keep';
 
 export type WorldStatus = 'connecting' | 'online' | 'offline';
@@ -91,21 +92,31 @@ function reloadForNewer(info: WorldInfo, worldHttp: string, canReload: () => boo
 }
 
 /**
- * Where is the world? In order: ?world=<address> (testing), the address baked into this
- * build (VITE_WORLD_URL), the server that served this page, and the local dev server.
+ * Where to look for the world, in order: ?world=<address> (testing), the address baked into this build
+ * (VITE_WORLD_URL), the server that served this page, and the local dev server. OpenGame only serves files, so the
+ * contest copy there never looks on its own address, and knows the live world's without being told.
+ */
+export function worldCandidates(page: { hostname: string; protocol: string; origin: string; search: string }, baked = ''): string[] {
+  const param = new URLSearchParams(page.search).get('world');
+  const there = onOpenGame(page.hostname);
+  const candidates: string[] = [];
+  if (param) candidates.push(param);
+  if (baked) candidates.push(baked);
+  else if (there) candidates.push(LIVE_WORLD);
+  if (!there && page.protocol.startsWith('http')) candidates.push(page.origin);
+  if (page.hostname === 'localhost' || page.hostname === '127.0.0.1') candidates.push('http://localhost:2568');
+  return candidates;
+}
+
+/**
+ * Find the world (worldCandidates says where it looks).
  * Returns null when no world is reachable (the game then runs offline), except for the hosted game (or ?waking):
  * its server sleeps when no one has played for a while, so the search keeps trying while it wakes (docs/waking.md).
  */
 export async function findWorld(opts: FindOptions = {}): Promise<string | null> {
   const params = new URLSearchParams(location.search);
-  const param = params.get('world');
-  if (param === 'off') return null;
-  const candidates: string[] = [];
-  if (param) candidates.push(param);
-  const baked = (import.meta.env.VITE_WORLD_URL as string | undefined) ?? '';
-  if (baked) candidates.push(baked);
-  if (location.protocol.startsWith('http')) candidates.push(location.origin);
-  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') candidates.push('http://localhost:2568');
+  if (params.get('world') === 'off') return null;
+  const candidates = worldCandidates(location, (import.meta.env.VITE_WORLD_URL as string | undefined) ?? '');
   const attempt = async (): Promise<{ url: string | null; info: WorldInfo; http: string } | null> => {
     for (const c of candidates) {
       const http = c.replace(/^ws/, 'http');

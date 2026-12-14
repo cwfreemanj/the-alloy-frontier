@@ -25,6 +25,9 @@ const WORLD = Number(process.env.PW_WORLD_PORT ?? 2569);
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 120_000,
+  // How long a check waits before it fails (Playwright's own is 5 s). When something else on the computer is using the
+  // graphics chip, the game's page can freeze for longer than that, and a check that was about to pass fails (13 Dec 2026).
+  expect: { timeout: 15_000 },
   workers: 1,
   forbidOnly: isCI,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],

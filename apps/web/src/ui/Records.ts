@@ -21,6 +21,8 @@ export interface RecordsHooks {
   isOpen(): boolean;
   /** Is this character signed in (only they are on the boards)? */
   signedIn(): boolean;
+  /** This copy of the game has accounts (the contest copy hasn't: edition.ts). */
+  accounts?: boolean;
 }
 
 /** Each board's picture, as the menus use them (the disciplines', the Codex's crown for bosses). */
@@ -78,7 +80,7 @@ export class RecordsUI {
         {
           icon: 'laurel',
           name: 'Records',
-          how: () => tipBox('The best of every signed-in character', 'The world server reads them from each character as it saves it. Guests aren’t on the boards.', h('div', { class: 'muted' }, 'A record counts once it’s more than a new character starts with.')),
+          how: () => tipBox(this.hooks.accounts === false ? 'The best of every character' : 'The best of every signed-in character', this.hooks.accounts === false ? 'The world server reads them from each character it keeps.' : 'The world server reads them from each character as it saves it. Guests aren’t on the boards.', h('div', { class: 'muted' }, 'A record counts once it’s more than a new character starts with.')),
           onClose: () => this.hooks.hide(),
           cls: 'records-win',
         },
@@ -134,6 +136,7 @@ export class RecordsUI {
   /** This character's own place on the board, wherever it is. */
   private you(b: RecordsBoardView | null): HTMLElement | null {
     if (!this.view) return null;
+    if (this.hooks.accounts === false) return null;
     if (!this.hooks.signedIn()) return h('footer', { class: 'records-you muted' }, 'Guests aren’t on the boards: sign in to be counted.');
     if (!b?.you) return h('footer', { class: 'records-you muted', 'data-testid': 'records-you' }, 'You aren’t on this board yet.');
     return h(

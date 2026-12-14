@@ -4,6 +4,7 @@ import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-
 import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
+import { openCredits } from './Credits';
 import { h } from './dom';
 import { wakingCard } from './Waking';
 import { drawShowcase } from './ItemThumbs';
@@ -139,18 +140,30 @@ export function pausePanel(opts: {
       panelHead('Paused', opts.onResume),
       h(
         'div',
-        { class: 'panel-body', style: 'display:grid;gap:10px' },
+        { class: 'panel-body pause-body' },
         h('div', { class: 'row' }, h('button', { class: 'btn primary', 'data-testid': 'resume', onclick: opts.onResume }, 'Resume'), h('button', { class: 'btn', 'data-testid': 'save', onclick: opts.onSave }, 'Save'), h('button', { class: 'btn', onclick: opts.onLoad }, 'Load last save'), h('span', { class: 'spacer' }), newBtn),
         h('div', { class: 'small muted' }, opts.saveInfo),
-        h('h3', null, 'Settings'),
-        h('div', { class: 'controls-grid' }, h('span', null, 'Graphics'), quality, h('span', null, 'Mouse sensitivity'), sens, h('span', null, 'Invert camera Y'), inv, h('span', null, 'Reduce camera shake'), shake, h('span', null, 'Reduce flashes'), flashes, h('span', null, 'Performance overlay'), perf, h('span', null, 'Music volume'), music, h('span', null, 'Sound effects volume'), sfx),
-        h('div', { class: 'small dim' }, 'Graphics changes apply immediately (anti-aliasing applies after reload).'),
-        opts.onPerfReport ? h('h3', null, 'Performance report') : null,
-        opts.onPerfReport ? h('div', { class: 'row' }, reportBtn, reportNote) : null,
-        opts.onPerfReport ? reportOut : null,
-        h('h3', null, 'Controls'),
-        controlsGrid(),
-        opts.build ? h('div', { class: 'small dim', 'data-testid': 'build-label' }, `Build ${opts.build}`) : null,
+        h(
+          'div',
+          { class: 'pause-cols' },
+          h(
+            'section',
+            null,
+            h('h3', null, 'Settings'),
+            h('div', { class: 'controls-grid' }, h('span', null, 'Graphics'), quality, h('span', null, 'Mouse sensitivity'), sens, h('span', null, 'Invert camera Y'), inv, h('span', null, 'Reduce camera shake'), shake, h('span', null, 'Reduce flashes'), flashes, h('span', null, 'Performance overlay'), perf, h('span', null, 'Music volume'), music, h('span', null, 'Sound effects volume'), sfx),
+            h('div', { class: 'small dim' }, 'Graphics changes apply immediately (anti-aliasing applies after reload).'),
+            opts.onPerfReport ? h('h3', null, 'Performance report') : null,
+            opts.onPerfReport ? h('div', { class: 'row' }, reportBtn, reportNote) : null,
+            opts.onPerfReport ? reportOut : null,
+          ),
+          h('section', null, h('h3', null, 'Controls'), controlsGrid()),
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'btn', 'data-testid': 'open-credits', onclick: () => openCredits() }, 'Credits'),
+          opts.build ? h('span', { class: 'small dim', 'data-testid': 'build-label' }, `Build ${opts.build}`) : null,
+        ),
       ),
     ),
   );
@@ -158,6 +171,8 @@ export function pausePanel(opts: {
 
 // ---------------- Title ----------------
 export type AccountView =
+  /** The contest copy has no accounts, and doesn't mention them (edition.ts). */
+  | { state: 'guests_only' }
   | { state: 'checking' }
   /** The world server is asleep and waking (docs/waking.md), since this time. */
   | { state: 'waking'; since: number }
@@ -169,6 +184,8 @@ export type AccountView =
 export interface TitleOptions {
   /** Guest play (saves only in this browser). */
   hasSave: boolean;
+  /** This browser keeps saves (false: it blocks storage, and progress lasts until the page is closed). */
+  lasting?: boolean;
   loadError?: string;
   name: string;
   onName: (n: string) => void;
@@ -304,6 +321,35 @@ function slotCard(s: CharacterSummary, a: Extract<AccountView, { state: 'signed_
   return card;
 }
 
+/**
+ * The contest copy's way in: one button, and nothing to fill in. The name other players see is made up; the box to change it
+ * stays folded away until it's asked for.
+ */
+function justPlay(opts: TitleOptions, nameInput: HTMLInputElement, go: (fn: () => void) => () => void, kept: string | null): HTMLElement {
+  const name = h('b', { 'data-testid': 'shown-name' }, opts.name);
+  nameInput.addEventListener('input', () => (name.textContent = nameInput.value.trim() || opts.name));
+  const box = h('label', { class: 'name-row', hidden: true }, h('span', { class: 'small muted' }, 'The name other players see'), nameInput);
+  const change = h('button', { class: 'linkish', type: 'button', 'data-testid': 'change-name' }, 'Change');
+  change.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    if (!box.hidden) nameInput.focus();
+  });
+  return h(
+    'div',
+    { class: 'guest just-play' },
+    h(
+      'div',
+      { class: 'btns' },
+      opts.hasSave ? h('button', { class: 'btn primary', 'data-testid': 'continue', onclick: go(opts.onContinue) }, 'Continue') : null,
+      h('button', { class: opts.hasSave ? 'btn' : 'btn primary', 'data-testid': 'new-game', onclick: go(opts.onNew) }, opts.hasSave ? 'New game (erases the saved one)' : 'Play'),
+    ),
+    h('div', { class: 'small muted play-as' }, 'Other players see you as ', name, ' ', change),
+    box,
+    h('div', { class: 'small dim' }, kept ?? 'Your progress is saved in this browser.'),
+    opts.loadError ? h('div', { class: 'small bad' }, opts.loadError) : null,
+  );
+}
+
 export function titleScreen(opts: TitleOptions): HTMLElement {
   const a = opts.account;
 
@@ -330,8 +376,9 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
   }
 
   // ---- Account section ----
-  let accountBlock: HTMLElement;
-  if (a.state === 'signed_in') {
+  let accountBlock: HTMLElement | null;
+  if (a.state === 'guests_only') accountBlock = null;
+  else if (a.state === 'signed_in') {
     accountBlock = h(
       'div',
       { class: 'acct' },
@@ -384,23 +431,26 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
     commitName();
     fn();
   };
+  const kept = opts.lasting === false ? 'This browser isn’t letting the game save, so your progress lasts until you close the page.' : null;
   const guestBlock =
     a.state === 'signed_in'
       ? null
-      : h(
-          'div',
-          { class: 'guest' },
-          h('div', { class: 'or' }, h('span', null, 'or play as a guest')),
-          h('label', { class: 'name-row' }, h('span', { class: 'small muted' }, 'Guest name (shown to other players)'), nameInput),
-          h(
+      : a.state === 'guests_only'
+        ? justPlay(opts, nameInput, go, kept)
+        : h(
             'div',
-            { class: 'btns' },
-            opts.hasSave ? h('button', { class: 'btn', 'data-testid': 'continue', onclick: go(opts.onContinue) }, 'Continue as guest') : null,
-            h('button', { class: 'btn', 'data-testid': 'new-game', onclick: go(opts.onNew) }, opts.hasSave ? 'New guest game (overwrites)' : 'Play as guest'),
-          ),
-          h('div', { class: 'small dim' }, 'Guest progress is saved in this browser only.'),
-          opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
-        );
+            { class: 'guest' },
+            h('div', { class: 'or' }, h('span', null, 'or play as a guest')),
+            h('label', { class: 'name-row' }, h('span', { class: 'small muted' }, 'Guest name (shown to other players)'), nameInput),
+            h(
+              'div',
+              { class: 'btns' },
+              opts.hasSave ? h('button', { class: 'btn', 'data-testid': 'continue', onclick: go(opts.onContinue) }, 'Continue as guest') : null,
+              h('button', { class: 'btn', 'data-testid': 'new-game', onclick: go(opts.onNew) }, opts.hasSave ? 'New guest game (overwrites)' : 'Play as guest'),
+            ),
+            h('div', { class: 'small dim' }, kept ?? 'Guest progress is saved in this browser only.'),
+            opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
+          );
 
   // The choices only: the title screen around them (the game's name, the opening) is ui/TitleStage.ts.
   return h(

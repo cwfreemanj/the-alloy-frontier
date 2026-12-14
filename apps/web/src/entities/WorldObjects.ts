@@ -7,9 +7,11 @@ import { freeze, thaw } from '../core/still';
 import { POSE_GUARD, Rig, locomotionPose, type RigStyle } from './Rig';
 import { CharacterBody, createBody } from './models/Characters';
 import { NPC_ANIMS } from './models/animSets';
+import { emberleafClump } from './Emberleaf';
 import { gameModel, modelGlow } from '../world/WorkshopModels';
 import { depositMesh, plantMesh, rarityMark, treeMesh } from '../world/FrontierLooks';
 import { oneShadow } from '../world/Bake';
+import type { Prepare } from '../world/Shaders';
 
 /**
  * How near someone comes before a townsperson stops their round and faces them (m). Those who can be talked to come
@@ -215,6 +217,7 @@ export class ResourceNode {
   constructor(
     readonly def: NodeDef,
     private readonly instance: InstanceHandle | null = null,
+    private readonly prepare: Prepare = async () => {},
   ) {
     this.traits = nodeTraits(def);
     this.isTree = def.material === 'ironwood' || def.kind === 'tree';
@@ -229,13 +232,14 @@ export class ResourceNode {
         this.mark = rarityMark(def);
         this.mark.visible = this.marked;
         this.object.add(this.mark);
+        if ((def.look ?? def.material) === 'emberleaf') void this.growEmberleaf(NODE_MODELS.emberleaf!.scale);
       };
     } else if (!instance) {
       const model = gameModel(spec.model);
       for (const p of model?.parts ?? []) {
         let material = p.material;
         if (def.material === 'emberleaf') {
-          // Emberleaf: a shrub whose leaves glow a warm ember orange.
+          // Emberleaf, until its plant has loaded (growEmberleaf): a shrub whose leaves glow a warm ember orange.
           const m = (material as THREE.MeshStandardMaterial).clone();
           m.color.lerp(new THREE.Color('#d9822b'), 0.55);
           m.emissive = new THREE.Color('#ff7a2a');
@@ -259,6 +263,7 @@ export class ResourceNode {
         this.object.add(mesh);
       }
       oneShadow(this.object);
+      if (def.material === 'emberleaf') void this.growEmberleaf();
     }
     this.baseScale = spec.scale * (def.scale ?? 1);
     this.baseY = terrainHeight(def.pos.x, def.pos.z) + spec.y * (def.scale ?? 1);
@@ -274,6 +279,18 @@ export class ResourceNode {
 
   get pos2() {
     return this.def.pos;
+  }
+
+  /** Put the Emberleaf's own plant (Emberleaf.ts) in the old look's place once it has loaded, `scale` times its size. */
+  private async growEmberleaf(scale = 1): Promise<void> {
+    const clump = await emberleafClump();
+    if (!clump) return;
+    await this.prepare([clump]); // its shader first, so the swap holds nothing up
+    this.object.remove(...this.object.children.filter((c) => c !== this.mark));
+    for (const m of this.glowMats) m.dispose();
+    this.glowMats = [clump.material];
+    clump.scale.setScalar(scale);
+    this.object.add(clump);
   }
 
   private lazyLook: (() => void) | null = null;

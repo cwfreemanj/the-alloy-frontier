@@ -10,6 +10,35 @@ Owners, as in the [roadmap](roadmap.md):
 - **CD** is the creative director (cwfreemanj, they/them).
 - **Agents** are the coding agents.
 
+## The contest's rules
+
+Read on 13 Dec 2026. The contest is [OpenGame Game Jam #1](https://opengame.io/jam); the [full rules](https://opengame.io/rules)
+decide if anything here differs. Entries close on **18 Dec, 11:59 pm Pacific**. The version live then is the one judged, and
+updates count until then. Winners are announced on 11 Jan 2027.
+
+**Judges score five things, all equally:** creativity, depth, fun ("the first minute makes you want a second"), performance
+and how it looks.
+
+| The rule | Where we are |
+| --- | --- |
+| One person per entry, and no teams. Helpers can be credited. The organisers may ask for the development history. | **To settle first (TD and CD):** ask OpenGame whether our setup is allowed, and whose name it goes under. |
+| Made during the contest, which opened on 18 Nov. | The first commit is from 21 Nov. CD: confirm nothing made for this game, such as the Emberhold map, is older. |
+| Never ask a player for an account or a sign-in. | The contest copy has no accounts and never mentions them ([waking.md](waking.md), "The contest copy"). |
+| A complete game, not a prototype. | The title no longer says "Prototype". |
+| Everything in it is ours or licensed, and credited where its licence asks. | Credits are in the game, from [CREDITS.md](../CREDITS.md). To check: the music's terms (TD item 9), and the licence of "Chunky Knight", which the Sentinel's model is based on (CD). |
+| Draws its first picture with no internet. | It does, and plays alone. |
+| Playing within 10 seconds, 45 FPS at 1920×1080, under 50 MB to download first, under 1.2 GB of memory. Missing one is a warning, and costs points. | On the development laptop: about 10 seconds to the title screen, and 30 to 60 FPS, which is being worked on in a pull request of its own. Download (16 MB) and memory are fine. |
+| A desktop browser, with mouse and keyboard, at sizes from 1024×640 to 3440×1440. | It fills each of them. |
+| Each upload is checked automatically before it goes live: at most 5 uploads in 24 hours. | Upload a private preview by Mon 14 Dec, so there's time to fix what the check finds. |
+
+**The game's page takes:**
+- a title (3 to 40 characters), a line under it (up to 140) and a description (40 to 1,000);
+- up to 10 pictures, 16:9 and at least 1920×1080, and a banner of the same shape;
+- up to 4 videos of 5 to 60 seconds each.
+
+**A separate prize for using Meshy:** many of our props were made with it. Entering takes a post on X about the game, and the
+email address of the Meshy account.
+
 ## Must be true when we post
 
 1. **A newcomer gets through the first hour alone:** Orla's quest, their own masterwork longsword by about 35 minutes,
@@ -23,7 +52,8 @@ Owners, as in the [roadmap](roadmap.md):
 3. **Every unit and browser test passes on the build we post.**
    - Check: `npm run typecheck`, `npm test`, `npm run build` and the full `npm run test:e2e` on main on Tue 15 Dec.
    - Who: agents. The browser run takes over Neal's cursor, so it waits for his go.
-4. **30 FPS or more on medium on the slowest computer we can find.** The development laptops do 60.
+4. **30 FPS or more on medium on the slowest computer we can find.** The contest's own target is 45 at 1920×1080 on its test
+   computer. The development laptops did 60 on 5 Dec, and 30 to 60 on 13 Dec.
    - Check: a performance report (Esc → Copy performance report) in the village and on the Ashfall Rift. This is TD item
      7 in [NEEDED.md](NEEDED.md).
    - Who: TD or CD.
@@ -49,11 +79,13 @@ Owners, as in the [roadmap](roadmap.md):
 - Stretch: part 3 of the forge plan, the Moulin pair. Only if it can be live by Sun 13 Dec
   ([handoff](handoff/forge-hand-and-awakenings.md)).
 - CD: your most visible model or effect (the Sow and its pigs?), and the Hrofsele notes' words (CD item 27).
-- TD: decide on the always-on server for judging. It's about $7 a month; the free one takes about a minute to wake.
+- Both: upload a private preview to OpenGame, to see what its check says.
+- TD: decide on the always-on server for judging. It's about $7 a month; the free one takes about a minute to wake. OpenGame
+  serves the contest copy itself, so judges can start playing at once, alone, and join the world when it wakes.
 
 **Tue 15 Dec: fixes only**
 - Agents: the final full test run (benchmark 3), and a fresh-account play-through on the live link.
-- CD: 6 to 8 screenshots, and a video of 60 to 90 seconds.
+- CD: 6 to 8 screenshots (16:9, at least 1920×1080), and a video of 60 seconds at most.
 - TD: the description, the controls, the known issues and the credits.
 
 **Wed 16 Dec: post it.** Thu 17 and Fri 18 Dec are a buffer, for blockers only.
@@ -61,5 +93,7 @@ Owners, as in the [roadmap](roadmap.md):
 ## For agents
 
 - Until 16 Dec the benchmarks come first. Say in each pull request which one it serves.
+- The contest copy may not mention accounts anywhere a player can read. `apps/web/src/edition.ts` says which copy this is, and
+  `?contest` shows it on this computer. New text about signing in has to be left out there (`GUESTS_ONLY`).
 - After the freeze at the end of Mon 14 Dec, only fixes go in, unless Neal says otherwise.
 - When a benchmark is met, mark it here with the date and the evidence, in the pull request that meets it.

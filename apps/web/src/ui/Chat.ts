@@ -3,6 +3,7 @@
  * Enter sends, Esc closes. The server decides who hears what; every line is shown as plain text.
  */
 import { CHAT_HISTORY, CHAT_LIMITS, EMOTES, emoteDef, type ChatChannel, type ChatLineMsg, type WorldClientMsg, type WorldServerMsg } from '@alloy/protocol';
+import { withoutSignIn } from '../edition';
 import { h } from './dom';
 import { PeopleList, type PeopleHooks } from './People';
 
@@ -24,6 +25,8 @@ export interface ChatHooks {
   command(cmd: string, arg: string): boolean;
   /** The people list: who is in the world, and what this player may do with them. */
   people: Pick<PeopleHooks, 'list' | 'can' | 'isFriend' | 'isIgnored' | 'section'>;
+  /** This copy of the game has accounts (the contest copy hasn't: edition.ts). */
+  accounts?: boolean;
 }
 
 /** The channels the channel button cycles through (whispers start with /w). */
@@ -49,20 +52,29 @@ interface Shown {
 /** How long an emote's animation plays (or until the player moves). */
 const EMOTE_MS = 8000;
 
-const HELP = [
+/**
+ * What /help says. The contest copy has no accounts (edition.ts), so it leaves out what needs one and says the rest on its own.
+ */
+export const chatHelp = (accounts: boolean): string[] => [
   'Enter to chat, Esc to close. The button left of the box changes channel.',
-  '/s message: players nearby (speech bubble)   /world message: everyone',
-  '/p party   /g guild   /w Name message: whisper   /r message: reply',
+  ...(accounts
+    ? ['/s message: players nearby (speech bubble)   /world message: everyone', '/p party   /g guild   /w Name message: whisper   /r message: reply']
+    : ['/s message: players nearby (speech bubble)   /p message: your party']),
   'Party: /invite Name   /accept   /decline   /leave   /kick Name   /lead Name',
   'Group: /lfg depths | boss | contracts | quest | any (list yourself or your party)   /lfg off',
+  ...(accounts ? ACCOUNT_HELP : ['Players: hold Alt to show the cursor, then click one']),
+  'Ignore: /ignore Name (no chat, invites or requests from them)   /unignore Name   /ignored',
+  `Records: /records (window: the best of every ${accounts ? 'signed-in ' : ''}character)`,
+  `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
+];
+const ACCOUNT_HELP = [
   'Trade: stand near someone and type /trade Name',
   'Duel: /duel Name (they press Y; no loot, nothing lost)   /yield',
   'Guild: /guild (window)   /gcreate Name   /ginvite Name   /gleave   /gmotd text   /g message',
   'Friends: /friends (window)   /friend Name   /unfriend Name   Alt: show the cursor, then click a player',
-  'Ignore: /ignore Name (no chat, invites or requests from them)   /unignore Name   /ignored',
-  'Records: /records (window: the best of every signed-in character)',
-  `Emotes: ${EMOTES.map((e) => `/${e.id}`).join(' ')}`,
 ];
+/** The commands that need an account: world chat, whispers, trading, duels, guilds and friends. */
+export const NEEDS_ACCOUNT = /^(world|y|g|w|whisper|tell|r|reply|trade|duel|yield|guild|g(create|invite|accept|decline|leave|motd|kick|promote|demote|lead)|friends?|unfriend|f(accept|decline))$/;
 
 export class ChatBox {
   readonly el: HTMLElement;
@@ -76,6 +88,7 @@ export class ChatBox {
   readonly actions: PeopleHooks;
   private channel: ChatChannel = 'say';
   private lastWhisper: string | null = null;
+  private readonly accounts: boolean;
   private bubbles = new Map<string, { text: string; until: number }>();
   /** Emotes players started (for their animation): id -> emote and when it started. */
   readonly emotes = new Map<string, { e: string; at: number }>();
@@ -85,6 +98,7 @@ export class ChatBox {
   private logOf: string | null = null;
 
   constructor(private hooks: ChatHooks) {
+    this.accounts = hooks.accounts !== false;
     this.log = h('div', { class: 'chat-log', 'data-testid': 'chat-log', role: 'log', 'aria-live': 'polite' });
     this.chanBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Change channel', 'data-testid': 'chat-channel', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.cycle() }, 'Say');
     this.input = h('input', { class: 'chat-input', type: 'text', maxlength: String(CHAT_LIMITS.maxLength + 40), placeholder: 'Say something… (/help)', 'data-testid': 'chat-input', 'aria-label': 'Chat message' });
@@ -161,8 +175,9 @@ export class ChatBox {
   }
 
   private cycle(): void {
-    const i = CYCLE.indexOf(this.channel);
-    this.setChannel(CYCLE[(i + 1) % CYCLE.length]);
+    const channels = this.accounts ? CYCLE : CYCLE.filter((c) => c !== 'world' && c !== 'guild');
+    const i = channels.indexOf(this.channel);
+    this.setChannel(channels[(i + 1) % channels.length]);
     this.input.focus();
   }
 
@@ -180,6 +195,7 @@ export class ChatBox {
     const [cmd, ...rest] = text.slice(1).split(' ');
     const body = rest.join(' ').trim();
     const c = cmd.toLowerCase();
+    if (!this.accounts && NEEDS_ACCOUNT.test(c)) return this.system(`/${c} isn’t in this version of the game. Type /help for what is.`), 'keep';
     const switchTo = (ch: ChatChannel): 'sent' | 'keep' | 'none' => {
       if (body) return this.say(ch, body);
       this.setChannel(ch);
@@ -220,7 +236,7 @@ export class ChatBox {
         return 'keep';
       case 'help':
       case '?':
-        for (const l of HELP) this.system(l);
+        for (const l of chatHelp(this.accounts)) this.system(l);
         return 'keep';
       default:
         if (emoteDef(c)) return this.emote(c);
@@ -360,6 +376,8 @@ export class ChatBox {
   onSystem: ((text: string) => void) | null = null;
 
   private add(ch: ChatChannel | 'system' | 'emote', m: Line | null, text: string, who?: string): void {
+    // The server tells guests to sign in for some things; the contest copy may not (edition.ts).
+    if (ch === 'system' && !this.accounts) text = withoutSignIn(text);
     if (ch === 'system') this.onSystem?.(text);
     const name = who ?? (m && m.t === 'chat' && ch !== 'emote' ? m.name : undefined);
     // A click on the name opens that player's actions: the sender's, or, for a whisper of mine, whoever it went to.
@@ -389,7 +407,7 @@ export class ChatBox {
           {
             type: 'button',
             class: 'chat-name',
-            title: 'Whisper, invite or trade',
+            title: this.accounts ? 'Whisper, invite or trade' : 'Invite to your party, or ignore',
             onclick: () => {
               if (!target) return;
               if (!this.typing) this.open();

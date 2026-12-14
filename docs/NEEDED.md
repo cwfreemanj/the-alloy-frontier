@@ -15,14 +15,19 @@ reviewed it. These dated items come before everything below.
   - review the plan, and change what you'd change;
   - by Sat 12: play the live build and send notes;
   - by Mon 14: your most visible model or effect, and the Hrofsele notes' words (your item 27);
-  - by Tue 15: 6 to 8 screenshots, and a video of 60 to 90 seconds.
+  - by Mon 14: check the licence of "Chunky Knight", which the Quarry Sentinel's model is based on, and confirm nothing made
+    for this game, such as the Emberhold map, is older than 18 Nov;
+  - by Tue 15: 6 to 8 screenshots (16:9, at least 1920×1080), and a video of 60 seconds at most.
 - **Technical director:**
-  - by Sat 12: with the creative director, read the contest's rules and settle the open names;
+  - by Sat 12: with the creative director, settle the open names;
   - the music's licence (your item 9);
   - by Mon 14: the always-on server for judging, yes or no;
   - by Tue 15: the description, the controls, the known issues and the credits;
   - on Wed 16: post it.
 - **Both:**
+  - **first:** settle who enters. The contest takes one person per entry and no teams, so ask OpenGame whether our setup is
+    allowed, and whose name it goes under (the rules are summed up in [submission.md](submission.md));
+  - by Mon 14: upload a private preview to OpenGame, to see what its automatic check says;
   - by Sun 13: two people who've never played try the first hour;
   - by Sun 13: a session of 3 or 4 players on the live server;
   - a performance report from the slowest computer you can find (Neal's item 7).
@@ -198,10 +203,12 @@ reviewed it. These dated items come before everything below.
    - The village's wind grass is now the MegaKit's grass, clover and flowers (CC0), in patches: meadow, dry grass, clover,
      flowers, long grass by the paths, and the Deepwood's undergrowth. Each kind's colour, mix and size is in `PATCHES` in
      `GrassField.ts`.
+   - The Emberleaf is now a clump of the kit's plants with its red-orange leaf, glowing a little (13 Dec; it was a shrub
+     tinted orange). Its shape is `CLUMP` and its glow `GLOW`, in `Emberleaf.ts`.
 
    **What to do:**
    - Walk the village and the Ironwood Trail, and hit the post a few times.
-   - Say what to change: the post's look, and the grass's colours, sizes and how much of it there is.
+   - Say what to change: the post's look, the Emberleaf's, and the grass's colours, sizes and how much of it there is.
    - With the technical director, pick which stand-ins to replace next from [stand-ins.md](stand-ins.md) (his item 18).
 
    About 15 minutes.
@@ -351,7 +358,7 @@ reviewed it. These dated items come before everything below.
    About 15 minutes.
 18. **Pick the next stand-ins to replace**, with the creative director (their item 28). [stand-ins.md](stand-ins.md) lists
    what's left, with the quickest way to replace each. Some take an hour from the MegaKit (CC0, already downloaded): the
-   Emberleaf herb, the paths' gather patches and timber trees. The rest need the creative director's models. About 10
+   paths' gather patches and timber trees. The rest need the creative director's models. About 10
    minutes.
 19. **The Moulin's pair: the names, the numbers, then the server side** (your areas: names, numbers, protocol and
    authority).

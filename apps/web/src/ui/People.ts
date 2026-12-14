@@ -30,7 +30,7 @@ export interface PersonActions {
   unignore(name: string): void;
   isIgnored(name: string): boolean;
   /** What this player may do: invite to a party (not in one, or leading it), trade and keep friends (signed in), invite to a guild (leader or officer). */
-  can(): { party: boolean; trade: boolean; guild: boolean };
+  can(): { party: boolean; trade: boolean; guild: boolean; /** This copy has accounts (not on the contest copy): without them there's no whispering, trading, duels or friends. */ accounts?: boolean };
   isFriend(name: string): boolean;
 }
 
@@ -54,13 +54,14 @@ export function personButtons(p: Person, a: PersonActions, cls: string, done: ()
   const btn = (label: string, testid: string, run: () => void, why: string | null) =>
     h('button', { class: cls, 'data-testid': `${testid}-${base}`, disabled: !!why, title: why ?? '', onclick: () => (run(), done()) }, label);
   const friend = a.isFriend(base);
+  const full = can.accounts !== false;
   return [
-    btn('Whisper', 'whisper', () => a.whisper(base), null),
-    friend ? null : btn('Add friend', 'friend-add', () => a.friend(base), !can.trade ? 'Sign in to keep a friends list.' : guest ? 'Guests can’t have friends saved.' : null),
+    full ? btn('Whisper', 'whisper', () => a.whisper(base), null) : null,
+    friend || !full ? null : btn('Add friend', 'friend-add', () => a.friend(base), !can.trade ? 'Sign in to keep a friends list.' : guest ? 'Guests can’t have friends saved.' : null),
     p.inParty ? null : btn('Invite to party', 'party-invite', () => a.party(base), can.party ? null : 'Only your party’s leader can invite.'),
     can.guild ? btn('Invite to guild', 'guild-invite', () => a.guild(base), guest ? 'Guests can’t join guilds.' : null) : null,
-    btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`),
-    a.duel ? btn('Duel', 'duel', () => a.duel!(base), !can.trade ? 'Sign in to duel.' : guest ? 'Guests can’t duel.' : p.dist !== null && p.dist <= DUEL_LIMITS.range ? null : `Stand within ${DUEL_LIMITS.range} m to duel.`) : null,
+    full ? btn('Trade', 'trade', () => a.trade(base), !can.trade ? 'Sign in to trade.' : guest ? 'Guests can’t trade.' : near ? null : `Stand within ${TRADE_LIMITS.range} m to trade.`) : null,
+    full && a.duel ? btn('Duel', 'duel', () => a.duel!(base), !can.trade ? 'Sign in to duel.' : guest ? 'Guests can’t duel.' : p.dist !== null && p.dist <= DUEL_LIMITS.range ? null : `Stand within ${DUEL_LIMITS.range} m to duel.`) : null,
     a.isIgnored(p.name) ? btn('Unignore', 'unignore', () => a.unignore(p.name), null) : btn('Ignore', 'ignore', () => a.ignore(base), null),
   ].filter((b) => b !== null) as HTMLElement[];
 }

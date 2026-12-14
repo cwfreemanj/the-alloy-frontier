@@ -67,7 +67,8 @@ import { stormDischarge, stormStruck } from '../fx/stormArc';
 import { chillPuff, debacleLane, rimeMotes, shatterBurst } from '../fx/moulin';
 import { noSkillText } from '../ui/SkillsScreen';
 import { mixToDrink } from '../state/PotionKeys';
-import { SaveSystem } from '../state/Save';
+import { SaveSystem, browserStore } from '../state/Save';
+import { GUESTS_ONLY } from '../edition';
 import { RANGE, Session, TOOL_NAME, containerCooldown, pocketLooted, gatherPlan, nodeState, applyAction, characterStats, ensureNodes, newSessionData, regrowNodes, damageAgainst, hitAgainst, weaponDamageType, rewardHit, rewardHitTaken, rewardKill, toolFor, cutBoardFor, type CharAction, type SessionData, type SessionEvent } from '../state/Session';
 import { CharacterWindow, type CharacterTab } from '../ui/CharacterWindow';
 import { GameAudio } from '../audio/GameAudio';
@@ -287,7 +288,8 @@ export class Game {
   /** The leaderboard (docs/leaderboard.md). */
   private records!: RecordsUI;
   private playerMenu!: PlayerMenu;
-  readonly saves = new SaveSystem(window.localStorage);
+  private readonly kept = browserStore();
+  readonly saves = new SaveSystem(this.kept.store);
   world!: EmberholdWorld;
   /** The Foundry Depths (docs/foundry-depths.md). */
   private depths!: DepthsClient;
@@ -376,7 +378,7 @@ export class Game {
   private shopLeft: { day: number; left: number[] } | null = null;
   /** 'account' = character owned and saved by the server; 'guest' = saved in this browser. */
   mode: 'guest' | 'account' = 'guest';
-  private accountView: AccountView = { state: 'checking' };
+  private accountView: AccountView = { state: GUESTS_ONLY ? 'guests_only' : 'checking' };
   /** Which of the account's two characters is being played. */
   private slot: CharacterSlot = 1;
 
@@ -385,7 +387,7 @@ export class Game {
     this.ui = uiRoot;
     ({ renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world } = stage);
     this.depths = new DepthsClient(this.scene, this.world.colliders, this.preset);
-    this.mine = new MineClient(this.scene, this.preset);
+    this.mine = new MineClient(this.scene, this.preset, !GUESTS_ONLY);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
     this.cam = new CameraRig(this.camera, this.world.colliders);
@@ -429,7 +431,7 @@ export class Game {
       // Grove trees are drawn with the scenery: the node animates its instance there.
       // Grove trees on the steep hills outside the playable area aren't drawn (nor reachable).
       if (d.instanced && hiddenScenery('ironwood_tree', d.pos.x, d.pos.z)) continue;
-      const n = new ResourceNode(d, d.instanced ? this.world.instanceAt('ironwood_tree', d.pos.x, d.pos.z) : null);
+      const n = new ResourceNode(d, d.instanced ? this.world.instanceAt('ironwood_tree', d.pos.x, d.pos.z) : null, (what) => this.world.prepare(what));
       this.nodes.push(n);
       this.scene.add(n.object);
     }
@@ -509,6 +511,7 @@ export class Game {
       },
       myId: () => this.online.myId,
       names: () => [...this.online.remotes.values()].map((r) => r.name),
+      accounts: !GUESTS_ONLY,
       command: (cmd, arg) => this.party.command(cmd, arg) || this.lfg.command(cmd, arg) || this.ignores.command(cmd, arg) || this.trade.command(cmd, arg) || this.duel.command(cmd, arg) || this.guild.command(cmd, arg) || this.friends.command(cmd, arg) || this.records.command(cmd),
       people: {
         list: () => [...this.online.remotes.values()].map((r) => ({ id: r.id, name: r.name, dist: r.state ? Math.hypot(r.position.x - this.player.position.x, r.position.z - this.player.position.z) : null, inParty: this.party.has(r.id) })),
@@ -516,6 +519,7 @@ export class Game {
           party: !this.party.party || this.party.party.leader === this.online.myId,
           trade: !!this.accounts?.username,
           guild: !!this.guild.guild && this.guild.guild.rank !== 'member',
+          accounts: !GUESTS_ONLY,
         }),
         isFriend: (name) => this.friends.isFriend(name),
         isIgnored: (name) => this.ignores.has(name),
@@ -602,6 +606,7 @@ export class Game {
       hide: () => this.modal === 'records' && this.closeModal(),
       isOpen: () => this.modal === 'records',
       signedIn: () => this.mode === 'account' && !!this.accounts?.username,
+      accounts: !GUESTS_ONLY,
     });
     this.playerMenu = new PlayerMenu(this.chat.actions);
     uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el, this.duel.el);
@@ -674,7 +679,7 @@ export class Game {
     const url = await findWorld({
       // The hosted world sleeps when no one has played for a while (docs/waking.md).
       waking: (since) => {
-        this.online.message = 'Waking the world…';
+        this.online.message = GUESTS_ONLY ? 'Playing on your own until the shared world wakes up' : 'Waking the world…';
         this.updateWorldStatus();
         this.setAccountView({ state: 'waking', since });
       },
@@ -689,10 +694,13 @@ export class Game {
     }
     this.online.message = 'Ready to join the world';
     this.updateWorldStatus();
-    this.accounts = new AccountClient(url.replace(/^ws/, 'http').replace(/\/world$/, '/'));
-    const st = await this.accounts.check();
-    if (st === 'signed_in') await this.afterSignIn();
-    else this.setAccountView({ state: st });
+    // The contest copy has no accounts to look for (edition.ts).
+    if (!GUESTS_ONLY) {
+      this.accounts = new AccountClient(url.replace(/^ws/, 'http').replace(/\/world$/, '/'));
+      const st = await this.accounts.check();
+      if (st === 'signed_in') await this.afterSignIn();
+      else this.setAccountView({ state: st });
+    }
     // Already playing (e.g. a guest who started before the check finished): join now.
     if (this.started && !this.online.client) this.connectWorld();
   }
@@ -707,6 +715,7 @@ export class Game {
   }
 
   private setAccountView(v: AccountView): void {
+    if (GUESTS_ONLY) return;
     this.accountView = v;
     if (this.modal === 'title') this.showTitle();
   }
@@ -1267,6 +1276,7 @@ export class Game {
       'title',
       this.title.screen(titleScreen({
         hasSave: has && !loadError,
+        lasting: this.kept.lasting,
         loadError,
         onNew: () => this.newGame(),
         onContinue: () => this.continueGame(),
@@ -1509,7 +1519,7 @@ export class Game {
 
   openMerchant(): void {
     // The trading post needs the world server (docs/trading-post.md); offline, Bram's own goods only.
-    const post = this.online.online ? new TradingPost({ request: (q) => this.online.market(q), inventory: () => this.session.data.inventory, signedIn: () => !!this.accounts?.username }) : null;
+    const post = this.online.online && !GUESTS_ONLY ? new TradingPost({ request: (q) => this.online.market(q), inventory: () => this.session.data.inventory, signedIn: () => !!this.accounts?.username }) : null;
     // And the guild chest he keeps, for a guild's members (docs/guilds.md).
     const chest = post && this.guild.guild ? new GuildChest({ request: (q) => this.online.guildChest(q), inventory: () => this.session.data.inventory }) : null;
     const p = new MerchantPanel(this.session, () => this.closeModal(), (stock, qty) => this.act({ k: 'buy', stock, qty }), (picks) => this.act({ k: 'sellMany', picks }), (offer) => this.act({ k: 'buyBlueprint', offer }), post, chest);
@@ -2458,7 +2468,7 @@ export class Game {
     }
     // Playtest 3 Dec: something on the ground.
     const drop = this.ground.nearest(p);
-    if (drop) consider('pickup', drop.local ? `local:${drop.id}` : drop.id, drop.local || this.mode === 'account' ? `Pick up ${drop.view.name}` : `${drop.view.name} · sign in to pick it up`, drop.d - 0.3);
+    if (drop && (drop.local || !GUESTS_ONLY)) consider('pickup', drop.local ? `local:${drop.id}` : drop.id, drop.local || this.mode === 'account' ? `Pick up ${drop.view.name}` : `${drop.view.name} · sign in to pick it up`, drop.d - 0.3);
     for (const n of this.nodes) {
       const d = dist2(n.pos2, p);
       if (d < 2.6) {
