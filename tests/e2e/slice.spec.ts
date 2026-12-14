@@ -1894,7 +1894,6 @@ test('the map (M): the area you are in, with you on it; not over a waiting quest
   // The small map is drawn sharp (twice its size).
   await expect(page.getByTestId('minimap')).toHaveAttribute('width', '340');
   await page.locator('canvas#game-canvas').click({ position: { x: 700, y: 400 } });
-  await expect.poll(async () => (await state(page)).phase).toBe('idle');
   // A waiting question comes first: M doesn't open the map over it.
   await page.evaluate(() => {
     const game = (window as unknown as { __alloy: { game: { prompts: { ask(a: unknown): void } } } }).__alloy.game;
@@ -1951,6 +1950,9 @@ test('the map (M): the area you are in, with you on it; not over a waiting quest
   await call(page, 'teleport', 60.0, 156.4);
   await call(page, 'face', 2.09);
   await expect(page.getByTestId('prompt')).toContainText('Go down into Wheal Orla');
+  // The click at the start was a swing, if the mouse was captured by then, and the open map holds the game still: the swing
+  // can be unfinished even here, and E does nothing during one (a fifth of 40 runs on 14 Dec 2026).
+  await expect.poll(async () => (await state(page)).phase).toBe('idle');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).pos.x).toBeGreaterThan(1200);
   await page.keyboard.press('KeyM');
