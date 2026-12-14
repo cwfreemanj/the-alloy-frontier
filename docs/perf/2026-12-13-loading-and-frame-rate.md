@@ -165,7 +165,7 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
   - In eleven, at most one pixel in 100,000 changed enough to count.
   - In the quarry it's one in 1,200. Two walls of the mine's mouth lie in the same plane and flicker against each other in
     both builds, and now the other one wins.
-- **Typecheck, build and all 1,366 unit tests pass.** 39 are new: the automatic graphics rule, bodies staying inside their
+- **Typecheck, build and all 1,380 unit tests pass,** on the branch with #184 merged in. 39 are new here: the automatic graphics rule, bodies staying inside their
   ball in every clip, joined props, gear changed piece by piece, and the quick sums against the slow ones.
 - **Two independent reviews of the code,** by fresh AI agents. One compared old and new for every enemy, the props, their
   shadows and half a million points of the map, and found them the same. Between them they found ten faults, most of them

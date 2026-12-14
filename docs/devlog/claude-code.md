@@ -3,6 +3,17 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-14 06:15 — Main (#184, the contest copy) merged into #185
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 14 Dec: bring #185 up to date with main now that #184 is merged, with the resolution already prepared, and check that the contest copy still says nothing about accounts.
+- **Done:**
+  - Merged main (40e0a0b) in. Three files clashed. Game.ts keeps this branch's start and takes #184's third argument for the mine. WorldObjects.ts keeps both lines, and the Emberleaf's own plant is swapped in once its shader is built. The dev log keeps every entry of both sides, newest first.
+  - docs/submission.md: the row for loading, frame rate and memory is marked met on the development laptop, with the numbers.
+- **Not done / deferred:** The browser tests: one run on the combined branch is being asked for in the other session. Not merged into main.
+- **Verified:**
+  - npm run typecheck, npm test (181 files, 1,380 tests) and npm run build pass on the merged branch.
+  - By script, without the mouse: every text on the contest copy's title, credits, menus, bag, map, logs and shop, with the automatic graphics line in all its states. 2,316 texts, none about accounts. The full copy plays through too.
+
 ## 2026-12-13 23:08 — #185 timed again, the freezes in play traced, and gear changes without one
 - **PR:** 185
 - **Asked for:** From the session working on the contest entry, 13 Dec: time everything again now that its browser tests are done, and check that the change also covers shaders first needed after the title (attack effects, the mine's mouth), since the page froze for over 4 s just after play began.

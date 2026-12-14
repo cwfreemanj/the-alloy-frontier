@@ -27,7 +27,7 @@ and how it looks.
 | A complete game, not a prototype. | The title no longer says "Prototype". |
 | Everything in it is ours or licensed, and credited where its licence asks. | Credits are in the game, from [CREDITS.md](../CREDITS.md). To check: the music's terms (TD item 9), and the licence of "Chunky Knight", which the Sentinel's model is based on (CD). |
 | Draws its first picture with no internet. | It does, and plays alone. |
-| Playing within 10 seconds, 45 FPS at 1920×1080, under 50 MB to download first, under 1.2 GB of memory. Missing one is a warning, and costs points. | On the development laptop: about 10 seconds to the title screen, and 30 to 60 FPS, which is being worked on in a pull request of its own. Download (16 MB) and memory are fine. |
+| Playing within 10 seconds, 45 FPS at 1920×1080, under 50 MB to download first, under 1.2 GB of memory. Missing one is a warning, and costs points. | Met on the development laptop, 13 Dec (#185, [the numbers](perf/2026-12-13-loading-and-frame-rate.md)): about 3 seconds to the title screen, and 65 FPS or more in the village, on the trail and in the quarry, even with other programs using nearly all of the graphics chip. The thickest woods ran at 38 to 42 then. Download is 16 MB. The game's page uses 0.6 GB of memory, and all of Chrome about 2 GB: which one the contest counts isn't known. |
 | A desktop browser, with mouse and keyboard, at sizes from 1024×640 to 3440×1440. | It fills each of them. |
 | Each upload is checked automatically before it goes live: at most 5 uploads in 24 hours. | Upload a private preview by Mon 14 Dec, so there's time to fix what the check finds. |
 
@@ -53,7 +53,8 @@ email address of the Meshy account.
    - Check: `npm run typecheck`, `npm test`, `npm run build` and the full `npm run test:e2e` on main on Tue 15 Dec.
    - Who: agents. The browser run takes over Neal's cursor, so it waits for his go.
 4. **30 FPS or more on medium on the slowest computer we can find.** The contest's own target is 45 at 1920×1080 on its test
-   computer. The development laptops did 60 on 5 Dec, and 30 to 60 on 13 Dec.
+   computer. The development laptops did 60 on 5 Dec, and 30 to 60 on the morning of 13 Dec. #185 about doubled that, and
+   lowers the picture's size by itself where the frame rate stays under 45.
    - Check: a performance report (Esc → Copy performance report) in the village and on the Ashfall Rift. This is TD item
      7 in [NEEDED.md](NEEDED.md).
    - Who: TD or CD.
