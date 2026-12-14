@@ -3,6 +3,20 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 23:08 — #185 timed again, the freezes in play traced, and gear changes without one
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 13 Dec: time everything again now that its browser tests are done, and check that the change also covers shaders first needed after the title (attack effects, the mine's mouth), since the page froze for over 4 s just after play began.
+- **Done:**
+  - Traced it on the old build: when the trees, cliffs and grass arrive after play has begun, it stops for 2.7 s in one go and loses 9 s in all. It also built shaders in a first fight (0.1 to 0.3 s) and on the new paths (0.8 to 1.2 s). On this branch the longest frame in the same test is 0.2 s.
+  - Tried 16 weapons with all their skills, every kind of enemy, all the gear, the mine and the bench marks, and listed every shader first built in play. Six were left, all for shields and worn armour. They're now built once the title is up, and the same run finds none.
+  - Found on the way and fixed: on the two Smiths, every change of gear fitted the whole set again, 3 to 4 s with a full set on, even for a bow. Only the piece that changed is fitted now (GearRack in entities/Gear.ts), and the fitting itself is several times faster (ArmourSkin.ts). A change takes 0.04 to 0.3 s.
+  - Timed again, old and new turn about, with other programs using nearly all of the graphics chip. Title screen: 11.8 s before, 3.4 s now. Village 40 to 69 FPS, trail 32 to 65, quarry 37 to 80.
+- **Not done / deferred:** A new chestplate or pair of gauntlets on a Smith still takes 0.2 to 0.3 s. It could be spread over several frames.
+- **Verified:**
+  - npm run typecheck, npm test (179 files, 1,366 tests, 5 of them new) and npm run build pass.
+  - The armour's fit: 48,000 points the same to the last digit, old code against new, and a set changed piece by piece is identical to one put on at once. A Smith after 15 changes looks the same in both builds.
+  - npm run test:e2e not run: it waits for Neal's go.
+
 ## 2026-12-13 20:29 — Title screen in 3 seconds instead of 10, and twice the frame rate
 - **PR:** 185
 - **Asked for:** From the session working on the contest entry, 13 Dec: make Alloy reach play sooner and hold a steadier frame rate on ordinary laptops, with no visible loss of quality. Targets: title screen in 6 s from a fresh profile, and 75 FPS without the cap in the village, on the trail and in the quarry at 1080p medium. Automatic graphics for slower computers. A pull request, not merged.

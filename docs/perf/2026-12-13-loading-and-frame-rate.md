@@ -14,8 +14,9 @@ and ran at 30 to 60 FPS. This is what was slow, what changed, and what's still h
 | Ironglass Quarry | 49 | 116 | 75 |
 
 - **The targets are met, on a laptop that was never quiet that day.** Other programs used about half of its graphics chip
-  during these runs. With 70% or more of it taken, the same three places ran at 74, 67 and 85 FPS, from 42, 36 and 38
-  (section 4).
+  during these runs. Late in the evening, with nearly all of it taken, the title screen took 3.4 seconds, from 11.8. The same
+  three places then ran at 69, 65 and 80 FPS, from 40, 32 and 37 (section 4).
+- **The freezes after the title are gone too.** The old game could stop for 2.7 seconds just after play began (section 3).
 - **The picture is the same** (section 7).
 - **A slower computer now helps itself.** While the player hasn't picked a graphics preset, the picture gets a little
   simpler if the frame rate stays under 45 (section 5).
@@ -35,14 +36,14 @@ The scripts were throwaway, kept out of the repo.
 
 ## 3. Loading
 
-| Title screen, after | Best of four | Middle of four |
+| After | Title screen | Longest frame in the 5 seconds after it |
 | --- | --- | --- |
-| Nothing yet | 10.5 s | 16.2 s |
-| The shaders (and the draws of section 4) | 6.8 s | 8.4 s |
-| Laying out the world, and doing things at the same time | 3.1 s | 4.3 s |
-| Automatic graphics and the rest | 3.1 s | 4.2 s |
+| Nothing yet | 12.1 s | 2.7 s |
+| The shaders (and the draws of section 4) | 6.2 s | 0.5 s |
+| Laying out the world, and doing things at the same time | 3.7 s | 0.4 s |
+| Automatic graphics and the rest | 3.8 s | 0.2 s |
 
-(This run was the busiest of the day. The 9.9 and 2.9 seconds in section 1 are from a calmer one.)
+(Other programs were using nearly all of the graphics chip. The 9.9 and 2.9 seconds in section 1 are from a calmer run.)
 
 ### Shaders: built one after another, and mostly the wrong ones
 
@@ -61,6 +62,17 @@ What changed (`world/Shaders.ts`):
 - Models that load after the title screen (trees, cliffs, grass, the forge's props) take the place of the simple ones only
   when their shaders are ready.
 
+### Freezes once play has begun
+
+- **The old game went on building shaders while it was played.** A first fight waited 0.1 to 0.3 seconds for one, and a walk
+  on the new paths 0.8 to 1.2 seconds for seven.
+- **The trees, cliffs and grass were the worst.** Their files load on their own, so on a slow connection or a busy computer
+  they can arrive after play has begun. Held back until then on purpose, they stopped the old game for 2.7 seconds in one go,
+  and 9 seconds in all.
+- **In the new game no shader is first built in play.** In the same test its longest frame was 0.2 seconds. Every weapon and
+  skill, every kind of enemy, all the gear, the mine and the bench marks were tried, and none brought a new one. What gear is
+  made of is built once the title is up, so the start doesn't wait for it.
+
 ### Laying out the world: the same sums, done the slow way
 
 - **`Math.hypot` is about 15 times slower than a plain square root,** because it guards against numbers far bigger than any
@@ -78,21 +90,21 @@ What changed (`world/Shaders.ts`):
 
 ## 4. Frame rate
 
-In one run, with 70 to 98% of the graphics chip taken by other programs:
+In one run, with nearly all of the graphics chip taken by other programs:
 
 | | FPS before | FPS now | Script a frame | Things drawn | Triangles |
 | --- | --- | --- | --- | --- | --- |
-| Village | 42 | 74 | 21.7 → 10.9 ms | 1,338 → 546 | 3.9 → 2.9 million |
-| Ironwood Trail | 36 | 67 | 24.2 → 11.7 ms | 1,147 → 503 | 3.8 → 2.8 million |
-| Ironglass Quarry | 38 | 85 | 23.1 → 8.5 ms | 699 → 268 | 2.9 → 1.7 million |
-| Foundry | 40 | 95 | 22.2 → 7.3 ms | 486 → 126 | 2.3 → 1.0 million |
-| Ashfall Rift | 30 | 56 | 29.8 → 14.7 ms | 1,277 → 589 | 3.6 → 2.2 million |
-| Rimeglass pass | 30 | 47 | 29.6 → 17.4 ms | 1,484 → 837 | 3.9 → 2.6 million |
-| Thornveil | 27 | 42 | 33.8 → 19.7 ms | 1,766 → 807 | 5.1 → 3.9 million |
-| Sunken Grove | 25 | 42 | 36.8 → 19.7 ms | 1,670 → 773 | 5.2 → 4.2 million |
+| Village | 40 | 69 | 22.1 → 11.5 ms | 1,338 → 545 | 3.9 → 2.9 million |
+| Ironwood Trail | 32 | 65 | 27.3 → 11.8 ms | 1,154 → 504 | 3.8 → 2.8 million |
+| Ironglass Quarry | 37 | 80 | 23.6 → 8.9 ms | 699 → 268 | 2.9 → 1.7 million |
+| Foundry | 39 | 93 | 22.9 → 7.5 ms | 486 → 126 | 2.3 → 1.0 million |
+| Ashfall Rift | 30 | 53 | 29.6 → 14.9 ms | 1,280 → 593 | 3.6 → 2.2 million |
+| Rimeglass pass | 29 | 50 | 29.9 → 16.0 ms | 1,479 → 837 | 3.9 → 2.6 million |
+| Thornveil | 26 | 42 | 35.6 → 19.6 ms | 1,744 → 820 | 5.1 → 3.9 million |
+| Sunken Grove | 23 | 38 | 38.6 → 21.9 ms | 1,670 → 780 | 5.2 → 4.2 million |
 
-It's steadier too. The slowest twentieth of the frames ran at 9, 7 and 30 FPS in the village, on the trail and in the quarry.
-They now run at 43, 49 and 69.
+It's steadier too. The slowest twentieth of the frames ran at 6, 24 and 32 FPS in the village, on the trail and in the quarry.
+They now run at 44, 48 and 46.
 
 What changed, most important first:
 
@@ -136,7 +148,10 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
 ## 6. Also faster, and memory
 
 - **New game to playing:** 0.4 seconds, from 0.9.
-- **Putting on a piece of armour for the first time** still holds the game up, but less: 1.0 second for gauntlets, from 2.3.
+- **Changing gear on a Smith,** one of the two characters that wear what they forge, froze the game for 3 to 4 seconds with a
+  full set on, even for a bow. Every worn piece was fitted to the body again at each change, by sorting thousands of points
+  of skin for every point of the piece. Now only the piece that changed is fitted, and only the nearest points are kept: 0.04
+  to 0.3 seconds. The fit is the same to the last digit, at 48,000 points.
 - **Without a graphics chip,** as on some test machines: the title screen shows after 4 seconds instead of 6, and moves after
   9 instead of 14.
 - **Memory is no higher.** After a walk round the map the game's page holds 0.6 GB, as before. All of Chrome holds 1.9 to
@@ -150,8 +165,8 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
   - In eleven, at most one pixel in 100,000 changed enough to count.
   - In the quarry it's one in 1,200. Two walls of the mine's mouth lie in the same plane and flicker against each other in
     both builds, and now the other one wins.
-- **Typecheck, build and all 1,361 unit tests pass.** 34 are new: the automatic graphics rule, bodies staying inside their
-  ball in every clip, joined props, and the quick distances against the slow ones.
+- **Typecheck, build and all 1,366 unit tests pass.** 39 are new: the automatic graphics rule, bodies staying inside their
+  ball in every clip, joined props, gear changed piece by piece, and the quick sums against the slow ones.
 - **Two independent reviews of the code,** by fresh AI agents. One compared old and new for every enemy, the props, their
   shadows and half a million points of the map, and found them the same. Between them they found ten faults, most of them
   small, and all ten are fixed.
@@ -165,8 +180,8 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
 - **Trees, cliffs and shadows are most of what's left.** In a quiet moment the trail took about 10 ms a frame on the graphics
   chip: a third of it trees, an eighth shadows and a tenth the glow. A cliff face is 9,400 triangles however far it is.
   Simpler models for the distance would help slower laptops most. They're the creative director's area.
-- **The Thornveil and the Sunken Grove are the slowest places,** at 42 FPS in the run above. They have the most trees.
-- **Armour's first wearing** takes 0.4 to 1.0 seconds a piece. It could be spread over several frames.
+- **The Thornveil and the Sunken Grove are the slowest places,** at 42 and 38 FPS in the run above. They have the most trees.
+- **A new chestplate or pair of gauntlets on a Smith** still takes 0.2 to 0.3 seconds. It could be spread over several frames.
 - **The workshop's textures** take about a quarter of a second at the start. That code is shared with the Model Workshop, so
   it was left alone.
 - **A browser that can't build shaders side by side** still waits for them one by one.
