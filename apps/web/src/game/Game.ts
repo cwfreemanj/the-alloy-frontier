@@ -2311,13 +2311,17 @@ export class Game {
    * loading screen doesn't wait for them.
    */
   private async buildLooks(): Promise<void> {
-    await this.world.prepare(gearScraps());
+    const rest = () => new Promise((done) => setTimeout(done, 200));
+    for (const scrap of gearScraps()) {
+      await rest();
+      await this.world.prepare([scrap]);
+    }
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
       if (!n.needsLook || kinds.has(k)) continue;
       kinds.add(k);
-      await new Promise((done) => setTimeout(done, 200));
+      await rest();
       n.ensureLook();
       await this.world.prepare([n.object]);
     }
