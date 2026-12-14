@@ -3,6 +3,17 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 21:22 — #184's two failed browser tests pass; the cause was the page freezing
+- **PR:** 184
+- **Asked for:** Neal, 13 Dec: "Yes" (run the two failed tests again with the real mouse).
+- **Done:**
+  - Ran both again as they are in the repo, on f41811f: both passed. So every one of the 76 has passed on this code, though not all in one run.
+  - Ran the map test eight more times with the real mouse, recording every key, click and mouse capture: 7 passed. The eighth failed at another step. The recording shows the game was ready 0.6 s after the click, then the page stopped answering for more than 4 s.
+  - The first map failure looks the same: the check got one answer, then nothing until it gave up. The speed session had stopped measuring ten minutes before it, so that wasn't the cause. Tonight the laptop was also running other projects' work, a Blender job among it, and the tests took two to three times as long as this morning's.
+  - playwright.config.ts: a check now waits 15 s before it fails, not 5. A check that fails for a real reason still fails, only later. Told the speed session about the freezes, as a slow laptop could meet them too.
+- **Not done / deferred:** The whole suite hasn't passed in one run on this branch. The full run planned for Tue 15 Dec covers it.
+- **Verified:** The new wait takes effect: a check that can never pass gave up after 15 s. npm run typecheck passes.
+
 ## 2026-12-13 19:36 — #184's browser tests: 74 of 76 passed
 - **PR:** 184
 - **Asked for:** Neal, 13 Dec: "Yes, run them" (the browser tests on #184).
