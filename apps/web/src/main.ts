@@ -18,6 +18,7 @@ async function boot(): Promise<void> {
   // Character models and animations (~9 MB since the 9 Dec 2026 enemies). If they can't load, the game falls back to its
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
+  let failed = false;
   const armourLab = new URLSearchParams(location.search).has('armorlab');
   let asked = () => {};
   const onTheirWay = new Promise<void>((done) => (asked = done));
@@ -25,7 +26,7 @@ async function boot(): Promise<void> {
   const models = Promise.all([
     loadCharacters(
       (f) => {
-        if (loading) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
+        if (loading && !failed) loading.textContent = `Kindling the forge… loading characters ${Math.round(f * 100)}%`;
       },
       { asked },
     ).finally(asked),
@@ -55,6 +56,7 @@ async function boot(): Promise<void> {
       keepLoaded();
     });
   } catch (e) {
+    failed = true; // the characters may still be arriving
     console.error(e);
     if (loading) loading.textContent = `Failed to start: ${(e as Error).message}. WebGL 2 is required.`;
   }

@@ -123,11 +123,12 @@ The title screen gained the most, because the whole valley is in view: 75 to 77 
 - **The rule:** when the frame rate has stayed under 45 for 4 seconds, take the next step, then give it 3 seconds before
   judging again.
 - **The steps:** 85% of the picture's width and height, then 70%, then the low preset.
-- **A step has to help by 8%.** If fewer pixels didn't help, they come back and the low preset is next. If that didn't help
-  either, the full picture comes back for good: something else is holding the game back, such as a browser saving the battery.
+- **A step has to help by 8%.** If fewer pixels didn't help, they come back and the low preset is next. If nothing changed the
+  frame rate at all, the full picture comes back for good: something else sets the pace, such as a browser saving the battery.
 - **It's remembered for the day,** so a slow computer doesn't go through it at every start, and one that was only busy starts
   afresh tomorrow.
-- **It says so** in one line under the pause menu's settings. Picking a preset there turns it off.
+- **In the pause menu,** the list of presets now starts with "automatic", so a player can pick any preset or go back. One line
+  under the settings says what it's doing.
 
 Changing preset used to freeze the game for 1.5 to 7.4 seconds. The new preset's shaders are now built first, while the old
 one is still drawn, and the longest frame is 0.15 to 0.26 seconds.
@@ -149,7 +150,7 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds.
   - In eleven, at most one pixel in 100,000 changed enough to count.
   - In the quarry it's one in 1,200. Two walls of the mine's mouth lie in the same plane and flicker against each other in
     both builds, and now the other one wins.
-- **Typecheck, build and all 1,358 unit tests pass.** 31 are new: the automatic graphics rule, bodies staying inside their
+- **Typecheck, build and all 1,359 unit tests pass.** 32 are new: the automatic graphics rule, bodies staying inside their
   ball in every clip, joined props, and the quick distances against the slow ones.
 - **Play-throughs by script** (muted, the mouse not taken), alone and with two players on a local server: walking, fighting,
   gathering, the menus, the mine, a raid, the Depths, saving and continuing. No errors.

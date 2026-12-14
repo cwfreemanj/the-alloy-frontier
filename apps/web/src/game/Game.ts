@@ -1358,16 +1358,18 @@ export class Game {
         onLoad: () => this.continueGame(),
         onNewGame: () => this.newGame(),
         onSettings: (s) => {
-          // A preset picked here is the player's: the graphics are no longer automatic.
-          const picked = this.settings.picked || s.quality !== this.preset;
+          // A preset picked here is the player's, until they pick "automatic" again.
+          const picked = (s.quality as string) !== 'automatic';
           this.settings = { ...s, picked, quality: picked ? s.quality : this.settings.quality };
           this.applySettings();
           say();
         },
       });
-    // The line under the settings says what the graphics are doing.
+    // The list of presets starts with "automatic", and the line under the settings says what that's doing.
+    const list = panel.querySelector<HTMLSelectElement>('select[aria-label="Graphics quality"]');
+    list?.prepend(new Option('automatic', 'automatic', false, !this.settings.picked));
     const line = panel.querySelector('.controls-grid + .small.dim');
-    const say = () => line && (line.textContent = graphicsNote(this.settings.picked, this.auto.step));
+    const say = () => line && (line.textContent = graphicsNote(this.settings.picked, this.auto));
     say();
     this.setModal('pause', panel);
   }

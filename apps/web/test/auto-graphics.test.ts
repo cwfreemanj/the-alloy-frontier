@@ -1,6 +1,6 @@
 /** Automatic graphics (core/AutoGraphics.ts): when the picture gets simpler by itself, and when it doesn't. */
 import { describe, expect, it } from 'vitest';
-import { AUTO_STEPS, AutoGraphics, KEEP_FPS, SETTLE_FOR, SLOW_FOR, graphicsNote, type GraphicsStep } from '../src/core/AutoGraphics';
+import { AUTO_STEPS, AutoGraphics, GIVEN_UP, KEEP_FPS, SETTLE_FOR, SLOW_FOR, graphicsNote, type GraphicsStep } from '../src/core/AutoGraphics';
 
 /** Play for so many seconds at a frame rate: the steps taken, and when. */
 function play(auto: AutoGraphics, seconds: number, fps: number | ((step: GraphicsStep) => number)): Array<{ at: number; step: GraphicsStep }> {
@@ -75,6 +75,30 @@ describe('automatic graphics', () => {
     const taken = play(auto, 240, 30).map((t) => t.step);
     expect(taken).toEqual([AUTO_STEPS[1], AUTO_STEPS[3], AUTO_STEPS[0]]);
     expect(auto.step).toEqual({ preset: 'medium', scale: 1 });
+    // And the next start the same day doesn't try it all again.
+    expect(auto.index).toBe(GIVEN_UP);
+    const later = new AutoGraphics(auto.index);
+    expect(later.step).toEqual(AUTO_STEPS[0]);
+    expect(play(later, 120, 30)).toEqual([]);
+  });
+
+  it('never compares one place with another', () => {
+    // Low keeps up in the village. Deeper in the woods it doesn't, and low is still the best there is.
+    const village = (s: GraphicsStep) => (s.preset === 'low' ? 54 : 40);
+    const auto = new AutoGraphics();
+    play(auto, 40, village);
+    expect(auto.step.preset).toBe('low');
+    expect(play(auto, 120, 31)).toEqual([]);
+    // One that was fine at 85% takes the next step there, not the last one.
+    const other = new AutoGraphics();
+    play(other, 40, (s) => (s.scale < 1 ? 50 : 43));
+    expect(other.step).toEqual(AUTO_STEPS[1]);
+    expect(play(other, SLOW_FOR + 2, 30).map((t) => t.step)).toEqual([AUTO_STEPS[2]]);
+    // And crossing from place to place between the steps isn't taken for a frame rate that nothing changes.
+    const third = new AutoGraphics();
+    for (const fps of [40, 31, 40]) play(third, SETTLE_FOR + SLOW_FOR + 0.5, fps);
+    expect(third.step.preset).toBe('low');
+    expect(play(third, 120, 40)).toEqual([]);
   });
 
   it('stays on low when low is the best it can do', () => {
@@ -106,11 +130,13 @@ describe('automatic graphics', () => {
   });
 
   it('says what it is doing, in one line', () => {
-    expect(graphicsNote(false, AUTO_STEPS[0])).toContain('Automatic graphics');
-    expect(graphicsNote(false, AUTO_STEPS[1])).toContain('85% size');
-    expect(graphicsNote(false, AUTO_STEPS[3])).toContain(': low');
-    expect(graphicsNote(true, AUTO_STEPS[0])).not.toContain('Automatic');
+    const note = (index: number, picked = false) => graphicsNote(picked, new AutoGraphics(index));
+    expect(note(0)).toContain('Automatic graphics');
+    expect(note(1)).toContain('85% size');
+    expect(note(3)).toContain(': low');
+    expect(note(GIVEN_UP)).toContain('full picture');
+    expect(note(0, true)).not.toContain('Automatic');
     // The settings' panel is about 95 letters wide.
-    for (const s of AUTO_STEPS) expect(graphicsNote(false, s).length).toBeLessThan(95);
+    for (const index of [GIVEN_UP, 0, 1, 2, 3]) expect(note(index).length).toBeLessThan(95);
   });
 });
