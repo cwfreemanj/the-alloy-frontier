@@ -28,10 +28,12 @@ import { DepthsBook, type DepthsCopy } from './depths';
 import { PocketBook } from './pockets';
 import { IgnoreBook } from './ignores';
 import { RecordBook } from './records';
-import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, burstHits, crossesClosedDoor, hitFrom, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
+import { DEPTHS_ARRIVAL, DEPTHS_EXIT, DEPTHS_REACH, DEPTHS_WAY_DOWN, DEPTHS_WAY_UP, ENEMY_SPAWNS, EnemyShots, EnemySim, PLACES, PLACE_REACH, RESPAWN_POINT, POCKET_CHESTS, POCKET_PORTALS, blueprintWhereOf, burstHits, crossesClosedDoor, hitFrom, inDeepWater, outOfRiver, placeAt, placeById, surfaceExit, terrainHeight, type ColliderWorld, type EnemyShot, type Place, type PlaceId, type PlaceSpot, type ShotTarget } from '@alloy/world';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, buildGameColliders, mineReward } from '@alloy/frontier';
 
 const PLAYER_RADIUS = 0.4;
+/** Why a guest is turned back at a winze (docs/mine.md). */
+const signedInOnly = (p: Place): string => `${p.name} is for signed-in characters: the server keeps their tools and skills.`;
 const CREDIT_WINDOW_MS = 30_000;
 /** Extra reach allowed on reported hits (latency and enemy movement between frames). */
 const HIT_SLACK = 2.5;
@@ -226,6 +228,8 @@ export class WorldRoom {
   readonly depths = new DepthsBook(() => this.now());
   /** The hidden ways: a copy for each party that steps through a portal (docs/pockets.md). */
   readonly pockets = new PocketBook(() => this.now(), worldColliders);
+  /** Signed-in characters whose connection went down Wheal Orla, by account: the level and where they stood (comeBack). */
+  private readonly below = new Map<string, { place: PlaceId; move: MoveGuard }>();
   /** Enemies' thrown and cast attacks in flight, in every place (docs/ranged-enemies.md): the server decides what they hit. */
   readonly shots = new EnemyShots(worldColliders());
   stats: WorldStats = { malformed: 0, rateLimited: 0, rejectedHits: 0, acceptedHits: 0, enemyHitsOnPlayers: 0, kills: 0, acts: 0, rejectedActs: 0, marketRequests: 0, trades: 0, speedRejected: 0, heightRejected: 0, damageByType: {}, damageByFamily: {} };
@@ -348,6 +352,7 @@ export class WorldRoom {
     if (msg.t === 'state') {
       const first = me.state === null;
       const wasDead = me.state?.ph === 'dead';
+      if (first) msg.s = this.comeBack(me, msg.s, t);
       if (!this.allowTeleport) msg.s = this.guardMove(me, msg.s, wasDead, t);
       // Titles are earned: others see the server's choice for a signed-in player, and none for a guest.
       const ttl = me.char ? shownTitle(me.char.session.data.progression)?.id : undefined;
@@ -410,6 +415,51 @@ export class WorldRoom {
   }
 
   /**
+   * A first position down Wheal Orla: their connection went while they were there, or was gone when they went down. The
+   * mine goes on without one (docs/mine.md), so they stay. A guest does where they stand, on a level that's open to all:
+   * their character is their browser's, and in the world above too they start where it says. A signed-in character goes on
+   * from where the server last saw it, so reconnecting can't be used to get about. Anyone else comes up, and their browser
+   * is told.
+   */
+  private comeBack(me: Member, s: AvatarState, t: number): AvatarState {
+    const account = me.char?.accountId;
+    const kept = account ? this.below.get(account) : undefined;
+    if (account) this.below.delete(account);
+    const under = placeAt(s);
+    if (!under?.shared) return s;
+    if (account ? kept?.place === under.id : !under.gate) {
+      me.place = under.id;
+      // Where those who fall come round is fine too: they may have fallen since.
+      me.move = kept && !isNear(s, under.arrival) ? kept.move : newMoveGuard(s.x, s.z, t);
+      return s;
+    }
+    let id: PlaceId | null = null;
+    let at: PlaceSpot;
+    if (kept) {
+      // On another level than the one they were last seen on.
+      id = kept.place;
+      at = { x: kept.move.x, z: kept.move.z, yaw: s.yaw };
+    } else if (me.char) {
+      // Not seen down there since the server started: where they were saved (at the way down above, if they were below).
+      const saved = me.char.session.data.player;
+      at = { ...outOfRiver(saved), yaw: saved.yaw };
+    } else {
+      // A guest, let past a winze's gate by their own browser: up to the nearest level without one.
+      me.send({ t: 'chat', ch: 'system', text: signedInOnly(under) });
+      let up: Place | null = under;
+      do {
+        at = up.exit;
+        id = up.above;
+        up = id && placeById(id);
+      } while (up?.gate);
+    }
+    me.place = id;
+    me.move = newMoveGuard(at.x, at.z, t);
+    me.send({ t: 'place', id, at: { ...at } });
+    return { ...s, x: at.x, y: terrainHeight(at.x, at.z), z: at.z, yaw: at.yaw, spd: 0 };
+  }
+
+  /**
    * Speed check: a reported position that moves further than the player could have is
    * replaced with the last accepted one (others never see the jump; range checks use it)
    * and the browser is told to move back. Respawning at the respawn point after a death is
@@ -420,7 +470,8 @@ export class WorldRoom {
     const g = me.move;
     if (!g) {
       const saved = me.char?.session.data.player;
-      // Nobody starts under the world: a place is only reached by its way down (a browser saved there comes up above).
+      // Nobody starts in a copy under the world: it's only reached by its way down (a browser saved there comes up above).
+      // Those who go on down the mine have a guard by now (comeBack).
       const under = placeAt(s);
       if (under) {
         const up = surfaceExit(under);
@@ -687,6 +738,8 @@ export class WorldRoom {
     const copy = this.depths.leave(m.id);
     if (copy) this.sendDepths(copy);
     this.pockets.leave(m.id);
+    // Down the mine: they go on from here if it was only their connection (comeBack).
+    if (m.char && m.move && m.place && placeById(m.place).shared) this.below.set(m.char.accountId, { place: m.place, move: m.move });
     // A guest leaving comes off ignore lists (they'd be a new guest next time); tell those owners still here.
     for (const owner of this.ignores.forget(this.keyOf(m))) {
       for (const o of this.members.values()) if (this.keyOf(o) === owner) o.send({ t: 'ignores', ...this.ignores.view(owner) });
@@ -1405,7 +1458,7 @@ export class WorldRoom {
       const to = PLACES.find((p) => p.shared && p.above === me.place && near(p.wayDown));
       if (!to) return system('There is no way down here.');
       if (to.gate) {
-        if (!me.char) return system(`${to.name} is for signed-in characters: the server keeps their tools and skills.`);
+        if (!me.char) return system(signedInOnly(to));
         const gate = placeGate(me.char.session, to);
         if (!gate.ok) return system(gate.message);
       }

@@ -135,6 +135,50 @@ test('the Foundry Depths: a party goes down together into its own copy, a gate o
   await ctxC.close();
 });
 
+test('down Wheal Orla when the connection goes: you stay where you are, and still are when it returns; a new game starts above (docs/mine.md)', async ({ page }) => {
+  await enter(page, 'Delver');
+  type G = { game: { mine: { here: string | null }; world: { underground: boolean }; online: { client: { ws: WebSocket } }; newGame: () => void } };
+  const mineAt = () => page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.mine.here);
+  const goDown = async () => {
+    await call(page, 'teleport', 60.0, 156.4);
+    await call(page, 'face', 2.09);
+    await expect(page.getByTestId('prompt')).toContainText('Go down into Wheal Orla');
+    await page.keyboard.press('KeyE');
+    await expect.poll(mineAt).toBe('adit');
+  };
+  await goDown();
+  await call(page, 'teleport', 1240, 20);
+  await page.waitForTimeout(300);
+
+  // The line drops, with the server still there: the game tries again after a second and a half.
+  await page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.online.client.ws.close());
+  await expect.poll(async () => (await state(page)).world.status).not.toBe('online');
+  expect(await mineAt()).toBe('adit');
+  await expect.poll(async () => (await state(page)).world.status, { timeout: 15_000 }).toBe('online');
+  await page.waitForTimeout(1000); // the server's answer to our first position, if it had one
+  expect(await mineAt()).toBe('adit');
+  const at = (await state(page)).pos;
+  expect(Math.hypot(at.x - 1240, at.z - 20)).toBeLessThan(1);
+
+  // The server has us down there too: it takes us up at the ladder.
+  await call(page, 'teleport', 1240, 2);
+  await expect(page.getByTestId('prompt')).toContainText('Climb back up to the quarry');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('KeyE');
+  await expect.poll(mineAt).toBeNull();
+  expect((await state(page)).pos.x).toBeLessThan(100);
+
+  // A new game begun from down there starts in the village, in daylight, and stays there once it's back online.
+  await goDown();
+  await page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.newGame());
+  await expect.poll(async () => (await state(page)).world.status, { timeout: 15_000 }).toBe('online');
+  await page.waitForTimeout(1000);
+  expect(await mineAt()).toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { __alloy: G }).__alloy.game.world.underground)).toBe(false);
+  const start = (await state(page)).pos;
+  expect(Math.hypot(start.x, start.z + 4)).toBeLessThan(1);
+});
+
 test('looking for a group: list yourself in the people list, another asks to join, invite them (docs/parties.md)', async ({ browser }) => {
   test.setTimeout(120_000);
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
