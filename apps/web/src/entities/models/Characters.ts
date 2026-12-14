@@ -15,6 +15,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { readySkins } from './skins';
+import { PERSON_LOOKS, dressPerson } from './Person';
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
 export type CharacterId =
@@ -38,25 +39,26 @@ export type CharacterId =
 export type PlayerCharacterId = 'maria' | 'exo' | 'ybot' | 'xbot';
 
 /**
- * The characters a player can choose. Maria and Exo come dressed (their outfit is the model); the two base bodies
- * are unclothed, in a plain undersuit, and are what worn armour is made for (docs/armour-lab.md).
+ * The characters a player can choose: the two base bodies, dressed as people (Person.ts), which worn armour is made
+ * for (docs/armour-lab.md). Maria and Exo, who come dressed (their outfit is the model), are set aside for now
+ * (14 Dec 2026, the creative director); their models still load, for anyone still on an older copy of the game.
  */
 export const PLAYER_CHARACTERS: Array<{ id: PlayerCharacterId; name: string; blurb: string }> = [
-  { id: 'maria', name: 'Maria', blurb: 'Frontier swordswoman' },
-  { id: 'exo', name: 'Exo Gray', blurb: 'Meridian exo-suit wanderer' },
-  { id: 'ybot', name: 'Smith (broad)', blurb: 'Base body: wears the armour you forge' },
-  { id: 'xbot', name: 'Smith (slim)', blurb: 'Base body: wears the armour you forge' },
+  { id: 'ybot', name: 'Smith (broad)', blurb: 'Wears the armour you forge' },
+  { id: 'xbot', name: 'Smith (slim)', blurb: 'Wears the armour you forge' },
 ];
-export const DEFAULT_PLAYER_CHARACTER: PlayerCharacterId = 'maria';
+export const DEFAULT_PLAYER_CHARACTER: PlayerCharacterId = 'ybot';
+/** Any character a player may be seen as (another player on an older copy may still be Maria or Exo). */
 export function isPlayerCharacter(v: unknown): v is PlayerCharacterId {
   return v === 'maria' || v === 'exo' || v === 'ybot' || v === 'xbot';
 }
+/** A character a player can choose now: Maria was the slim smith's place, Exo the broad one's. */
+export function playableCharacter(v: unknown): PlayerCharacterId {
+  if (v === 'maria') return 'xbot';
+  if (v === 'exo') return 'ybot';
+  return v === 'ybot' || v === 'xbot' ? v : DEFAULT_PLAYER_CHARACTER;
+}
 
-/**
- * The base bodies' undersuit (a placeholder look until the creative director's undersuit art): the Mixamo
- * mannequins come untextured and white. Surface and joints by mesh name.
- */
-const UNDERSUIT = { surface: '#7a6552', joints: '#3a2f26' };
 
 export interface ClipMeta {
   duration: number;
@@ -336,6 +338,8 @@ export class CharacterBody {
   readonly isBase: boolean;
   /** Metres per model unit. */
   readonly unit: number;
+  /** A base body's hair (Person.ts), hidden under a helmet. */
+  private hair: THREE.Object3D[] = [];
   private readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
   private readonly slots = new Map<string, Slot>();
@@ -367,15 +371,20 @@ export class CharacterBody {
       };
       m.material = Array.isArray(m.material) ? m.material.map(clone) : clone(m.material);
       if (t.meta.base) {
-        // A plain undersuit instead of mannequin white: cloth-like, not shiny.
-        const tone = /joint/i.test(m.name) ? UNDERSUIT.joints : UNDERSUIT.surface;
+        // Dressed as a person (Person.ts): the colour is painted on each vertex, so the material is plain white cloth.
         for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
-          mat.color.set(tone);
+          mat.color.set('#ffffff');
+          mat.vertexColors = true;
           mat.roughness = 0.85;
           mat.metalness = 0;
         }
       }
     });
+    if (t.meta.base && (id === 'ybot' || id === 'xbot')) {
+      const dressed = dressPerson(this.model, PERSON_LOOKS[id], t.meta.heightCm * this.unit);
+      this.materials.push(...dressed.materials);
+      this.hair = dressed.hair;
+    }
     this.mixer = new THREE.AnimationMixer(this.model);
 
     // Hand attachments. The grip frame was measured from Maria's own sword prop and is shared by
@@ -522,6 +531,11 @@ export class CharacterBody {
     if (L.back) scaled(L.back, move * bw);
     if (L.left) scaled(L.left, move * lw);
     if (L.right) scaled(L.right, move * rw);
+  }
+
+  /** Show or hide a base body's hair (hidden under a helmet, so it doesn't come through it). */
+  showHair(on: boolean): void {
+    for (const h of this.hair) h.visible = on;
   }
 
   setTint(color: THREE.Color | null, intensity = 0): void {

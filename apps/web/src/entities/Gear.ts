@@ -783,6 +783,9 @@ export class GearRack {
     };
     wear(this.gear.offhand, wearShield);
     wear(this.gear.head, wearHelmet);
+    // A base body's hair goes under a helmet (Person.ts).
+    const body = this.body();
+    if (body instanceof CharacterBody) body.showHair(!this.gear.head);
   }
 
   /** Body armour on a base body: each piece fitted and skinned to it, and the body tucked in under them. */
