@@ -226,7 +226,7 @@ manifest.characters[id] = {
   handLenCm: +(yb.handLenCm * (heightCm / yb.heightCm)).toFixed(2),
   ...(propNode ? { prop: `${id}_prop.glb` } : {}),
 };
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + "\n");
 console.log(`${id}: ${(fs.statSync(file).size / 1024).toFixed(0)} KB, height ${heightCm.toFixed(0)} cm, hips ${manifest.characters[id].hipsY}`);
 
 // ---- The prop: its own mesh, grip at the origin, blade down −y, in metres.
