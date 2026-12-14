@@ -3,6 +3,27 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-13 20:29 — Title screen in 3 seconds instead of 10, and twice the frame rate
+- **PR:** 185
+- **Asked for:** From the session working on the contest entry, 13 Dec: make Alloy reach play sooner and hold a steadier frame rate on ordinary laptops, with no visible loss of quality. Targets: title screen in 6 s from a fresh profile, and 75 FPS without the cap in the village, on the trail and in the quarry at 1080p medium. Automatic graphics for slower computers. A pull request, not merged.
+- **Done:**
+  - Loading: every shader is built at once on several processor cores while the loading screen is up (world/Shaders.ts), and hardly any that nothing is drawn with: 88 in all, from 181. The world is laid out in about a third of the time, while the characters download. Title screen: 9.9 s before, 2.9 s now.
+  - Frame rate: people and enemies out of view aren't posed or drawn (game/Sight.ts), buildings and small props are joined (world/Bake.ts), and what never moves is really skipped (core/still.ts): the 5 Dec fix for that only worked in part. Village 45 to 88 FPS, trail 47 to 88, quarry 49 to 116.
+  - Automatic graphics (core/AutoGraphics.ts): while the player hasn't picked a preset and the frame rate stays under 45 for 4 seconds, the picture's size goes to 85%, then 70%, then the low preset. Steps that don't help are taken back. One line in the pause menu says so.
+  - Along the way: changing preset no longer freezes the game for seconds, and putting on armour for the first time holds it up half as long.
+  - Docs: docs/perf/2026-12-13-loading-and-frame-rate.md has the numbers, the causes and what's still heavy.
+- **Not done / deferred:**
+  - Simpler trees and cliffs for the distance. They'd help slower laptops most, but they're models: the creative director's area.
+  - Armour's first wearing still takes 0.4 to 1.0 seconds a piece, and the workshop's textures a quarter of a second at the start.
+  - Not measured on a slower laptop, in other browsers or on the live site.
+- **Verified:**
+  - npm run typecheck, npm test (178 files, 1,358 tests, 31 new) and npm run build pass.
+  - Twelve frozen views compared pixel by pixel, old build against new: the one difference is two overlapping walls of the mine's mouth that flickered before too.
+  - Play-throughs by script, muted and without the mouse, alone and with two players on a local server: no errors. Automatic graphics tried with the processor slowed 8 times.
+  - Merged with #184 in a scratch copy: typecheck and its 1,372 tests pass, and both copies of the game play through. The two meet in two small places, and the pull request says how to settle them.
+  - npm run test:e2e not run: it takes over Neal's mouse, so it waits for his go.
+- **Notes:** The laptop was busy all day (44 to 99% of the graphics chip taken by other programs), so old and new always ran turn about. My measuring also ran beside #184's browser tests until 18:58, which slowed them.
+
 ## 2026-12-13 14:50 — #182's browser tests passed, on top of #183
 - **PR:** 182
 - **Asked for:** Neal, 13 Dec: "Yes, run them" (clear the dev log conflict on #182, then run its browser tests).
