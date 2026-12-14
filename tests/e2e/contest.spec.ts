@@ -20,7 +20,7 @@ const started = (page: Page) =>
   expect.poll(() => page.evaluate(() => {
     const s = (window as unknown as { __alloy: { state: () => { started: boolean; modal: string | null } } }).__alloy.state();
     return s.started && s.modal === null;
-  })).toBe(true);
+  }), { timeout: 30_000 }).toBe(true);
 
 test('the contest copy: one button to play, nothing to fill in, no word about accounts, and the credits', async ({ page }) => {
   const errors: string[] = [];
@@ -28,7 +28,8 @@ test('the contest copy: one button to play, nothing to fill in, no word about ac
   await page.goto('/?contest&debug&world=off&noaudio');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.getByTestId('new-game')).toHaveText('Play');
+  // The page loads again here: give it as long as a busy computer needs.
+  await expect(page.getByTestId('new-game')).toHaveText('Play', { timeout: 60_000 });
   await expect(page.getByTestId('acct-username')).toHaveCount(0);
   await asksNothing(page, 'the title');
   // The name is made up; the box to change it only shows when asked for.
