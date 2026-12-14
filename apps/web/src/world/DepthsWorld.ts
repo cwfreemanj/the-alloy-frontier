@@ -4,7 +4,7 @@
  * materials, for the creative director to replace. Hidden unless the player is down here.
  */
 import * as THREE from 'three';
-import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULDS, depthsWalls, type DepthsDoor } from '@alloy/world';
+import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULDS, depthsWalls, type Collider, type DepthsDoor } from '@alloy/world';
 import { freeze } from '../core/still';
 import { bakeGroup } from './Bake';
 import { gameModel, themeMaterial } from './WorkshopModels';
@@ -24,6 +24,7 @@ export function tiledBox(w: number, h: number, d: number, tile: number): THREE.B
 
 const GLOW = new THREE.MeshStandardMaterial({ color: '#ff7a2a', emissive: '#ff5a10', emissiveIntensity: 0.6, roughness: 0.6 });
 const GATE_OPEN_Y = DEPTHS_WALL_HEIGHT - 0.6;
+const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb04a', transparent: true, opacity: 0.85, depthWrite: false });
 
 export class DepthsWorld {
   readonly group = new THREE.Group();
@@ -200,46 +201,130 @@ export class DepthsWorld {
   }
 
   /**
-   * The way down, up in the Dormant Foundry: an iron-framed hatch with steps going down into the glow. Always drawn (it's
-   * in the world, not the Depths).
+   * The way down, up in the Dormant Foundry (rebuilt 14 Dec 2026: the creative director found the old flat hatch "really
+   * ugly and strange" and easy to miss). A stone stairhouse: walls and a roof over steps that drop into the dark, the
+   * furnace glow coming up from below, an arched mouth with a hot keystone, and a brazier burning either side so it can be
+   * seen across the yard. Its mouth faces `toward` (the foundry's heart). The ground isn't cut, so the descent is told
+   * by the house: the steps darken as they go back, into a doorway of black with the glow rising at its foot.
+   * Returns the group and the walls' colliders (the house is solid; its mouth is open).
    */
-  static wayDown(at: { x: number; z: number }, ground: number): THREE.Group {
+  static wayDown(at: { x: number; z: number }, ground: number, toward: { x: number; z: number }): { group: THREE.Group; colliders: Collider[]; lights: THREE.PointLight[] } {
     const g = new THREE.Group();
     const iron = themeMaterial('dark_iron');
     const stone = themeMaterial('dark_stone');
-    // The shaft, in a black pit the steps lead into.
-    const pit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 3.4), new THREE.MeshBasicMaterial({ color: '#050302' }));
-    pit.position.set(0, 0.03, 0);
-    g.add(pit);
-    for (let i = 0; i < 5; i++) {
-      const step = new THREE.Mesh(tiledBox(2.2, 0.1, 0.5, 1), stone);
-      step.position.set(0, 0.02 - i * 0.02, -1.3 + i * 0.55);
-      g.add(step);
-    }
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), GLOW);
-    glow.rotation.x = -Math.PI / 2;
-    glow.position.set(0, 0.05, 1.1);
-    g.add(glow);
-    // The frame, and a chain rail along each side.
-    for (const [w, d, x, z] of [[3.2, 0.3, 0, -1.85], [3.2, 0.3, 0, 1.85], [0.3, 3.4, -1.45, 0], [0.3, 3.4, 1.45, 0]] as const) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), iron);
-      m.position.set(x, 0.12, z);
+    const W = 3.6; // outside width
+    const D = 3.4; // depth
+    const H = 2.9; // wall height
+    const T = 0.55; // wall thickness
+    const put = (m: THREE.Mesh, x: number, y: number, z: number) => {
+      m.position.set(x, y, z);
       m.castShadow = true;
+      m.receiveShadow = true;
       g.add(m);
+      return m;
+    };
+    // The house: two side walls, a back wall and a roof slab with an iron coping.
+    for (const sx of [-1, 1]) put(new THREE.Mesh(tiledBox(T, H, D, 1), stone), sx * (W / 2 - T / 2), H / 2, 0);
+    put(new THREE.Mesh(tiledBox(W, H, T, 1), stone), 0, H / 2, -D / 2 + T / 2);
+    put(new THREE.Mesh(tiledBox(W + 0.5, 0.42, D + 0.5, 1), stone), 0, H + 0.21, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(W + 0.62, 0.14, D + 0.62), iron), 0, H + 0.03, 0);
+    // A low stepped crest on the roof, so the house reads at a distance.
+    put(new THREE.Mesh(tiledBox(W * 0.6, 0.35, D * 0.6, 1), stone), 0, H + 0.6, 0);
+
+    // The mouth: two pilasters and an arch over the opening, with a glowing keystone.
+    const open = W - 2 * T;
+    for (const sx of [-1, 1]) put(new THREE.Mesh(tiledBox(0.42, H, 0.42, 1), stone), sx * (open / 2 + 0.05), H / 2, D / 2 + 0.05);
+    const arch = put(new THREE.Mesh(new THREE.TorusGeometry(open / 2 + 0.05, 0.2, 6, 16, Math.PI), stone), 0, H - open / 2 - 0.25, D / 2 + 0.05);
+    arch.scale.z = 1.6;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.42), GLOW), 0, H - 0.08, D / 2 + 0.08);
+
+    // Inside, the steps: each a little lower in colour than the last, going back into the dark.
+    const inner = D - T;
+    const steps = 5;
+    for (let i = 0; i < steps; i++) {
+      const shade = 0.55 * (1 - i / steps) ** 1.6;
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#6a5a4c').multiplyScalar(shade + 0.04), roughness: 0.95 });
+      const depth = inner / steps;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(open, 0.06, depth * 0.92), mat);
+      step.position.set(0, 0.05, D / 2 - depth * (i + 0.5));
+      step.receiveShadow = true;
+      g.add(step);
+      // The step's nose catches the glow from below.
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(open, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a2a').multiplyScalar(0.12 + 0.5 * (i / steps)) }));
+      nose.position.set(0, 0.09, D / 2 - depth * i - 0.03);
+      g.add(nose);
     }
-    for (const x of [-1.45, 1.45])
-      for (const z of [-1.85, 1.85]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), iron);
-        post.position.set(x, 0.55, z);
-        post.castShadow = true;
-        g.add(post);
+    // The inside faces in shadow, and the doorway at the back: black, with the glow rising from below at its foot.
+    const shadeMat = new THREE.MeshBasicMaterial({ color: '#0a0705' });
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(inner, H - 0.1), shadeMat);
+      side.rotation.y = sx * -Math.PI / 2;
+      side.position.set(sx * (open / 2 - 0.005), H / 2, D / 2 - inner / 2);
+      g.add(side);
+    }
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(open, inner), shadeMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, H - 0.01, D / 2 - inner / 2);
+    g.add(ceiling);
+    const back = new THREE.PlaneGeometry(open, H - 0.1, 1, 4);
+    const cols: number[] = [];
+    const pos = back.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getY(i) + (H - 0.1) / 2) / (H - 0.1); // 0 at the foot, 1 at the top
+      const c = new THREE.Color('#ff5a10').multiplyScalar(Math.max(0, 1 - t * 2.2) * 0.9);
+      cols.push(c.r, c.g, c.b);
+    }
+    back.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const doorway = new THREE.Mesh(back, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    doorway.position.set(0, (H - 0.1) / 2, -D / 2 + T + 0.005);
+    g.add(doorway);
+
+    // A paved apron in front, and a brazier burning either side of the mouth.
+    put(new THREE.Mesh(tiledBox(W + 1.2, 0.08, 1.6, 1), stone), 0, 0.04, D / 2 + 0.8);
+    const lights: THREE.PointLight[] = [];
+    for (const sx of [-1, 1]) {
+      const x = sx * (W / 2 + 0.55);
+      const z = D / 2 + 0.7;
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.05, 6), iron), x, 0.52, z);
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.18, 0.26, 8, 1, true), iron), x, 1.16, z);
+      const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), GLOW);
+      coals.position.set(x, 1.24, z);
+      g.add(coals);
+      for (const [dx, dz, h] of [[0, 0, 0.55], [0.1, 0.06, 0.38], [-0.09, -0.05, 0.42]] as const) {
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, h, 6), FLAME);
+        flame.position.set(x + dx, 1.27 + h / 2, z + dz);
+        g.add(flame);
       }
-    const light = new THREE.PointLight('#ff7a34', 14, 7, 1.4);
-    light.position.set(0, 0.6, 0.6);
-    g.add(light);
+      const l = new THREE.PointLight('#ff8a3a', 9, 9, 1.6);
+      l.position.set(x, 1.8, z);
+      g.add(l);
+      lights.push(l);
+    }
+    // The glow from below, lighting the steps and the mouth.
+    const below = new THREE.PointLight('#ff6a20', 8, 5, 1.6);
+    below.position.set(0, 0.5, -D / 2 + T + 0.4);
+    g.add(below);
+    lights.push(below);
+
     bakeGroup(g);
+    const yaw = Math.atan2(toward.x - at.x, toward.z - at.z);
     g.position.set(at.x, ground, at.z);
-    return g;
+    g.rotation.y = yaw;
+    // The walls are solid: the two sides and the back (the mouth stays open).
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const obb = (lx: number, lz: number, hw: number, hd: number): Collider => ({
+      type: 'obb',
+      x: at.x + lx * cos + lz * sin,
+      z: at.z - lx * sin + lz * cos,
+      hw,
+      hd,
+      cos,
+      sin,
+      top: ground + H + 0.6,
+    });
+    const colliders = [obb(-(W / 2 - T / 2), 0, T / 2, D / 2), obb(W / 2 - T / 2, 0, T / 2, D / 2), obb(0, -D / 2 + T / 2, W / 2, T / 2)];
+    return { group: g, colliders, lights };
   }
 
   setVisible(on: boolean): void {

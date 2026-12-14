@@ -140,7 +140,8 @@ describe('runtime loader, retargeting and bodies', () => {
       body.root.traverse((o) => {
         if ((o as THREE.Bone).isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3()));
       });
-      expect(box.max.y).toBeGreaterThan(r.heightM * 0.75);
+      // (The Merewife's Giant (Mutant) wears shoulder spikes well above its head: its bones reach two thirds of its height.)
+      expect(box.max.y).toBeGreaterThan(r.heightM * (r.model === 'giant_mutant' ? 0.62 : 0.75));
       expect(box.max.y).toBeLessThan(r.heightM * 1.1);
     }
     for (const n of Object.values(NPC_ANIMS)) expect(createBody(n.model, n.heightM, { idle: n.idle, walk: n.idle, run: n.idle })).toBeTruthy();

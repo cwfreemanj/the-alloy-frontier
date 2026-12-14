@@ -24,8 +24,11 @@ export class DepthsClient {
   ) {
     this.world = new DepthsWorld(quality);
     scene.add(this.world.group);
-    // The way down, in the Dormant Foundry.
-    scene.add(DepthsWorld.wayDown(DEPTHS_WAY_DOWN, terrainHeight(DEPTHS_WAY_DOWN.x, DEPTHS_WAY_DOWN.z)));
+    // The way down, in the Dormant Foundry: a stairhouse whose mouth faces the foundry's heart, its walls solid.
+    const heart = BASE_ZONES.find((z) => z.id === 'foundry')?.center ?? { x: DEPTHS_WAY_DOWN.x, z: DEPTHS_WAY_DOWN.z - 1 };
+    const house = DepthsWorld.wayDown(DEPTHS_WAY_DOWN, terrainHeight(DEPTHS_WAY_DOWN.x, DEPTHS_WAY_DOWN.z), heart);
+    scene.add(house.group);
+    for (const c of house.colliders) this.colliders.add(c);
   }
 
   get inside(): boolean {

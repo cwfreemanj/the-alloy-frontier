@@ -82,3 +82,48 @@ Open questions for the owner:
 
 Implementation notes:
 - Rules in `packages/game-rules`, catches decided by the server (hard rule 5), like gathering.
+
+## 4. Dyes, tints and lacquers: matching sets (planned for after the contest)
+
+**Owner's intent (14 Dec 2026):** a purely cosmetic palette for anything made (weapons, armour, capes, tools): "change
+the entire color palette of the item being crafted and basically over-ride any of the colors that item ... is currently
+using", as a **trim**, a **tint** and a **laminate/shine**, so players can make whole sets that match. Agreed with the
+creative director to build it after the contest closes (18 Dec), since it needs new items, a new station, a minigame
+and saves, and the feature freeze ended on 14 Dec.
+
+### What players do
+
+1. **Make a colourant at the Apothecary table**, a new alchemy station beside Ubrella:
+   - Grind minerals and herbs from the trails in a mortar minigame, timed and rhythmic like the forge's hammer work.
+   - What goes in sets the colour; how well it's ground sets its quality.
+   - Kinds: **dye** (the main colour), **toner** (trim and metal accents), **tint** (a translucent wash) and **lacquer**
+     (the finish: matte, satin, gloss, pearl).
+2. **Apply one, two ways:**
+   - **While making the item:** a palette panel during smithing, crafting and brewing. The colourant is spent with the
+     other materials.
+   - **Later, at the Apothecary table:** on any weapon or armour piece owned, spending one **binding flux** (a buffer
+     made at the same table).
+3. **Matching sets:** a piece remembers its palette, and the inventory shows it, so a set can be built to match.
+
+### Rules to settle with the creative director
+
+- Exactly which minerals and herbs make which colours (a table in `packages/crafting`), and how rare the bright ones are.
+- Whether a palette can be stripped back to the material's own colours (probably yes, for a flux).
+- Rarity colours stay on item names and frames, so a dyed piece still shows its rarity.
+
+### How it would be built
+
+- **Item data:** a `palette` on `ItemInstance`, the colourant's recorded result: base, trim, tint, finish, quality. It
+  goes in the save format (`packages/save`, a version bump) and the world protocol, kept backward-tolerant (hard rule 7).
+- **Server authority (hard rule 5):** the client sends "apply colourant X to item Y". The server checks both are owned,
+  spends the colourant and flux, and writes the palette. The Apothecary minigame is scored the way forge sessions are
+  (evidence replayed, `packages/crafting`).
+- **Drawing:** the item's meshes already split into parts (blade, guard, grip; plate, trim, straps):
+  - the dye takes the main parts;
+  - the toner the trim;
+  - the tint multiplies over everything;
+  - the lacquer sets roughness and metalness, and a sheen for pearl.
+  Worn armour (`WornArmour.ts`) and held weapons (`Weapons.ts`) read the same `palette`.
+- **UI:** a palette panel in the forge, crafting and brewing screens (only when a colourant is owned), and an Apothecary
+  screen with the mortar minigame and an "apply to owned gear" list.
+- **Owners:** the server, save and protocol parts are Neal's area.
