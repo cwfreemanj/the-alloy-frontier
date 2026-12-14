@@ -22,7 +22,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
   - Merged into main at 14:25 (c9e889e), after GitHub's required check had passed on its last commit (47f96d1) and with main unchanged. The live game served it by 14:26, with nobody on it just after.
   - Corrected the speed report: it gave 0.15 to 0.26 s as the longest pause when the graphics preset changes. The first change to low takes about a second (below). Added the live site's numbers to it.
 - **Not done / deferred:**
-  - The first change to the low preset holds the game once: for 0.8 to 1.1 s with it otherwise at 60 FPS, and 1.5 to 1.6 s in all three live runs that reached it. It asks for 61 new shaders in one go, about 16 ms each. Asking for a few each frame would spread it out. Waits for Neal's word.
+  - The first change to the low preset holds the game once: for 0.8 to 1.1 s with it otherwise at 60 FPS, and 1.5 to 1.6 s in all three live runs that reached it. It asks for 61 new shaders in one go. Asking for a few each frame would spread it out. Waits for Neal's word.
   - A lost connection still puts a player who is in the mine back on the surface, at every failed attempt to reconnect (Online.ts). That's older than #185. Also waits for Neal's word.
   - Not tried: a slower laptop, and other browsers.
 - **Verified:**

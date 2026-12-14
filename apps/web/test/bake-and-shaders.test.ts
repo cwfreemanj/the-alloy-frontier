@@ -2,10 +2,10 @@
  * Fewer draws with the same picture (world/Bake.ts), and shaders asked for as they'll be drawn (world/Shaders.ts):
  * docs/perf/2026-12-13-loading-and-frame-rate.md.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { SHADOW_LAYER, bakeGroup, oneShadow } from '../src/world/Bake';
-import { buildShaders } from '../src/world/Shaders';
+import { buildShaders, buildShadersInPlay } from '../src/world/Shaders';
 import { GEAR_STUFFS, gearScraps } from '../src/world/WorkshopModels';
 import { DEFAULT_MATERIALS } from '../src/world/workshop/core.js';
 import { EQUIPMENT_TYPES, RARITIES, generateEquipment } from '../src/world/workshop/equipment.js';
@@ -99,7 +99,7 @@ describe('baking still things together', () => {
 describe('asking for shaders ahead of time', () => {
   /** A renderer that only writes down what it's asked to build, and for where. */
   function rig(enabled = true) {
-    const asked: Array<{ materials: THREE.Material[]; picture: boolean; fog: boolean }> = [];
+    const asked: Array<{ materials: THREE.Material[]; picture: boolean; fog: boolean; shadows: boolean }> = [];
     let target: THREE.WebGLRenderTarget | null = null;
     let ready = false;
     const read = vi.fn();
@@ -111,7 +111,7 @@ describe('asking for shaders ahead of time', () => {
       compile: (root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene) => {
         const materials: THREE.Material[] = [];
         root.traverse((o) => materials.push((o as THREE.Mesh).material as THREE.Material));
-        asked.push({ materials, picture: target !== null, fog: !!scene?.fog });
+        asked.push({ materials, picture: target !== null, fog: !!scene?.fog, shadows: r.shadowMap.enabled });
       },
     };
     return { r: r as unknown as THREE.WebGLRenderer, asked, read, finish: () => (ready = true), target: () => target };
@@ -167,6 +167,89 @@ describe('asking for shaders ahead of time', () => {
     await built;
     expect(done).toBe(true);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  describe('during play', () => {
+    afterEach(() => void vi.restoreAllMocks());
+
+    /** A stage of thirty materials, half of them casting shadows, and a clock that each thing asked for moves on by `ms`. */
+    function play(ms: number, enabled = true) {
+      const it = rig(enabled);
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const compile = it.r.compile.bind(it.r);
+      it.r.compile = ((...a: Parameters<typeof compile>) => ((clock += ms), compile(...a))) as typeof compile;
+      const scene = new THREE.Scene();
+      for (let i = 0; i < 30; i++) scene.add(box(new THREE.MeshStandardMaterial({ name: `m${i}`, alphaTest: i / 100 }), i, i % 2 === 0));
+      const lights = new THREE.Scene();
+      lights.fog = new THREE.FogExp2(0, 0.01);
+      it.finish();
+      return { ...it, scene, lights, wait: (t: number) => (clock += t) };
+    }
+    const what = (a: { materials: THREE.Material[]; picture: boolean; fog: boolean; shadows: boolean }) => a.materials.map((m) => `${m.name || `${m.type} ${m.alphaTest}`} ${a.picture} ${a.fog} ${a.shadows}`);
+
+    it('asks for the same things as in one go, a few a frame, with everything back as it was in between', async () => {
+      const { r, asked, scene, lights, target } = play(3);
+      const own = scene.children.map((c) => (c as THREE.Mesh).material);
+      const fog = lights.fog;
+      const frames: number[] = [];
+      await buildShadersInPlay(r, lights, camera, true, true, [scene], null, async () => {
+        frames.push(asked.length);
+        expect([target(), r.shadowMap.enabled, lights.fog]).toEqual([null, true, fog]);
+        expect(scene.children.map((c) => (c as THREE.Mesh).material)).toEqual(own);
+      });
+      // Two of 3 ms each are past the 4 ms a frame may take.
+      const each = [...frames, asked.length].slice(1).map((n, i) => n - frames[i]);
+      expect(Math.max(...each)).toBe(2);
+      expect(each.reduce((a, b) => a + b, 0)).toBe(30 + 15);
+
+      const inOneGo = play(3);
+      void buildShaders(inOneGo.r, inOneGo.lights, camera, true, [inOneGo.scene]);
+      expect(asked.flatMap(what).sort()).toEqual(inOneGo.asked.flatMap(what).sort());
+    });
+
+    it('asks for more a frame on a slow computer, up to half as long as its frames take', async () => {
+      const { r, asked, scene, lights, wait } = play(10);
+      const frames: number[] = [];
+      await buildShadersInPlay(r, lights, camera, true, false, [scene], null, async () => {
+        frames.push(asked.length);
+        wait(120);
+      });
+      // 60 ms of each 120, and so in five frames what would have taken thirty.
+      expect(frames).toEqual([0, 6, 12, 18, 24]);
+      expect(asked).toHaveLength(30);
+      // Back from another tab: not all of it at once.
+      const away = play(10);
+      let most = 0;
+      let before = 0;
+      await buildShadersInPlay(away.r, away.lights, camera, true, false, [away.scene], null, async () => {
+        most = Math.max(most, away.asked.length - before);
+        before = away.asked.length;
+        away.wait(60_000);
+      });
+      expect(most).toBe(20);
+    });
+
+    it('asks for one thing a frame when each takes longer than that, and never for none', async () => {
+      const { r, asked, scene, lights } = play(40);
+      let frames = 0;
+      await buildShadersInPlay(r, lights, camera, true, false, [scene], null, async () => void frames++);
+      expect(asked).toHaveLength(30);
+      expect(frames).toBe(30);
+    });
+
+    it('asks as the next preset will draw, while the shadows of this one stay on', async () => {
+      // From medium to low: no shadow map, and straight to the screen.
+      const { r, asked, scene, lights } = play(1);
+      await buildShadersInPlay(r, lights, camera, false, false, [scene], null, async () => expect(r.shadowMap.enabled).toBe(true));
+      expect(asked).toHaveLength(30);
+      expect(asked.every((a) => !a.picture && !a.shadows && a.fog)).toBe(true);
+      // And back: with them, though there are none now.
+      const back = play(1, false);
+      await buildShadersInPlay(back.r, back.lights, camera, true, true, [back.scene], null, async () => expect(back.r.shadowMap.enabled).toBe(false));
+      expect(back.asked).toHaveLength(45);
+      expect(back.asked.every((a) => a.picture && a.shadows)).toBe(true);
+    });
   });
 });
 

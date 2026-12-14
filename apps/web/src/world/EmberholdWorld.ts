@@ -32,7 +32,7 @@ import { FRONTIER_SCENERY, FRONTIER_TREE_NODES, buildGameColliders, playableSdfX
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 import { buildRivers } from './RiverWorld';
-import { askForReflections, buildShaders, uploadPictures } from './Shaders';
+import { askForReflections, buildShaders, buildShadersInPlay, uploadPictures } from './Shaders';
 import { SHADOW_LAYER, bake, bakeGroup, type Piece } from './Bake';
 import { freeze, frozen } from '../core/still';
 import { Turns } from '../core/Turns';
@@ -831,8 +831,8 @@ export class EmberholdWorld {
   }
 
   /**
-   * The same for another preset, while this one is still drawn: its lamps and shadows are part of every lit shader, so
-   * without this the change would hold the game up for each of them in turn.
+   * The same for another preset, a few each frame while this one is still drawn: its lamps and shadows are part of every lit
+   * shader, so without this the change would hold the game up for each of them in turn.
    */
   rehearse(q: Quality): Promise<void> {
     const lights = new THREE.Scene();
@@ -840,15 +840,9 @@ export class EmberholdWorld {
     const sun = new THREE.DirectionalLight();
     sun.castShadow = this.sun.castShadow; // on low too: there the renderer draws none
     lights.add(new THREE.HemisphereLight(), sun, ...Array.from({ length: poolSize(q) }, () => new THREE.PointLight()));
-    const { shadowMap } = this.renderer;
-    const shadows = shadowMap.enabled;
-    shadowMap.enabled = q !== 'low';
     // A game that started on low has had no post-processing yet. One to ask with: its shaders stay for the real one.
     const post = this.post || q === 'low' ? null : createPost(this.renderer, this.scene, this.camera, { samples: 0 });
-    const built = buildShaders(this.renderer, lights, this.camera, q !== 'low', [this.scene], post);
-    post?.dispose();
-    shadowMap.enabled = shadows;
-    return built;
+    return buildShadersInPlay(this.renderer, lights, this.camera, q !== 'low', q !== 'low', [this.scene], post).finally(() => post?.dispose());
   }
 
   /** The same for what isn't in the scene yet: models that load late are shown once they can be drawn at once. */

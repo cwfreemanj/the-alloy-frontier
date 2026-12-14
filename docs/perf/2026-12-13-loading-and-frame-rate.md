@@ -149,11 +149,20 @@ The title screen gained the most, because the whole valley is in view: 75 to 77 
 Changing preset used to freeze the game for 1.5 to 7.4 seconds. The new preset's shaders are now built first, while the old
 one is still drawn.
 
-**Corrected on 14 Dec:** this page said the longest frame in a change was 0.15 to 0.26 seconds. That's true of later changes
-(0.12 to 0.22 measured), but **the first change to low still holds the game for about a second**: 0.8 to 1.1 with the game
-otherwise at 60 FPS, and 1.5 to 1.6 on the live site with other programs running. The browser builds the shaders on the
-side, but asking for one is work too, about 16 ms, and the 61 new ones are asked for in one go. The steps to 85% and 70%
-cost nothing.
+**Corrected and fixed on 14 Dec.** This page gave 0.15 to 0.26 seconds as the longest frame in a change, which left out the
+frame that asks for the shaders. The browser builds them on the side, but asking is work too, for some 1,800 things and 61
+new shaders, and it was done in one go. On the live site the first change to low held the game for 1.5 to 1.6 seconds, with
+other programs running. Now each frame asks for a few, for up to half as long as the game's own frames take
+(`buildShadersInPlay`). Both versions in turn, five runs each unless it says otherwise:
+
+| The first change to low | Longest frame before | Now |
+| --- | --- | --- |
+| The development laptop | 0.33 to 0.91 s | 0.08 to 0.27 s |
+| The same, with other programs busy | 1.04 to 1.29 s | 0.13 to 0.30 s, and 0.81 s once |
+| Its processor slowed 3 times (three runs) | 0.36 to 1.94 s | 0.17 to 0.20 s |
+
+The low preset shows 1.0 to 1.8 seconds after it's chosen, from 0.9 to 1.3. A fixed few milliseconds a frame was tried first:
+with the processor slowed 6 times it took 24 seconds. The steps to 85% and 70% cost nothing.
 
 ## 6. Also faster, and memory
 

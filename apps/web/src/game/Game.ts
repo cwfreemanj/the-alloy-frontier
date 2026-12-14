@@ -1028,9 +1028,18 @@ export class Game {
     }
   }
 
+  /** The preset whose shaders are being built, over a second or two of play. */
+  private rehearsing: Preset | null = null;
+
   /** Change to another preset. Its shaders are built first, while this one is still drawn. */
   private async changePreset(q: Preset): Promise<void> {
-    await this.world.rehearse(q);
+    if (this.rehearsing === q) return; // (every other setting the player changes meanwhile asks again)
+    this.rehearsing = q;
+    try {
+      await this.world.rehearse(q);
+    } finally {
+      if (this.rehearsing === q) this.rehearsing = null;
+    }
     if (q === this.preset && q !== this.drawn) this.usePreset(q);
   }
 
