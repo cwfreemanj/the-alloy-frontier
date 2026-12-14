@@ -119,10 +119,15 @@ export class MineClient {
     return changed;
   }
 
-  /** Where a player down the mine comes out when the shared world goes (they're saved there too). */
+  /** Where a player down here comes out above ground (a signed-in character is saved there too). */
   get way(): PlaceSpot | null {
     const p = this.place;
     return p ? surfaceExit(p) : null;
+  }
+
+  /** In a hidden way: its copy is the server's, and goes when the shared world does. Wheal Orla goes on without it. */
+  get inCopy(): boolean {
+    return isPocket(this.place);
   }
 
   /** The room the player just walked into (null when it's the same as before). */

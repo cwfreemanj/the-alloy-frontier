@@ -69,13 +69,23 @@ generator can't fit enough mythic materials to make one): it comes as ore, and f
     `packages/session/src/places.ts`), and up at a way up.
   - Its movement check keeps every player in the place they went down into: nobody reaches a level or leaves it but by
     its ways.
-  - Characters down the mine are saved at the adit above, so a restart or a dropped connection puts them there.
+  - Characters down the mine are saved at the adit's mouth, so after the server restarts a signed-in one starts there.
   - Players down the mine stay in the world's own space, and are sent only the players and keepers on their own level:
     neighbouring levels are near enough for the range alone to show them through the rock.
   - The keepers are world enemies, and respawn as the world's do.
 - **Protocol.** The browser sends `{ t: 'place', op: 'down' | 'up' }`; the server answers `{ t: 'place', id, at }`. Both
   are additive (`WORLD_PROTOCOL` unchanged).
 - **Offline.** A guest's character is the browser's, so the browser moves them and checks the gate itself.
+- **When the connection goes** (Neal, 14 Dec 2026), players stay where they are. Before, it brought everyone up, and so did
+  every failed attempt to reconnect.
+  - The browser goes on with the mine alone. Only the hidden ways bring a player up, as their copies are the server's.
+  - When the connection is back, the server looks at the first position it's sent (`comeBack`):
+    - a guest in the adit goes on where they stand;
+    - a signed-in character goes on from where the server last saw it, so reconnecting isn't a way to get about;
+    - a guest whose own browser let them down a winze comes up to the adit, as the deeper levels are for signed-in
+      characters;
+    - after a restart the server has seen nobody, so a signed-in character starts where it was saved.
+  - A new game, or a loaded save, starts above ground even if the one before was left down there.
 - **The ore** (`packages/frontier/src/mine.ts`).
   - Seams run along each stope's walls, 3 m apart, graded along their length, clear of doorways and of the ways up and
     down.
@@ -115,9 +125,12 @@ generator can't fit enough mythic materials to make one): it comes as ore, and f
   - the guard;
   - saves above;
   - keepers sent only to players down there, and only on their own level;
+  - who goes on down there after a lost connection or a restart, and who comes up;
   - each winze asking more (the 30-fathom one: a rare pickaxe and Mining 20).
 - `packages/session/test/findable.test.ts`: nothing above rare on the surface, and epic to mythic down the mine.
+- `apps/web/test/mine-alone.test.ts`: every level goes on without a connection, and no hidden way does.
 - `tests/e2e/slice.spec.ts`, "Wheal Orla": down the adit, gather a seam, turned away at the winze, and back up.
+- `tests/e2e/world.spec.ts`, "down Wheal Orla when the connection goes": it drops and returns, and a new game starts above.
 
 ## Not done yet
 

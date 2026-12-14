@@ -62,7 +62,7 @@ export interface OnlineGameHooks {
   friends(m: Extract<WorldServerMsg, { t: 'friends' | 'friendRequest' }> | null): void;
   /** Our copy of the Foundry Depths (null: not in one), and where the server put us (docs/foundry-depths.md). */
   depths?(view: DepthsView | null, at?: { x: number; z: number; yaw: number }): void;
-  /** The server moved us into a level of Wheal Orla, or back up (docs/mine.md); no `at`: the shared world went (come up). */
+  /** The server moved us into a level of Wheal Orla, or back up (docs/mine.md); no `at`: the shared world went. */
   place?(id: string | null, at?: { x: number; z: number; yaw: number }): void;
   /** Who is looking for a group, and someone asking to join us (docs/parties.md). */
   lfg?(m: Extract<WorldServerMsg, { t: 'lfg' | 'lfgAsk' }>): void;
@@ -217,7 +217,7 @@ export class Online {
       this.failWaiting();
       // A copy of the Depths lives on the server: without it, back up to the Foundry.
       this.g.depths?.(null, { ...DEPTHS_EXIT });
-      // So does the shared mine.
+      // So does a hidden way's (Game.ts mineMoved). This runs at every failed attempt to reconnect too.
       this.g.place?.(null);
       if (was === 'online') this.g.toast(reason ?? 'Disconnected.', 'warn');
     }

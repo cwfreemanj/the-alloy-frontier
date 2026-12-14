@@ -858,6 +858,7 @@ export class Game {
   /** Leave play and return to the title screen with a reason (no further saves from here). */
   private endSession(reason: string): void {
     this.online.disconnect();
+    if (this.mine.inside) this.mineMoved(null, this.mine.way!); // the title shows the world above
     this.started = false;
     this.modal = null;
     if (this.accounts?.username) {
@@ -1030,9 +1031,18 @@ export class Game {
     }
   }
 
+  /** The preset whose shaders are being built, over a second or two of play. */
+  private rehearsing: Preset | null = null;
+
   /** Change to another preset. Its shaders are built first, while this one is still drawn. */
   private async changePreset(q: Preset): Promise<void> {
-    await this.world.rehearse(q);
+    if (this.rehearsing === q) return; // (every other setting the player changes meanwhile asks again)
+    this.rehearsing = q;
+    try {
+      await this.world.rehearse(q);
+    } finally {
+      if (this.rehearsing === q) this.rehearsing = null;
+    }
     if (q === this.preset && q !== this.drawn) this.usePreset(q);
   }
 
@@ -1173,6 +1183,9 @@ export class Game {
     const under = placeAt(p);
     // Nor in the river's deep middle (a save from before the river ran there): on its bank.
     const start = under ? surfaceExit(under) : { ...p, ...outOfRiver(p) };
+    // The game before this one may have been left down there.
+    if (this.mine.inside) this.mineMoved(null, start);
+    if (this.depths.inside) this.depthsChanged(null, start);
     this.player.spawn(start.x, start.z, start.yaw);
     this.applyCharacterStats();
     this.player.combat.revive();
@@ -2367,14 +2380,14 @@ export class Game {
 
   /**
    * We're in another level of Wheal Orla, or back up (the server's word, or our own offline), standing at `at`. Without
-   * `at` the shared world went while we were down: back up, where we'd start again anyway.
+   * `at` the shared world went: out of a hidden way, whose copy went with it. Down the mine we go on alone, and the server
+   * takes us back there when it returns (docs/mine.md).
    */
   private mineMoved(id: PlaceId | null, at?: PlaceSpot): void {
     if (!at) {
-      const up = this.mine.way;
-      if (!up) return;
+      if (!this.mine.inCopy) return;
       id = null;
-      at = up;
+      at = this.mine.way!;
     }
     const changed = this.mine.moved(id);
     this.player.spawn(at.x, at.z, at.yaw);

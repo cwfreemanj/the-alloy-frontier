@@ -1,7 +1,7 @@
 /**
  * Wheal Orla on the server (docs/mine.md): going down at the adit and up again, the gate at the winze (a pickaxe's tier and
- * a mining level), nobody reaching or leaving a level but by its ways, characters saved above, and the mine's keepers sent
- * only to players down there.
+ * a mining level), nobody reaching or leaving a level but by its ways, characters saved above, the mine's keepers sent
+ * only to players down there, and players going on down there when a lost connection comes back.
  */
 import { describe, expect, it } from 'vitest';
 import { parseWorldClientMsg, type AvatarState, type WorldServerMsg } from '@alloy/protocol';
@@ -12,9 +12,10 @@ import { WorldRoom } from '../src/worldRoom';
 
 const avatar = (x: number, z: number): AvatarState => ({ x, y: terrainHeight(x, z), z, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null });
 
-function setup() {
-  const clock = { t: 1_000_000 };
-  const host = new CharacterHost(new MemoryCharacterStore(), () => clock.t);
+/** `before`: the server restarts, with the characters it had saved. */
+function setup(before?: { clock: { t: number }; host: CharacterHost }) {
+  const clock = before?.clock ?? { t: 1_000_000 };
+  const host = before?.host ?? new CharacterHost(new MemoryCharacterStore(), () => clock.t);
   // The position check is on: these tests are about where players may be.
   const room = new WorldRoom(() => clock.t, host, () => 0.99, false);
   const player = (name: string, at: { x: number; z: number }, char: LiveCharacter | null = null) => {
@@ -22,17 +23,27 @@ function setup() {
     const id = room.join(name, (m) => inbox.push(m), char ? name : null, () => {}, char ?? undefined)!;
     const send = (m: unknown) => room.handle(id, JSON.stringify(m), (x) => inbox.push(x));
     send({ t: 'state', s: avatar(at.x, at.z) });
+    const go = (x: number, z: number) => {
+      clock.t += 400;
+      send({ t: 'state', s: avatar(x, z) });
+    };
     return {
       id,
       inbox,
-      at: (x: number, z: number) => {
-        clock.t += 400;
-        send({ t: 'state', s: avatar(x, z) });
+      at: go,
+      /** From one spot to the next at a run (7.5 m/s). */
+      walk: (...stops: Array<[number, number]>) => {
+        for (let i = 1; i < stops.length; i++) {
+          const [[x0, z0], [x1, z1]] = [stops[i - 1], stops[i]];
+          const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3);
+          for (let k = 1; k <= n; k++) go(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n);
+        }
       },
       go: (op: 'down' | 'up') => send({ t: 'place', op }),
       place: () => [...inbox].reverse().find((m) => m.t === 'place') as Extract<WorldServerMsg, { t: 'place' }> | undefined,
       said: () => [...inbox].reverse().find((m) => m.t === 'chat') as Extract<WorldServerMsg, { t: 'chat' }> | undefined,
       corrected: () => inbox.some((m) => m.t === 'correct'),
+      correction: () => inbox.find((m) => m.t === 'correct') as Extract<WorldServerMsg, { t: 'correct' }> | undefined,
       enemyIds: () => new Set(inbox.flatMap((m) => (m.t === 'enemies' ? m.list.map((e) => e.id) : []))),
     };
   };
@@ -183,6 +194,97 @@ describe('Wheal Orla on the server', () => {
     ctx.clock.t += 400;
     p.go('down');
     expect(p.place()).toMatchObject({ id: 'fathom30', at: { x: placeById('fathom30').arrival.x } });
+  });
+
+  it('lets a guest go on down the adit when the connection comes back, wherever they have got to', () => {
+    const { room, player } = setup();
+    const p = player('Delver', ADIT_MOUTH);
+    p.go('down');
+    p.walk([adit.arrival.x, adit.arrival.z], [1240, 30]);
+    expect(p.corrected()).toBe(false);
+    room.leave(p.id);
+    // They went on into the old workings meanwhile, where the adit's keepers are.
+    const back = player('Delver', { x: 1276, z: 36 });
+    expect(back.place()).toBeUndefined();
+    back.walk([1276, 36], [1286, 36]);
+    expect(back.corrected()).toBe(false);
+    room.publish();
+    expect([...back.enemyIds()].some((id) => id.startsWith('mine-adit'))).toBe(true);
+    // And the way up works.
+    back.walk([1286, 36], [1250, 36], [1240, 30], [adit.wayUp.x, adit.wayUp.z]);
+    expect(back.corrected()).toBe(false);
+    back.go('up');
+    expect(back.place()).toMatchObject({ id: null, at: { x: adit.exit.x, z: adit.exit.z } });
+  });
+
+  it('brings a guest up to the adit from a level their own browser let them into', () => {
+    const { player } = setup();
+    for (const [name, pl] of [['Ten', fathom10], ['Sixty', placeById('fathom60')]] as const) {
+      const g = player(name, { x: pl.arrival.x, z: pl.arrival.z + 2 });
+      // At the top of the first winze, the nearest they may be.
+      expect(g.place(), name).toMatchObject({ id: 'adit', at: { x: fathom10.exit.x, z: fathom10.exit.z } });
+      expect(g.said()?.text, name).toMatch(/^Wheal Orla: the \d+-Fathom Level is for signed-in characters/i);
+      // The adit is where the server has them now.
+      g.at(fathom10.exit.x, fathom10.exit.z - 2);
+      expect(g.corrected(), name).toBe(false);
+    }
+  });
+
+  it('takes a signed-in character back to where it was last seen down there, and no farther', async () => {
+    const ctx = setup();
+    const { p } = await deepCharacter(ctx, 'acct-drop');
+    const x = fathom10.arrival.x;
+    for (const z of [7, 9, 11]) p.at(x, z);
+    const reconnect = async (id: string, at: { x: number; z: number }) => {
+      ctx.room.leave(id);
+      ctx.clock.t += 3000;
+      return ctx.player('acct-drop', at, await ctx.host.open('acct-drop'));
+    };
+    // A few steps on: they stay.
+    const near = await reconnect(p.id, { x, z: 17 });
+    expect(near.place()).toBeUndefined();
+    expect(near.corrected()).toBe(false);
+    // Much farther: back to where the server last saw them.
+    const far = await reconnect(near.id, { x, z: 60 });
+    expect(far.correction()).toMatchObject({ x, z: 17 });
+    // On another level: back to that spot too, and their browser is told which level it is.
+    const other = await reconnect(far.id, { x: adit.arrival.x, z: adit.arrival.z });
+    expect(other.place()).toMatchObject({ id: 'fathom10', at: { x, z: 17 } });
+    // Fallen meanwhile: they come round at the foot of the winze.
+    const fell = await reconnect(other.id, fathom10.arrival);
+    expect(fell.place()).toBeUndefined();
+    expect(fell.corrected()).toBe(false);
+  });
+
+  it('starts a signed-in character where it was saved after a restart, whatever its browser says', async () => {
+    const ctx = setup();
+    const { p } = await deepCharacter(ctx, 'acct-restart');
+    p.at(fathom10.arrival.x, fathom10.arrival.z + 2);
+    ctx.room.leave(p.id);
+    const after = setup(ctx);
+    // It was down the mine: at the adit's mouth, and its browser is told it's above ground.
+    const back = after.player('acct-restart', { x: fathom10.arrival.x, z: fathom10.arrival.z + 2 }, await after.host.open('acct-restart'));
+    const up = back.place()!;
+    expect(up.id).toBeNull();
+    expect(Math.hypot(up.at.x - adit.exit.x, up.at.z - adit.exit.z)).toBeLessThan(0.05);
+    // It wasn't: claiming to be down there doesn't take it across the world.
+    const char = await after.host.open('acct-elsewhere');
+    const { x, z } = char.session.data.player;
+    const claims = after.player('acct-elsewhere', { x: adit.arrival.x, z: adit.arrival.z + 2 }, char);
+    expect(claims.place()).toMatchObject({ id: null, at: { x, z } });
+    expect(Math.hypot(x - adit.exit.x, z - adit.exit.z)).toBeGreaterThan(50);
+  });
+
+  it('forgets where a character was down there once it has come back above ground', async () => {
+    const ctx = setup();
+    const { p } = await deepCharacter(ctx, 'acct-up');
+    ctx.room.leave(p.id);
+    // A fresh start of the game, at the adit's mouth where it was saved.
+    const above = ctx.player('acct-up', adit.exit, await ctx.host.open('acct-up'));
+    expect(above.corrected()).toBe(false);
+    ctx.room.leave(above.id);
+    const claims = ctx.player('acct-up', fathom10.arrival, await ctx.host.open('acct-up'));
+    expect(claims.place()?.id).toBeNull();
   });
 
   it("sends the mine's keepers only to players down there", () => {

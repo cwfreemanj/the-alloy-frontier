@@ -173,37 +173,82 @@ export function uploadPictures(renderer: THREE.WebGLRenderer, root: THREE.Object
   for (const t of seen) renderer.initTexture(t);
 }
 
+/** Things to ask for, and how: `ask` sets the renderer up as it will draw them, asks for some, and puts everything back. */
+interface Batch {
+  things: THREE.Object3D[];
+  ask: (some: THREE.Object3D[]) => void;
+}
+
+/** All that has to be asked for (see buildShaders). `shadows`: the shadow map's own shaders too. */
+function batches(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: boolean, shadows: boolean, what: THREE.Object3D[], post: Post | null): Batch[] {
+  const compile = (some: THREE.Object3D[], toPicture: boolean, lit?: THREE.Scene): void => {
+    const before = renderer.getRenderTarget();
+    const { enabled } = renderer.shadowMap;
+    renderer.shadowMap.enabled = shadows;
+    renderer.setRenderTarget(toPicture ? PICTURE : null);
+    renderer.compile(new These(some), camera, lit);
+    renderer.setRenderTarget(before);
+    renderer.shadowMap.enabled = enabled;
+  };
+  const out: Batch[] = [{ things: oneOfEach(what, (o) => o.layers.test(camera.layers)), ask: (some) => compile(some, picture, scene) }];
+  if (shadows)
+    out.push({
+      things: oneOfEach(what, (o) => o.castShadow && o.isMesh),
+      // The shadow map draws with its own materials, and without fog.
+      ask: (some) => {
+        const casters = some as Drawn[];
+        const own = casters.map((o) => o.material);
+        const fog = scene.fog;
+        scene.fog = null;
+        for (const o of casters) o.material = Array.isArray(o.material) ? o.material.map(depthOf) : depthOf(o.material);
+        compile(casters, true, scene);
+        casters.forEach((o, i) => (o.material = own[i]));
+        scene.fog = fog;
+      },
+    });
+  if (post) {
+    const quad = new THREE.BufferGeometry();
+    quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    quad.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+    const all = passes(post);
+    for (const toScreen of [false, true]) out.push({ things: all.filter(([, s]) => s === toScreen).map(([m]) => new THREE.Mesh(quad, m)), ask: (some) => compile(some, !toScreen) });
+  }
+  return out;
+}
+
 /**
  * Ask for every shader `what` needs, hidden things included, and resolve when they're built. They're built for the lights
  * and fog of `scene`, which `what` needn't be in (yet). `picture`: they're drawn into the post-processing's picture, not
  * straight to the screen. `post`: ask for its own passes too.
  */
 export function buildShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: boolean, what: THREE.Object3D[], post: Post | null = null): Promise<void> {
-  const before = renderer.getRenderTarget();
-  renderer.setRenderTarget(picture ? PICTURE : null);
-  renderer.compile(new These(oneOfEach(what, (o) => o.layers.test(camera.layers))), camera, scene);
-  if (renderer.shadowMap.enabled) {
-    // The shadow map draws with its own materials, and without fog.
-    const casters = oneOfEach(what, (o) => o.castShadow && o.isMesh);
-    const own = casters.map((o) => o.material);
-    const fog = scene.fog;
-    scene.fog = null;
-    for (const o of casters) o.material = Array.isArray(o.material) ? o.material.map(depthOf) : depthOf(o.material);
-    renderer.setRenderTarget(PICTURE);
-    renderer.compile(new These(casters), camera, scene);
-    casters.forEach((o, i) => (o.material = own[i]));
-    scene.fog = fog;
-  }
-  if (post) {
-    const quad = new THREE.BufferGeometry();
-    quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
-    quad.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
-    const all = passes(post);
-    for (const toScreen of [false, true]) {
-      renderer.setRenderTarget(toScreen ? null : PICTURE);
-      renderer.compile(new These(all.filter(([, s]) => s === toScreen).map(([m]) => new THREE.Mesh(quad, m))), camera);
+  for (const b of batches(renderer, scene, camera, picture, renderer.shadowMap.enabled, what, post)) b.ask(b.things);
+  return built(renderer);
+}
+
+/**
+ * How long a frame of play may go on asking: half as long as the game's own frames take, so that a slow computer isn't kept
+ * waiting the longest for its simpler picture, and at least and at most this (ms). One thing is always asked for.
+ */
+const ASK_LEAST = 4;
+const ASK_MOST = 200;
+const nextFrame = (): Promise<void> => new Promise((go) => requestAnimationFrame(() => go()));
+
+/**
+ * The same while the game is played, for the `shadows` it will have: a few things a frame, as asking is work too. Another
+ * preset is some 1,800 things and 60 new shaders. All at once, they held the game up for a quarter of a second at best, and
+ * over a second on a busy computer (docs/perf/2026-12-13-loading-and-frame-rate.md, section 5).
+ */
+export async function buildShadersInPlay(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: boolean, shadows: boolean, what: THREE.Object3D[], post: Post | null = null, frame = nextFrame): Promise<void> {
+  let stopped = performance.now();
+  for (const { things, ask } of batches(renderer, scene, camera, picture, shadows, what, post))
+    for (let i = 0; i < things.length; ) {
+      await frame();
+      const now = performance.now();
+      const until = now + Math.min(ASK_MOST, Math.max(ASK_LEAST, (now - stopped) / 2));
+      do ask([things[i++]]);
+      while (i < things.length && performance.now() < until);
+      stopped = performance.now();
     }
-  }
-  renderer.setRenderTarget(before);
   return built(renderer);
 }
