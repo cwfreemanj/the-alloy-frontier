@@ -155,8 +155,8 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
 - **Without a graphics chip,** as on some test machines: the title screen shows after 4 seconds instead of 6, and moves after
   9 instead of 14.
 - **Memory is no higher.** After a walk round the map the game's page holds 0.6 GB, as before. All of Chrome holds 1.9 to
-  2.0 GB, from 2.1 to 2.2, and most of the rest is its graphics process. The page alone is well under the contest's 1.2 GB.
-  All of Chrome isn't, so it matters which of them the contest counts.
+  2.0 GB, from 2.1 to 2.2, and most of the rest is its graphics process. The contest counts the page's
+  highest heap ([limits](https://docs.opengame.io/reference/limits.md)), which is about 0.16 GB here, against its 1.2 GB.
 
 ## 7. Checked
 
@@ -173,7 +173,7 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first
 - **Play-throughs by script** (muted, the mouse not taken), alone and with two players on a local server: walking, fighting,
   gathering, the menus, the mine, a raid, the Depths, saving and continuing. No errors.
 - **Automatic graphics in the running game,** with the processor slowed 8 times: 85% after 8 seconds, the low preset after 14.
-- **Not run:** the browser tests. They take over Neal's mouse, so they wait for his go.
+- **The browser tests:** all 76 pass in one run (14 Dec), on the laptop's own graphics chip.
 
 ## 8. Still heavy
 

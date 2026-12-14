@@ -3,6 +3,25 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-14 12:14 — #185's browser tests: all 76 pass, once one test waits for its own swing
+- **PR:** 185
+- **Asked for:** Neal, 14 Dec: "Yes" (run the browser tests on #185).
+- **Done:**
+  - npm run test:e2e on edf849d: 75 passed and 1 failed, in 20.0 minutes. The map test pressed E at the mouth of Wheal Orla and nothing happened, as once on Sunday.
+  - Repeated that test 40 times with a recorder: 8 failed, all the same way. Its first click is a sword swing if the mouse is captured by then, and an open map holds an offline game still. So the swing was still finishing when the test pressed E, and E does nothing during one. The test did wait for the swing, but before it had begun. It now waits just before E (b51be3f), as the quest log's test already did.
+  - Sunday's entry blamed a freeze for this failure. It has a correction now.
+  - Ran the repeats and the second full run without holding Neal's mouse: in a Windows window station of their own, which has no screen or cursor. The page still captures a mouse there, and Chrome is refused the real one. The script isn't in the repo yet.
+  - Read all of the game code this pull request changes, and found no bugs in it.
+  - docs/submission.md and the speed report: OpenGame counts the page's highest heap, about 0.16 GB here, not all of Chrome's memory.
+- **Not done / deferred:**
+  - Not merged: that waits for Neal's yes.
+  - A bug seen on the way, older than this and not fixed here: when the shared world goes, every failed try to reconnect (up to 10 s apart) puts a player who is in the mine back on the surface (onStatus in Online.ts). Tried on a private server: out after 1.3, 4.3, 10.3, 20.4 and 30.4 s. It gets a small pull request of its own.
+  - Still not measured: a slower laptop, other browsers and the live site.
+- **Verified:**
+  - The mended map test: 40 of 40 passed.
+  - The whole suite on b51be3f: 76 passed in one run, in 30.5 minutes, on the laptop's own graphics chip, with other projects' work running beside it. The real cursor was held in 0 of 26,880 looks.
+- **Notes:** For players: E pressed in the last part of a swing does nothing, and has to be pressed again.
+
 ## 2026-12-14 06:15 — Main (#184, the contest copy) merged into #185
 - **PR:** 185
 - **Asked for:** From the session working on the contest entry, 14 Dec: bring #185 up to date with main now that #184 is merged, with the resolution already prepared, and check that the contest copy still says nothing about accounts.
@@ -13,6 +32,17 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Verified:**
   - npm run typecheck, npm test (181 files, 1,380 tests) and npm run build pass on the merged branch.
   - By script, without the mouse: every text on the contest copy's title, credits, menus, bag, map, logs and shop, with the automatic graphics line in all its states. 2,316 texts, none about accounts. The full copy plays through too.
+
+## 2026-12-14 06:09 — #184 merged and live
+- **PR:** 184
+- **Asked for:** Neal, 14 Dec: "Yes, merge it" (#184).
+- **Done:** Merged into main at 06:06 (40e0a0b), after GitHub's required check had passed on its last commit (8e04c5c) and with main unchanged. The live game served it by 06:08.
+- **Not done / deferred:**
+  - The contest copy isn't uploaded to OpenGame: that needs the entrant's own account.
+  - #185 (loading and frame rate) changes some of the same files, so it has to be brought up to date with main before its browser tests.
+- **Verified:**
+  - The live game's main script is the same as a local build of main, apart from the build number and date. The live title has no Prototype label, still offers accounts, and opens and closes the credits, with no page errors.
+  - The world server takes connections from the main site and from the contest entry's address (101), and refuses another opengame.gg game (401).
 
 ## 2026-12-13 23:08 — #185 timed again, the freezes in play traced, and gear changes without one
 - **PR:** 185
@@ -34,6 +64,7 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:**
   - Ran both again as they are in the repo, on f41811f: both passed. So every one of the 76 has passed on this code, though not all in one run.
   - Ran the map test eight more times with the real mouse, recording every key, click and mouse capture: 7 passed. The eighth failed at another step. The recording shows the game was ready 0.6 s after the click, then the page stopped answering for more than 4 s.
+  - **Corrected on 14 Dec:** the map test's failure was its own unfinished sword swing, not a freeze (that day's entry on #185's browser tests).
   - The first map failure looks the same: the check got one answer, then nothing until it gave up. The speed session had stopped measuring ten minutes before it, so that wasn't the cause. Tonight the laptop was also running other projects' work, a Blender job among it, and the tests took two to three times as long as this morning's.
   - playwright.config.ts: a check now waits 15 s before it fails, not 5. A check that fails for a real reason still fails, only later. Told the speed session about the freezes, as a slow laptop could meet them too.
 - **Not done / deferred:** The whole suite hasn't passed in one run on this branch. The full run planned for Tue 15 Dec covers it.
