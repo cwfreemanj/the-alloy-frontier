@@ -79,10 +79,12 @@ export const RIVER_DEFS: RiverDef[] = [
   {
     id: 'river',
     knots: [
-      // Falls: from a cleft high in the ridge down to a plunge pool.
-      K(44.3, 29, 1.5, 15, 0.4),
-      K(43.8, 24.5, 1.7, 9.5, 0.45),
-      K(43.2, 20, 2.1, 3, 0.5),
+      // Falls: from a cleft high in the ridge down to a plunge pool. Since the hills came down by half (PR #178) the
+      // ridge here tops out under 12 m, so the falls start just below its crest, set into the ground all the way down
+      // (14 Dec 2026, the creative director: the top of the falls hung in the air above the hill).
+      K(44.15, 27.5, 1.4, 9.4, 0.4),
+      K(43.8, 24.5, 1.7, 6.8, 0.45),
+      K(43.2, 20, 2.1, 2.8, 0.5),
       K(42.7, 16.5, 2.8, -1.4, 1.6),
       // Past the West gate, under the bridge, the riverfront.
       K(41.95, 11, 3, -1.71),
@@ -109,7 +111,7 @@ export const RIVER_DEFS: RiverDef[] = [
       K(24.5, -127.5, 3.6, -5.2, 1.3),
       K(21.8, -135, 5.5, -5.4, 1.9),
     ],
-    walkFrom: 13,
+    walkFrom: 11.5,
     crossings: [
       { kind: 'bridge', near: { x: 41.6, z: 4.6 } },
       { kind: 'jetty', near: { x: 40.4, z: -3.6 }, side: -1 },
