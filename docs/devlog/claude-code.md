@@ -3,6 +3,23 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-14 17:01 — The mine survives a lost connection, and the drop to low graphics no longer freezes
+- **Asked for:** Neal, 14 Dec: "Yes, fix both" (the two bugs found while #185 went live).
+- **Done:**
+  - The mine: a lost connection, and every failed attempt to reconnect, brought players up to the quarry. Now they stay where they are. When it's back, the server takes in a guest where they stand in the adit, and a signed-in character where it last saw it (comeBack in worldRoom.ts). docs/mine.md had decided the opposite, and now says this.
+  - A new game or a loaded save leaves the mine first. Begun from down there, a new game started at the quarry when online. Offline, it and a loaded save started in the dark.
+  - Low graphics: the first change to that preset asked for 61 new shaders in one go. Each frame now asks for a few, for up to half as long as the game's own frames take (buildShadersInPlay in Shaders.ts). Loading still asks for everything at once.
+- **Not done / deferred:**
+  - After a server restart, a signed-in character still comes up at the mine's mouth, where it was saved.
+  - A guest who went down a winze while offline comes up to the adit when the connection is back: the deeper levels are for signed-in characters.
+  - Not tried: a slower laptop (only this one with its processor slowed), and other browsers.
+- **Verified:**
+  - npm run typecheck and npm run build pass. npm test: 183 files, 1,393 tests, 11 of them new. The five new server tests fail on the old code.
+  - npm run test:e2e on 414f689, on top of #186 and #187, which hadn't had one: 77 passed in one run, in 17.2 minutes. The new one, for the mine, fails on the old code.
+  - On a private server, as a guest with the old build and then the new: the world going and coming back, and new games and loaded saves from down the mine. With the new one also a short drop, and a signed-in character through a drop and a restart.
+  - The first change to low, both builds in turn, five runs each: the longest frame went from 0.33-0.91 s to 0.08-0.27 s. With the processor slowed 3 times, three runs each: from 0.36-1.94 s to 0.17-0.20 s.
+- **Notes:** The real mouse was held for about 70 seconds of the browser run, in the middle of Neal's left screen. The tests can't do that (Windows refuses them, checked again afterwards), so it was a program on Neal's own desktop.
+
 ## 2026-12-14 15:28 — The smiths look like people; Maria and Exo set aside
 - **Asked for:** Disable Maria and Exo Gray as playable characters for now. Make the mannequins look less like mannequins and more like people, without changing them, so armour and equipment still fit precisely.
 - **Done:** Characters.ts: only Smith (broad) and Smith (slim) are offered, and the broad smith is the default. A browser that had chosen Maria plays the slim smith; one that had chosen Exo plays the broad smith (playableCharacter). Maria and Exo still load and draw for other players on older copies. New models/Person.ts dresses both bodies. Paint: each vertex is coloured by the bone that moves it most and where it sits (skin, hair, beard, linen shirt with rolled sleeves, leather apron, belt, trousers, boots), and the neck joint becomes a collar. A face and hair: eyes, brows and a hair shell built from the scalp's own triangles (plus a bun on the slim smith), as unskinned meshes on the head bone. Gear.ts hides the hair under a helmet (showHair). docs/armour-lab.md updated.

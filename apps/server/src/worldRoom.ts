@@ -528,7 +528,7 @@ export class WorldRoom {
   private trackAvatar(c: LiveCharacter, s: AvatarState, wasDead: boolean): void {
     const p = c.session.data.player;
     // Under the world, the character is kept at the way down above: a copy doesn't outlast a restart, and nobody starts
-    // below (guardMove).
+    // below after one (guardMove, comeBack).
     const under = placeAt(s);
     const at = under ? surfaceExit(under) : s;
     p.x = Math.round(at.x * 100) / 100;
