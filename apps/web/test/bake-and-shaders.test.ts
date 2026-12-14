@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { SHADOW_LAYER, bakeGroup, oneShadow } from '../src/world/Bake';
 import { buildShaders } from '../src/world/Shaders';
+import { GEAR_STUFFS, gearScraps } from '../src/world/WorkshopModels';
+import { DEFAULT_MATERIALS } from '../src/world/workshop/core.js';
+import { EQUIPMENT_TYPES, RARITIES, generateEquipment } from '../src/world/workshop/equipment.js';
 
 const stone = new THREE.MeshStandardMaterial({ name: 'stone' });
 const brass = new THREE.MeshStandardMaterial({ name: 'brass' });
@@ -164,5 +167,24 @@ describe('asking for shaders ahead of time', () => {
     await built;
     expect(done).toBe(true);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("gear's shaders", () => {
+  it('are all among those built once the title is up, held and worn, whatever is forged or found', () => {
+    /** What in a stuff decides its shader (workshop/core.js, MaterialBank.get). */
+    const kind = (key: string): string => {
+      const d = (DEFAULT_MATERIALS[key] ?? DEFAULT_MATERIALS.chapter_stone) as { tex?: string | null; bump?: number; flat?: boolean; double?: boolean; opacity?: number };
+      return JSON.stringify({ picture: !!d.tex, bumps: !!(d.tex && d.bump), flat: !!d.flat, double: !!d.double, clear: (d.opacity ?? 1) < 1 });
+    };
+    const built = new Set(GEAR_STUFFS.map(kind));
+    const used = new Set<string>();
+    for (const { id } of EQUIPMENT_TYPES)
+      for (const r of RARITIES)
+        for (let i = 0; i < 12; i++) for (const p of generateEquipment(id, { seed: `${id}-${i}`, rarity: r.id }).parts as Array<{ mat?: string }>) if (p.mat) used.add(p.mat);
+    expect(used.size).toBeGreaterThan(5);
+    expect([...used].filter((m) => !built.has(kind(m)))).toEqual([]);
+    const scraps = gearScraps();
+    for (const worn of [false, true]) expect(scraps.filter((s) => !!(s as THREE.SkinnedMesh).isSkinnedMesh === worn).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS]);
   });
 });

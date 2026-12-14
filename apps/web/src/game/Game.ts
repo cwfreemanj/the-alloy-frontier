@@ -117,6 +117,7 @@ const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES, holdsShield } from '@alloy/session';
 import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
+import { gearScraps } from '../world/WorkshopModels';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
@@ -2305,10 +2306,12 @@ export class Game {
   private brewWorking = false;
 
   /**
-   * One deposit or patch of each kind (the rest are built as you come near), a few a second once the game is up: their
-   * shaders are ready long before the player walks out to the new paths, and the loading screen doesn't wait for them.
+   * What gear is made of, then one deposit or patch of each kind (the rest are built as you come near), a few a second once
+   * the game is up: their shaders are ready long before the player puts something on or walks out to the new paths, and the
+   * loading screen doesn't wait for them.
    */
   private async buildLooks(): Promise<void> {
+    await this.world.prepare(gearScraps());
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
