@@ -306,6 +306,15 @@ display name, and "Ch36" is only a download file name.
 - **A placeholder undersuit:** the Mixamo mannequins come untextured and white. Base bodies are now drawn in a matte
   tan undersuit (`#7a6552`) with dark joints (`#3a2f26`), chosen to read in Emberhold's evening light. The creative
   director's undersuit art replaces this.
+- **Dressed as people (2026-12-14):** the undersuit gave way to a look of their own (`models/Person.ts`).
+  - **The two smiths:** the broad one is bearded and dark-haired; the slim one is auburn, with her hair up.
+  - **Paint:** each vertex is coloured by the bone that moves it and where it sits: skin, hair, beard, a linen shirt
+    with rolled sleeves, a leather apron, belt, trousers and boots.
+  - **A face and hair:** eyes, brows and a hair shell (and a bun) ride the head bone. They are hidden under a helmet.
+  - **Armour fits as before:** not a vertex, bone or weight of the body changed, and nothing that measures the body
+    (skull, girth, tuck) sees the new pieces, since they aren't skinned.
+  - **Choosing:** Maria and Exo are no longer offered on the title screen. A browser that had chosen one plays the
+    slim (Maria) or broad (Exo) smith. Their models still load, for players on an older copy.
 
 ## Worn armour in the game (2026-11-30)
 

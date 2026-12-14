@@ -130,7 +130,7 @@ import { deserialize as parseSave, serialize as encodeSave } from '@alloy/save';
 import type { AccountView } from '../ui/Panels';
 import { Online, type ActReply } from './Online';
 import { TitleSequence } from './TitleSequence';
-import { DEFAULT_PLAYER_CHARACTER, PLAYER_CHARACTERS, charactersReady, isPlayerCharacter, type PlayerCharacterId } from '../entities/models/Characters';
+import { DEFAULT_PLAYER_CHARACTER, PLAYER_CHARACTERS, charactersReady, isPlayerCharacter, playableCharacter, type PlayerCharacterId } from '../entities/models/Characters';
 
 const NAME_KEY = 'alloy-frontier.name.v1';
 function loadName(): string {
@@ -147,7 +147,8 @@ const CHARACTER_KEY = 'alloy-frontier.character.v1';
 function loadCharacter(): PlayerCharacterId {
   try {
     const c = localStorage.getItem(CHARACTER_KEY);
-    if (isPlayerCharacter(c)) return c;
+    // Maria and Exo are set aside for now (14 Dec 2026): someone who chose one is the smith in their place.
+    if (isPlayerCharacter(c)) return playableCharacter(c);
   } catch {
     /* storage unavailable */
   }
@@ -880,7 +881,8 @@ export class Game {
   }
 
   /** Pick the player character (title screen). Persists per browser; others see it online. */
-  setCharacter(id: PlayerCharacterId): void {
+  setCharacter(choice: PlayerCharacterId): void {
+    const id = playableCharacter(choice);
     this.character = id;
     try {
       localStorage.setItem(CHARACTER_KEY, id);

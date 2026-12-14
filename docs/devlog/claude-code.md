@@ -3,11 +3,18 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-14 15:28 — The smiths look like people; Maria and Exo set aside
+- **Asked for:** Disable Maria and Exo Gray as playable characters for now. Make the mannequins look less like mannequins and more like people, without changing them, so armour and equipment still fit precisely.
+- **Done:** Characters.ts: only Smith (broad) and Smith (slim) are offered, and the broad smith is the default. A browser that had chosen Maria plays the slim smith; one that had chosen Exo plays the broad smith (playableCharacter). Maria and Exo still load and draw for other players on older copies. New models/Person.ts dresses both bodies. Paint: each vertex is coloured by the bone that moves it most and where it sits (skin, hair, beard, linen shirt with rolled sleeves, leather apron, belt, trousers, boots), and the neck joint becomes a collar. A face and hair: eyes, brows and a hair shell built from the scalp's own triangles (plus a bun on the slim smith), as unskinned meshes on the head bone. Gear.ts hides the hair under a helmet (showHair). docs/armour-lab.md updated.
+- **Not done / deferred:** Browser e2e tests not run: they time out on this machine. One look per body: no choice of skin or hair colour (it would need a protocol field). The Armour Lab still compares Maria and Exo in its dressed view.
+- **Verified:** npm run typecheck passed. npm test: 182 files, 1382 tests passed, including the armour-worn fit tests, unchanged, and a new person.test.ts: the choices, paint, face pieces on the head bone and unskinned, hair hidden and shown, skin attributes unchanged. npm run build passed. In the game, from a browser that had Maria saved: the title offers two smiths with the slim one selected. Armour, shield and sword fit as before on both bodies, and a helmet hides the hair and bun. No page errors.
+
 ## 2026-12-14 14:53 — The waterfall comes out of the hill again
 - **Asked for:** The waterfall west of the gate doesn't connect to the hill: its top hangs in the air (screenshot, circled).
 - **Done:** Since the hills were halved (PR #178), the ridge under the falls tops out at 11.65 m, but the falls still started 15 m up, about 3.4 m above the crest. I lowered the falls' knots in packages/world/src/rivers.ts. The source is now at 9.4 m, 1.5 m short of the crest, where the river cuts a notch into the hill. The two knots below it are now 6.8 m and 2.8 m, and the plunge pool is unchanged. walkFrom goes from 13 to 11.5, since the falls are 1.5 m shorter.
 - **Not done / deferred:** Browser e2e tests not run: they time out on this machine.
 - **Verified:** I sampled the uncarved ground along the falls: the water is 0.8 to 1.5 m below it from the source to the foot. npm run typecheck passed. npm test: 181 files, 1380 tests passed. npm run build passed. I took screenshots in the game from three sides: the top of the falls sits in the hillside.
+
 
 ## 2026-12-14 12:14 — #185's browser tests: all 76 pass, once one test waits for its own swing
 - **PR:** 185
