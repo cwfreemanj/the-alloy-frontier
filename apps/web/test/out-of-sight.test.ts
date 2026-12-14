@@ -206,4 +206,40 @@ describe('bodies from the real model files', () => {
     expect(arm.quaternion.equals(held)).toBe(false); // lying where it fell, at once
     e.dispose(scene);
   });
+
+  it('that come back to life far away are not shown until the player is near, and then they stand', () => {
+    const scene = new THREE.Scene();
+    const spawn: EnemySpawn = { id: 'test-2', type: 'scavenger', pos: { x: 0, z: 0 }, yaw: 0 };
+    for (const online of [false, true]) {
+      const e = new Enemy(spawn, new ColliderWorld(), scene);
+      const net = { id: e.id, x: 0, z: 0, yaw: 0, a: null, st: 0, p2: false };
+      e.setFar(true);
+      if (online) {
+        e.applyNet({ ...net, s: 'dead', hp: 0 });
+        e.applyNet({ ...net, s: 'idle', hp: 50 });
+      } else {
+        e.brain.state = 'dead';
+        e.respawn();
+      }
+      expect(e.brain.alive).toBe(true);
+      expect(e.object.visible, online ? 'online' : 'alone').toBe(false); // it would lie there as it fell
+      e.setFar(false);
+      expect(e.object.visible).toBe(true);
+      e.dispose(scene);
+    }
+  });
+
+  it('that go back to where they began stop walking', () => {
+    const scene = new THREE.Scene();
+    const e = new Enemy({ id: 'test-3', type: 'clinker', pos: { x: 0, z: 0 }, yaw: 0 }, new ColliderWorld(), scene);
+    const asked = vi.spyOn(e.body as unknown as { update: (dt: number, r: { state: string }) => void }, 'update');
+    const last = () => asked.mock.lastCall?.[1].state;
+    for (let t = 0; t < 10 && last() !== 'move'; t += 1 / 30) e.update(1 / 30, { pos: { x: 8, z: 0 }, alive: true, y: 0 });
+    expect(last()).toBe('move'); // after the player
+    e.respawn();
+    asked.mockClear();
+    e.presentIdle(1 / 30); // behind the title
+    expect(asked.mock.calls.map(([, r]) => r.state)).toEqual(['idle']);
+    e.dispose(scene);
+  });
 });

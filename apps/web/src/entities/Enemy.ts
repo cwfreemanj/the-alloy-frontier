@@ -246,7 +246,8 @@ export class Enemy {
     this.object.position.copy(this.position);
     this.object.rotation.y = this.yaw;
     this.deadTime = 0;
-    this.object.visible = true;
+    this.speedNow = 0;
+    this.object.visible = !this.far; // (far away it isn't posed, so it would still lie there: setFar shows it)
     this.body.root.rotation.set(0, 0, 0);
     this.body.root.position.y = 0;
   }
@@ -312,7 +313,7 @@ export class Enemy {
     if (wasDead && b.alive) {
       // Respawned on the server.
       this.deadTime = 0;
-      this.object.visible = true;
+      this.object.visible = !this.far;
       this.body.root.position.y = 0;
       this.position.set(s.x, terrainHeight(s.x, s.z), s.z);
     }
@@ -410,6 +411,13 @@ export class Enemy {
     return { kind: 'loco', speed: this.speedNow };
   }
 
+  /** The mark over its head as it wakes, or winds up something heavy. Not out of sight, where it would hang behind it. */
+  private markAlert(dt: number): void {
+    const b = this.brain;
+    this.alertMarker.visible = this.seen && (b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false)));
+    if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+  }
+
   /** Where the one it's watching stood at the last step: the Training Post rocks away from them when struck. */
   private readonly striker = { x: 0, z: 0 };
   private lastFlash = 0;
@@ -431,8 +439,7 @@ export class Enemy {
       return;
     }
     if (this.body instanceof CreatureBody) {
-      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      this.markAlert(dt);
       if (b.state === 'dead' && this.deadTime > 3) {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
@@ -442,8 +449,7 @@ export class Enemy {
       return;
     }
     if (this.body instanceof CharacterBody && this.anims) {
-      this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-      if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+      this.markAlert(dt);
       if (b.state === 'dead' && this.deadTime > 3) {
         this.body.root.position.y = -Math.min(2, (this.deadTime - 3) * 0.8);
         if (this.deadTime > 5.5) this.object.visible = false;
@@ -456,8 +462,7 @@ export class Enemy {
     const rig = this.body as Rig;
     let pose: Pose;
     let blend = Math.min(1, dt * 14);
-    this.alertMarker.visible = b.state === 'alert' || (b.state === 'telegraph' && (b.attack?.heavy ?? false));
-    if (this.alertMarker.visible) this.alertMarker.rotation.y += dt * 6;
+    this.markAlert(dt);
     if (b.state === 'dead') {
       // Staged, not one pose eased in (12 Dec 2026): its legs give and it drops to its knees, then it topples, faster
       // as it goes, onto its back or its front (each enemy its own way down).

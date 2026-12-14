@@ -9,15 +9,17 @@ Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and g
 - **Done:**
   - Loading: every shader is built at once on several processor cores while the loading screen is up (world/Shaders.ts), and hardly any that nothing is drawn with: 88 in all, from 181. The world is laid out in about a third of the time, while the characters download. Title screen: 9.9 s before, 2.9 s now.
   - Frame rate: people and enemies out of view aren't posed or drawn (game/Sight.ts), buildings and small props are joined (world/Bake.ts), and what never moves is really skipped (core/still.ts): the 5 Dec fix for that only worked in part. Village 45 to 88 FPS, trail 47 to 88, quarry 49 to 116.
-  - Automatic graphics (core/AutoGraphics.ts): while the player hasn't picked a preset and the frame rate stays under 45 for 4 seconds, the picture's size goes to 85%, then 70%, then the low preset. Steps that don't help are taken back. One line in the pause menu says so.
+  - Automatic graphics (core/AutoGraphics.ts): while the player hasn't picked a preset and the frame rate stays under 45 for 4 seconds, the picture's size goes to 85%, then 70%, then the low preset. Steps that don't help are taken back. The pause menu's list of presets starts with "automatic", and one line says what it's doing.
   - Along the way: changing preset no longer freezes the game for seconds, and putting on armour for the first time holds it up half as long.
+  - Found on the way and fixed: an enemy killed on a new path that came back to life while the player was far away lay there as a corpse until they were within 50 m. It did before this work too.
   - Docs: docs/perf/2026-12-13-loading-and-frame-rate.md has the numbers, the causes and what's still heavy.
 - **Not done / deferred:**
   - Simpler trees and cliffs for the distance. They'd help slower laptops most, but they're models: the creative director's area.
   - Armour's first wearing still takes 0.4 to 1.0 seconds a piece, and the workshop's textures a quarter of a second at the start.
   - Not measured on a slower laptop, in other browsers or on the live site.
 - **Verified:**
-  - npm run typecheck, npm test (178 files, 1,358 tests, 31 new) and npm run build pass.
+  - npm run typecheck, npm test (178 files, 1,361 tests, 34 new) and npm run build pass.
+  - Two independent reviews by fresh agents, after the pull request was opened. They found ten faults, most of them small, and I fixed them all: among them, the title's black covered the loading line, automatic graphics compared one place with another, and a failed start lost its message.
   - Twelve frozen views compared pixel by pixel, old build against new: the one difference is two overlapping walls of the mine's mouth that flickered before too.
   - Play-throughs by script, muted and without the mouse, alone and with two players on a local server: no errors. Automatic graphics tried with the processor slowed 8 times.
   - Merged with #184 in a scratch copy: typecheck and its 1,372 tests pass, and both copies of the game play through. The two meet in two small places, and the pull request says how to settle them.

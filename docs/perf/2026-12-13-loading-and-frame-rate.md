@@ -131,7 +131,7 @@ The title screen gained the most, because the whole valley is in view: 75 to 77 
   under the settings says what it's doing.
 
 Changing preset used to freeze the game for 1.5 to 7.4 seconds. The new preset's shaders are now built first, while the old
-one is still drawn, and the longest frame is 0.15 to 0.26 seconds.
+one is still drawn, and the longest frame is 0.15 to 0.26 seconds (0.4 the first time, for a game that started on low).
 
 ## 6. Also faster, and memory
 
@@ -150,8 +150,11 @@ one is still drawn, and the longest frame is 0.15 to 0.26 seconds.
   - In eleven, at most one pixel in 100,000 changed enough to count.
   - In the quarry it's one in 1,200. Two walls of the mine's mouth lie in the same plane and flicker against each other in
     both builds, and now the other one wins.
-- **Typecheck, build and all 1,359 unit tests pass.** 32 are new: the automatic graphics rule, bodies staying inside their
+- **Typecheck, build and all 1,361 unit tests pass.** 34 are new: the automatic graphics rule, bodies staying inside their
   ball in every clip, joined props, and the quick distances against the slow ones.
+- **Two independent reviews of the code,** by fresh AI agents. One compared old and new for every enemy, the props, their
+  shadows and half a million points of the map, and found them the same. Between them they found ten faults, most of them
+  small, and all ten are fixed.
 - **Play-throughs by script** (muted, the mouse not taken), alone and with two players on a local server: walking, fighting,
   gathering, the menus, the mine, a raid, the Depths, saving and continuing. No errors.
 - **Automatic graphics in the running game,** with the processor slowed 8 times: 85% after 8 seconds, the low preset after 14.

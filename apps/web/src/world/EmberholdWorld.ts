@@ -76,6 +76,16 @@ const CHUNK = 96;
 /** Farther than this (m) an ore node, a herb or a chest is a few pixels in the haze: it isn't drawn. */
 export const PROP_SIGHT = 140;
 
+/** New models for old (upgradeScenery): what goes and what comes, all at once when the new ones can be drawn. */
+interface Change {
+  gone: THREE.InstancedMesh[];
+  fresh: THREE.InstancedMesh[];
+  /** The trees' instances among the new meshes, for the nodes that move them. */
+  grips: Map<InstanceHandle, InstanceHandle['parts']>;
+  /** Where the new paths' new meshes stand. */
+  chunks: Array<{ mesh: THREE.InstancedMesh; x: number; z: number }>;
+}
+
 function pathAt(s: number): { x: number; z: number; tx: number; tz: number } {
   let acc = 0;
   for (let i = 0; i < PATH.length - 1; i++) {
@@ -318,20 +328,18 @@ export class EmberholdWorld {
     if (models.size === 0) return;
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
-    // What goes and what comes: swapped together at the end, once the new models' shaders are built.
-    const gone: THREE.InstancedMesh[] = [];
-    const fresh: THREE.InstancedMesh[] = [];
+    const change: Change = { gone: [], fresh: [], grips: new Map(), chunks: [] };
+    const { gone, fresh } = change;
     const turns = new Turns();
     for (const g of this.instGroups) {
       await turns.take();
       // The preview of the MegaKit's trees here (every ironwood tree of the first slice is choppable).
       const tree = MEGAKIT_FIRST_SLICE ? FIRST_SLICE_MEGAKIT[g.id] : undefined;
       if (tree) {
-        const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(tree, it, basePlayableSdf({ x: it.x, z: it.z }), false), () => ANIMATED.has(g.id), models, g.id, []);
+        const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(tree, it, basePlayableSdf({ x: it.x, z: it.z }), false), () => ANIMATED.has(g.id), models, g.id, [], change);
         if (meshes) {
           gone.push(...g.meshes);
           g.meshes = meshes;
-          fresh.push(...meshes);
         }
         continue;
       }
@@ -348,12 +356,7 @@ export class EmberholdWorld {
       if ([...byVariant.keys()].some((v) => !models.has(v))) continue; // keep the original if any variant failed
       gone.push(...g.meshes);
       g.meshes = [];
-      const animated = ANIMATED.has(g.id);
-      if (animated)
-        for (const it of g.items) {
-          const h = this.handles.get(`${g.id}|${it.x},${it.z}`);
-          if (h) h.parts.length = 0;
-        }
+      this.letGo(change, g.id, g.items);
       for (const [v, items] of byVariant) {
         const am = models.get(v)!;
         const s = orig[swap.fit] / Math.max(1e-6, am.size[swap.fit]);
@@ -362,13 +365,7 @@ export class EmberholdWorld {
           const im = new THREE.InstancedMesh(p.geometry, FOLIAGE.has(v) ? windy(p.material) : p.material, items.length);
           items.forEach((it, i) => {
             im.setMatrixAt(i, m4.multiplyMatrices(itemMatrix(it, base), local));
-            if (animated) {
-              const h = this.handles.get(`${g.id}|${it.x},${it.z}`);
-              if (h) {
-                h.parts.push({ mesh: im, index: i, local });
-                h.version = (h.version ?? 0) + 1;
-              }
-            }
+            this.grip(change, g.id, it, { mesh: im, index: i, local });
           });
           im.instanceMatrix.needsUpdate = true;
           im.castShadow = !NO_SHADOW.has(g.id);
@@ -408,12 +405,33 @@ export class EmberholdWorld {
         fresh.push(im);
       }
     }
-    if (TREES !== 'workshop') await this.upgradeFrontier(models, gone, fresh, turns);
+    if (TREES !== 'workshop') await this.upgradeFrontier(models, change, turns);
     await this.uploadTextures(models.values(), turns);
     await this.prepare(fresh);
+    const old = new Set(gone);
+    this.frontierChunks = [...this.frontierChunks.filter((c) => !old.has(c.mesh)), ...change.chunks];
+    for (const [h, parts] of change.grips) {
+      h.parts = parts;
+      h.version = (h.version ?? 0) + 1;
+    }
     for (const m of gone) this.group.remove(m);
     for (const m of fresh) this.group.add(m);
     this.freezeStatic();
+  }
+
+  /** In a change, the nodes of these trees let go of the old meshes' instances… */
+  private letGo(change: Change, id: string, items: WorldItem[]): void {
+    if (!ANIMATED.has(id)) return;
+    for (const it of items) {
+      const h = this.handles.get(`${id}|${it.x},${it.z}`);
+      if (h) change.grips.set(h, []);
+    }
+  }
+
+  /** …and take hold of a new one. */
+  private grip(change: Change, id: string, it: WorldItem, part: InstanceHandle['parts'][number]): void {
+    const h = ANIMATED.has(id) ? this.handles.get(`${id}|${it.x},${it.z}`) : undefined;
+    if (h) change.grips.get(h)?.push(part);
   }
 
   /**
@@ -421,7 +439,7 @@ export class EmberholdWorld {
    * pines on the pass, broad and great twisted trees in the Thornveil. The choppable ironwoods keep the
    * ironwood's look, and their nodes still animate their own instances.
    */
-  private async upgradeFrontier(models: Map<string, AuthoredModel>, out: THREE.InstancedMesh[], fresh: THREE.InstancedMesh[], turns: Turns): Promise<void> {
+  private async upgradeFrontier(models: Map<string, AuthoredModel>, change: Change, turns: Turns): Promise<void> {
     const chop = new Set(FRONTIER_TREE_NODES.map((n) => `${n.pos.x},${n.pos.z}`));
     const choppable = (it: WorldItem) => chop.has(`${it.x},${it.z}`);
     for (const g of this.frontierGroups) {
@@ -429,16 +447,11 @@ export class EmberholdWorld {
       if (!swap) continue;
       await turns.take();
       const old = g.meshes.map((m) => m.material as THREE.MeshStandardMaterial);
-      const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(swap, it, playableSdfX(it), choppable(it)), choppable, models, `frontier:${g.id}`, old);
+      const meshes = this.treeMeshes(g.id, g.items, (it) => treeVariant(swap, it, playableSdfX(it), choppable(it)), choppable, models, `frontier:${g.id}`, old, change);
       if (!meshes) continue;
-      const gone = new Set(g.meshes);
-      out.push(...g.meshes);
-      this.frontierChunks = this.frontierChunks.filter((c) => !gone.has(c.mesh));
+      change.gone.push(...g.meshes);
       g.meshes = meshes;
-      for (const m of meshes) {
-        fresh.push(m);
-        this.frontierChunks.push({ mesh: m, x: g.x, z: g.z });
-      }
+      for (const mesh of meshes) change.chunks.push({ mesh, x: g.x, z: g.z });
     }
   }
 
@@ -447,7 +460,7 @@ export class EmberholdWorld {
    * look), standing at the lowest ground under its trunk, a shade lighter or darker than its neighbours.
    * Choppable trees stand where their node puts them and keep their instance handles (the node moves its
    * own instance); their handles get the new meshes. `old` are the replaced meshes' materials (a log keeps
-   * its moss). Null if a model failed to load.
+   * its moss). They go into `change`. Null if a model failed to load.
    */
   private treeMeshes(
     id: string,
@@ -457,6 +470,7 @@ export class EmberholdWorld {
     models: Map<string, AuthoredModel>,
     name: string,
     old: THREE.MeshStandardMaterial[],
+    change: Change,
   ): THREE.InstancedMesh[] | null {
     const orig = workshopSize(id);
     if (!orig) return null;
@@ -468,12 +482,7 @@ export class EmberholdWorld {
       list.push(it);
     }
     if ([...byVariant.keys()].some((v) => (v.id === LOG ? !models.has('mk_dead_1') : !models.has(v.id)))) return null;
-    const animated = ANIMATED.has(id);
-    if (animated)
-      for (const it of items) {
-        const h = this.handles.get(`${id}|${it.x},${it.z}`);
-        if (h) h.parts.length = 0;
-      }
+    this.letGo(change, id, items);
     const shadows = !NO_SHADOW.has(id);
     const m4 = new THREE.Matrix4();
     const base = new THREE.Matrix4();
@@ -489,11 +498,7 @@ export class EmberholdWorld {
           im.setMatrixAt(i, m4.multiplyMatrices(base, local));
           // A tree a shade lighter or darker than the next (the same in every pass and version).
           if (v.id !== LOG) im.setColorAt(i, shade.setScalar(0.86 + hash01(it.x, it.z, 23) * 0.22));
-          const h = animated && chop ? this.handles.get(`${id}|${it.x},${it.z}`) : undefined;
-          if (h) {
-            h.parts.push({ mesh: im, index: i, local });
-            h.version = (h.version ?? 0) + 1;
-          }
+          if (chop) this.grip(change, id, it, { mesh: im, index: i, local });
         });
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -516,6 +521,7 @@ export class EmberholdWorld {
       }
       build(v, am!.parts.map((p) => ({ geometry: p.geometry, material: foliageMaterial(p.material, !!p.leaves, v.look) })), list, local);
     }
+    change.fresh.push(...out);
     return out;
   }
 
@@ -837,7 +843,10 @@ export class EmberholdWorld {
     const { shadowMap } = this.renderer;
     const shadows = shadowMap.enabled;
     shadowMap.enabled = q !== 'low';
-    const built = buildShaders(this.renderer, lights, this.camera, q !== 'low', [this.scene]);
+    // A game that started on low has had no post-processing yet. One to ask with: its shaders stay for the real one.
+    const post = this.post || q === 'low' ? null : createPost(this.renderer, this.scene, this.camera, { samples: 0 });
+    const built = buildShaders(this.renderer, lights, this.camera, q !== 'low', [this.scene], post);
+    post?.dispose();
     shadowMap.enabled = shadows;
     return built;
   }
