@@ -16,9 +16,21 @@ import sharp from 'sharp';
  * zombie, Ch05, Ch25) embed their textures the other way up from the older ones, so their pictures land on the wrong
  * parts of the body unless the texture coordinates are turned over. Checked against Blender's import of the same files.
  */
-export async function convertCharacter({ src, out, removeMeshes = [], measureProp = null, texSize = 1024, flipV = false, joinPrims = false, simplifyRatio = 1 }) {
+export async function convertCharacter({ src, out, removeMeshes = [], measureProp = null, texSize = 1024, flipV = false, joinPrims = false, simplifyRatio = 1, bindPose = false, texture = null }) {
   const { root } = parseFile(src);
   root.updateMatrixWorld(true);
+  // bindPose: an animation downloaded with its skin (the werewolf's Standing Idle, 14 Dec 2026) stands in the clip's
+  // first frame, not the T it was bound in, and the game's clips are made for the T. Put its bones back in their bind.
+  if (bindPose) {
+    const posed = new Set();
+    root.traverse((o) => {
+      if (o.isSkinnedMesh && !posed.has(o.skeleton)) {
+        o.skeleton.pose();
+        posed.add(o.skeleton);
+      }
+    });
+    root.updateMatrixWorld(true);
+  }
   const skins = [];
   root.traverse((o) => o.isSkinnedMesh && skins.push(o));
 
@@ -31,8 +43,11 @@ export async function convertCharacter({ src, out, removeMeshes = [], measurePro
   // Parent of a canonical bone: nearest ancestor with a different bone name, mapped to its canonical copy.
   const parentOf = (b) => {
     let p = b.parent;
-    while (p && /mixamorig/.test(p.name) && strip(p.name) === strip(b.name)) p = p.parent;
-    if (p && /mixamorig/.test(p.name)) return canon[strip(p.name)];
+    // (Bones are told by the mixamorig prefix, or, for a download whose bones lost it (the Giant (Mutant), 14 Dec 2026),
+    // by being bones.)
+    const isBone = (o) => /mixamorig/.test(o.name) || o.isBone;
+    while (p && isBone(p) && strip(p.name) === strip(b.name)) p = p.parent;
+    if (p && isBone(p)) return canon[strip(p.name)] ?? null;
     return null;
   };
   const worldOf = new Map(allBones.map((b) => [b, b.matrixWorld.clone()]));
@@ -186,6 +201,16 @@ export async function convertCharacter({ src, out, removeMeshes = [], measurePro
     const pos = s.geometry.attributes.position;
     for (let i = 0; i < pos.count; i += 7) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(s.matrixWorld));
   }
+  // Stand it on y = 0: some downloads are centred on their middle (Meshy's, 14 Dec 2026: the werewolf's feet were half
+  // its height below the ground). The hips are raised (not just the mesh), since a clip's hip motion is scaled by the
+  // hips' rest height.
+  if (Math.abs(box.min.y) > 0.02 * (box.max.y - box.min.y)) {
+    const lift = -box.min.y;
+    hips.position.y += lift;
+    hips.updateMatrixWorld(true);
+    box.min.y += lift;
+    box.max.y += lift;
+  }
   const meta = {
     heightCm: box.max.y - box.min.y,
     footY: box.min.y,
@@ -218,6 +243,20 @@ export async function convertCharacter({ src, out, removeMeshes = [], measurePro
     const em = await tex(job.emissive, 'emissive');
     if (em) mat.setEmissiveTexture(em).setEmissiveFactor([1, 1, 1]);
     if (job.alpha) mat.setAlphaMode(job.mat.transparent ? 'BLEND' : 'MASK').setAlphaCutoff(0.5).setDoubleSided(true);
+  }
+  // texture: a colour picture (and an alpha mask) kept beside the FBX rather than in it (the Giant (Mutant), 14 Dec 2026).
+  // Put on before prune(), which would otherwise drop the texture coordinates nothing yet used.
+  if (texture) {
+    let img = sharp(fs.readFileSync(texture.color)).resize(texSize, texSize).removeAlpha();
+    if (texture.alpha) {
+      const a = await sharp(fs.readFileSync(texture.alpha)).resize(texSize, texSize).greyscale().raw().toBuffer();
+      img = img.joinChannel(a, { raw: { width: texSize, height: texSize, channels: 1 } });
+    }
+    const t = doc.createTexture('base').setImage(await img.png().toBuffer()).setMimeType('image/png');
+    for (const m of R.listMaterials()) {
+      m.setBaseColorTexture(t).setBaseColorFactor([1, 1, 1, 1]);
+      if (texture.alpha) m.setAlphaMode('MASK').setAlphaCutoff(0.5).setDoubleSided(true);
+    }
   }
   await doc.transform(
     dedup(),

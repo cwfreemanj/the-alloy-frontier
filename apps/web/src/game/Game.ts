@@ -106,6 +106,7 @@ import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS
 import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
+import { Critters } from '../world/Critters';
 import { MineClient, type MineOp } from './Mine';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontier';
 
@@ -294,6 +295,7 @@ export class Game {
   world!: EmberholdWorld;
   /** The Foundry Depths (docs/foundry-depths.md). */
   private depths!: DepthsClient;
+  private critters!: Critters;
   /** Wheal Orla, the mine everyone shares (docs/mine.md). */
   private mine!: MineClient;
   /** The map of the area (M) and the small map's ground, drawn in spare moments (docs/map.md). */
@@ -388,6 +390,7 @@ export class Game {
     this.ui = uiRoot;
     ({ renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world } = stage);
     this.depths = new DepthsClient(this.scene, this.world.colliders, this.preset);
+    this.critters = new Critters(this.scene);
     this.mine = new MineClient(this.scene, this.preset, !GUESTS_ONLY);
     this.sun = this.world.sun;
     this.input = new Input(canvas);
@@ -1621,6 +1624,7 @@ export class Game {
     const tf = this.modal === 'title' && !this.started ? this.title.focus : null;
     this.world.update(this.time, tf ? this.titleFocus.set(tf.x, 0, tf.z) : this.player.position);
     this.depths.update(this.time, rawDt);
+    this.critters.update(rawDt, this.time, this.player.position);
     this.mine.update(this.time, this.session);
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     if (this.started) this.stepCombatFx(rawDt);

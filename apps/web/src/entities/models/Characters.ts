@@ -35,7 +35,12 @@ export type CharacterId =
   | 'survivor'
   | 'vampire'
   | 'ch05'
-  | 'ch25';
+  | 'ch25'
+  // 14 Dec 2026: the Penitent's werewolf and the Merewife's Giant (Mutant).
+  | 'werewolf'
+  | 'giant_mutant'
+  // The Sow (14 Dec 2026): Muru's Stelae Knight, with its greatsword.
+  | 'stelae';
 export type PlayerCharacterId = 'maria' | 'exo' | 'ybot' | 'xbot';
 
 /**
@@ -79,6 +84,11 @@ interface CharacterMeta {
   hand?: { grip: number[]; dir: number[]; width: number[] };
   /** A base body (docs/armour-lab.md): loaded only when asked for, not at start-up. */
   base?: boolean;
+  /**
+   * A weapon that came with the model, as its own file (humanoid.mjs: grip at the origin, blade down −y, metres at the
+   * model's own size): the Stelae Knight's greatsword. `body.prop()` gives a copy for the hand.
+   */
+  prop?: string;
 }
 
 interface Manifest {
@@ -94,6 +104,7 @@ interface Template {
   meta: CharacterMeta;
   scene: THREE.Object3D;
   rest: Rest;
+  prop?: THREE.Object3D;
 }
 
 class Library {
@@ -217,7 +228,9 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
           // A model unit is a centimetre. From the middle of the body, 1.6 times its height holds every move: an
           // outstretched arm, a fall, and the hounds' leap, which goes farthest (1.5: out-of-sight.test.ts checks).
           readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.6, meta.base);
-          lib.templates.set(f.key, { meta, scene, rest: captureRest(scene) });
+          const prop = meta.prop ? (await loader.loadAsync(`${base}${meta.prop}?v=${meta.v}`).catch(() => null))?.scene : undefined;
+          prop?.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : null));
+          lib.templates.set(f.key, { meta, scene, rest: captureRest(scene), prop });
         }
         onProgress?.(++done / files.length);
       }),
@@ -531,6 +544,18 @@ export class CharacterBody {
     if (L.back) scaled(L.back, move * bw);
     if (L.left) scaled(L.left, move * lw);
     if (L.right) scaled(L.right, move * rw);
+  }
+
+  /**
+   * A copy of the weapon this model came with (CharacterMeta.prop), sized to the body as it was modelled: its metres
+   * are at the model's own height, and the body is drawn at `heightM`. Null when it has none.
+   */
+  prop(): THREE.Object3D | null {
+    const t = library!.templates.get(this.id)!;
+    if (!t.prop) return null;
+    const p = t.prop.clone();
+    p.scale.setScalar(this.heightM / (t.meta.heightCm / 100));
+    return p;
   }
 
   /** Show or hide a base body's hair (hidden under a helmet, so it doesn't come through it). */

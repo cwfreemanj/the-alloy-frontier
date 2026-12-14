@@ -185,8 +185,8 @@ export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
  *   The Knocker        the Skeleton Zombie: a dead miner in a head-rag, grown huge in the sump. Creature moves.
  *
  * Passed on for now (no model fits yet): the constructs (Quarry Sentinel, Glass Wisp, Tuyère, Clinker, Frazil, the
- * Foundry's Sow and pigs), the Penitent (a figure of packed snow), the Puckfist (a puffball), and the Foundry Warden's
- * kin (the Magma Warden, the Frost Colossus, the Merewife), who keep Maw's body. docs/enemies.md has the list.
+ * Foundry's pigs), the Puckfist (a puffball), and the Foundry Warden's kin (the Magma Warden, the Frost Colossus), who
+ * keep Maw's body. The Penitent and the Merewife got bodies of their own on 14 Dec 2026 (below). docs/enemies.md has the list.
  */
 const SCAV = ENEMY_ANIMS.scavenger!;
 const WARDEN = ENEMY_ANIMS.warden!;
@@ -222,7 +222,18 @@ ENEMY_ANIMS.knocker = CREATURE('skelzombie', 3.4, { sweep: SWIPE, slam: SLAM, lu
 // with their sweep, hurl a serac with their slam, and send a spate with their lunge.
 ENEMY_ANIMS.magma_warden = { ...WARDEN, attacks: { ...WARDEN.attacks, teeming: WARDEN.attacks.sweep } };
 ENEMY_ANIMS.frost_colossus = { ...WARDEN, attacks: { ...WARDEN.attacks, serac: WARDEN.attacks.slam } };
-ENEMY_ANIMS.mere_keeper = { ...WARDEN, attacks: { ...WARDEN.attacks, spate: WARDEN.attacks.lunge } };
+// The Sow (14 Dec 2026): Muru's Stelae Knight (CC BY 4.0), its own greatsword in hand (Characters.ts prop), with the
+// Warden's Great Sword moves: the Runner Sweep is its sweep, the Pour a lunging thrust that lands ahead, and Tap the
+// Hearth an overhead slam into the floor round it. (tools/asset-pipeline/humanoid.mjs gave its rig Mixamo's axes.)
+ENEMY_ANIMS.sow = { ...WARDEN, model: 'stelae', heightM: 4.6, attacks: { sweep: WARDEN.attacks.sweep, pour: WARDEN.attacks.lunge, tap: WARDEN.attacks.slam } };
+// The Merewife (14 Dec 2026): Vampy's Giant (Mutant) (CC BY 4.0; Mixamo's Warrok), a hulk of the mere, with the
+// Creature Pack's moves: she swipes, leaps down on you, punches, and roars up her spate.
+const ROAR: AttackAnim = { clip: 'mu_roar', shape: { lead: 0.6, after: 0.2, tail: 0.8 } };
+ENEMY_ANIMS.mere_keeper = CREATURE('giant_mutant', 3.4, { sweep: SWIPE, slam: SLAM, lunge: PUNCH, spate: ROAR });
+// The Penitent (14 Dec 2026): the creative director's werewolf (made with Meshy, rigged in Mixamo), at a werewolf's
+// height and stature. It howls the ice round it to shatter (a burst where it stands), lances in with a punch and sweeps
+// its claws.
+ENEMY_ANIMS.penitent = CREATURE('werewolf', 2.45, { shatter: ROAR, lance: PUNCH, sweep: SWIPE });
 
 /** NPCs keyed by NPC id. */
 export const NPC_ANIMS: Record<string, { model: CharacterId; heightM: number; idle: string }> = {

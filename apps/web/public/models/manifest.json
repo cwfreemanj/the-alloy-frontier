@@ -147,6 +147,31 @@
    "heightCm": 177.15,
    "hipsY": 97.15,
    "handLenCm": 11.85
+  },
+  "werewolf": {
+   "file": "werewolf.glb",
+   "v": "868fb5b09a",
+   "name": "Werewolf",
+   "heightCm": 2,
+   "hipsY": 1.19,
+   "handLenCm": 0.14
+  },
+  "giant_mutant": {
+   "file": "giant_mutant.glb",
+   "v": "f909f9d63f",
+   "name": "Giant (Mutant)",
+   "heightCm": 236.58,
+   "hipsY": 96.49,
+   "handLenCm": 23.37
+  },
+  "stelae": {
+   "file": "stelae.glb",
+   "v": "79309a491d",
+   "name": "Stelae Knight",
+   "heightCm": 519.82,
+   "hipsY": 267.8,
+   "handLenCm": 36.81,
+   "prop": "stelae_prop.glb"
   }
  },
  "anims": {
