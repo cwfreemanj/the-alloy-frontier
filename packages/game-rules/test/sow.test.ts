@@ -7,8 +7,12 @@ describe('the Sow', () => {
     expect(ENEMIES.pig).toBe(PIG);
     expect(SOW.respawnSeconds).toBeNull();
     expect(PIG.respawnSeconds).toBeNull();
-    // It doesn't walk; its pigs don't fight or give anything.
-    expect(SOW.chaseSpeed).toBe(0);
+    // It comes after you (since 14 Dec 2026) and leaps from afar like the hounds; its pigs don't fight or give anything.
+    expect(SOW.chaseSpeed).toBeGreaterThan(SOW.walkSpeed);
+    expect(SOW.walkSpeed).toBeGreaterThan(0);
+    const leap = SOW.attacks.find((a) => a.id === 'leap')!;
+    expect(leap.minRange).toBeGreaterThanOrEqual(4);
+    expect(leap.lunge).toBeGreaterThan(5);
     expect(PIG.attacks).toEqual([]);
     expect(PIG.xp).toBe(0);
   });

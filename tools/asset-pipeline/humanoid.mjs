@@ -250,12 +250,39 @@ if (propNode) {
   }
   const size = box.getSize(new THREE.Vector3());
   const axis = size.x > size.y && size.x > size.z ? 'x' : size.y > size.z ? 'y' : 'z';
-  const far = Math.abs(box.max[axis] - pivot[axis]) > Math.abs(box.min[axis] - pivot[axis]) ? 1 : -1;
+  // Which end is the hilt: the crossguard is the widest slice across the blade's length, and the hilt is the end nearest
+  // it (the bone a rig hangs a sword from can sit at either end: the Stelae Knight's is at the tip, 14 Dec 2026).
+  const SLICES = 60;
+  const lo = box.min[axis];
+  const len = size[axis];
+  const width = new Array(SLICES).fill(0).map(() => new THREE.Box3());
+  const across = axis === 'y' ? 'x' : 'y';
+  const across2 = axis === 'z' ? 'x' : 'z';
+  for (const p of pprims) {
+    const pos = p.getAttribute('POSITION');
+    const e = [];
+    for (let i = 0; i < pos.getCount(); i++) {
+      pos.getElement(i, e);
+      const v = new THREE.Vector3().fromArray(e);
+      const k = Math.min(SLICES - 1, Math.floor(((v[axis] - lo) / len) * SLICES));
+      width[k].expandByPoint(v);
+    }
+  }
+  const spans = width.map((w) => (w.isEmpty() ? 0 : Math.max(w.max[across] - w.min[across], w.max[across2] - w.min[across2])));
+  const widest = spans.indexOf(Math.max(...spans));
+  const hiltAtMax = widest > SLICES / 2;
+  // The guard's edge on the hilt's side (the Stelae Knight's guard is a wide piece halfway along, over a long handle).
+  let guardSlice = widest;
+  while (guardSlice + (hiltAtMax ? 1 : -1) >= 0 && guardSlice + (hiltAtMax ? 1 : -1) < SLICES && spans[guardSlice + (hiltAtMax ? 1 : -1)] >= 0.6 * spans[widest]) guardSlice += hiltAtMax ? 1 : -1;
+  const guardAt = lo + ((guardSlice + (hiltAtMax ? 1 : 0)) / SLICES) * len;
+  const hiltEnd = hiltAtMax ? box.max[axis] : box.min[axis];
+  // The blade runs from the guard away from the hilt.
   const along = new THREE.Vector3();
-  along[axis] = far;
+  along[axis] = hiltAtMax ? -1 : 1;
   const spin = new THREE.Quaternion().setFromUnitVectors(along, new THREE.Vector3(0, -1, 0));
-  // The joint sits at the pommel's end: the hand takes the grip a little way up it (8% of the length).
-  pivot.addScaledVector(along, 0.08 * size[axis]);
+  // The hand takes the handle a little below the guard (30% of the way to the pommel).
+  pivot.copy(box.getCenter(new THREE.Vector3()));
+  pivot[axis] = guardAt + (hiltEnd - guardAt) * 0.3;
   const move = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01).multiply(new THREE.Matrix4().makeRotationFromQuaternion(spin)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
   const propDoc = new Document();
   const pbuf = propDoc.createBuffer();
@@ -266,5 +293,9 @@ if (propNode) {
   await propDoc.transform(dedup(), weld(), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   const pfile = `${OUT}/${id}_prop.glb`;
   fs.writeFileSync(pfile, await io.writeBinary(propDoc));
-  console.log(`${id}_prop: ${(fs.statSync(pfile).size / 1024).toFixed(0)} KB, ${(size[axis] / 100).toFixed(2)} m long (grip to tip ${(Math.abs((far > 0 ? box.max : box.min)[axis] - pivot[axis]) / 100).toFixed(2)} m)`);
+  // Its own version in the manifest, so a new sword isn't kept from the cache under the body's version.
+  const mf = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  mf.characters[id].propV = crypto.createHash('sha256').update(fs.readFileSync(pfile)).digest('hex').slice(0, 10);
+  fs.writeFileSync(manifestPath, JSON.stringify(mf, null, 1) + "\n");
+  console.log(`${id}_prop: ${(fs.statSync(pfile).size / 1024).toFixed(0)} KB, ${(size[axis] / 100).toFixed(2)} m long; guard at slice ${guardSlice} of ${SLICES}, hilt at the ${hiltAtMax ? 'max' : 'min'} end; grip to tip ${(Math.abs((hiltAtMax ? box.min : box.max)[axis] - pivot[axis]) / 100).toFixed(2)} m`);
 }

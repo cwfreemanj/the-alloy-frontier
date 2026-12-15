@@ -224,8 +224,9 @@ ENEMY_ANIMS.magma_warden = { ...WARDEN, attacks: { ...WARDEN.attacks, teeming: W
 ENEMY_ANIMS.frost_colossus = { ...WARDEN, attacks: { ...WARDEN.attacks, serac: WARDEN.attacks.slam } };
 // The Sow (14 Dec 2026): Muru's Stelae Knight (CC BY 4.0), its own greatsword in hand (Characters.ts prop), with the
 // Warden's Great Sword moves: the Runner Sweep is its sweep, the Pour a lunging thrust that lands ahead, and Tap the
-// Hearth an overhead slam into the floor round it. (tools/asset-pipeline/humanoid.mjs gave its rig Mixamo's axes.)
-ENEMY_ANIMS.sow = { ...WARDEN, model: 'stelae', heightM: 4.6, attacks: { sweep: WARDEN.attacks.sweep, pour: WARDEN.attacks.lunge, tap: WARDEN.attacks.slam } };
+// Hearth an overhead slam into the floor round it; its Casting Leap is the hounds' leap (Slaghound, Bramble Beast). It
+// walks and runs with the Warden's walk and run. (tools/asset-pipeline/humanoid.mjs gave its rig Mixamo's axes.)
+ENEMY_ANIMS.sow = { ...WARDEN, model: 'stelae', heightM: 4.6, attacks: { sweep: WARDEN.attacks.sweep, pour: WARDEN.attacks.lunge, tap: WARDEN.attacks.slam, leap: LEAP } };
 // The Merewife (14 Dec 2026): Vampy's Giant (Mutant) (CC BY 4.0; Mixamo's Warrok), a hulk of the mere, with the
 // Creature Pack's moves: she swipes, leaps down on you, punches, and roars up her spate.
 const ROAR: AttackAnim = { clip: 'mu_roar', shape: { lead: 0.6, after: 0.2, tail: 0.8 } };

@@ -24,11 +24,13 @@ Molten iron ran from the furnace down one main channel, the **sow**, into rows o
 the moulds looked like piglets feeding. Sources: [Wikipedia, Pig iron](https://en.wikipedia.org/wiki/Pig_iron) and
 [Etymonline](https://www.etymonline.com/word/pig%20iron), which also gives *sow* for a mass of metal from the 1400s.
 
-- **The Sow lies at the end of the Pig Bed,** too heavy to move, and turns slowly to whoever is nearest. It fights with what's
-  in reach:
+- **The Sow waits at the end of the Pig Bed,** a giant knight with a greatsword (Muru's Stelae Knight, since 14 Dec 2026).
+  Once the fight starts it walks the Pig Bed and comes after whoever it's fighting (it stood still until 14 Dec 2026).
+  It fights with:
   - a wide sweep;
   - a pour that marks a circle on the ground nine metres ahead first;
-  - tapping the hearth, a ring around itself.
+  - tapping the hearth, a ring around itself;
+  - a casting leap from 5 to 12 m off, like the hounds' pounce.
 - **Every so often it casts pigs:** small iron things that come out of the moulds along both walls and crawl to it.
 - **A pig that reaches the Sow is taken back in:** the Sow heals, and takes less damage for a while.
 - **So someone has to break the pigs off** while others fight. They're weak, but there are more of them than one player can

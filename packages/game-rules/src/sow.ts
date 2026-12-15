@@ -16,16 +16,19 @@ export const SOW: EnemyArchetype = {
   defense: 60,
   poise: 420,
   staggerDuration: 1.4,
-  // It doesn't move: it turns to whoever is nearest, and reaches them with a sweep or a pour.
-  walkSpeed: 0,
-  chaseSpeed: 0,
-  turnRate: 1.1,
+  // It walks the Pig Bed and comes after whoever it's fighting (14 Dec 2026, the creative director: it stood still), and
+  // leaps on them from afar like the hounds do; the pigs still crawl to wherever it is.
+  walkSpeed: 1.3,
+  chaseSpeed: 2.8,
+  turnRate: 1.6,
   detectRange: 40,
   leashRange: 1000,
   attackCooldown: [1.1, 1.9],
   attacks: [
     { id: 'sweep', name: 'Runner Sweep', windup: 1.0, active: 0.24, recovery: 0.9, damage: 46, range: 7, shape: 'arc', arcDeg: 170, heavy: true, weight: 3 },
     { id: 'pour', name: 'Pour', windup: 1.45, active: 0.3, recovery: 1.0, damage: 64, range: 13, minRange: 5, shape: 'circle', circleOffset: 9, circleRadius: 3.6, heavy: true, weight: 2 },
+    // The hounds' Pounce, at a boss's size: it springs from 5 to 12 m out and comes down blade first.
+    { id: 'leap', name: 'Casting Leap', windup: 0.95, active: 0.3, recovery: 1.2, damage: 58, range: 12, minRange: 5, shape: 'arc', arcDeg: 80, lunge: 7, heavy: true, weight: 2 },
     { id: 'tap', name: 'Tap the Hearth', windup: 1.7, active: 0.3, recovery: 1.3, damage: 52, range: 6, shape: 'circle', circleOffset: 0, circleRadius: 6.5, heavy: true, weight: 1 },
   ],
   hyperArmorActive: true,
