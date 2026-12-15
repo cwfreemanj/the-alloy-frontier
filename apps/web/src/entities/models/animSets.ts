@@ -51,7 +51,8 @@ const PLAYER_ATTACKS: Record<string, AttackAnim> = {
   // a forward thrust for a bolt, the overhead finisher for a blast.
   shot: { clip: 'p_block', shape: { lead: 0.7, after: 0.1, tail: 0.4 } },
   power_shot: { clip: 'p_block', shape: { lead: 0.8, after: 0.1, tail: 0.45 } },
-  bolt: { clip: 'p_light1', shape: { lead: 0.55, after: 0.12, tail: 0.45 } },
+  // A staff's bolt: the Universal Animation Library's cast (14 Dec 2026), the staff arm posed over it (Holds.ts).
+  bolt: { clip: 'ual_spell_simple_shoot', shape: { lead: 0.3, after: 0.12, tail: 0.5 } },
   blast: { clip: 'p_light3', shape: { lead: 0.7, after: 0.12, tail: 0.5 } },
 };
 
@@ -63,6 +64,15 @@ export const EMOTE_CLIPS: Record<string, string> = {
   cheer: 'npc_happy',
   laugh: 'npc_happy',
   look: 'npc_look',
+  // The Universal Animation Library (Quaternius, CC0; 14 Dec 2026).
+  dance: 'ual_dance',
+  sit: 'ual_sitting_idle',
+  talk: 'ual_idle_talking',
+  kneel: 'ual_fixing_kneeling',
+  shadowbox: 'ual_punch_cross',
+  conjure: 'ual_spell_simple_idle',
+  torch: 'ual_idle_torch',
+  crouch: 'ual_crouch_idle',
 };
 
 /** Player heights (m). The base bodies are scaled to these. */

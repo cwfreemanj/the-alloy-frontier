@@ -118,7 +118,11 @@ export class CombatFx {
     // Neal's combat pass of 10 Dec 2026: a special skill should look special from the start).
     const fire = a.element === 'fire';
     const charging = s.phase === 'windup' && (fire || !!SKILLS[a.id]);
-    if (charging && !o.charging) this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
+    if (charging && !o.charging) {
+      this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
+      // A cast skill draws its circle on the ground under the caster (Nova VFX: fire's sun, frost and storm's moon dial).
+      if (a.projectile) this.fx.nova.play(fire ? 'sigil' : a.element === 'ice' || a.element === 'thunder' ? 'sigil_ice' : 'sigil_grove', s.at.clone().setY(s.at.y + 0.06), { size: 2.6, flat: true, seconds: s.windup + 0.5 });
+    }
     o.charging = charging;
     if (charging) {
       if (fire) fireGather(this.fx, this.tip, s.k, dt);

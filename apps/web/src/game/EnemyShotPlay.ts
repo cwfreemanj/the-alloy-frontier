@@ -11,7 +11,8 @@ import type { EnemyShotInfo } from '@alloy/protocol';
 import { EnemyShots, burstHits, hitFrom, terrainHeight, type ColliderWorld, type EnemyShot, type ShotEnd, type ShotTarget } from '@alloy/world';
 import type { Enemy } from '../entities/Enemy';
 import { Telegraph, type Effects } from '../fx/Effects';
-import { enemyBurstFx, enemyShotLook, type EnemyShotLook } from '../fx/enemyEffects';
+import { enemyBurstFx, enemyShotLook, enemySpellVfx, type EnemyShotLook } from '../fx/enemyEffects';
+import type { VfxHandle } from '../fx/Vfx';
 import { shotImpact, shotTrail } from '../fx/shotEffects';
 import { shotModel } from './Projectiles';
 
@@ -27,6 +28,8 @@ export interface EnemyShotHooks {
 interface View {
   mesh: THREE.Object3D;
   look: EnemyShotLook;
+  /** A spell's Portable VFX head and trail. */
+  head?: VfxHandle;
   /** An area's: the circle where it will burst, its radius, and how far it had to go when first marked. */
   mark?: { t: Telegraph; radius: number; from: number; x: number; z: number };
 }
@@ -125,6 +128,7 @@ export class EnemyShotPlay {
 
   /** A shot ends: its burst over its area (exactly its radius), or what it does where it lands. */
   private landed(v: View, end: ShotEnd): void {
+    v.head?.stop();
     this.scene.remove(v.mesh);
     if (v.mark) {
       this.scene.remove(v.mark.t.group);
@@ -151,6 +155,12 @@ export class EnemyShotPlay {
     this.scene.add(mesh);
     const area = s.attack.projectile!.area;
     const view: View = { mesh, look };
+    if (look.model === 'bolt' && this.fx) {
+      // A spell flies as its element's Portable VFX shot, the bolt's own glow kept as its core.
+      const vl = enemySpellVfx(s.type);
+      view.head = this.fx.vfx.attach(vl.id, mesh, { colour: vl.colour, scale: (vl.scale * Math.max(1, r / 0.3)) / mesh.scale.x });
+      if (this.fx.vfx.has(vl.id)) mesh.children.forEach((c, i) => i > 0 && c !== view.head!.obj && (c.visible = false));
+    }
     if (area) {
       // Where it will burst, at the size it hits: the same radius the server measures.
       const t = new Telegraph('circle', area.radius, 360, s.attack.heavy);

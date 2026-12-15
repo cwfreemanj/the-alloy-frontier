@@ -106,6 +106,60 @@ export interface Trail {
   length: number;
 }
 
+/**
+ * A trail through `points` as a smooth curve (14 Dec 2026: the flight was choppy). The path's corners made the camera
+ * turn in jolts as it passed each one; through a Catmull-Rom curve (centripetal, so it doesn't overshoot) sampled every
+ * `step` metres, its heading changes a little every metre instead. Positions are along the curve by distance.
+ */
+export function smoothTrail(points: ReadonlyArray<{ x: number; z: number }>, step = 1): Trail {
+  const P = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) > 1e-6);
+  const pts: Array<{ x: number; z: number }> = [];
+  const at = (i: number) => P[Math.max(0, Math.min(P.length - 1, i))];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = i === 0 ? { x: 2 * P[0].x - P[1].x, z: 2 * P[0].z - P[1].z } : at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = i + 2 >= P.length ? { x: 2 * p2.x - p1.x, z: 2 * p2.z - p1.z } : at(i + 2);
+    const knot = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.max(1e-4, Math.sqrt(Math.hypot(b.x - a.x, b.z - a.z)));
+    const t1 = knot(p0, p1);
+    const t2 = t1 + knot(p1, p2);
+    const t3 = t2 + knot(p2, p3);
+    const n = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.z - p1.z) / (step * 0.5)));
+    for (let k = 0; k < n; k++) {
+      const t = t1 + ((t2 - t1) * k) / n;
+      const L = (a: { x: number; z: number }, b: { x: number; z: number }, ta: number, tb: number) => ({ x: ((tb - t) * a.x + (t - ta) * b.x) / (tb - ta), z: ((tb - t) * a.z + (t - ta) * b.z) / (tb - ta) });
+      const A1 = L(p0, p1, 0, t1);
+      const A2 = L(p1, p2, t1, t2);
+      const A3 = L(p2, p3, t2, t3);
+      const B1 = L(A1, A2, 0, t2);
+      const B2 = L(A2, A3, t1, t3);
+      pts.push(L(B1, B2, t1, t2));
+    }
+  }
+  pts.push(P[P.length - 1]);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const length = cum[cum.length - 1];
+  return {
+    length,
+    at(sv: number) {
+      const s = Math.max(0, Math.min(length, sv));
+      let lo = 0;
+      let hi = cum.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (cum[mid] <= s) lo = mid;
+        else hi = mid;
+      }
+      const a = pts[lo];
+      const b = pts[hi];
+      const L = cum[hi] - cum[lo] || 1;
+      const u = (s - cum[lo]) / L;
+      return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
+    },
+  };
+}
+
 export interface TitleTour {
   /** How long it hovers over the square before each flight (s). */
   hover: number;
@@ -130,8 +184,50 @@ export interface TitleTour {
 
 export const TITLE_TOUR: TitleTour = { hover: 6, blend: 5, speed: 4.2, side: 2.5, up: 5.5, ahead: 16, lookUp: 2.2, startS: 10, endMargin: 8, dip: 0.9, lag: 4.5 };
 
-/** The flight's shot `s` metres along: the workshop's offset and aim, averaged over the last `lag` metres. */
-export function flightShot(s: number, ground: (x: number, z: number) => number, trail: Trail, tour: TitleTour = TITLE_TOUR, clearance = TITLE_PATH.clearance): TitleShot {
+/**
+ * How much higher the flight must be `s` metres along to clear what stands by the trail (the gate, walls, roofs), as a
+ * smooth curve (14 Dec 2026, the creative director: "very choppy when it flies over the gate"). The camera used to be
+ * pushed up to each wall top the moment it was over it, a step in height and in its aim. Here the lift each metre needs
+ * is worked out once, taken as the most needed anywhere from `before` metres back to `after` metres ahead (so it rises
+ * before it gets there and comes down after), and smoothed twice: a gentle rise and fall, never short of what it needs.
+ */
+export function liftProfile(trail: Trail, ground: (x: number, z: number) => number, flyGround: (x: number, z: number) => number, tour: TitleTour = TITLE_TOUR, clearance = TITLE_PATH.clearance, before = 10, after = 18, blur = 9): (s: number) => number {
+  const n = Math.ceil(trail.length) + 1;
+  const need = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = trail.at(i);
+    const cx = p.x - p.tz * tour.side;
+    const cz = p.z + p.tx * tour.side;
+    const want = Math.max(flyGround(cx, cz), flyGround(p.x, p.z)) + clearance + 0.8;
+    need[i] = Math.max(0, want - (ground(p.x, p.z) + tour.up));
+  }
+  const win = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = Math.max(0, i - before); j <= Math.min(n - 1, i + after); j++) m = Math.max(m, need[j]);
+    win[i] = m;
+  }
+  const box = (src: Float64Array): Float64Array => {
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      let c = 0;
+      for (let j = Math.max(0, i - blur); j <= Math.min(n - 1, i + blur); j++) ((sum += src[j]), c++);
+      out[i] = sum / c;
+    }
+    return out;
+  };
+  const smooth = box(box(win));
+  return (sv: number) => {
+    const x = Math.max(0, Math.min(n - 1, sv));
+    const i = Math.floor(x);
+    const k = x - i;
+    return smooth[i] * (1 - k) + smooth[Math.min(n - 1, i + 1)] * k;
+  };
+}
+
+/** The flight's shot `s` metres along: the workshop's offset and aim, averaged over the last `lag` metres. `lift`: liftProfile. */
+export function flightShot(s: number, ground: (x: number, z: number) => number, trail: Trail, tour: TitleTour = TITLE_TOUR, clearance = TITLE_PATH.clearance, lift: ((s: number) => number) | null = null): TitleShot {
   const N = 8;
   const pos = { x: 0, y: 0, z: 0 };
   const look = { x: 0, y: 0, z: 0 };
@@ -140,10 +236,11 @@ export function flightShot(s: number, ground: (x: number, z: number) => number, 
     const p = trail.at(si);
     const a = trail.at(si + tour.ahead);
     pos.x += p.x - p.tz * tour.side;
-    pos.y += ground(p.x, p.z) + tour.up;
+    pos.y += ground(p.x, p.z) + tour.up + (lift?.(si) ?? 0);
     pos.z += p.z + p.tx * tour.side;
     look.x += a.x;
-    look.y += ground(a.x, a.z) + tour.lookUp;
+    // Its aim rises a little with it, so the horizon stays steady over a wall.
+    look.y += ground(a.x, a.z) + tour.lookUp + (lift?.(si) ?? 0) * 0.5;
     look.z += a.z;
   }
   for (const v of [pos, look]) {
@@ -177,6 +274,8 @@ export function titleTourShot(
   still = false,
   /** What the flight keeps above: the ground, and what stands on it (TitleSequence adds buildings and walls). */
   flyGround: (x: number, z: number) => number = ground,
+  /** The flight's smooth lift over what stands by the trail (liftProfile); without one, it keeps above flyGround as it goes. */
+  lift: ((s: number) => number) | null = null,
 ): { shot: TitleShot; veil: number } {
   const first = path.crane + tour.hover;
   if (still || t < first) return { shot: titleShot(t, ground, path, still), veil: 0 };
@@ -187,7 +286,7 @@ export function titleTourShot(
   const hover = titleShot(t, ground, path);
   if (u < fly) {
     const s = tour.startS + u * tour.speed;
-    const flight = flightShot(s, flyGround, trail, tour);
+    const flight = lift ? flightShot(s, ground, trail, tour, TITLE_PATH.clearance, lift) : flightShot(s, flyGround, trail, tour);
     const k = smoother(clamp01(u / tour.blend));
     const shot = k < 1 ? mix(hover, flight, k) : flight;
     // Fade out over the flight's last `dip` seconds.

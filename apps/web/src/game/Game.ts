@@ -107,6 +107,11 @@ import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type Pla
 import type { DepthsView } from '@alloy/protocol';
 import { DEPTHS_ZONE, DepthsClient } from './Depths';
 import { Critters } from '../world/Critters';
+import { EmoteWheel } from '../ui/EmoteWheel';
+import { Hearths } from '../fx/Vfx';
+import { NOVA_WARM, novaStrike } from '../fx/novaLooks';
+/** Seconds E is held for the emote wheel (a tap still talks or picks up). */
+const EMOTE_HOLD = 0.35;
 import { MineClient, type MineOp } from './Mine';
 import { FRONTIER_SPAWNS, MINE_SPAWNS, RARITY, mineReward } from '@alloy/frontier';
 
@@ -271,6 +276,11 @@ export class Game {
   readonly hud: Hud;
   /** Chat and emotes (docs/chat.md). */
   readonly chat: ChatBox;
+  /** The emote wheel (hold E), and how long E has been held. */
+  private emoteWheel!: EmoteWheel;
+  /** Flames on the braziers and the forge's hearth near the camera (fx/Vfx.ts). */
+  private hearths!: Hearths;
+  private eHeld = 0;
   /** The party list and invites (docs/parties.md). */
   readonly party: PartyFrame;
   /** Trades with other players (docs/trading.md). */
@@ -403,6 +413,11 @@ export class Game {
     this.ground = new GroundItems(this.scene);
     this.scene.add(this.stones.group);
     this.projectiles = new Projectiles(this.scene, this.effects);
+    this.projectiles.localWeapon = () => this.weapon()?.blueprintId;
+    // The Portable VFX effects (fx/Vfx.ts), fetched in the background.
+    void this.effects.vfx.load();
+    this.effects.nova.warm(...NOVA_WARM);
+    this.hearths = new Hearths(this.effects.vfx, this.world.fires);
     this.shieldThrow = new ShieldThrow({ scene: this.scene, effects: this.effects, enemies: () => this.enemies, body: () => this.player.body.root, hand: () => this.player.body.lHand.getWorldPosition(new THREE.Vector3()), land: (e, a) => this.landHit(e, a) });
     this.enemyShots = new EnemyShotPlay(this.scene, this.effects, this.world.colliders, {
       enemy: (id) => this.enemies.find((e) => e.id === id),
@@ -614,6 +629,21 @@ export class Game {
     });
     this.playerMenu = new PlayerMenu(this.chat.actions);
     uiRoot.append(this.chat.el, this.party.el, this.playerMenu.el, this.duel.el);
+    this.emoteWheel = new EmoteWheel({
+      play: (id) => this.chat.playEmote(id),
+      // The cursor freed to point at a slot (as Alt frees it: no pause), and the mouse taken back after.
+      opened: () => {
+        if (!this.input.pointerLocked) return;
+        this.cursorFree = true;
+        this.input.exitPointerLock();
+      },
+      closed: () => {
+        if (!this.cursorFree || this.lockUnavailable || this.modal !== null) return;
+        this.lockRequestedAt = performance.now();
+        this.input.requestPointerLock();
+      },
+    });
+    uiRoot.append(this.emoteWheel.el);
     this.worldStatusEl = h('div', { class: 'world-status', 'data-testid': 'world-status' });
     uiRoot.append(this.worldStatusEl);
 
@@ -991,7 +1021,7 @@ export class Game {
       const from = r.shotFrom() ?? r.position.clone().addScaledVector(dir, 0.5).setY(r.position.y + SHOT_HEIGHT);
       const near = this.enemies.filter((e) => e.brain.alive && inArc(r.pos2, r.yaw, e.pos2, a.range, a.arcDeg, e.def.radius)).sort((x, y) => dist2(x.pos2, r.pos2) - dist2(y.pos2, r.pos2))[0];
       const aimAt = near ? () => (near.brain.alive ? near.position.clone().setY(near.position.y + AIM_HEIGHT * near.def.scale) : null) : null;
-      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff', a.id);
+      this.projectiles.launch(a.projectile.kind, from, dir, a.projectile.speed, a.range, aimAt, null, r.state?.wpn?.imb ? '#7ff0ff' : '#c9a2ff', a.id, { weapon: r.state?.wpn?.bp });
       return;
     }
     // A plain swing: its trail follows the blade (stepCombatFx).
@@ -1135,6 +1165,7 @@ export class Game {
           if (e.stamina > 0) c.stamina.current = Math.min(c.stamina.max, c.stamina.current + e.stamina);
           this.audio.sfx('drink');
           this.effects.ring(this.player.position, e.heal > 0 ? '#7fd28a' : '#d9b44a', 1.8, 0.6);
+          if (e.heal > 0) this.effects.nova.play('renew', new THREE.Vector3(0, 1, 0), { size: 2.2, seconds: 2 }, this.player.object);
           this.effects.sparks(this.player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), e.heal > 0 ? '#7fd28a' : '#ffd27a', 14, 1.5);
           this.hud.toast([e.heal > 0 ? `+${e.heal} health` : '', e.stamina > 0 ? `+${e.stamina} stamina` : ''].filter(Boolean).join(' · '), 'good');
           this.applyCharacterStats();
@@ -1145,6 +1176,7 @@ export class Game {
           if (e.levels > 0) {
             this.audio.sfx('levelUp');
             this.effects.ring(this.player.position, '#ffd27a', 2.4, 0.8);
+            this.effects.nova.play('ascend', new THREE.Vector3(0, 1.1, 0), { size: 3 }, this.player.object);
           }
           if (e.kind === 'weapon') {
             const f = e.family ?? 'longsword';
@@ -1629,6 +1661,7 @@ export class Game {
     this.world.containers.update(rawDt, this.time, (id) => containerCooldown(this.session, id) > 0);
     if (this.started) this.stepCombatFx(rawDt);
     this.effects.update(rawDt);
+    this.hearths.update(rawDt, this.camera.position);
     this.ground.update(rawDt);
     this.stones.update(this.time, this.player.position, this.started ? this.marksWanted() : [], this.session.data.marks ?? []);
     this.projectiles.update(rawDt);
@@ -1870,6 +1903,7 @@ export class Game {
 
     this.updateGathering(dt);
     this.updateInteraction();
+    this.updateEmoteWheel(rawDt);
     this.updateHealthRegen(dt);
     this.updateDeath(rawDt);
 
@@ -1952,6 +1986,7 @@ export class Game {
     } else if (e.type === 'dodge_start') {
       this.player.beginDodge(dir);
       this.audio.sfx('dodge');
+      this.effects.nova.play('warp', this.player.position.clone().setY(this.player.position.y + 0.9), { size: 1.8, speed: 1.6 });
     }
   }
 
@@ -2104,6 +2139,7 @@ export class Game {
         const hp = e.position.clone();
         hp.y += 1.2 * e.def.scale;
         this.effects.impact(hp, out.crit ? '#ffb03a' : '#ffd8a8', 12, a.heavy || out.crit);
+        novaStrike(this.effects, hp, { crit: out.crit, heavy: a.heavy, ranged: !!a.projectile });
         if (a.id === 'storm_arc') this.stormStruck(e);
         else if (isSkill(a.id)) skillHit(this.effects, a, hp);
         if (shatter) this.shattered(e);
@@ -2121,6 +2157,7 @@ export class Game {
       const hitPos = e.position.clone();
       hitPos.y += 1.2 * e.def.scale;
       this.effects.impact(hitPos, res.guarded ? '#7fdcff' : out.crit ? '#ffb03a' : '#ffd8a8', res.guarded ? 8 : 14, a.heavy || out.crit || res.killed);
+      novaStrike(this.effects, hitPos, { crit: out.crit, heavy: a.heavy, ranged: !!a.projectile, guardBroken: res.guardBroken });
       if (a.id === 'storm_arc') this.stormStruck(e);
       else if (isSkill(a.id)) skillHit(this.effects, a, hitPos, { guardBroken: res.guardBroken, killed: res.killed });
       this.audio.sfx(res.guarded ? 'guarded' : out.crit ? 'crit' : 'hit');
@@ -2252,6 +2289,7 @@ export class Game {
     const p = this.player.position.clone();
     p.y += 1.2;
     this.effects.impact(p, out.blocked ? '#7fdcff' : '#ff5a3a', out.blocked ? 10 : 8, heavy);
+    if (out.guardBroken) this.effects.nova.play('shatter', p, { size: 2.2 });
     enemyStrikeFx(this.effects, e.spawn.type, p);
     if (sp.visible) this.hud.damageNumber(sp.x, sp.y, out.blocked ? `BLOCKED ${Math.round(out.damage)}` : out.guardBroken ? 'GUARD BROKEN' : `-${Math.round(out.damage)}`, 'player');
     if (out.killed) {
@@ -2270,6 +2308,7 @@ export class Game {
     p.y += 1.2 * e.def.scale;
     this.effects.impact(p, '#d8f3ff', 24, true);
     this.effects.impact(p, '#8fd8ff', 14, true);
+    this.effects.nova.play('frost', p, { size: 2.6 });
   }
 
   /** Embâcle: the roll carried you through this enemy's blow, so it's chilled; then Embâcle rests (docs/awakenings.md). */
@@ -2507,6 +2546,21 @@ export class Game {
       if (seen) consider('player', seen.id, `View ${seen.name}`, 0.5);
     }
     return best;
+  }
+
+  /** Hold E (with nothing open) for the emote wheel; let go to play what's pointed at (ui/EmoteWheel.ts). */
+  private updateEmoteWheel(dt: number): void {
+    const w = this.emoteWheel;
+    const held = this.input.held('interact');
+    if (w.isOpen) {
+      if (!held && this.eHeld > 0) w.release();
+      if (this.modal !== null || !this.player.combat.alive) w.close();
+    } else if (held && this.modal === null && this.started && !this.chat.typing && this.player.combat.alive) {
+      this.eHeld += dt;
+      if (this.eHeld >= EMOTE_HOLD) w.open();
+      return;
+    }
+    if (!held) this.eHeld = 0;
   }
 
   private updateInteraction(): void {

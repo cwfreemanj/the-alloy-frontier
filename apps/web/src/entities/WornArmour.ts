@@ -5,6 +5,7 @@
  * Shared by the Armour Lab and the game (which loads this on demand, with the generator).
  */
 import * as THREE from 'three';
+import { buildMantle } from './CapeMantle';
 import type { CharacterBody } from './models/Characters';
 import { attachAtRest, helmetFit, skullOf } from './Gear';
 import { BodySkin, skinToBody } from './ArmourSkin';
@@ -119,7 +120,21 @@ export function girthOf(body: CharacterBody): GirthFit | null {
   return girths.get(body)!;
 }
 
-function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limited: boolean, girth: boolean, under?: THREE.Object3D[]): THREE.Object3D[] {
+/** The cape's outside cloth (not its lining): of its cloth parts, the one lying farthest back. */
+function outerCloth(parts: THREE.Mesh[]): THREE.Material {
+  let best = parts[0];
+  let bestZ = Infinity;
+  for (const m of parts) {
+    if (!/^cloth/.test(m.name)) continue;
+    const P = m.geometry.getAttribute('position');
+    let z = 0;
+    for (let i = 0; i < P.count; i++) z += P.getZ(i);
+    if (z / P.count < bestZ) ((bestZ = z / P.count), (best = m));
+  }
+  return best.material as THREE.Material;
+}
+
+function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limited: boolean, girth: boolean, under?: THREE.Object3D[], beneath?: THREE.Object3D[]): THREE.Object3D[] {
   // Hard pieces stay rigid: a hat's brim picked up shoulder weights and folded as the arms moved.
   if (RIGID.has(type)) return wearRigid(body, type, spec);
   const skin = BodySkin.of(body);
@@ -164,9 +179,23 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
         shoulders = new ShoulderReach(pts, { left: arm, right: armR });
         drapeOverPauldrons(geos, shoulders);
       }
+      // Its mantle and clasps (CapeMantle, 14 Dec 2026): over the neck and shoulders, pinned at the collarbones.
+      const cloth = outerCloth(parts);
+      const mantle = buildMantle(body, cloth, parts.map((m) => m.geometry), restPoints(body, [...(under ?? []), ...(beneath ?? [])]), (n) => restMetres(body, n));
+      const pinned = mantle ? attachAtRest(body, 'Spine2', new THREE.Group().add(mantle.mantle, mantle.cord, ...mantle.clasps), () => new THREE.Matrix4()) : null;
       // As cloth, the forge's way (playtest 3 Dec), kept out of the pauldrons; the chain of bones if it can't be.
       const capes = clothCape(body, parts, shoulders) ?? skinCape(body, parts);
-      if (capes) return capes;
+      if (capes) {
+        // The mantle rides the upper spine, but comes and goes with the cape (taken off, put back on).
+        const bone = pinned?.parent;
+        if (pinned && bone) {
+          capes[0].addEventListener('removed', () => pinned.removeFromParent());
+          capes[0].addEventListener('added', () => bone.add(pinned));
+          capes[0].userData.mantle = pinned;
+        }
+        return capes;
+      }
+      pinned?.removeFromParent();
     }
   }
   // Capes hang free of the body: they aren't fitted to its girth.
@@ -251,8 +280,8 @@ function wearRigid(body: CharacterBody, type: ArmourType, spec: LookSpec): THREE
  * Put one piece on a character. Returns what was added (to remove later). `under`: pieces already worn that a cape lies
  * over (pauldrons): wear it after them.
  */
-export function wearPiece(body: CharacterBody, type: ArmourType, spec: LookSpec, opts: { fit?: ArmourFitMode; girth?: boolean; under?: THREE.Object3D[] } = {}): THREE.Object3D[] {
+export function wearPiece(body: CharacterBody, type: ArmourType, spec: LookSpec, opts: { fit?: ArmourFitMode; girth?: boolean; under?: THREE.Object3D[]; beneath?: THREE.Object3D[] } = {}): THREE.Object3D[] {
   const fit = opts.fit ?? 'limited';
   if (fit === 'rigid') return wearRigid(body, type, spec);
-  return wearSkinned(body, type, spec, fit === 'limited', opts.girth ?? true, opts.under);
+  return wearSkinned(body, type, spec, fit === 'limited', opts.girth ?? true, opts.under, opts.beneath);
 }

@@ -53,6 +53,13 @@ export const EMOTES: readonly EmoteDef[] = [
   { id: 'shrug', label: 'Shrug', text: 'shrugs.' },
   { id: 'sit', label: 'Sit', text: 'sits down.' },
   { id: 'look', label: 'Look around', text: 'looks around.' },
+  // From the Universal Animation Library (14 Dec 2026), for the emote wheel.
+  { id: 'talk', label: 'Chat', text: 'chats away.' },
+  { id: 'kneel', label: 'Kneel', text: 'kneels.' },
+  { id: 'shadowbox', label: 'Shadowbox', text: 'shadowboxes.' },
+  { id: 'conjure', label: 'Conjure', text: 'conjures a little light.' },
+  { id: 'torch', label: 'Raise a light', text: 'holds up a light.' },
+  { id: 'crouch', label: 'Crouch', text: 'crouches low.' },
 ];
 
 export function emoteDef(id: unknown): EmoteDef | null {

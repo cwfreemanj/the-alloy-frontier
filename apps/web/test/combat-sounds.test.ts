@@ -200,7 +200,8 @@ describe('bows and staffs', () => {
       }
     };
     shots.launch('arrow', new THREE.Vector3(at.x, at.y + 1.3, at.z), new THREE.Vector3(0, 0, 1), 30, 18, () => target, () => arrived++, '#ffffff');
-    expect(names()).toEqual(['bowRelease']);
+    // The arrow's own loose: the twang and its whistle (14 Dec 2026).
+    expect(names()).toEqual(['arrowLoose']);
     fly();
     expect(arrived).toBe(1);
     expect(names()).toContain('arrowHit');

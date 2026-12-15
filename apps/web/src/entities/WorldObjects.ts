@@ -129,7 +129,8 @@ export class Npc {
     if (!this.seen) return;
     dt = this.owed;
     this.owed = 0;
-    if (this.body instanceof CharacterBody) this.body.update(dt, { kind: 'loco', speed: this.speedNow < 0.05 ? 0 : this.speedNow });
+    // Someone come to talk: standing at their post, they talk with their hands (the Universal Animation Library).
+    if (this.body instanceof CharacterBody) this.body.update(dt, near && this.talkable && this.speedNow < 0.05 ? { kind: 'loop', clip: 'ual_idle_talking', fade: 0.4 } : { kind: 'loco', speed: this.speedNow < 0.05 ? 0 : this.speedNow });
     else {
       const walking = this.speedNow > 0.05;
       this.walkPhase += dt * 7 * Math.min(1.2, this.speedNow / 2.5 + 0.2);

@@ -50,6 +50,8 @@ export interface PlayerAnimInput {
   emote?: string | null;
   /** How the weapon in hand is held (Holds.ts): a greatsword and a staff have clips of their own. */
   hold?: Hold;
+  /** Seconds since a blow landed on them (a flinch, standing; the Universal Animation Library's hit), or null. */
+  hurt?: number | null;
 }
 
 /** Standing still, not doing anything (the title screen, the Character screen). */
@@ -81,12 +83,16 @@ export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   }
   if (i.blocking) return { kind: 'loop', clip: A.block!, fade: 0.1 };
   if (i.airTime !== null) return { kind: 'clip', clip: A.jump!, time: 0.12 + i.airTime, fade: 0.1 };
+  // A flinch where a blow lands, standing still (14 Dec 2026: the Universal Animation Library).
+  if (i.hurt != null && i.hurt < HURT_SECONDS && i.phase === 'idle' && i.speed < 0.6 && !i.blocking && i.airTime === null) return { kind: 'clip', clip: 'ual_hit_chest', time: i.hurt, fade: 0.05 };
   const emoteClip = i.emote && i.phase === 'idle' && i.speed < 0.3 ? EMOTE_CLIPS[i.emote] : undefined;
   if (emoteClip) return { kind: 'loop', clip: emoteClip, fade: 0.25 };
   return { kind: 'loco', speed: i.speed, dirX: i.dirX, dirZ: i.dirZ, set: A.loco };
 }
 
 export const PLAYER_RADIUS = 0.4;
+/** How long the flinch plays (its clip's length). */
+const HURT_SECONDS = 0.33;
 // Speeds live in the shared rules so the server's speed check matches them.
 export { BLOCK_SPEED, SPRINT_SPEED, WALK_SPEED } from '@alloy/game-rules';
 import { BLOCK_SPEED, SPRINT_SPEED, WALK_SPEED } from '@alloy/game-rules';
@@ -104,6 +110,9 @@ export class Player {
   character: PlayerCharacterId;
   readonly object = new THREE.Group();
   private deadTime = 0;
+  /** Health last frame, and seconds since it last fell (the flinch). */
+  private lastHealth = -1;
+  private hurtT: number | null = null;
   private airTime = 0;
   private moveLocal = { x: 0, z: 1 };
   position = new THREE.Vector3();
@@ -330,6 +339,9 @@ export class Player {
     const c = this.combat;
     this.deadTime = c.alive ? 0 : this.deadTime + dt;
     this.airTime = this.grounded ? 0 : this.airTime + dt;
+    if (this.lastHealth >= 0 && c.alive && c.health < this.lastHealth - 0.01) this.hurtT = 0;
+    else if (this.hurtT !== null) this.hurtT = this.hurtT + dt > 1 ? null : this.hurtT + dt;
+    this.lastHealth = c.health;
     if (this.body instanceof CharacterBody) {
       const dur = c.phase === 'windup' ? c.durations.windup : c.phase === 'active' ? c.durations.active : c.phase === 'recovery' ? c.durations.recovery : c.phase === 'dodge' ? DODGE.duration : 1;
       const input: PlayerAnimInput = {
@@ -347,6 +359,7 @@ export class Player {
         dirZ: this.moveLocal.z,
         emote: this.emote,
         hold: this.sword.hold,
+        hurt: this.hurtT,
       };
       this.grip.input = input;
       this.body.update(dt, playerAnimRequest(input));

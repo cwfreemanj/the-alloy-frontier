@@ -49,6 +49,13 @@ interface Shown {
   lid?: string;
   at?: number;
 }
+/** An emote's words for yourself: "waves." → "wave.", "shadowboxes." → "shadowbox.". */
+export function youForm(text: string): string {
+  return /^\w+(?:x|ch|sh|ss)es\b/.test(text) ? text.replace(/^(\w+?)es\b/, '$1') : text.replace(/^(\w+?)s\b/, '$1');
+}
+
+/** Whose emote is yours when there's no world server (offline): the game reads it with emoteOf(null). */
+const LOCAL = 'local';
 /** How long an emote's animation plays (or until the player moves). */
 const EMOTE_MS = 8000;
 
@@ -269,10 +276,26 @@ export class ChatBox {
 
   private emote(e: string): 'sent' | 'none' {
     if (!this.hooks.send({ t: 'emote', e })) {
-      this.system('Emotes need the world server, and you are playing offline.');
+      // Offline: played on your own character only (14 Dec 2026: the emote wheel works anywhere).
+      this.emoteHere(e);
       return 'none';
     }
     return 'sent';
+  }
+
+  /** Play an emote (the emote wheel): to people nearby when online (the server sends it back), here either way. */
+  playEmote(e: string): void {
+    if (!emoteDef(e)) return;
+    if (this.emote(e) === 'sent') this.emoteHere(e, false);
+  }
+
+  /** Your own emote, played here at once (offline, or ahead of the server's echo). */
+  private emoteHere(e: string, say = true): void {
+    const def = emoteDef(e);
+    if (!def) return;
+    const me = this.hooks.myId() ?? LOCAL;
+    if (say) this.add('emote', null, `You ${youForm(def.text)}`);
+    this.emotes.set(me, { e, at: performance.now() });
   }
 
   /** A line only this player sees. */
@@ -359,17 +382,18 @@ export class ChatBox {
 
   /** The emote a player is playing (it stops when they move; see the callers). */
   emoteOf(id: string | null): string | null {
-    const x = id ? this.emotes.get(id) : undefined;
+    const key = id ?? LOCAL;
+    const x = this.emotes.get(key);
     if (!x) return null;
     if (performance.now() - x.at > EMOTE_MS) {
-      this.emotes.delete(id!);
+      this.emotes.delete(key);
       return null;
     }
     return x.e;
   }
 
   stopEmote(id: string | null): void {
-    if (id) this.emotes.delete(id);
+    this.emotes.delete(id ?? LOCAL);
   }
 
   /** Every system line, for the activity log (playtest 3 Dec: trades, invites, friends coming online). */

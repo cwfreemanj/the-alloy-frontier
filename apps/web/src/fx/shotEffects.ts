@@ -8,6 +8,7 @@ import type { Sfx } from '../audio/GameAudio';
 import { colourOf, type Effects } from './Effects';
 import { CELL } from './fxTextures';
 import { groundNear } from './Decals';
+import type { NovaId } from './Nova';
 
 export interface ShotLook {
   /** Behind it in flight: a faint streak, a bright tracer, sparkles, or fire and smoke. */
@@ -19,6 +20,9 @@ export interface ShotLook {
   impact: 'arrow' | 'pierce' | 'cut' | 'thump' | 'burst' | 'blast' | 'explosion';
   /** A flash where it's let go. */
   release: boolean;
+  /** A Nova VFX flipbook where it lands (fx/Nova.ts), and how big. */
+  nova?: NovaId;
+  novaSize?: number;
 }
 
 /** Each shot's look, from the attack that made it (`colour`: the weapon's, for plain shots). */
@@ -28,17 +32,17 @@ export function shotLook(attackId: string | undefined, kind: 'arrow' | 'bolt', c
     case 'rain_of_arrows':
       return { trail: 'tracer', colour: '#cfe8ff', scale: 0.9, impact: 'arrow', release: true };
     case 'fire_arrow':
-      return { trail: 'fire', colour: '#ff7a2a', scale: 1, impact: 'burst', release: true };
+      return { trail: 'fire', colour: '#ff7a2a', scale: 1, impact: 'burst', release: true, nova: 'fault', novaSize: 1.6 };
     case 'ice_arrow':
-      return { trail: 'tracer', colour: '#9fe8ff', scale: 1.1, impact: 'pierce', release: true };
+      return { trail: 'tracer', colour: '#9fe8ff', scale: 1.1, impact: 'pierce', release: true, nova: 'frost', novaSize: 2 };
     case 'thunder_arrow':
-      return { trail: 'spark', colour: '#8fd8ff', scale: 1.2, impact: 'burst', release: true };
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.2, impact: 'burst', release: true, nova: 'sky', novaSize: 2.4 };
     case 'double_shot':
       return { trail: 'tracer', colour: '#e8f6ff', scale: 0.9, impact: 'arrow', release: true };
     case 'chain_lightning':
-      return { trail: 'spark', colour: '#8fd8ff', scale: 1.3, impact: 'burst', release: true };
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.3, impact: 'burst', release: true, nova: 'chain', novaSize: 2.6 };
     case 'fireball':
-      return { trail: 'fire', colour: '#ff7a2a', scale: 2, impact: 'explosion', release: true };
+      return { trail: 'fire', colour: '#ff7a2a', scale: 2, impact: 'explosion', release: true, nova: 'inferno', novaSize: 3.4 };
     default:
       return kind === 'bolt' ? { trail: 'spark', colour, scale: 0.8, impact: 'burst', release: false } : { trail: 'arrow', colour, scale: 1, impact: 'arrow', release: false };
   }
@@ -89,9 +93,11 @@ export function shotTrail(fx: Effects, look: ShotLook, pos: THREE.Vector3, dir: 
 /** What each kind of landing sounds like. */
 const IMPACT_SOUND: Record<ShotLook['impact'], Sfx> = { arrow: 'arrowHit', pierce: 'arrowHit', cut: 'arrowHit', thump: 'skillKnock', burst: 'castBurst', blast: 'blast', explosion: 'explosion' };
 
-/** A shot let go at `at`, going `dir`. */
-export function shotRelease(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: THREE.Vector3): void {
-  fx.sound(look.trail === 'fire' ? 'fireWhoosh' : look.trail === 'spark' ? 'castRelease' : 'bowRelease', at, look.release ? 0.9 : 0.7);
+/** A shot let go at `at`, going `dir` (`own`: its own sound, if it has one). */
+export function shotRelease(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: THREE.Vector3, own?: Sfx): void {
+  // Its own sound (each staff's, the arrow's whistle: fx/vfxLooks.ts), and a fire shot's whoosh under it.
+  if (own) fx.sound(own, at, look.release ? 0.9 : 0.75);
+  if (!own || look.trail === 'fire') fx.sound(look.trail === 'fire' ? 'fireWhoosh' : look.trail === 'spark' ? 'castRelease' : 'bowRelease', at, look.release ? 0.9 : 0.7);
   if (!look.release) return;
   fx.flare(at, look.colour, 0.5 * look.scale, 0.09, 1.4);
   fx.spray({ count: fx.n(5, 2), at, dir, cone: 0.5, speed: [2, 5], life: [0.12, 0.25], size: [0.025, 0.04], color: look.colour, intensity: 1.6, drag: 3, cell: CELL.streak, stretch: 0.04 });
@@ -103,6 +109,7 @@ export function shotImpact(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: 
   const s = look.scale;
   const col = look.colour;
   fx.sound(IMPACT_SOUND[look.impact], at, look.impact === 'arrow' ? 0.7 : 1);
+  if (look.nova && !fx.far(at)) fx.nova.play(look.nova, at.clone().setY(at.y + (look.nova === 'inferno' || look.nova === 'frost' || look.nova === 'fault' ? 0.6 : 0.2)), { size: look.novaSize ?? 2 });
   switch (look.impact) {
     case 'arrow':
       fx.spray({ count: fx.n(4, 2), at, dir: v.copy(dir).negate(), cone: 1, speed: [1, 3], up: 0.8, life: [0.15, 0.3], size: [0.02, 0.035], color: col, intensity: 1.2, gravity: 10, cell: CELL.streak, stretch: 0.03 });
