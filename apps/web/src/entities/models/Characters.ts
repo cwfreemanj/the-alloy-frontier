@@ -89,6 +89,8 @@ interface CharacterMeta {
    * model's own size): the Stelae Knight's greatsword. `body.prop()` gives a copy for the hand.
    */
   prop?: string;
+  /** The prop file's own version (cache-busting apart from the body's). */
+  propV?: string;
 }
 
 interface Manifest {
@@ -228,7 +230,7 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
           // A model unit is a centimetre. From the middle of the body, 1.6 times its height holds every move: an
           // outstretched arm, a fall, and the hounds' leap, which goes farthest (1.5: out-of-sight.test.ts checks).
           readySkins(scene, new THREE.Vector3(0, meta.heightCm / 2, 0), meta.heightCm * 1.6, meta.base);
-          const prop = meta.prop ? (await loader.loadAsync(`${base}${meta.prop}?v=${meta.v}`).catch(() => null))?.scene : undefined;
+          const prop = meta.prop ? (await loader.loadAsync(`${base}${meta.prop}?v=${meta.propV ?? meta.v}`).catch(() => null))?.scene : undefined;
           prop?.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : null));
           lib.templates.set(f.key, { meta, scene, rest: captureRest(scene), prop });
         }
