@@ -35,6 +35,9 @@ function init(): void {
 }
 
 /** The game-ready model for a workshop recipe id (null if unknown). */
+/** Parts that are a drawn flame: left out, the fire effect burns there instead. */
+const FLAME_PARTS = new Set(['Flame']);
+
 export function gameModel(id: string): GameModel | null {
   if (cache.has(id)) return cache.get(id)!;
   init();
@@ -43,7 +46,10 @@ export function gameModel(id: string): GameModel | null {
     cache.set(id, null);
     return null;
   }
-  const opt = optimizeForGame(buildModel(r, bank!));
+  const built = buildModel(r, bank!);
+  // A model's modelled flame (the brazier's cone) gives way to the Nova Orbit fire (fx/Vfx.ts Hearths, 14 Dec 2026).
+  for (const c of [...built.children]) if (FLAME_PARTS.has(c.name)) built.remove(c);
+  const opt = optimizeForGame(built);
   const box = new THREE.Box3().setFromObject(opt);
   const size = box.getSize(new THREE.Vector3());
   const parts = (opt.children as THREE.Mesh[]).map((m) => {

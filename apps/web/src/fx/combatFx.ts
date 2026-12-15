@@ -4,6 +4,7 @@
  * been posed.
  */
 import * as THREE from 'three';
+import { poolOf } from './vfxLooks';
 import { SKILLS, type AttackDefinition } from '@alloy/game-rules';
 import type { SwordVisual } from '../entities/Weapons';
 import { trailStyle, type Effects } from './Effects';
@@ -121,7 +122,11 @@ export class CombatFx {
     if (charging && !o.charging) {
       this.fx.sound(fire ? 'fireGather' : 'skillCharge', s.at, 0.8);
       // A cast skill draws its circle on the ground under the caster (Nova VFX: fire's sun, frost and storm's moon dial).
-      if (a.projectile) this.fx.nova.play(fire ? 'sigil' : a.element === 'ice' || a.element === 'thunder' ? 'sigil_ice' : 'sigil_grove', s.at.clone().setY(s.at.y + 0.06), { size: 2.6, flat: true, seconds: s.windup + 0.5 });
+      // (Nova Orbit's Summoning Pool, 14 Dec 2026, in the element's colours: a 3D circle rising off the ground.)
+      if (a.projectile) {
+        const pool = this.fx.vfx.loop(poolOf(fire ? 'fire' : a.element), s.at.clone().setY(s.at.y + 1.03 * 0.7), { scale: 0.7 });
+        this.fx.after(s.windup + 0.4, () => pool.stop());
+      }
     }
     o.charging = charging;
     if (charging) {

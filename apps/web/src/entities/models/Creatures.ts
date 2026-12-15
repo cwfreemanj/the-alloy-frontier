@@ -47,6 +47,12 @@ export interface CreatureSpec {
   yaw?: number;
   /** A wash over its own colours (multiplied in), with a faint glow of its own: a frost on rock, say. */
   tint?: { color: string; glow?: string; glowStrength?: number };
+  /**
+   * Frost forming on it (14 Dec 2026, the creative director: the Frazil's tint "too dark ... more like frost forming on
+   * the stones"): its own colours a little brighter, and rime in patches, thickest on what faces up and in its hollows'
+   * edges, sparkling faintly. `amount`: how much of it is frosted (0 to 1).
+   */
+  frost?: { amount: number; colour?: string; brighten?: number };
 }
 
 /** Models here that aren't enemies: ambient life (world/Critters.ts). */
@@ -87,7 +93,7 @@ export const CREATURES: Record<string, CreatureSpec> = {
     moveSpeed: 1.3,
     attack: { clip: 'attack6' },
     attacks: { sliver: { clip: 'attack6' } },
-    tint: { color: '#d4ecff', glow: '#1d3a52', glowStrength: 0.35 },
+    frost: { amount: 0.6, colour: '#eef7ff', brighten: 1.5 },
   },
   // The Quarry Sentinel, a construct guard with a glowing core: BlakkMato's Boss Emiss Test (CC BY 4.0). It came as a
   // still mesh; tools/asset-pipeline/sentinel-rig.mjs gave it a skeleton and its clips (12 Dec 2026): a breathing idle,
@@ -388,6 +394,7 @@ export class CreatureBody {
             c.emissiveIntensity = tint.glowStrength ?? 0.25;
           }
         }
+        if (t.spec.frost) frostOver(c, t.spec.frost, t.scale);
         c.userData.baseEmissive = '#' + c.emissive.getHexString();
         c.userData.baseIntensity = c.emissiveIntensity;
         this.materials.push(c);
@@ -638,4 +645,55 @@ export class CreatureBody {
 export function createCreature(type: string): CreatureBody | null {
   const t = templates.get(type);
   return t ? new CreatureBody(t) : null;
+}
+
+/**
+ * Rime on a material (CreatureSpec.frost): in its own space (it moves with the creature), patches of frost from a value
+ * noise, thickest on faces turned up, over its own colours made a little brighter; a faint sparkle where it's thick.
+ * `scale`: the model's scale to metres, so the patches are a hand's breadth whatever its units.
+ */
+function frostOver(m: THREE.MeshStandardMaterial, f: NonNullable<CreatureSpec['frost']>, scale: number): void {
+  const colour = new THREE.Color(f.colour ?? '#eef7ff');
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFrost = { value: f.amount };
+    sh.uniforms.uFrostColour = { value: colour };
+    sh.uniforms.uFrostScale = { value: scale * 5.5 };
+    sh.uniforms.uFrostBright = { value: f.brighten ?? 1.15 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFrostPos;\nvarying vec3 vFrostN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrostPos = transformed;\nvFrostN = objectNormal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vFrostPos;
+varying vec3 vFrostN;
+uniform float uFrost;
+uniform vec3 uFrostColour;
+uniform float uFrostScale;
+uniform float uFrostBright;
+float frostHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float frostNoise(vec3 p) {
+  vec3 i = floor(p); vec3 q = fract(p); q = q * q * (3.0 - 2.0 * q);
+  return mix(mix(mix(frostHash(i), frostHash(i + vec3(1, 0, 0)), q.x), mix(frostHash(i + vec3(0, 1, 0)), frostHash(i + vec3(1, 1, 0)), q.x), q.y),
+             mix(mix(frostHash(i + vec3(0, 0, 1)), frostHash(i + vec3(1, 0, 1)), q.x), mix(frostHash(i + vec3(0, 1, 1)), frostHash(i + vec3(1, 1, 1)), q.x), q.y), q.z);
+}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+{
+  vec3 p = vFrostPos * uFrostScale;
+  float n = frostNoise(p) * 0.65 + frostNoise(p * 2.7) * 0.35;
+  float up = smoothstep(-0.2, 0.8, normalize(vFrostN).y);
+  float rime = smoothstep(0.52, 0.64, n * 0.8 + up * 0.35 + (uFrost - 0.5) * 0.5) * uFrost;
+  float glint = step(0.9, frostHash(floor(p * 12.0))) * rime;
+  // The stone a little lighter and cooler under it, so its own colours read; rime white-blue over it, a few glints.
+  vec3 stone = diffuseColor.rgb * uFrostBright + vec3(0.03, 0.045, 0.06);
+  diffuseColor.rgb = mix(stone, uFrostColour + glint * 0.4, rime * 0.8);
+}`,
+      );
+  };
+  m.customProgramCacheKey = () => `frost-${f.amount}`;
+  m.needsUpdate = true;
 }

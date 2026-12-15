@@ -186,7 +186,10 @@ export class Projectiles {
         }
         // Into the open: an arrow falls as it flies; a bolt goes straight.
         if (f.kind === 'arrow') {
-          f.dir.multiplyScalar(f.speed).setY(f.dir.y * f.speed - ARROW_GRAVITY * dt).normalize();
+          // Its velocity, pulled down by gravity this step (the bug of 14 Dec: the fall was scaled by the speed twice, so an
+          // arrow into the open went straight up or down).
+          const vy = f.dir.y * f.speed - ARROW_GRAVITY * dt;
+          f.dir.set(f.dir.x * f.speed, vy, f.dir.z * f.speed).normalize();
         }
         f.mesh.position.addScaledVector(f.dir, step);
         f.line.copy(f.mesh.position);

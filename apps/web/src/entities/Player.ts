@@ -3,7 +3,7 @@
  * Gameplay decisions (costs, timing, hits) live in @alloy/game-rules.
  */
 import * as THREE from 'three';
-import { DODGE, PlayerCombat, STAMINA_CONFIG, canAfford, effectiveCost, turnToward } from '@alloy/game-rules';
+import { ATTACKS, DODGE, PlayerCombat, SKILLS, STAMINA_CONFIG, canAfford, effectiveCost, turnToward } from '@alloy/game-rules';
 import type { ItemInstance } from '@alloy/item-gen';
 import { terrainHeight } from '@alloy/world';
 import type { ColliderWorld } from '@alloy/world';
@@ -78,6 +78,9 @@ export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
   if (i.phase === 'dodge') return { kind: 'clip', clip: A.dodge!, time: i.k * (clipMeta(A.dodge!)?.duration ?? 0.5), fade: 0.05 };
   if (i.phase === 'stagger') return { kind: 'clip', clip: A.stagger!, time: i.t, fade: 0.05 };
   if ((i.phase === 'windup' || i.phase === 'active' || i.phase === 'recovery') && i.attackId) {
+    // A shot or a cast on the move (14 Dec 2026, the creative director): the legs walk; the arms draw or cast over them
+    // (Holds.ts poses the bow and the staff by the attack's phase).
+    if (i.speed > 0.3 && isRanged(i.attackId)) return { kind: 'loco', speed: i.speed, dirX: i.dirX, dirZ: i.dirZ, set: A.loco };
     const a = A.attacks[i.attackId] ?? A.attacks.light1;
     return { kind: 'clip', clip: a.clip, time: phaseClipTime(a.clip, i.phase, i.k, a.shape), fade: i.phase === 'windup' ? 0.06 : 0.04 };
   }
@@ -91,6 +94,12 @@ export function playerAnimRequest(i: PlayerAnimInput): AnimRequest {
 }
 
 export const PLAYER_RADIUS = 0.4;
+/** Walking while shooting or casting: this much of the walk (no sprinting). */
+export const RANGED_MOVE = 0.8;
+/** Is this attack a shot or a cast (it has a projectile)? */
+export function isRanged(id: string): boolean {
+  return !!((ATTACKS as Record<string, { projectile?: unknown }>)[id]?.projectile ?? (SKILLS as Record<string, { attack?: { projectile?: unknown } }>)[id]?.attack?.projectile);
+}
 /** How long the flinch plays (its clip's length). */
 const HURT_SECONDS = 0.33;
 // Speeds live in the shared rules so the server's speed check matches them.
@@ -265,6 +274,15 @@ export class Player {
           this.grounded = false;
         }
       }
+    } else if (alive && (c.phase === 'windup' || c.phase === 'active' || c.phase === 'recovery') && c.attack?.projectile && !(c.attack.lunge ?? 0)) {
+      // Shooting or casting on the move: a walk, facing the way they aim (the shot's way), never a sprint.
+      this.sprinting = false;
+      const len = Math.min(1, input.dir.length());
+      if (len > 0.05) {
+        move = input.dir.clone().normalize();
+        speed = WALK_SPEED * RANGED_MOVE * len;
+      }
+      if (faceTarget) this.yaw = turnToward(this.yaw, Math.atan2(faceTarget.x - this.position.x, faceTarget.z - this.position.z), dt * 12);
     } else {
       this.sprinting = false;
     }

@@ -110,6 +110,7 @@ import { Critters } from '../world/Critters';
 import { EmoteWheel } from '../ui/EmoteWheel';
 import { Hearths } from '../fx/Vfx';
 import { NOVA_WARM, novaStrike } from '../fx/novaLooks';
+import { ORBIT_WARM } from '../fx/vfxLooks';
 /** Seconds E is held for the emote wheel (a tap still talks or picks up). */
 const EMOTE_HOLD = 0.35;
 import { MineClient, type MineOp } from './Mine';
@@ -281,6 +282,9 @@ export class Game {
   /** Flames on the braziers and the forge's hearth near the camera (fx/Vfx.ts). */
   private hearths!: Hearths;
   private eHeld = 0;
+  private eWasHeld = false;
+  /** The wheel was put away with E: wait for E to be let go before it can open again. */
+  private eWaitRelease = false;
   /** The party list and invites (docs/parties.md). */
   readonly party: PartyFrame;
   /** Trades with other players (docs/trading.md). */
@@ -417,6 +421,7 @@ export class Game {
     // The Portable VFX effects (fx/Vfx.ts), fetched in the background.
     void this.effects.vfx.load();
     this.effects.nova.warm(...NOVA_WARM);
+    this.effects.vfx.warm(...ORBIT_WARM);
     this.hearths = new Hearths(this.effects.vfx, this.world.fires);
     this.shieldThrow = new ShieldThrow({ scene: this.scene, effects: this.effects, enemies: () => this.enemies, body: () => this.player.body.root, hand: () => this.player.body.lHand.getWorldPosition(new THREE.Vector3()), land: (e, a) => this.landHit(e, a) });
     this.enemyShots = new EnemyShotPlay(this.scene, this.effects, this.world.colliders, {
@@ -1986,7 +1991,6 @@ export class Game {
     } else if (e.type === 'dodge_start') {
       this.player.beginDodge(dir);
       this.audio.sfx('dodge');
-      this.effects.nova.play('warp', this.player.position.clone().setY(this.player.position.y + 0.9), { size: 1.8, speed: 1.6 });
     }
   }
 
@@ -2308,7 +2312,7 @@ export class Game {
     p.y += 1.2 * e.def.scale;
     this.effects.impact(p, '#d8f3ff', 24, true);
     this.effects.impact(p, '#8fd8ff', 14, true);
-    this.effects.nova.play('frost', p, { size: 2.6 });
+    this.effects.vfx.burst('winter', p.clone().setY(e.position.y + 0.47), { scale: 0.45 });
   }
 
   /** Embâcle: the roll carried you through this enemy's blow, so it's chilled; then Embâcle rests (docs/awakenings.md). */
@@ -2553,14 +2557,22 @@ export class Game {
     const w = this.emoteWheel;
     const held = this.input.held('interact');
     if (w.isOpen) {
-      if (!held && this.eHeld > 0) w.release();
+      // Letting go plays what's pointed at (or keeps it open to click); pressing E again puts it away.
+      if (!held && this.eWasHeld) w.release();
+      else if (held && !this.eWasHeld) {
+        w.close();
+        this.eWaitRelease = true;
+      }
       if (this.modal !== null || !this.player.combat.alive) w.close();
-    } else if (held && this.modal === null && this.started && !this.chat.typing && this.player.combat.alive) {
+    } else if (held && !this.eWaitRelease && this.modal === null && this.started && !this.chat.typing && this.player.combat.alive) {
       this.eHeld += dt;
       if (this.eHeld >= EMOTE_HOLD) w.open();
-      return;
     }
-    if (!held) this.eHeld = 0;
+    if (!held) {
+      this.eHeld = 0;
+      this.eWaitRelease = false;
+    }
+    this.eWasHeld = held;
   }
 
   private updateInteraction(): void {

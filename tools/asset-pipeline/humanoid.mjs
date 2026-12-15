@@ -270,7 +270,20 @@ if (propNode) {
   }
   const spans = width.map((w) => (w.isEmpty() ? 0 : Math.max(w.max[across] - w.min[across], w.max[across2] - w.min[across2])));
   const widest = spans.indexOf(Math.max(...spans));
-  const hiltAtMax = widest > SLICES / 2;
+  // Which side of the guard is the hilt: the handle is the worked side (wraps, bands, a pommel), far more vertices for
+  // its length than a blade's long flat faces. (14 Dec 2026: the Stelae Knight's guard sits near the middle, so "the end
+  // nearest the guard" guessed the wrong side and the Sow held the sword by its blade.)
+  const counts = new Array(SLICES).fill(0);
+  for (const p of pprims) {
+    const pos = p.getAttribute('POSITION');
+    const e = [];
+    for (let i = 0; i < pos.getCount(); i++) {
+      pos.getElement(i, e);
+      counts[Math.min(SLICES - 1, Math.floor(((e[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] - lo) / len) * SLICES))]++;
+    }
+  }
+  const density = (from, to) => counts.slice(from, to).reduce((a, b) => a + b, 0) / Math.max(1, to - from);
+  const hiltAtMax = density(widest + 1, SLICES) > density(0, widest);
   // The guard's edge on the hilt's side (the Stelae Knight's guard is a wide piece halfway along, over a long handle).
   let guardSlice = widest;
   while (guardSlice + (hiltAtMax ? 1 : -1) >= 0 && guardSlice + (hiltAtMax ? 1 : -1) < SLICES && spans[guardSlice + (hiltAtMax ? 1 : -1)] >= 0.6 * spans[widest]) guardSlice += hiltAtMax ? 1 : -1;

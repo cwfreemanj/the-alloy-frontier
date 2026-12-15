@@ -8,8 +8,7 @@
  * blow's ring goes no farther than the circle it hits. Presentation only: what a blow does is the rules' (and the
  * server's).
  */
-import { enemyShotVfx, groundBurst, type ShotVfxLook } from './vfxLooks';
-import { novaFall } from './novaLooks';
+import { crownOf, enemyShotVfx, faultOf, type ShotVfxLook } from './vfxLooks';
 import * as THREE from 'three';
 import type { EnemyAttackDef } from '@alloy/game-rules';
 import type { Sfx } from '../audio/GameAudio';
@@ -83,6 +82,8 @@ export const PALETTES: Record<Element, Palette> = {
 };
 
 export const elementOf = (type: string): Element => ENEMY_ELEMENT[type] ?? 'stone';
+/** A palette's element (the one it's the palette of). */
+const elementOf2 = (p: Palette): Element => (Object.keys(PALETTES) as Element[]).find((e) => PALETTES[e] === p) ?? 'stone';
 export const paletteOf = (type: string): Palette => PALETTES[elementOf(type)];
 
 /** How an attack looks, from its shape and id. */
@@ -170,7 +171,9 @@ function sweep(fx: Effects, f: Foe, a: EnemyAttackDef, style: TrailStyle, vertic
 /** A blow landing on the ground at `at` across `radius`, in its element. */
 function eruption(fx: Effects, at: THREE.Vector3, radius: number, p: Palette, heavy: boolean, elite: boolean): void {
   const big = elite ? 1.4 : 1;
-  fx.shockwave(at, p.main, radius, 0.4, heavy ? 1.2 : 0.9);
+  // A heavy blow splits the ground (Nova Orbit's Fault Line, out to its radius); a lighter one bursts (its Crown Break).
+  if (heavy) fx.vfx.burst(faultOf(elementOf2(p), elite), at.clone().setY(at.y + 0.02), { scale: radius / 2.1, speed: 1.1 });
+  else fx.shockwave(at, p.main, radius, 0.4, 0.9);
   fx.mark({ kind: p.mark, at, radius: radius * 0.6, color: colourOf(p.markColour), opacity: p.mark === 'frost' ? 0.6 : 0.75, life: 3, fadeIn: 0.03, rotation: Math.random() * Math.PI * 2 });
   // Its bits thrown up and falling back.
   fx.spray({ count: fx.n(10 * big, 3), at: at.clone().setY(at.y + 0.1), spread: radius * 0.25, speed: [2, 5 * big], up: 3, life: [0.6, 1.1], size: [0.06, 0.13], color: p.bits, color2: p.hot, intensity: p.bitsGlow ? 1.4 : 1, gravity: 14, cell: CELL.shard, spin: 12, glow: p.bitsGlow, floor: at.y + 0.03 });
@@ -181,9 +184,9 @@ function eruption(fx: Effects, at: THREE.Vector3, radius: number, p: Palette, he
   if (p.leaves) fx.spray({ count: fx.n(8 * big, 2), at: at.clone().setY(at.y + 0.3), spread: radius * 0.3, speed: [1.5, 4], up: 2.5, life: [0.9, 1.5], size: [0.08, 0.13], color: '#6f8f3a', color2: '#a8b84a', gravity: 3, drag: 1.5, cell: CELL.leaf, spin: 6, glow: false });
   fx.flare(at.clone().setY(at.y + 0.4), p.main, 1.1 * big, 0.12, 1.3);
   // The Portable VFX impact in its colour, sized to the blow (a big impact for a heavy one).
-  fx.vfx.burst(groundBurst(heavy), at.clone().setY(at.y + 0.1), { colour: p.main, scale: Math.min(1.4, 0.3 + radius * 0.22) * big, speed: 1.2 });
-  // A heavy blow's Nova flipbook (an elite's crush, the mere's geyser, otherwise a fault line), sized to its circle.
-  if (heavy || p === PALETTES.mere) fx.nova.play(p === PALETTES.mere ? 'geyser' : elite ? 'crush' : 'fault', at.clone().setY(at.y + radius * 0.35), { size: Math.min(6, radius * 1.6 + 1) });
+  if (!heavy) fx.vfx.burst(crownOf(elementOf2(p)), at.clone().setY(at.y + 0.4), { scale: Math.min(0.5, 0.15 + radius * 0.08) * big, speed: 1.2 });
+  // The mere's water bursts up too (a Nova flipbook).
+  if (p === PALETTES.mere) fx.nova.play('geyser', at.clone().setY(at.y + radius * 0.35), { size: Math.min(6, radius * 1.6 + 1) });
   if (heavy && (elite || p.bitsGlow)) fx.flash(at.clone().setY(at.y + 1.5), p.main, 14 * big, 9, 0.3);
   // Its element's sound, and for a heavy blow the ground rumbling under it.
   fx.sound(p.burst, at, heavy ? 1 : 0.8);
@@ -385,10 +388,8 @@ export function enemyDeathFx(fx: Effects, f: Foe): void {
   fx.spray({ count: fx.n(10 * big, 3), at, spread: 0.3 * f.scale, speed: [0.5, 2], up: 0.8, life: [0.8, 1.4], size: [0.35 * f.scale, 0.6 * f.scale], grow: 2.2, color: p.haze, alpha: 0.45, drag: 1.5, gravity: -0.4, cell: CELL.smoke, spin: 1, glow: false });
   fx.spray({ count: fx.n(12 * big, 4), at, spread: 0.3 * f.scale, speed: [1, 3.5], up: 1.5, life: [0.6, 1.2], size: [0.03, 0.06], color: p.main, color2: p.hot, intensity: 1.6, drag: 1, gravity: p.bitsGlow ? -0.3 : 4, cell: CELL.glow, fadeIn: 0.1 });
   if (p.leaves) fx.spray({ count: fx.n(8 * big, 2), at, speed: [1, 3], up: 2, life: [1, 1.6], size: [0.08, 0.13], color: '#6f8f3a', color2: '#a8b84a', gravity: 3, drag: 1.5, cell: CELL.leaf, spin: 6, glow: false });
-  if (f.elite) {
-    fx.flash(at, p.main, 16, 10, 0.5);
-    novaFall(fx, at, elementOf(f.type), f.scale);
-  }
-  fx.vfx.burst(f.elite ? 'big_impact_01' : 'impact_01', at, { colour: p.main, scale: 0.45 * f.scale * big, speed: 1.1 });
+  if (f.elite) fx.flash(at, p.main, 16, 10, 0.5);
+  // Nova Orbit's Crown Break in its element's colours (14 Dec 2026: in place of the crossed rings), bigger for an elite.
+  fx.vfx.burst(crownOf(elementOf(f.type)), at, { scale: 0.32 * f.scale * big, speed: 1.1 });
   fx.sound(p.burst, at, f.elite ? 0.9 : 0.5);
 }

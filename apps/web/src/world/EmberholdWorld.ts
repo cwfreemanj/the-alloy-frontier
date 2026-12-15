@@ -63,10 +63,9 @@ const EMITTERS: Record<string, { preset: ParticlePreset; at: [number, number, nu
   iron_ore_node: [{ preset: 'sparks', at: [0, 0.9, 0], count: 3, radius: 0.6 }],
 };
 
-/** Where the Portable VFX flame burns on a model (fx/Vfx.ts Hearths), in its own metres, and how big. */
+/** Where the fire (the Nova Orbit Phoenix Heart) burns on a model (fx/Vfx.ts Hearths), in its own metres, and how big. */
 const FIRES: Record<string, { at: [number, number, number]; scale: number }[]> = {
-  brazier: [{ at: [0, 1.3, 0], scale: 0.42 }],
-  forge_hall: [{ at: [-1.6, 1.15, -2.45], scale: 0.6 }],
+  brazier: [{ at: [0, 1.15, 0], scale: 0.24 }],
 };
 
 /** The few point lights the area keeps, at its hotspots. */

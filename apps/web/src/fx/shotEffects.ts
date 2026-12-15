@@ -9,6 +9,7 @@ import { colourOf, type Effects } from './Effects';
 import { CELL } from './fxTextures';
 import { groundNear } from './Decals';
 import type { NovaId } from './Nova';
+import type { BurstVfx } from './Vfx';
 
 export interface ShotLook {
   /** Behind it in flight: a faint streak, a bright tracer, sparkles, or fire and smoke. */
@@ -23,6 +24,9 @@ export interface ShotLook {
   /** A Nova VFX flipbook where it lands (fx/Nova.ts), and how big. */
   nova?: NovaId;
   novaSize?: number;
+  /** A Nova Orbit burst where it lands (fx/Vfx.ts), and its size. */
+  orbit?: BurstVfx;
+  orbitScale?: number;
 }
 
 /** Each shot's look, from the attack that made it (`colour`: the weapon's, for plain shots). */
@@ -32,17 +36,17 @@ export function shotLook(attackId: string | undefined, kind: 'arrow' | 'bolt', c
     case 'rain_of_arrows':
       return { trail: 'tracer', colour: '#cfe8ff', scale: 0.9, impact: 'arrow', release: true };
     case 'fire_arrow':
-      return { trail: 'fire', colour: '#ff7a2a', scale: 1, impact: 'burst', release: true, nova: 'fault', novaSize: 1.6 };
+      return { trail: 'fire', colour: '#ff7a2a', scale: 1, impact: 'burst', release: true, orbit: 'crown_fire', orbitScale: 0.28 };
     case 'ice_arrow':
-      return { trail: 'tracer', colour: '#9fe8ff', scale: 1.1, impact: 'pierce', release: true, nova: 'frost', novaSize: 2 };
+      return { trail: 'tracer', colour: '#9fe8ff', scale: 1.1, impact: 'pierce', release: true, orbit: 'winter', orbitScale: 0.4 };
     case 'thunder_arrow':
-      return { trail: 'spark', colour: '#8fd8ff', scale: 1.2, impact: 'burst', release: true, nova: 'sky', novaSize: 2.4 };
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.2, impact: 'burst', release: true, nova: 'sky', novaSize: 2.4, orbit: 'crown_storm', orbitScale: 0.3 };
     case 'double_shot':
       return { trail: 'tracer', colour: '#e8f6ff', scale: 0.9, impact: 'arrow', release: true };
     case 'chain_lightning':
-      return { trail: 'spark', colour: '#8fd8ff', scale: 1.3, impact: 'burst', release: true, nova: 'chain', novaSize: 2.6 };
+      return { trail: 'spark', colour: '#8fd8ff', scale: 1.3, impact: 'burst', release: true, nova: 'chain', novaSize: 2.6, orbit: 'crown_storm', orbitScale: 0.34 };
     case 'fireball':
-      return { trail: 'fire', colour: '#ff7a2a', scale: 2, impact: 'explosion', release: true, nova: 'inferno', novaSize: 3.4 };
+      return { trail: 'fire', colour: '#ff7a2a', scale: 2, impact: 'explosion', release: true, orbit: 'crown_fire', orbitScale: 0.7 };
     default:
       return kind === 'bolt' ? { trail: 'spark', colour, scale: 0.8, impact: 'burst', release: false } : { trail: 'arrow', colour, scale: 1, impact: 'arrow', release: false };
   }
@@ -109,6 +113,7 @@ export function shotImpact(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: 
   const s = look.scale;
   const col = look.colour;
   fx.sound(IMPACT_SOUND[look.impact], at, look.impact === 'arrow' ? 0.7 : 1);
+  if (look.orbit && !fx.far(at)) fx.vfx.burst(look.orbit, look.orbit === 'winter' ? at.clone().setY(groundNear(at.x, at.z, at.y - 1) + 1.03 * (look.orbitScale ?? 0.3)) : at, { scale: look.orbitScale ?? 0.3 });
   if (look.nova && !fx.far(at)) fx.nova.play(look.nova, at.clone().setY(at.y + (look.nova === 'inferno' || look.nova === 'frost' || look.nova === 'fault' ? 0.6 : 0.2)), { size: look.novaSize ?? 2 });
   switch (look.impact) {
     case 'arrow':
@@ -149,7 +154,7 @@ export function shotImpact(fx: Effects, look: ShotLook, at: THREE.Vector3, dir: 
       fx.spray({ count: fx.n(14, 5), at, speed: [0.5, 2], up: 1.6, life: [1.6, 2.6], size: [0.7, 1.1], grow: 3.2, color: '#26221e', color2: '#423c36', alpha: 0.75, drag: 1.2, gravity: -0.6, cell: CELL.smoke, glow: false, spin: 0.6, fadeIn: 0.12 });
       fx.spray({ count: fx.n(22, 6), at, speed: [4, 9], up: 3, life: [0.5, 1.1], size: [0.03, 0.05], color: '#ffb03a', intensity: 2, gravity: 10, drag: 0.6, cell: CELL.streak, stretch: 0.04 });
       fx.spray({ count: fx.n(10, 3), at, speed: [3, 7], up: 3, life: [0.7, 1.2], size: [0.07, 0.13], color: '#4a403a', gravity: 14, cell: CELL.shard, spin: 12, glow: false, floor: g.y + 0.03 });
-      fx.shockwave(g, '#ff8a3a', 3.6, 0.45, 1.2);
+      fx.vfx.burst('fault', g.clone().setY(g.y + 0.02), { scale: 3.6 / 2.1, speed: 1.1 });
       fx.mark({ kind: 'scorch', at: g.clone(), radius: 2.2, color: colourOf('#120c08'), opacity: 0.75, life: 5, fadeIn: 0.02, rotation: Math.random() * Math.PI * 2 });
       fx.mark({ kind: 'glow', at: g.clone(), radius: 1.8, color: colourOf('#ff6a1a').clone().multiplyScalar(0.8), life: 1.2, fadeIn: 0.02, glow: true });
       return;

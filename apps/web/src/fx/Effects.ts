@@ -310,7 +310,9 @@ export class Effects {
     this.spray({ count: this.n(count, 3), at, speed: [2.5, big ? 7.5 : 5.5], up: 1.2, life: [0.18, 0.42], size: [0.03, 0.05], color, intensity: 1.6, gravity: 11, drag: 1.5, cell: CELL.streak, stretch: 0.045 });
     this.flare(at, color, big ? 0.8 : 0.5, big ? 0.12 : 0.08, 1.4);
     // The Portable VFX hit (a bigger impact for a heavy blow), in the blow's colour (14 Dec 2026).
-    if (!this.far(at)) this.vfx.burst(hitBurst(big), at, { colour: color, scale: big ? 0.42 : 0.55, speed: 1.4 });
+    // A heavy blow: Nova Orbit's Crown Break in its colours (14 Dec 2026: in place of the crossed rings).
+    const id = hitBurst(big, typeof color === 'string' ? color : undefined);
+    if (!this.far(at)) this.vfx.burst(id, at, id.startsWith('crown') ? { scale: 0.3, speed: 1.2 } : { colour: color, scale: 0.55, speed: 1.4 });
   }
 
   sparks(pos: THREE.Vector3, color: string, count = 14, speed = 4): void {
