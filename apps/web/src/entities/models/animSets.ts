@@ -187,7 +187,7 @@ export const ENEMY_ANIMS: Partial<Record<string, RoleAnims>> = {
  *   Scavenger          Thorn Scavenger slings with its overhead chop.
  *   Slaghound,         Ch25: a dark, long-toothed mutant. The Creature Pack: it swipes (Bite) and leaps (Pounce).
  *   Bramble Beast
- *   Rime Stalker       the Vampire: pale, ice-eyed, red-hooded. It stalks upright (Magic Locomotion), swipes and leaps.
+ *   Rime Stalker       the Vampire: pale, ice-eyed, red-hooded. It stalks upright (the scavengers' walk and run), swipes and leaps.
  *   Woodwose           the Pumpkinhulk: the wild man of the woods. The Creature Pack: Swat, Uproot (a leaping slam)
  *                      and Rush (a running punch).
  *   Grove Matriarch    Nightshade: the horned witch of the Deepwood. She walks like a caster, swipes, calls up the
@@ -221,11 +221,17 @@ ENEMY_ANIMS.raider_captain = { ...SCAV, model: 'ch05', heightM: 2.3, attacks: { 
 ENEMY_ANIMS.cinder_scavenger = { ...SCAV, model: 'survivor', heightM: 1.9 };
 ENEMY_ANIMS.thorn_scavenger = { ...SCAV, model: 'survivor', heightM: 1.9, attacks: { ...SCAV.attacks, sling: SCAV.attacks.overhead } };
 for (const id of ['slaghound', 'bramble_beast']) ENEMY_ANIMS[id] = CREATURE('ch25', 1.85, { slash: SWIPE, overhead: LEAP });
-ENEMY_ANIMS.rime_stalker = { ...CREATURE('vampire', 1.95, { slash: SWIPE, overhead: LEAP }), loco: { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' } };
+/**
+ * A walk upright for the stalkers and the Matriarch (14 Dec 2026, the creative director: they ran "with their arms and
+ * hands thrown up in the air"): the casters' walk and run raise a hand to cast, so they move as the scavengers do, and
+ * stand in the Universal Animation Library's idle.
+ */
+const UPRIGHT: RoleAnims['loco'] = { idle: 'ual_idle', walk: 'sc_walk', run: 'sc_run', back: 'p_back', left: 'p_strafe_l', right: 'p_strafe_r' };
+ENEMY_ANIMS.rime_stalker = { ...CREATURE('vampire', 1.95, { slash: SWIPE, overhead: LEAP }), loco: UPRIGHT };
 ENEMY_ANIMS.woodwose = CREATURE('pumpkinhulk', 2.5, { slash: SWIPE, overhead: SLAM, lunge: PUNCH });
 ENEMY_ANIMS.grove_matriarch = {
   ...CREATURE('nightshade', 3.1, { sweep: SWIPE, slam: CAST_BIG, lunge: PUNCH, elfshot: CAST_THROW }),
-  loco: { idle: 'mg_idle', walk: 'mg_walk', run: 'mg_run', back: 'mg_back', left: 'mg_left', right: 'mg_right' },
+  loco: UPRIGHT,
 };
 ENEMY_ANIMS.knocker = CREATURE('skelzombie', 3.4, { sweep: SWIPE, slam: SLAM, lunge: PUNCH });
 // The Warden's kin keep Maw's body and the Warden's moves; their thrown and cast attacks borrow clips: they cast a fan

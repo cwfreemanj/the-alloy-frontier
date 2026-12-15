@@ -539,6 +539,9 @@ describe("enemies' thrown and cast attacks (docs/ranged-enemies.md)", () => {
     const rings: number[] = [];
     const shock = fx.shockwave.bind(fx);
     fx.shockwave = (p, c, r, l, i) => (rings.push(r), shock(p, c, r, l, i));
+    // A heavy one splits the ground with Nova Orbit's Fault Line (14 Dec 2026): its front runs out 2.1 m at scale 1.
+    const burst = fx.vfx.burst.bind(fx.vfx);
+    fx.vfx.burst = (id, p, o = {}) => (id.startsWith('fault') && rings.push(+((o.scale ?? 1) * 2.1).toFixed(6)), burst(id, p, o));
     const scene = new THREE.Scene();
     const open = new ColliderWorld();
     const thrower = new Enemy({ id: 'w', type: 'glass_wisp', pos: { x: at.x, z: at.z }, yaw: 0 }, open, scene);

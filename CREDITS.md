@@ -41,6 +41,7 @@ clips cut or added.
 - Hits, impacts, the magic projectiles and the braziers' flames: Binbun's "Hit", "Flame" and "Magic Projectiles" VFX
   (CC0), as adapted in the Portable VFX pack
 - Crits, slams, lightning, frost and fire bursts, casting circles, heals and level-ups: drawn with the Nova VFX Studio
+- Fires, ground smashes, heavy hits, skill shots and casting circles in 3D: built with Nova Orbit
 - Lettering: Cinzel by Natanael Gama and Crimson Pro by Jacques Le Bailly (SIL Open Font License 1.1)
 - Music: made with Aitubo's AI Music Generator
 - 3D engine: three.js (MIT)

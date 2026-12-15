@@ -50,12 +50,24 @@ export class EmoteWheel {
   private hovered: number | null = null;
   private editing: number | null = null;
   private centre = { x: 0, y: 0 };
+  private moved = { x: 0, y: 0 };
   isOpen = false;
 
   /** play: an emote chosen; opened/closed: so the game can free and take back the pointer. */
   constructor(private readonly hooks: { play(id: string): void; opened(): void; closed(): void }) {
     this.el = h('div', { class: 'emote-wheel', 'data-testid': 'emote-wheel', hidden: true });
-    this.el.addEventListener('mousemove', (ev) => this.point((ev as MouseEvent).clientX, (ev as MouseEvent).clientY));
+    // Pointing: by where the cursor is, or, while the mouse is still captured (the wheel's first moment, before the
+    // browser frees the cursor), by how far it has been moved since the wheel opened. (14 Dec 2026, the creative
+    // director: the first time, the wheel stayed up: the cursor was still captured at the middle, so no slot was ever
+    // pointed at and letting go of E kept it open.)
+    window.addEventListener('mousemove', (ev) => {
+      if (!this.isOpen) return;
+      if (document.pointerLockElement) {
+        this.moved.x += ev.movementX;
+        this.moved.y += ev.movementY;
+        this.point(this.centre.x + this.moved.x, this.centre.y + this.moved.y);
+      } else this.point(ev.clientX, ev.clientY);
+    });
     this.el.addEventListener('mousedown', (ev) => {
       if (ev.target === this.el) this.close();
     });
@@ -73,6 +85,7 @@ export class EmoteWheel {
     this.slots = loadWheel();
     this.hovered = null;
     this.editing = null;
+    this.moved = { x: 0, y: 0 };
     this.el.hidden = false;
     this.render();
     this.hooks.opened();
@@ -81,6 +94,8 @@ export class EmoteWheel {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.hovered = null;
+    this.editing = null;
     this.el.hidden = true;
     this.hooks.closed();
   }

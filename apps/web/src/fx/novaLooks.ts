@@ -12,8 +12,8 @@ import type { NovaId } from './Nova';
 export function novaStrike(fx: Effects, at: THREE.Vector3, o: { crit?: boolean; heavy?: boolean; ranged?: boolean; guardBroken?: boolean }): void {
   if (fx.far(at)) return;
   if (o.guardBroken) fx.nova.play('shatter', at, { size: 2.4 });
-  if (o.crit) fx.nova.play('crit', at, { size: 2.2, spin: Math.random() * 0.6 - 0.3 });
-  else if (o.heavy && !o.ranged) fx.nova.play('cross', at, { size: 1.9, spin: Math.random() * 0.8 - 0.4 });
+  // A crit: Nova Orbit's Crown Break comes with every heavy blow and crit (Effects.impact); a heavy blade adds its cross.
+  if (o.heavy && !o.ranged && !o.crit) fx.nova.play('cross', at, { size: 1.9, spin: Math.random() * 0.8 - 0.4 });
 }
 
 /** An elite's fall, in its element. */
@@ -23,4 +23,4 @@ export function novaFall(fx: Effects, at: THREE.Vector3, element: string, scale:
 }
 
 /** The sheets wanted soonest in a fight, fetched as the game starts (the rest when first wanted). */
-export const NOVA_WARM: NovaId[] = ['crit', 'cross', 'fault', 'shatter', 'warp', 'renew', 'ascend', 'sky', 'inferno', 'frost'];
+export const NOVA_WARM: NovaId[] = ['cross', 'shatter', 'renew', 'ascend', 'sky', 'chain'];

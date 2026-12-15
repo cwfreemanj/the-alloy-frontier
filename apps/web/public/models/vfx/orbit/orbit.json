@@ -1,0 +1,122 @@
+{
+ "phoenix": {
+  "clip": "phoenix-heart",
+  "duration": 2.5,
+  "loop": true
+ },
+ "fault": {
+  "clip": "fault-line",
+  "duration": 1.3,
+  "loop": false
+ },
+ "fault_frost": {
+  "clip": "fault-line",
+  "duration": 1.3,
+  "loop": false
+ },
+ "fault_void": {
+  "clip": "fault-line",
+  "duration": 1.3,
+  "loop": false
+ },
+ "crown": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_fire": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_ice": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_glass": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_grove": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_mere": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_blood": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "crown_storm": {
+  "clip": "crown-break",
+  "duration": 1.35,
+  "loop": false
+ },
+ "comet_fire": {
+  "clip": "solar-comet",
+  "duration": 2,
+  "loop": true
+ },
+ "comet_sun": {
+  "clip": "solar-comet",
+  "duration": 2,
+  "loop": true
+ },
+ "comet_grove": {
+  "clip": "solar-comet",
+  "duration": 2,
+  "loop": true
+ },
+ "helix_glass": {
+  "clip": "helix-drive",
+  "duration": 2.5,
+  "loop": true
+ },
+ "helix_storm": {
+  "clip": "helix-drive",
+  "duration": 2.5,
+  "loop": true
+ },
+ "needle": {
+  "clip": "frost-needle",
+  "duration": 2,
+  "loop": true
+ },
+ "swarm": {
+  "clip": "star-swarm",
+  "duration": 3,
+  "loop": true
+ },
+ "tesla": {
+  "clip": "tesla-orb",
+  "duration": 2,
+  "loop": true
+ },
+ "winter": {
+  "clip": "winter-crown",
+  "duration": 2.4,
+  "loop": false
+ },
+ "pool_fire": {
+  "clip": "summoning-pool",
+  "duration": 4,
+  "loop": true
+ },
+ "pool_frost": {
+  "clip": "summoning-pool",
+  "duration": 4,
+  "loop": true
+ },
+ "pool_grove": {
+  "clip": "summoning-pool",
+  "duration": 4,
+  "loop": true
+ }
+}

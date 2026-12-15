@@ -128,7 +128,8 @@ export function embers(fx: Effects, at: THREE.Vector3, n: number, colour: string
  */
 export function groundBlow(fx: Effects, at: THREE.Vector3, size: number, colour: string, light = false, reach = Infinity): void {
   fx.mark({ kind: 'cracks', at, radius: Math.min(0.9 * size, reach * 0.6), color: colourOf('#1a1410'), opacity: 0.8, life: 3.2, fadeIn: 0.02, rotation: Math.random() * Math.PI * 2 });
-  fx.shockwave(at, colour, Math.min(1.8 * size, reach), 0.35, 1.1);
+  // Nova Orbit's Fault Line: the ground splitting outward and rock thrown up (14 Dec 2026, in place of the flat ring).
+  fx.vfx.burst('fault', at.clone().setY(at.y + 0.02), { scale: Math.min(1.8 * size, reach) / 2.1, speed: 1.1 });
   dust(fx, at.clone().setY(at.y + 0.1), 10 * size, { flat: 0.25, speed: [1.5, 3.5 * size] });
   debris(fx, at, 7 * size);
   fx.spray({ count: fx.n(12 * size, 4), at: at.clone().setY(at.y + 0.15), flat: 0.5, speed: [2.5, 6], up: 2, life: [0.25, 0.5], size: [0.03, 0.05], color: colour, intensity: 1.7, gravity: 12, drag: 1, cell: CELL.streak, stretch: 0.04 });

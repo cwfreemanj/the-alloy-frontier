@@ -13,7 +13,7 @@ import { authoredModels, authoredObject, emberMask, fitScale, hotSpot } from './
 import { freeze, frozen } from '../core/still';
 import { bakeGroup } from './Bake';
 import type { Prepare } from './Shaders';
-import { buildFire } from './Fire';
+import { FIRE_SPOTS } from '../fx/Vfx';
 
 // ---------------- Procedural textures ----------------
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
@@ -363,7 +363,8 @@ export class ForgeBuilding {
     // Fire: shader flames over the coal bed (moved onto the authored hearth's bed when it loads).
     this.fire.position.set(Hh.x, Hh.h + 0.12, Hh.z);
     this.group.add(this.fire);
-    buildFire(this.fire, this.flameUniforms);
+    // The hearth's fire is the Nova Orbit Phoenix Heart now (fx/Vfx.ts Hearths, 14 Dec 2026), burning where this sits.
+    FIRE_SPOTS.push({ anchor: this.fire, scale: 0.2 });
     const hood = add(new THREE.CylinderGeometry(0.62, 1.45, 1.3, 4, 1, true), iron, Hh.x, Hh.h + 1.75, Hh.z - 0.15, [0, Math.PI / 4, 0]);
     (hood.material as THREE.Material).side = THREE.DoubleSide;
     add(box(1.0, 1.4, 0.9), stone(0.6, 0.8), Hh.x, Hh.h + 3.05, Hh.z - 0.45); // flue into the chimney breast

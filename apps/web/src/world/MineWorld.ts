@@ -5,6 +5,7 @@
  * while the player is in it; walls and floors are merged and the timber instanced, so each level is a few draw calls.
  */
 import * as THREE from 'three';
+import { FIRE_SPOTS } from '../fx/Vfx';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ADIT_MOUTH, MINE_LEVELS, PLACES, POCKET_PLACES, POCKET_PORTALS, pocketChest, terrainHeight, type Place, type PlaceId, type PlaceRoom, type PlaceSpot, type PocketId } from '@alloy/world';
 import { freeze } from '../core/still';
@@ -158,8 +159,10 @@ export class MineWorld {
     for (const [i, p] of lampsAt.entries()) {
       const cage = mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), iron);
       cage.position.set(p.x, roofY - 0.9, p.z);
-      const flame = mesh(new THREE.BoxGeometry(0.14, 0.2, 0.14), glow);
-      flame.position.set(p.x, roofY - 0.92, p.z);
+      // A small glow in the cage, and its flame: the Nova Orbit Phoenix Heart, lantern-sized (fx/Vfx.ts Hearths).
+      const flame = mesh(new THREE.BoxGeometry(0.07, 0.08, 0.07), glow);
+      flame.position.set(p.x, roofY - 0.98, p.z);
+      FIRE_SPOTS.push({ at: new THREE.Vector3(p.x, roofY - 1.02, p.z), scale: 0.055 });
       const chain = mesh(new THREE.BoxGeometry(0.04, 0.7, 0.04), iron);
       chain.position.set(p.x, roofY - 0.4, p.z);
       const light = new THREE.PointLight('#ffc27a', quality === 'low' ? 55 : 40, 22, 1.3);

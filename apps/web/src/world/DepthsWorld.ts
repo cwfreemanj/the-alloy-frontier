@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { DEPTHS_DOORS, DEPTHS_FLOOR, DEPTHS_ROOMS, DEPTHS_WALL_HEIGHT, SOW_MOULDS, depthsWalls, type Collider, type DepthsDoor } from '@alloy/world';
 import { freeze } from '../core/still';
 import { bakeGroup } from './Bake';
+import { FIRE_SPOTS } from '../fx/Vfx';
 import { gameModel, themeMaterial } from './WorkshopModels';
 
 /** A box whose texture repeats every `tile` metres on each face (the workshop's materials are detail maps). */
@@ -24,7 +25,6 @@ export function tiledBox(w: number, h: number, d: number, tile: number): THREE.B
 
 const GLOW = new THREE.MeshStandardMaterial({ color: '#ff7a2a', emissive: '#ff5a10', emissiveIntensity: 0.6, roughness: 0.6 });
 const GATE_OPEN_Y = DEPTHS_WALL_HEIGHT - 0.6;
-const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb04a', transparent: true, opacity: 0.85, depthWrite: false });
 
 export class DepthsWorld {
   readonly group = new THREE.Group();
@@ -197,6 +197,8 @@ export class DepthsWorld {
     g.position.set(x, DEPTHS_FLOOR, z);
     g.rotation.y = yaw;
     g.scale.setScalar(scale);
+    // A brazier's fire: the Nova Orbit Phoenix Heart (its modelled cone flame is left out, WorkshopModels.ts).
+    if (model.id === 'brazier') FIRE_SPOTS.push({ at: new THREE.Vector3(x, DEPTHS_FLOOR + 1.15 * scale, z), scale: 0.24 * scale });
     this.group.add(g);
   }
 
@@ -290,11 +292,11 @@ export class DepthsWorld {
       const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), GLOW);
       coals.position.set(x, 1.24, z);
       g.add(coals);
-      for (const [dx, dz, h] of [[0, 0, 0.55], [0.1, 0.06, 0.38], [-0.09, -0.05, 0.42]] as const) {
-        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, h, 6), FLAME);
-        flame.position.set(x + dx, 1.27 + h / 2, z + dz);
-        g.add(flame);
-      }
+      // Its fire: the Nova Orbit Phoenix Heart (fx/Vfx.ts Hearths), at the coals once the house is placed.
+      const fire = new THREE.Object3D();
+      fire.position.set(x, 1.2, z);
+      g.add(fire);
+      FIRE_SPOTS.push({ anchor: fire, scale: 0.22 });
       const l = new THREE.PointLight('#ff8a3a', 9, 9, 1.6);
       l.position.set(x, 1.8, z);
       g.add(l);
