@@ -70,6 +70,8 @@ export type OrbitId = (typeof ORBIT_IDS)[number];
 export type VfxId = (typeof VFX_IDS)[number] | OrbitId;
 export type ShotVfx = Extract<VfxId, `shot_${string}`> | Extract<OrbitId, `comet_${string}` | `helix_${string}` | 'needle' | 'swarm' | 'tesla'>;
 export type BurstVfx = Extract<VfxId, `hit_${string}` | `impact_${string}` | `big_impact_${string}`> | Extract<OrbitId, `crown${string}` | `fault${string}` | 'winter' | `pool_${string}`>;
+/** How much faster than made Crown Break plays (all its variants). */
+export const CROWN_SPEED = 2;
 const isOrbit = (id: VfxId): id is OrbitId => (ORBIT_IDS as readonly string[]).includes(id);
 
 /** How many of these may be playing at once (each is a few dozen animated nodes), by the effects' quality. */
@@ -281,14 +283,16 @@ export class Vfx {
     if (o.dir) obj.quaternion.setFromUnitVectors(X, v.copy(o.dir).normalize());
     else obj.rotation.y = Math.random() * Math.PI * 2;
     const mixer = new THREE.AnimationMixer(obj);
-    mixer.timeScale = o.speed ?? 1;
+    // Crown Break plays twice as fast wherever it's used (14 Dec 2026, the creative director).
+    const speed = (o.speed ?? 1) * (id.startsWith('crown') ? CROWN_SPEED : 1);
+    mixer.timeScale = speed;
     const action = mixer.clipAction(clip);
     if (!looping) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
     }
     action.play();
-    const p: Playing = { obj, mixer, left: looping ? Infinity : clip.duration / (o.speed ?? 1), fade: 0, fading: 0, scale };
+    const p: Playing = { obj, mixer, left: looping ? Infinity : clip.duration / speed, fade: 0, fading: 0, scale };
     this.playing.push(p);
     return p;
   }
