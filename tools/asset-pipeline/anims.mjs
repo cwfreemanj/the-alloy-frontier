@@ -1,5 +1,6 @@
 // Write a set of rest-relative clips into one compact GLB (+ metadata).
 import { sampleClip, peakOf } from './lib.mjs';
+import { sampleUal } from './ual.mjs';
 import fs from 'node:fs';
 import { Document, NodeIO, Accessor } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -37,8 +38,8 @@ export async function writeAnims(clips, outGlb) {
   };
   const meta = {};
   for (const [id, c] of Object.entries(clips)) {
-    const { file, rest } = SRC[c.src[0]](c.src[1]);
-    const s = sampleClip(file, rest);
+    // The Universal Animation Library (Quaternius, CC0) is driven onto a Y Bot (ual.mjs); the packs are sampled directly.
+    const s = c.src[0] === 'ual' ? await sampleUal(c.src[1]) : sampleClip(SRC[c.src[0]](c.src[1]).file, SRC[c.src[0]](c.src[1]).rest);
     const eff = c.effector ?? 'RightHand';
     const pk = peakOf(s, eff, ...(c.peakWindow ?? [0, 1]));
     meta[id] = { source: `${c.src[0]}:${c.src[1]}`, duration: +s.duration.toFixed(4), peak: +pk.t.toFixed(4), effector: eff, travel: s.travel.map((v) => +v.toFixed(4)) };

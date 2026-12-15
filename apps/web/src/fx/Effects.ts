@@ -10,6 +10,9 @@
  * particles, no light flashes and no marks; medium 75%. Telegraphs (below) stay as they were: readability first.
  */
 import * as THREE from 'three';
+import { Vfx, VFX_CAP } from './Vfx';
+import { Nova } from './Nova';
+import { hitBurst } from './vfxLooks';
 import { volleyYaws } from '@alloy/world';
 import type { Sfx } from '../audio/GameAudio';
 import { freeze, thaw } from '../core/still';
@@ -101,6 +104,10 @@ export class Effects {
   readonly dust: Particles;
   readonly ribbons: Ribbons;
   readonly marks: GroundMarks;
+  /** The Portable VFX effects (hits, impacts, shots' heads, flames): fx/Vfx.ts. */
+  readonly vfx: Vfx;
+  /** The Nova VFX flipbooks (crits, slams, strikes, sigils, heals): fx/Nova.ts. */
+  readonly nova: Nova;
   private quality: FxQuality = 'medium';
   /** "Reduce flashes" (settings): light flashes and the brightest flares are dimmed. */
   reduceFlashes = false;
@@ -119,10 +126,14 @@ export class Effects {
     this.ribbons = new Ribbons();
     this.marks = new GroundMarks(POOL.marks, markAtlas());
     scene.add(this.glow.mesh, this.dust.mesh, this.ribbons.mesh, this.marks.group);
+    this.vfx = new Vfx(scene);
+    this.nova = new Nova(scene, opts.camera ?? null);
   }
 
   setQuality(q: FxQuality): void {
     this.quality = q;
+    this.vfx.cap = VFX_CAP[q];
+    this.nova.cap = q === 'low' ? 6 : q === 'medium' ? 12 : 20;
     if (q === 'low') this.marks.clear();
   }
 
@@ -298,6 +309,8 @@ export class Effects {
   impact(at: THREE.Vector3, color: THREE.ColorRepresentation, count = 12, big = false): void {
     this.spray({ count: this.n(count, 3), at, speed: [2.5, big ? 7.5 : 5.5], up: 1.2, life: [0.18, 0.42], size: [0.03, 0.05], color, intensity: 1.6, gravity: 11, drag: 1.5, cell: CELL.streak, stretch: 0.045 });
     this.flare(at, color, big ? 0.8 : 0.5, big ? 0.12 : 0.08, 1.4);
+    // The Portable VFX hit (a bigger impact for a heavy blow), in the blow's colour (14 Dec 2026).
+    if (!this.far(at)) this.vfx.burst(hitBurst(big), at, { colour: color, scale: big ? 0.42 : 0.55, speed: 1.4 });
   }
 
   sparks(pos: THREE.Vector3, color: string, count = 14, speed = 4): void {
@@ -394,6 +407,8 @@ export class Effects {
     this.dust.update(dt);
     this.ribbons.update(dt, this.eye);
     this.marks.update(dt);
+    this.vfx.update(dt);
+    this.nova.update(dt);
   }
 }
 

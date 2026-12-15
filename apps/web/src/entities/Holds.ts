@@ -314,10 +314,16 @@ class TwoHandPose extends Pose {
  */
 type Along = [number, number, number];
 export const STAFF_POSE = {
-  /** Standing: the staff hand at the side, from the hips; the staff's lean; the elbow's bend. */
-  side: [-0.2, -0.03, 0.17] as Along,
-  upright: [0, 1, 0.1] as Along,
-  elbow: [-0.5, -0.6, -0.4] as Along,
+  /**
+   * Standing: the staff hand at the side, from the hips; the staff's lean; the elbow's bend. (14 Dec 2026, the creative
+   * director: the arm was "weirdly placed on the torso and crooked": the hand hung at the hip, a little behind it, so
+   * the elbow kinked back against the ribs. Now it's held as a walking staff is: the hand out at the side at the waist
+   * and a little forward, the forearm level, the elbow down by the side, the staff upright with its top leaning a touch
+   * away from the body.)
+   */
+  side: [-0.29, 0.2, 0.2] as Along,
+  upright: [-0.04, 1, 0.06] as Along,
+  elbow: [-0.35, -1, -0.25] as Along,
   /** Casting: raised from the chest, then thrust and pointed at the target. */
   raised: [-0.2, -0.05, 0.3] as Along,
   thrust: [-0.1, 0.08, 0.48] as Along,

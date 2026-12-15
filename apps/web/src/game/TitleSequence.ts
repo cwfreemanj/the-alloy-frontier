@@ -7,7 +7,7 @@ import type * as THREE from 'three';
 import { PATH, terrainHeight, type Collider, type ColliderWorld } from '@alloy/world';
 import { TitleStage } from '../ui/TitleStage';
 import { SETTLED, TITLE_SEEN_KEY, TitleOpening, openingKind, type OpeningKind } from '../ui/titleOpening';
-import { TITLE_PATH, TITLE_TOUR, titleShotStart, titleTourShot, type Trail } from './titleCamera';
+import { TITLE_PATH, TITLE_TOUR, liftProfile, smoothTrail, titleShotStart, titleTourShot, type Trail } from './titleCamera';
 
 /** Is (x, z) within `pad` of a collider's footprint? */
 function within(c: Collider, x: number, z: number, pad: number): boolean {
@@ -18,29 +18,8 @@ function within(c: Collider, x: number, z: number, pad: number): boolean {
   return Math.abs(c.cos * ox - c.sin * oz) < c.hw + pad && Math.abs(c.sin * ox + c.cos * oz) < c.hd + pad;
 }
 
-/** The trail the tour flies (the same path as the workshop's "Fly the trail"). */
-const TRAIL: Trail = (() => {
-  const segs = PATH.slice(1).map((b, i) => {
-    const a = PATH[i];
-    return { a, b, L: Math.hypot(b.x - a.x, b.z - a.z) };
-  });
-  const length = segs.reduce((n, sg) => n + sg.L, 0);
-  return {
-    length,
-    at(s: number) {
-      let acc = 0;
-      for (let i = 0; i < segs.length; i++) {
-        const { a, b, L } = segs[i];
-        if (acc + L >= s || i === segs.length - 1) {
-          const u = Math.max(0, Math.min(1, (s - acc) / L));
-          return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L };
-        }
-        acc += L;
-      }
-      return { x: 0, z: 0, tx: 0, tz: 1 };
-    },
-  };
-})();
+/** The trail the tour flies (the workshop's "Fly the trail" path), as a smooth curve so the flight turns smoothly. */
+const TRAIL: Trail = smoothTrail(PATH);
 
 /** A longer lens than the game's 60°, for the title's shots. */
 const TITLE_FOV = 46;
@@ -82,6 +61,8 @@ export class TitleSequence {
     }
     return h;
   };
+  /** The flight's smooth lift over the buildings and walls by the trail, worked out once the colliders are in. */
+  private lift: ((s: number) => number) | null = null;
   /** Where the camera is over the ground, while the title flies it (the world shows what's near it); null after. */
   focus: { x: number; y: number; z: number } | null = null;
 
@@ -132,7 +113,8 @@ export class TitleSequence {
       camera.updateProjectionMatrix();
     }
     this.camT += dt;
-    const { shot: s, veil } = titleTourShot(this.camT, terrainHeight, TRAIL, TITLE_PATH, TITLE_TOUR, this.still, this.flyGround);
+    if (!this.lift && this.colliders) this.lift = liftProfile(TRAIL, terrainHeight, this.flyGround);
+    const { shot: s, veil } = titleTourShot(this.camT, terrainHeight, TRAIL, TITLE_PATH, TITLE_TOUR, this.still, this.flyGround, this.lift);
     camera.position.set(s.pos.x, s.pos.y, s.pos.z);
     camera.lookAt(s.look.x, s.look.y, s.look.z);
     this.focus = { x: s.pos.x, y: 0, z: s.pos.z };

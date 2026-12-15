@@ -8,6 +8,8 @@
  * blow's ring goes no farther than the circle it hits. Presentation only: what a blow does is the rules' (and the
  * server's).
  */
+import { enemyShotVfx, groundBurst, type ShotVfxLook } from './vfxLooks';
+import { novaFall } from './novaLooks';
 import * as THREE from 'three';
 import type { EnemyAttackDef } from '@alloy/game-rules';
 import type { Sfx } from '../audio/GameAudio';
@@ -178,6 +180,10 @@ function eruption(fx: Effects, at: THREE.Vector3, radius: number, p: Palette, he
   fx.spray({ count: fx.n(10 * big, 3), at: at.clone().setY(at.y + 0.15), spread: radius * 0.3, flat: 0.2, speed: [1, 2.5 * big], up: 0.6, life: [0.7, 1.3], size: [0.4, 0.7], grow: 2.4, color: p.haze, alpha: 0.45, drag: 2, gravity: -0.3, cell: CELL.smoke, spin: 1, glow: false });
   if (p.leaves) fx.spray({ count: fx.n(8 * big, 2), at: at.clone().setY(at.y + 0.3), spread: radius * 0.3, speed: [1.5, 4], up: 2.5, life: [0.9, 1.5], size: [0.08, 0.13], color: '#6f8f3a', color2: '#a8b84a', gravity: 3, drag: 1.5, cell: CELL.leaf, spin: 6, glow: false });
   fx.flare(at.clone().setY(at.y + 0.4), p.main, 1.1 * big, 0.12, 1.3);
+  // The Portable VFX impact in its colour, sized to the blow (a big impact for a heavy one).
+  fx.vfx.burst(groundBurst(heavy), at.clone().setY(at.y + 0.1), { colour: p.main, scale: Math.min(1.4, 0.3 + radius * 0.22) * big, speed: 1.2 });
+  // A heavy blow's Nova flipbook (an elite's crush, the mere's geyser, otherwise a fault line), sized to its circle.
+  if (heavy || p === PALETTES.mere) fx.nova.play(p === PALETTES.mere ? 'geyser' : elite ? 'crush' : 'fault', at.clone().setY(at.y + radius * 0.35), { size: Math.min(6, radius * 1.6 + 1) });
   if (heavy && (elite || p.bitsGlow)) fx.flash(at.clone().setY(at.y + 1.5), p.main, 14 * big, 9, 0.3);
   // Its element's sound, and for a heavy blow the ground rumbling under it.
   fx.sound(p.burst, at, heavy ? 1 : 0.8);
@@ -208,6 +214,7 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       // Three rakes in front, and a spray of its colour.
       const at = f.position.clone().addScaledVector(d, a.range * 0.6).setY(f.position.y + 0.7 * f.scale);
       fx.flare(at, p.main, 1.2 * f.scale, 0.14, 1.4, CELL.claw);
+      fx.vfx.burst('hit_02', at, { colour: p.main, scale: 0.6 * f.scale, dir: d, speed: 1.4 });
       fx.spray({ count: fx.n(8, 3), at, dir: d, cone: 0.7, speed: [2, 5], life: [0.2, 0.4], size: [0.025, 0.04], color: p.main, intensity: 1.5, drag: 2, cell: CELL.streak, stretch: 0.04 });
       fx.sound('claw', at, 0.9);
       return;
@@ -237,6 +244,7 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       fx.bolt(from, to, boltStyle(p.main, 0.16, 0.04, 0.16, 1.3), { points: 2, jag: 0 });
       fx.spray({ count: fx.n(8, 3), at: to, dir: d, cone: 0.8, speed: [2, 5], up: 1, life: [0.4, 0.8], size: [0.05, 0.1], color: p.bits, color2: p.hot, intensity: 1.4, gravity: 12, cell: CELL.shard, spin: 12, glow: p.bitsGlow, floor: groundNear(to.x, to.z, f.position.y) + 0.03 });
       fx.flare(to, p.hot, 0.7, 0.1, 1.4);
+      fx.vfx.burst('hit_01', to, { colour: p.main, scale: 0.6, dir: d, speed: 1.4 });
       const el = elementOf(f.type);
       fx.sound(el === 'ice' ? 'iceCrack' : el === 'glass' ? 'glassShatter' : 'skillKnock', to, 0.9);
       return;
@@ -283,6 +291,7 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       const at = f.position.clone().addScaledVector(d, 0.6 * f.scale).setY(f.position.y + 1.25 * f.scale);
       const spell = a.projectile?.kind === 'spell';
       fx.flare(at, spell ? p.hot : p.main, (spell ? 0.9 : 0.45) * f.scale, 0.1, spell ? 1.5 : 1.1);
+      if (spell) fx.vfx.burst('hit_01', at, { colour: p.hot, scale: 0.4 * f.scale, speed: 1.6 });
       fx.spray({ count: fx.n(spell ? 8 : 4, 2), at, dir: d, cone: 0.5, speed: [2, 5], life: [0.15, 0.3], size: [0.025, 0.045], color: p.main, color2: p.hot, intensity: spell ? 1.6 : 1, drag: 3, cell: CELL.streak, stretch: 0.04 });
       // Heard as a player's are let go: a spell as a staff's bolt (fire as a whoosh), a thrown thing as a swing.
       fx.sound(spell ? (elementOf(f.type) === 'fire' ? 'fireWhoosh' : 'castRelease') : a.heavy ? 'swingHeavy' : 'swing', at, spell ? 0.8 : 0.7);
@@ -296,6 +305,7 @@ export function enemyAttackFx(fx: Effects, f: Foe, a: EnemyAttackDef): void {
       fx.spray({ count: fx.n(16 * (r / 2.2), 6), at: at.clone().setY(at.y + 0.4), spread: r * 0.35, flat: 0.4, speed: [0.6, r * 0.9], up: 0.5, life: [1.1, 1.8], size: [0.5, 0.8], grow: 2.6, color: '#9fbf5a', color2: '#cfe8a0', alpha: 0.5, drag: 1.6, gravity: -0.15, cell: CELL.smoke, spin: 0.8, glow: false, fadeIn: 0.1 });
       fx.spray({ count: fx.n(20, 6), at: at.clone().setY(at.y + 0.6), spread: r * 0.5, speed: [0.2, 0.8], up: 0.4, life: [1.2, 2], size: [0.03, 0.05], color: '#d8ff9a', intensity: 1.3, drag: 1, gravity: -0.2, cell: CELL.glow, fadeIn: 0.2 });
       fx.shockwave(at, '#b4e884', r, 0.5, 0.6);
+      fx.nova.play('spores', at.clone().setY(at.y + r * 0.4), { size: r * 2, seconds: 1.8 });
       fx.sound('sporePuff', at, 1);
       return;
     }
@@ -335,6 +345,11 @@ export function enemyShotLook(type: string, a: EnemyAttackDef): EnemyShotLook {
   return { model: el === 'ice' ? 'ice' : 'stone', trail: 'arrow', colour: p.bits, scale, impact: 'thump', release: false };
 }
 
+/** The Portable VFX head an enemy's spell flies with (fx/vfxLooks.ts), by its element. */
+export function enemySpellVfx(type: string): ShotVfxLook {
+  return enemyShotVfx(elementOf(type), paletteOf(type).main);
+}
+
 /**
  * An area shot bursts (docs/ranged-enemies.md): its element erupts on the ground under where it burst, its ring out to
  * exactly the radius it hits (the server's), so what's drawn is what hurts.
@@ -370,6 +385,10 @@ export function enemyDeathFx(fx: Effects, f: Foe): void {
   fx.spray({ count: fx.n(10 * big, 3), at, spread: 0.3 * f.scale, speed: [0.5, 2], up: 0.8, life: [0.8, 1.4], size: [0.35 * f.scale, 0.6 * f.scale], grow: 2.2, color: p.haze, alpha: 0.45, drag: 1.5, gravity: -0.4, cell: CELL.smoke, spin: 1, glow: false });
   fx.spray({ count: fx.n(12 * big, 4), at, spread: 0.3 * f.scale, speed: [1, 3.5], up: 1.5, life: [0.6, 1.2], size: [0.03, 0.06], color: p.main, color2: p.hot, intensity: 1.6, drag: 1, gravity: p.bitsGlow ? -0.3 : 4, cell: CELL.glow, fadeIn: 0.1 });
   if (p.leaves) fx.spray({ count: fx.n(8 * big, 2), at, speed: [1, 3], up: 2, life: [1, 1.6], size: [0.08, 0.13], color: '#6f8f3a', color2: '#a8b84a', gravity: 3, drag: 1.5, cell: CELL.leaf, spin: 6, glow: false });
-  if (f.elite) fx.flash(at, p.main, 16, 10, 0.5);
+  if (f.elite) {
+    fx.flash(at, p.main, 16, 10, 0.5);
+    novaFall(fx, at, elementOf(f.type), f.scale);
+  }
+  fx.vfx.burst(f.elite ? 'big_impact_01' : 'impact_01', at, { colour: p.main, scale: 0.45 * f.scale * big, speed: 1.1 });
   fx.sound(p.burst, at, f.elite ? 0.9 : 0.5);
 }

@@ -561,3 +561,20 @@ body:has(.station) .toasts { z-index: 55; top: 70px; }
 .duel-result b { font: 20px var(--display); }
 .duel-result.won b { color: var(--good); }
 .duel-result.lost b { color: var(--bad); }
+
+/* The emote wheel (hold E; ui/EmoteWheel.ts). */
+.emote-wheel { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: auto; background: radial-gradient(circle at 50% 50%, rgba(8, 7, 6, 0.55), rgba(8, 7, 6, 0.15) 60%, transparent); }
+.emote-wheel[hidden] { display: none; }
+.ew-wheel { position: relative; width: 400px; height: 400px; }
+.ew-ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.ew-ring::before { content: ''; position: absolute; left: -190px; top: -190px; width: 380px; height: 380px; border-radius: 50%; border: 1px solid rgba(214, 160, 92, 0.3); background: rgba(16, 14, 12, 0.6); }
+.ew-slot { position: absolute; transform: translate(-50%, -50%); width: 96px; height: 52px; border-radius: 12px; border: 1px solid rgba(214, 160, 92, 0.35); background: rgba(28, 24, 20, 0.92); color: #efe4d0; font: 600 13px/1.2 inherit; cursor: pointer; transition: transform 0.08s, background 0.08s, border-color 0.08s; }
+.ew-slot.still { color: #b9ad99; font-weight: 500; }
+.ew-slot.on, .ew-slot:hover { transform: translate(-50%, -50%) scale(1.12); background: rgba(201, 151, 79, 0.32); border-color: #c9974f; }
+.ew-slot.editing { border-color: #f2c57c; box-shadow: 0 0 0 2px rgba(242, 197, 124, 0.55); }
+.ew-middle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #d9ccb6; font-size: 12px; }
+.ew-middle .ew-hint { max-width: 140px; }
+.ew-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-width: 520px; padding: 10px; border-radius: 10px; background: rgba(16, 14, 12, 0.92); border: 1px solid rgba(214, 160, 92, 0.3); }
+.ew-picker .btn { padding: 5px 8px; font-size: 12px; }
+.ew-picker .btn.used { opacity: 0.6; }
+.ew-anim { margin-left: 5px; color: #c9974f; font-size: 9px; }

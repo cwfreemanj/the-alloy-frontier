@@ -160,6 +160,39 @@ export const FX_SOUNDS = {
     s.noise('bandpass', 1500, 3200, 1.8, 0.01, 0.2, 0.01, 0.12);
     s.noise('highpass', 4000, 3000, 0.7, 0, 0.13, 0.001, 0.015);
   },
+  /** The arrow away (14 Dec 2026): a heavier twang and the arrow's whistle falling away as it flies. */
+  arrowLoose: (s) => {
+    s.tone('triangle', 230, 170, 0, 0.2, 0.002, 0.2);
+    s.noise('highpass', 4200, 3000, 0.7, 0, 0.12, 0.001, 0.02);
+    s.tone('sine', 2300, 1500, 0.03, 0.035, 0.05, 0.38);
+    s.noise('bandpass', 2600, 1300, 4, 0.03, 0.12, 0.04, 0.4);
+  },
+  /** The Ironwood Staff's bolt: a woody knock and a warm, rising hum with leaves rustling in it. */
+  castWood: (s) => {
+    s.tone('sine', 180, 120, 0, 0.2, 0.002, 0.12);
+    s.noise('bandpass', 900, 700, 3, 0, 0.18, 0.002, 0.06);
+    s.tone('triangle', 320, 640, 0.02, 0.09, 0.04, 0.28);
+    s.noise('bandpass', 3000, 4500, 0.8, 0.03, 0.08, 0.06, 0.22);
+  },
+  /** The Ironglass Conduit's bolt: a ringing crystal chime and a bright swell. */
+  castGlass: (s) => {
+    s.tone('sine', 1760, 1760, 0, 0.1, 0.002, 0.5);
+    s.tone('sine', 2640, 2600, 0, 0.06, 0.002, 0.35);
+    s.tone('triangle', 880, 1760, 0.02, 0.06, 0.03, 0.2);
+    tinkle(s, 0.03, 0.15, 4, 3000, 5600, 0.04, 0.3);
+  },
+  /** A storm-charged staff's bolt: a crackling snap and a buzzing rise. */
+  castStorm: (s) => {
+    s.noise('highpass', 3000, 2000, 0.8, 0, 0.3, 0.001, 0.05);
+    s.tone('sawtooth', 220, 880, 0, 0.05, 0.01, 0.2);
+    crackle(s, 0.02, 0.22, 7, 4800, 0.16);
+  },
+  /** Any other staff's bolt: the plain shimmer, a touch deeper. */
+  castArcane: (s) => {
+    s.tone('sine', 700, 1500, 0, 0.12, 0.01, 0.18);
+    s.tone('triangle', 1050, 2100, 0.02, 0.06, 0.01, 0.16);
+    s.noise('bandpass', 1800, 4200, 1, 0, 0.3, 0.02, 0.16);
+  },
   /** An arrow striking home. */
   arrowHit: (s) => {
     s.tone('sine', 320, 120, 0, 0.26, 0.002, 0.07);

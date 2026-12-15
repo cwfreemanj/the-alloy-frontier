@@ -58,6 +58,9 @@ export class RemotePlayer {
   private readonly palette: { body: string; armor: string; accent: string };
   readonly object = new THREE.Group();
   private deadTime = 0;
+  /** Their health last frame, and seconds since it last fell (their flinch). */
+  private lastHp = -1;
+  private hurtT: number | null = null;
   private gatherTime = 0;
   private airTime = 0;
   private moveLocal = { x: 0, z: 1 };
@@ -222,6 +225,9 @@ export class RemotePlayer {
       const L = Math.hypot(dx, dz);
       this.moveLocal = { x: (dx * cy - dz * sy) / L, z: (dx * sy + dz * cy) / L };
     }
+    if (this.lastHp >= 0 && s.hp > 0 && s.hp < this.lastHp - 0.01) this.hurtT = 0;
+    else if (this.hurtT !== null) this.hurtT = this.hurtT + dt > 1 ? null : this.hurtT + dt;
+    this.lastHp = s.hp;
     if (this.body instanceof CharacterBody) {
       const phase = s.ph === 'block' || s.ph === 'air' || s.ph === 'gather' ? 'idle' : s.ph;
       const input: PlayerAnimInput = {
@@ -239,6 +245,7 @@ export class RemotePlayer {
         dirZ: this.moveLocal.z,
         emote: this.emote,
         hold: this.sword.hold,
+        hurt: this.hurtT,
       };
       this.grip.input = input;
       this.body.update(dt, playerAnimRequest(input));

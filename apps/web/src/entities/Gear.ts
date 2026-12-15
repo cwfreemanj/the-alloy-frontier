@@ -802,21 +802,20 @@ export class GearRack {
       const had = this.fittedTo === body ? this.fitted : new Map<string, never>();
       const fitted: typeof this.fitted = new Map();
       const shoulders: THREE.Object3D[] = [];
-      let under = '';
+      const under: string[] = [];
       for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         const cape = look.type === 'cape';
+        // A cape is fitted over the pauldrons and the chest (its mantle clears both): refitted when either changes.
         const key = JSON.stringify([a.bp, a.rar, look, cape ? under : '']);
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined }).map((part) => ({ part, on: part.parent }));
+          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined, beneath: cape ? [...this.pieces] : undefined }).map((part) => ({ part, on: part.parent }));
           for (const { part, on } of parts) if (part.parent !== on) on?.add(part);
           fitted.set(key, parts);
           const worn = parts.map((p) => p.part);
-          if (look.type === 'pauldrons') {
-            shoulders.push(...worn);
-            under = key;
-          }
+          if (look.type === 'pauldrons') shoulders.push(...worn);
+          if (look.type === 'pauldrons' || look.type === 'chest') under.push(key);
           this.pieces.push(...worn);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);

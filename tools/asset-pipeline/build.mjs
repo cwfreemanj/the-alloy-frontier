@@ -79,6 +79,42 @@ const clips = {
   // Casting (from the packs already used): a thrown spell and a two-handed one.
   cast_throw: { src: ['ss', 'sword and shield casting'] },
   cast_big: { src: ['gs', 'spell cast'] },
+  // The Universal Animation Library (Quaternius, CC0; 14 Dec 2026), driven onto a Y Bot (ual.mjs): emotes, NPC work and
+  // talk, casting, hit reactions, jumps. ual_ + the clip's name in lower case. Left out for now, to keep the download down
+  // (add a line to use one): A_TPose, Driving_Loop, the six Pistol_ clips, Swim_Fwd_Loop and Swim_Idle_Loop.
+  ual_crouch_fwd: { src: ['ual', 'Crouch_Fwd_Loop'] },
+  ual_crouch_idle: { src: ['ual', 'Crouch_Idle_Loop'] },
+  ual_dance: { src: ['ual', 'Dance_Loop'] },
+  ual_death01: { src: ['ual', 'Death01'] },
+  ual_fixing_kneeling: { src: ['ual', 'Fixing_Kneeling'] },
+  ual_hit_chest: { src: ['ual', 'Hit_Chest'] },
+  ual_hit_head: { src: ['ual', 'Hit_Head'] },
+  ual_idle: { src: ['ual', 'Idle_Loop'] },
+  ual_idle_talking: { src: ['ual', 'Idle_Talking_Loop'] },
+  ual_idle_torch: { src: ['ual', 'Idle_Torch_Loop'] },
+  ual_interact: { src: ['ual', 'Interact'] },
+  ual_jog_fwd: { src: ['ual', 'Jog_Fwd_Loop'] },
+  ual_jump_land: { src: ['ual', 'Jump_Land'] },
+  ual_jump: { src: ['ual', 'Jump_Loop'] },
+  ual_jump_start: { src: ['ual', 'Jump_Start'] },
+  ual_pickup_table: { src: ['ual', 'PickUp_Table'] },
+  ual_punch_cross: { src: ['ual', 'Punch_Cross'], peakWindow: [0.2, 0.8] },
+  ual_punch_jab: { src: ['ual', 'Punch_Jab'], peakWindow: [0.2, 0.8] },
+  ual_push: { src: ['ual', 'Push_Loop'] },
+  ual_roll: { src: ['ual', 'Roll'] },
+  ual_sitting_enter: { src: ['ual', 'Sitting_Enter'] },
+  ual_sitting_exit: { src: ['ual', 'Sitting_Exit'] },
+  ual_sitting_idle: { src: ['ual', 'Sitting_Idle_Loop'] },
+  ual_sitting_talking: { src: ['ual', 'Sitting_Talking_Loop'] },
+  ual_spell_simple_enter: { src: ['ual', 'Spell_Simple_Enter'] },
+  ual_spell_simple_exit: { src: ['ual', 'Spell_Simple_Exit'] },
+  ual_spell_simple_idle: { src: ['ual', 'Spell_Simple_Idle_Loop'] },
+  ual_spell_simple_shoot: { src: ['ual', 'Spell_Simple_Shoot'], peakWindow: [0.2, 0.7] },
+  ual_sprint: { src: ['ual', 'Sprint_Loop'] },
+  ual_sword_attack: { src: ['ual', 'Sword_Attack'], peakWindow: [0.2, 0.8] },
+  ual_sword_idle: { src: ['ual', 'Sword_Idle'] },
+  ual_walk_formal: { src: ['ual', 'Walk_Formal_Loop'] },
+  ual_walk: { src: ['ual', 'Walk_Loop'] },
 };
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
 // --anims-only: rebuild anims.glb and the clips in manifest.json, keeping every character as it is (the characters

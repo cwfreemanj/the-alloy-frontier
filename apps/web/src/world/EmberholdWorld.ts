@@ -63,6 +63,12 @@ const EMITTERS: Record<string, { preset: ParticlePreset; at: [number, number, nu
   iron_ore_node: [{ preset: 'sparks', at: [0, 0.9, 0], count: 3, radius: 0.6 }],
 };
 
+/** Where the Portable VFX flame burns on a model (fx/Vfx.ts Hearths), in its own metres, and how big. */
+const FIRES: Record<string, { at: [number, number, number]; scale: number }[]> = {
+  brazier: [{ at: [0, 1.3, 0], scale: 0.42 }],
+  forge_hall: [{ at: [-1.6, 1.15, -2.45], scale: 0.6 }],
+};
+
 /** The few point lights the area keeps, at its hotspots. */
 const HOT_LIGHTS: Record<string, { at: [number, number, number]; color: string; intensity: number; distance: number; flicker?: boolean; pulse?: boolean; max: number }> = {
   forge_hall: { at: [-1.4, 2.0, -1.2], color: '#ff7a2e', intensity: 30, distance: 20, flicker: true, max: 1 },
@@ -173,6 +179,8 @@ export class EmberholdWorld {
   private sky: ReturnType<typeof createSky>;
   private fields: ParticleField[] = [];
   private lights: HotLight[] = [];
+  /** Where flames burn (braziers, the forge's hearth): fx/Vfx.ts Hearths lights them near the camera. */
+  readonly fires: Array<{ at: THREE.Vector3; scale: number }> = [];
   /** The grass, clover and flowers near the camera (GrassField.ts), once the kit has loaded; none on low. */
   private grass: GrassField | null = null;
   /** Short blades, pebbles and twigs near the camera (GroundCover.ts); none on low. */
@@ -701,8 +709,10 @@ export class EmberholdWorld {
     for (const it of emberholdItems()) {
       const list = EMITTERS[it.model];
       const L = HOT_LIGHTS[it.model];
-      if (!list && !L) continue;
+      const F = FIRES[it.model];
+      if (!list && !L && !F) continue;
       itemMatrix(it, m4);
+      for (const f of F ?? []) this.fires.push({ at: new THREE.Vector3().fromArray(f.at).applyMatrix4(m4), scale: f.scale * it.scale });
       for (const e of list ?? []) {
         v.fromArray(e.at).applyMatrix4(m4);
         em[e.preset].push({ x: v.x, y: v.y, z: v.z, count: e.count, radius: e.radius !== undefined ? e.radius * it.scale : undefined });

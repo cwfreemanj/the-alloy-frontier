@@ -37,6 +37,10 @@ clips cut or added.
 - Characters and most of their animations: Mixamo (Adobe)
 - The forge's furniture, the chests, and many of the trees, rocks and cliffs: made with Meshy AI
 - The trees on the three far paths, and the grass, clover and flowers: "Stylized Nature MegaKit" by Quaternius (CC0)
+- Emotes, casting, flinches and the townsfolk's talking: "Universal Animation Library" by Quaternius (CC0)
+- Hits, impacts, the magic projectiles and the braziers' flames: Binbun's "Hit", "Flame" and "Magic Projectiles" VFX
+  (CC0), as adapted in the Portable VFX pack
+- Crits, slams, lightning, frost and fire bursts, casting circles, heals and level-ups: drawn with the Nova VFX Studio
 - Lettering: Cinzel by Natanael Gama and Crimson Pro by Jacques Le Bailly (SIL Open Font License 1.1)
 - Music: made with Aitubo's AI Music Generator
 - 3D engine: three.js (MIT)
