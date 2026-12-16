@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-15 23:09 — The contest trailer
+- **Asked for:** Neal, 15 Dec: a high quality trailer for the game jam, with the best highlights of the skills, the blacksmithing and the bosses.
+- **Done:** A 58.3-second trailer, 1920×1080 at 60 fps with sound: the Sow waking, the four lands, mining, forging a legendary longsword, ten skills, the five bosses, a party fight and the title. Filmed from the production build of main bc16245 with its clock held and stepped, so every frame is drawn at 3840×2160 and scaled down. The picture is cut to the Grove Matriarch's music (120 bpm), with the game's own effects and the lettering on top. The film and its tools stay out of the repo (git-ignored, .tmp/trailer in this worktree).
+- **Not done / deferred:** Not uploaded: that is for whoever enters. The companions in the party shot are staged, drawn by the game's own code for other players. The Quarry Sentinel is left out while the Chunky Knight licence is open. The music's licence is still to be confirmed (NEEDED.md, Neal's item 9). Nobody has listened to the sound yet.
+- **Verified:** Measured on the finished file: H.264 and AAC, 58.3 s, 90.2 MB (the contest's limit is 100 MB), -16.1 LUFS with a -2.0 dBTP peak. Flashing: at most 5.6% of the picture flashes more than three times in a second, and ffmpeg's photosensitivity filter peaks at 0.95 of its limit of 1. Every shot's first and last frame looked at as stills; no stray frames. The names and the '8 weapons, 40 skills' line match the game's rules. npm run build passed; no unit or browser tests run, since no game code changed.
+- **Notes:** Three CC BY models are on screen and need a credit with the video: "Stelae knight" by Muru, "Minotaur Low-Poly" by Toni García Vilche and "golem animation" by blam.
+
 ## 2026-12-14 23:13 — Crown Break twice as fast
 - **Asked for:** The creative director (14 Dec, 23:10): make the Crown Break effect twice as fast in game, everywhere, and merge.
 - **Done:** fx/Vfx.ts plays every Crown Break variant at twice its speed (CROWN_SPEED = 2, on top of any speed a caller asks for), so it also leaves twice as soon.
