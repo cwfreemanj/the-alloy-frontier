@@ -3,7 +3,8 @@
  * post) the browser runs the sim; online the server runs it and this mirrors its state.
  */
 import * as THREE from 'three';
-import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2, ENEMIES, scaledArchetype } from '@alloy/game-rules';
+import { CHILL, angleDelta, forwardPoint, type EnemyAttackDef, type Vec2, ENEMIES, ENEMY_RARITY, rarityFromIndex, scaledArchetype, type EnemyRarity } from '@alloy/game-rules';
+import { RarityAura } from './RarityAura';
 import type { EnemyNetState } from '@alloy/protocol';
 import { EnemySim, terrainHeight, type ColliderWorld, type EnemySpawn, type SimTarget } from '@alloy/world';
 import { Telegraph } from '../fx/Effects';
@@ -139,6 +140,8 @@ export interface EnemyFxHooks {
   died(e: Enemy): void;
   /** What a player's element left on it, each frame it shows (elements.ts): burning, chilled, shocked. */
   status(e: Enemy, dt: number): void;
+  /** A rarer one's motes rising in its colour, each frame it shows (RarityAura.ts). */
+  aura?(e: Enemy, colour: THREE.Color, tier: number, dt: number): void;
 }
 
 export class Enemy {
@@ -188,8 +191,30 @@ export class Enemy {
     this.alertMarker.visible = false;
     this.object.add(this.alertMarker);
     this.alertMarker.position.y = this.body instanceof CreatureBody ? this.body.height + 0.35 : 2.3 * def.scale;
+    this.baseBodyScale = this.body.root.scale.x;
     this.respawn();
     scene.add(this.object);
+  }
+
+  /** How rare it is (enemyRarity.ts). */
+  get rarity(): EnemyRarity {
+    return this.sim.rarity;
+  }
+  private aura: RarityAura | null = null;
+  private baseBodyScale = 1;
+
+  /** Make it this rare: its stats (the rules), its body a little bigger, and its aura. */
+  setRarity(r: EnemyRarity): void {
+    if (r === this.sim.rarity && (r === 'common') === !this.aura) return;
+    this.sim.setRarity(r);
+    const t = ENEMY_RARITY[r];
+    this.body.root.scale.setScalar(this.baseBodyScale * t.size);
+    this.aura?.dispose();
+    this.aura = null;
+    if (r === 'common') return;
+    const height = (this.body instanceof CreatureBody ? this.body.height : 2.1 * ENEMIES[this.spawn.type].scale) * t.size;
+    this.aura = new RarityAura(r, this.def.radius, height);
+    this.object.add(this.aura.group);
   }
 
   get brain() {
@@ -284,6 +309,14 @@ export class Enemy {
     this.updateTelegraphs();
     this.animate(dt);
     this.watch(dt);
+    this.glowRare(dt);
+  }
+
+  /** A rarer one's aura pulses, and its motes rise (not when it's far, or dead). */
+  private glowRare(dt: number): void {
+    if (!this.aura) return;
+    this.aura.update(dt, this.brain.alive);
+    if (this.brain.alive && !this.far) Enemy.fx?.aura?.(this, this.aura.colour, this.aura.tier, dt);
   }
 
   private lastState = '';
@@ -308,11 +341,13 @@ export class Enemy {
 
   /** Receive the server's latest state for this enemy. */
   applyNet(s: EnemyNetState): void {
-    // The server's level for this enemy's area (adaptive world): same scaled stats here.
-    if (s.lv !== undefined && s.lv !== this.sim.level) this.sim.setLevel(s.lv);
+    // How rare the server made it (enemyRarity.ts), then its area's level (adaptive world): same scaled stats here.
+    const rr = rarityFromIndex(s.rr);
+    if (rr !== this.sim.rarity) this.setRarity(rr);
+    if (s.lv !== undefined && s.lv !== this.sim.areaLevel) this.sim.setLevel(s.lv);
     // A boss scaled to the party (the Sow, the Foundry Warden): its full health as the server has it, and the plain one
     // once it's back to that (then none is sent).
-    const full = s.mh ?? (this.def.growsWithParty ? scaledArchetype(ENEMIES[this.spawn.type], this.sim.level).maxHealth : this.def.maxHealth);
+    const full = s.mh ?? (this.def.growsWithParty ? scaledArchetype(ENEMIES[this.spawn.type], this.sim.areaLevel).maxHealth : this.def.maxHealth);
     if (full !== this.def.maxHealth) this.brain.setDef({ ...this.def, maxHealth: full });
     const b = this.brain;
     const wasDead = !b.alive;
@@ -363,6 +398,7 @@ export class Enemy {
     this.updateTelegraphs();
     this.animate(dt);
     this.watch(dt);
+    this.glowRare(dt);
   }
 
   private updateTelegraphs(): void {

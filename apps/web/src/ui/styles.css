@@ -578,3 +578,7 @@ body:has(.station) .toasts { z-index: 55; top: 70px; }
 .ew-picker .btn { padding: 5px 8px; font-size: 12px; }
 .ew-picker .btn.used { opacity: 0.6; }
 .ew-anim { margin-left: 5px; color: #c9974f; font-size: 9px; }
+
+/* A rarer enemy (enemyRarity.ts): its rarity tag, and its bar edged and glowing in its colour. */
+.enemy-bar .tag.rar { border: 1px solid currentColor; background: rgba(10, 8, 12, 0.6); font-weight: 700; letter-spacing: 0.06em; }
+.enemy-bar .bar { box-shadow: 0 0 0 1px var(--rar, transparent), 0 0 8px var(--rar, transparent); }
