@@ -22,10 +22,10 @@ and how it looks.
 | The rule | Where we are |
 | --- | --- |
 | One person per entry, and no teams. Helpers can be credited. The organisers may ask for the development history. | **To settle first (TD and CD):** ask OpenGame whether our setup is allowed, and whose name it goes under. |
-| Made during the contest, which opened on 18 Nov. | The first commit is from 21 Nov. CD: confirm nothing made for this game, such as the Emberhold map, is older. |
+| Made during the contest, which opened on 18 Nov. Music and other assets may be older, AI-made ones too if the tool's terms allow it (rules of 15 Dec). | The first commit is from 21 Nov. Four of our 18 songs are older ([music.md](music.md), section 4). CD: confirm nothing made for this game, such as the Emberhold map, is older. |
 | Never ask a player for an account or a sign-in. | The contest copy has no accounts and never mentions them ([waking.md](waking.md), "The contest copy"). |
 | A complete game, not a prototype. | The title no longer says "Prototype". |
-| Everything in it is ours or licensed, and credited where its licence asks. | Credits are in the game, from [CREDITS.md](../CREDITS.md). To check: the music's terms (TD item 9), and the licence of "Chunky Knight", which the Sentinel's model is based on (CD). |
+| Everything in it is ours or licensed, and credited where its licence asks. | Credits are in the game, from [CREDITS.md](../CREDITS.md). To settle: the music (Aitubo says it's ours, but Suno's terms leave it open: TD item 9), and the licence of "Chunky Knight", which the Sentinel's model is based on (CD). |
 | Draws its first picture with no internet. | It does, and plays alone. |
 | Playing within 10 seconds, 45 FPS at 1920×1080, under 50 MB to download first, under 1.2 GB of memory. Missing one is a warning, and costs points. | Met on the development laptop, 13 Dec (#185, live since 14 Dec, [the numbers](perf/2026-12-13-loading-and-frame-rate.md)): about 3 seconds to the title screen (about 6 on the live site), and 65 FPS or more in the village, on the trail and in the quarry, even with other programs using nearly all of the graphics chip. The thickest woods ran at 38 to 42 then. Download is 16 MB. Memory is fine: the contest counts the page's highest heap ([limits](https://docs.opengame.io/reference/limits.md)), and ours is about 0.16 GB. |
 | A desktop browser, with mouse and keyboard, at sizes from 1024×640 to 3440×1440. | It fills each of them. |
@@ -63,8 +63,8 @@ email address of the Meshy account.
    - Check: a session on Sat 12 or Sun 13 Dec.
    - Who: TD and CD.
 6. **Every asset's source and licence is written down and allows a contest entry.**
-   - Check: [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) is complete. The music's terms (Aitubo's and Suno's, TD item 9)
-     allow it.
+   - Check: [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) is complete. The music's terms were checked on 16 Dec
+     ([music.md](music.md), section 4); whether to keep it is TD item 9.
    - Who: TD for the music, CD for the art.
 
 ## By date
