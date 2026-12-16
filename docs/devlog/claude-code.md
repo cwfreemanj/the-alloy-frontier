@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-15 23:53 — The contest trailer, with raids and the rest
+- **Asked for:** Neal, 15 Dec: include raids, the trading post, parties, guilds and the secret dungeons in the trailer.
+- **Done:** A second cut, 59.5 s. New scenes: the trading post with a purchase, a hidden way (its portal, stepping through, and its keeper, not named), a party of five with the party list, a guild of eleven with name tags, a duel, and a raid on Emberhold in three shots (the charge through the gate, the fight in the square, the Captain's fall). The panels on screen (trading post, party list, name tags, duel bar, raid banner) are the game's own, fed with made-up players and goods. Two of the four lands, one skill and some of the boss footage made room. The first cut is kept beside it as alloy-trailer-contest.mp4.
+- **Not done / deferred:** Not uploaded. The contest copy has no trading post, guilds, duels or hidden ways, since OpenGame allows no sign-in, and raids are off on the live server until RAIDS=1 is set in Render: about 14 of the 59.5 seconds show things a judge can't reach there. Which cut goes on the contest page is Neal's call. Nobody has listened to the sound yet.
+- **Verified:** Measured on the finished file: H.264 and AAC, 1920×1080 at 60 fps, 59.5 s, 92.2 MB, -16.1 LUFS with a -2.3 dBTP peak. Flashing: at most 5.6% of the picture flashes more than three times in a second, and ffmpeg's photosensitivity filter peaks at 0.95 of its limit of 1. Each shot's first and last frame looked at as stills; no stray frames. No game code changed; no unit or browser tests run.
+- **Notes:** This cut shows four CC BY models: the three named in the entry below, and "Giant - (Mutant)" by Vampy.
+
 ## 2026-12-15 23:09 — The contest trailer
 - **Asked for:** Neal, 15 Dec: a high quality trailer for the game jam, with the best highlights of the skills, the blacksmithing and the bosses.
 - **Done:** A 58.3-second trailer, 1920×1080 at 60 fps with sound: the Sow waking, the four lands, mining, forging a legendary longsword, ten skills, the five bosses, a party fight and the title. Filmed from the production build of main bc16245 with its clock held and stepped, so every frame is drawn at 3840×2160 and scaled down. The picture is cut to the Grove Matriarch's music (120 bpm), with the game's own effects and the lettering on top. The film and its tools stay out of the repo (git-ignored, .tmp/trailer in this worktree).
