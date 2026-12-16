@@ -2,6 +2,7 @@
  * Enemy archetypes and a small explicit AI state machine (GDD 3.1, 6.1 "small explicit
  * ability/state machine first"). Pure logic: the client maps intents to movement.
  */
+import type { EnemyRarity } from './enemyRarity';
 import type { DamageType } from '@alloy/item-gen';
 import type { AttributeLevels } from './attributes';
 import { SwingTracker, type GuardKind } from './combat';
@@ -164,6 +165,8 @@ export interface EnemyArchetype {
    * How much of its health each other player fighting it adds (`forPlayers`): a boss meant for a party as well as for one.
    * Missing: it's the same however many fight it.
    */
+  /** A rarer one of its kind (enemyRarity.ts): missing, common. */
+  rarity?: EnemyRarity;
   growsWithParty?: number;
   /**
    * Materials it drops: [material id, chance, min, max]. Frontier enemies (frontierEnemies.ts);

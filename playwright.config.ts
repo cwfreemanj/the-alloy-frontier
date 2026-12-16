@@ -63,7 +63,7 @@ export default defineConfig({
       // TRUST_PROXY: each test browser says its own address (x-forwarded-for, see freshBrowser in accounts.spec.ts), as
       // players on different computers would. Every test runs from this one machine, and the sign-in limit (20 attempts
       // in 10 minutes from one address) would otherwise stop the later account tests.
-      env: { PORT: String(WORLD), DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1', TRUST_PROXY: '1' },
+      env: { PORT: String(WORLD), DATA_FILE: '.tmp/e2e-accounts.json', DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', ALLOW_TELEPORT: '1', TRUST_PROXY: '1', ALLOY_RARE_ENEMIES: '0' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

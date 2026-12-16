@@ -376,6 +376,7 @@ export function enemyHooks(fx: Effects): EnemyFxHooks {
     windup: (e, a, k, dt) => enemyWindupFx(fx, foe(e), a, k, dt),
     died: (e) => enemyDeathFx(fx, foe(e)),
     status: (e, dt) => statusFx(fx, { position: e.position, scale: e.def.scale, radius: e.def.radius, burn: e.brain.burn > 0, shock: e.brain.shock > 0 }, dt),
+    aura: (e, colour, tier, dt) => rarityMotes(fx, e.position, e.def.radius, e.def.scale, colour, tier, dt),
   };
 }
 
@@ -392,4 +393,21 @@ export function enemyDeathFx(fx: Effects, f: Foe): void {
   // Nova Orbit's Crown Break in its element's colours (14 Dec 2026: in place of the crossed rings), bigger for an elite.
   fx.vfx.burst(crownOf(elementOf(f.type)), at, { scale: 0.32 * f.scale * big, speed: 1.1 });
   fx.sound(p.burst, at, f.elite ? 0.9 : 0.5);
+}
+
+/**
+ * A rarer enemy's motes (RarityAura.ts): sparks of its rarity's colour rising round it, more and brighter the rarer it
+ * is, and for the rarest a slow swirl of light about it.
+ */
+export function rarityMotes(fx: Effects, at: THREE.Vector3, radius: number, scale: number, colour: THREE.Color, tier: number, dt: number): void {
+  if (fx.far(at)) return;
+  const rate = (4 + tier * 6) * dt;
+  const n = Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+  if (n <= 0) return;
+  const r = Math.max(0.5, radius * 1.4);
+  for (let i = 0; i < fx.n(n, 0); i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = r * (0.4 + Math.random() * 0.7);
+    fx.glow.spawn({ x: at.x + Math.cos(a) * d, y: at.y + 0.1 + Math.random() * 0.6 * scale, z: at.z + Math.sin(a) * d, vx: -Math.sin(a) * tier * 0.15, vy: 0.8 + Math.random() * (0.6 + tier * 0.25), vz: Math.cos(a) * tier * 0.15, life: 0.9 + Math.random() * 0.8, size: 0.04 + tier * 0.012, sizeEnd: 0.01, r: colour.r * 1.6, g: colour.g * 1.6, b: colour.b * 1.6, alpha: 0.9, drag: 0.6, cell: CELL.glow, fadeIn: 0.15 });
+  }
 }

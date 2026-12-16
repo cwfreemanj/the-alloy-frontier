@@ -115,3 +115,23 @@ Attacks still to have their own moves, by id:
   - `packages/game-rules/test/roster.test.ts`;
   - `packages/world/test/roster-sim.test.ts`;
   - `packages/frontier/test/roster.test.ts`.
+
+## Rare enemies (15 Dec 2026)
+
+Now and then an enemy comes back as a rarer one, in the game's own rarities and colours
+(`packages/game-rules/src/enemyRarity.ts`):
+
+| Rarity | Chance per spawn | Rating | Health | Damage | Size | XP and coins |
+| --- | --- | --- | --- | --- | --- | --- |
+| Uncommon (green) | 10% | +1 | ×1.35 | ×1.12 | ×1.06 | ×1.6 |
+| Rare (blue) | 4.5% | +2 | ×1.8 | ×1.25 | ×1.12 | ×2.4 |
+| Epic (violet) | 1.8% | +4 | ×2.5 | ×1.42 | ×1.2 | ×3.6 |
+| Legendary (gold) | 0.6% | +6 | ×3.4 | ×1.65 | ×1.3 | ×5.5 |
+| Mythic (violet-red) | 0.15% | +9 | ×4.8 | ×2 | ×1.42 | ×8 |
+
+Defence and poise rise too, and its reach and body grow with its size. The world server rolls it at each spawn and
+respawn and sends it as `rr` with the enemy's state (`lv` stays the area's level); offline, the browser rolls it. The
+training post, the bosses that grow with the party, and the Depths', pockets' and raids' own enemies stay plain.
+`ALLOY_RARE_ENEMIES=0` turns the rolls off (the unit and browser tests do); offline, automated browsers get plain
+enemies unless the address has `?rare`. In the browser a rarer one wears an aura of its colour (`RarityAura.ts`: a ring
+pulsing at its feet, a turning column, a glow, motes rising) and its rarity on its name bar.

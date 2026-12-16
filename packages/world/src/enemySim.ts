@@ -3,7 +3,7 @@
  * terrain following. The server runs these for the shared world; the browser runs one
  * for offline play and for the local training post.
  */
-import { ELEMENT, ENEMIES, EnemyBrain, scaledArchetype, angleDelta, dist2, forwardPoint, turnToward, yawTo, type Vec2 } from '@alloy/game-rules';
+import { ELEMENT, ENEMIES, EnemyBrain, scaledArchetype, withRarity, type EnemyRarity, angleDelta, dist2, forwardPoint, turnToward, yawTo, type Vec2 } from '@alloy/game-rules';
 import { Rng } from '@alloy/item-gen';
 import type { ColliderWorld } from './Colliders';
 import type { EnemySpawn } from './Layout';
@@ -54,20 +54,32 @@ export class EnemySim {
     this.home = { ...spawn.pos };
     this.patrol = spawn.patrol ?? [];
     this.yaw = spawn.yaw;
-    if (spawn.level !== undefined) this.brain.setDef(scaledArchetype(def, spawn.level));
+    this.areaLevel = def.level;
+    if (spawn.level !== undefined) this.setLevel(spawn.level);
     this.reset();
   }
 
   get def() {
     return this.brain.def;
   }
-  /** Current level (the archetype's own, or what the world server set for its area). */
+  /** Its rating, as shown: its area's level, raised for a rarer one (enemyRarity.ts). */
   get level(): number {
     return this.brain.def.level;
   }
-  /** Scale this enemy to a level (health keeps its fraction; see scaledArchetype). */
+  /** Its area's level (the archetype's own, or what the world server set): what the server sends as `lv`. */
+  areaLevel: number;
+  /** Rarer ones are stronger and bigger (enemyRarity.ts); rolled at each spawn by the server, or offline by the browser. */
+  rarity: EnemyRarity = 'common';
+  /** Scale this enemy to its area's level (health keeps its fraction; see scaledArchetype), as rare as it is. */
   setLevel(level: number): void {
-    this.brain.setDef(scaledArchetype(ENEMIES[this.spawn.type], level));
+    this.areaLevel = level;
+    this.brain.setDef(withRarity(scaledArchetype(ENEMIES[this.spawn.type], level), this.rarity));
+  }
+  /** Make it this rare (at its area's level). */
+  setRarity(rarity: EnemyRarity): void {
+    if (rarity === this.rarity) return;
+    this.rarity = rarity;
+    this.setLevel(this.areaLevel);
   }
   get pos2(): Vec2 {
     return { x: this.x, z: this.z };

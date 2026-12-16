@@ -47,7 +47,7 @@ import { AIM_HEIGHT, SHOT_HEIGHT,
   rangedOf,
   type CombatEvent,
   type Vec2,
-  PROFICIENCY_NAMES, shownTitle, titleName, respawnSecondsOf } from '@alloy/game-rules';
+  PROFICIENCY_NAMES, shownTitle, titleName, respawnSecondsOf, rollEnemyRarity, ENEMY_RARITY, ENEMIES, type EnemyRarity } from '@alloy/game-rules';
 import { cleanName, type AvatarState, type HitVerdict } from '@alloy/protocol';
 import { TOOL_SLOT, boardFor, cleanStrikes, createInventory, grantItem, isBroken, toolPower, type ConsumableId } from '@alloy/crafting';
 import { IMBUEMENTS, KEY_AWAKENINGS, sentLook, type BlueprintArea, type ItemInstance } from '@alloy/item-gen';
@@ -446,6 +446,8 @@ export class Game {
     this.scene.add(this.player.object);
     // The first slice's enemies and the three new paths' (stage 2; the server runs the same list).
     for (const s of [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS]) this.enemies.push(new Enemy(s, this.world.colliders, this.scene));
+    // Some come as rarer ones (enemyRarity.ts). Online, the server's word replaces this roll with the first state it sends.
+    for (const e of this.enemies) e.setRarity(this.rollRarity(e));
     this.npcs.push(new Npc(NPCS.orla.id, NPCS.orla.name, NPCS.orla.pos, NPCS.orla.yaw, { kind: 'organic', skin: '#b98468', body: '#5a3a2a', armor: '#3a3430', legs: '#2a2420', boots: '#1e1812', accent: '#ff8a3d', scale: 1.02 }));
     this.npcs.push(new Npc(NPCS.bram.id, NPCS.bram.name, NPCS.bram.pos, NPCS.bram.yaw, { kind: 'organic', skin: '#d0a888', body: '#3a5a4a', armor: '#5a4a3a', legs: '#3a3026', boots: '#241c16', accent: '#45e0ff', scale: 0.98, bulk: 1.15 }));
     this.npcs.push(new Npc(NPCS.ubrella.id, NPCS.ubrella.name, NPCS.ubrella.pos, NPCS.ubrella.yaw, { kind: 'organic', skin: '#c99a78', body: '#8a4a3a', armor: '#3a6a6a', legs: '#7a4a3a', boots: '#3a2a1e', accent: '#e0b060', scale: 0.95 }));
@@ -2344,8 +2346,15 @@ export class Game {
     if (this.online.online) this.online.sendHerenet();
   }
 
+  /** How rare an enemy comes this time, offline (automated browsers get plain ones, unless `?rare`). */
+  private rollRarity(e: Enemy): EnemyRarity {
+    const off = navigator.webdriver === true && !new URLSearchParams(location.search).has('rare');
+    return off ? 'common' : rollEnemyRarity(Math.random(), ENEMIES[e.spawn.type]);
+  }
+
   private respawnCheck(e: Enemy): void {
     if (e.brain.alive) return;
+    // (Offline: this browser rolls whether it comes back rarer, as the server does online.)
     const r = respawnSecondsOf(e.def);
     if (r === null) return;
     const at = this.deadAt.get(e.id);
@@ -2354,6 +2363,7 @@ export class Game {
       return;
     }
     if (this.session.data.playTime - at > r && dist2(e.home, this.player.pos2) > 35) {
+      e.setRarity(this.rollRarity(e));
       e.respawn();
       this.deadAt.delete(e.id);
     }
@@ -2859,7 +2869,7 @@ export class Game {
         return h(
           'div',
           { class: `enemy-bar ${e.def.kind === 'elite' ? 'elite' : ''}` },
-          h('div', { class: 'nm' }, lv, e.def.kind === 'elite' ? h('span', { class: 'tag' }, 'ELITE') : null, h('span', null, e.def.name)),
+          h('div', { class: 'nm' }, lv, h('span', { class: 'tag rar', 'data-testid': `enemy-rarity-${e.id}` }), e.def.kind === 'elite' ? h('span', { class: 'tag' }, 'ELITE') : null, h('span', null, e.def.name)),
           h('div', { class: 'bar' }, fill),
           st,
         );
@@ -2868,6 +2878,13 @@ export class Game {
       const lvEl = el.querySelector('.lv') as HTMLElement;
       if (e.def.kind !== 'dummy') lvEl.textContent = `Lv ${e.def.level}`; // the area's level can change (adaptive world)
       lvEl.style.color = levelColor(e.def.level - this.session.data.progression.adventurer.rank);
+      // A rarer one (enemyRarity.ts): its rarity, in its colour, and the bar's edge in it too.
+      const rar = el.querySelector('.rar') as HTMLElement;
+      const rt = e.rarity === 'common' ? null : ENEMY_RARITY[e.rarity];
+      rar.textContent = rt ? rt.label.toUpperCase() : '';
+      rar.style.display = rt ? '' : 'none';
+      if (rt) rar.style.cssText = `color:${rt.color};border-color:${rt.color};text-shadow:0 0 6px ${rt.color}`;
+      el.style.setProperty('--rar', rt ? rt.color : 'transparent');
       const sp = this.hud.project(this.camera, e.position, 2.15 * e.def.scale + 0.2, w, hgt);
       el.style.display = sp.visible ? '' : 'none';
       el.style.left = `${sp.x}px`;

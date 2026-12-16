@@ -3,6 +3,12 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-16 14:15 — Rare enemies: uncommon to mythic, stronger, bigger, with auras
+- **Asked for:** The creative director (14 Dec, 23:15): enemies should now and then spawn as a rarer, higher-rated variant (uncommon green to mythic violet-red, as the game's rarities), with stats and size scaled by rarity and a glowing, radiating aura in that colour; in a PR, merged.
+- **Done:** packages/game-rules/src/enemyRarity.ts: chances (10%, 4.5%, 1.8%, 0.6%, 0.15%), rating +1 to +9, health ×1.35 to ×4.8, damage ×1.12 to ×2, defence, poise, size ×1.06 to ×1.42 (reach and body with it), XP and coins ×1.6 to ×8; bosses that grow with the party and the training post excluded. EnemySim keeps its area level apart from its rarity (setRarity; lv on the wire is the area's level). The world server rolls at spawn and respawn and sends rr (protocol, optional); the browser rolls offline. RarityAura.ts: pulsing ring, expanding inner ring, turning column fading upward, glow sprite, and rising motes (enemyEffects rarityMotes), stronger with rarity. The name bar shows the rarity tag in its colour and edges the bar in it. ALLOY_RARE_ENEMIES=0 in vitest and Playwright's world server; automated browsers offline get plain ones unless ?rare. docs/enemies.md has the table.
+- **Not done / deferred:** Depths, pocket and raid enemies stay plain (they have their own scaling). No rarer loot beyond the larger XP and coins.
+- **Verified:** npm run typecheck passed; npm test 187 files, 1406 tests passed (new: enemy-rarity rules, rare enemies on the wire); npm run build passed. Seen in a headless browser: five scavengers made uncommon to mythic with their auras and tags, levels 2 to 12, health 122 to 691.
+
 ## 2026-12-14 23:13 — Crown Break twice as fast
 - **Asked for:** The creative director (14 Dec, 23:10): make the Crown Break effect twice as fast in game, everywhere, and merge.
 - **Done:** fx/Vfx.ts plays every Crown Break variant at twice its speed (CROWN_SPEED = 2, on top of any speed a caller asks for), so it also leaves twice as soon.
