@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-17 16:40 — The songs stay, and their marking goes in
+- **PR:** 195
+- **Asked for:** Neal (17 Dec): keep the songs we have.
+- **Done:** Wrote the decision into music.md (section 4), NEEDED.md and submission.md, brought in main (#194), and opened the pull request with the marking of 16 Dec. Two browser tests now wait for what they check: the hidden ways read the blueprint before the server's update had arrived, and the guest-into-account test gave the title 15 seconds to appear.
+- **Not done / deferred:** Not merged: that's Neal's word. The copy on the contest page shows the new credit only once a new build is uploaded there. Nobody has listened to the songs in the game (NEEDED.md, his item 9).
+- **Verified:** With #194 merged in: typecheck and build pass; npm test: 1,406 tests in 187 files pass; all 18 songs load, decode and carry Suno's tag in the game. Full browser run, apart from the real mouse: 75 of 77 passed. The other two failed on timing, not on the game: with the two fixes, those and the Deepwood's hidden way passed 5 times out of 5 each. The title came up in all 150 loads of a separate check, in 3.6 seconds typically and 10.2 at most, on a busy laptop.
+- **Notes:** This was the first full browser run on main since #190 to #194 went in.
+
 ## 2026-12-17 15:56 — Pictures, a banner and the trailer for the contest page
 - **Asked for:** Neal (17 Dec): he can post a video on the game's OpenGame page, within its limits: videos 16:9, at least 1920×1080, 24 fps, 5 to 120 seconds, up to 200 MB; images 16:9, 1920×1080 to 3840×2160, up to 12 MB.
 - **Done:** Checked the contest trailer against those limits: it fits as it is. Made ten pictures from the trailer's original takes and two new full-screen ones of the forge, and a banner from its title frame. Made a phone-size copy of the trailer. Updated the page's limits in docs/submission.md.
