@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-17 15:56 — Pictures, a banner and the trailer for the contest page
+- **Asked for:** Neal (17 Dec): he can post a video on the game's OpenGame page, within its limits: videos 16:9, at least 1920×1080, 24 fps, 5 to 120 seconds, up to 200 MB; images 16:9, 1920×1080 to 3840×2160, up to 12 MB.
+- **Done:** Checked the contest trailer against those limits: it fits as it is. Made ten pictures from the trailer's original takes and two new full-screen ones of the forge, and a banner from its title frame. Made a phone-size copy of the trailer. Updated the page's limits in docs/submission.md.
+- **Not done / deferred:** Nothing was uploaded: Neal posts it. The trailer still uses one of the 18 songs whose keeping is his open decision (NEEDED.md, his item 9).
+- **Verified:** ffprobe on every file: the trailer is 1920×1080, 60 fps, 58.3 s and 90 MB, H.264 with AAC; the pictures are 1920×1080 or 3840×2160 and at most 4.3 MB. Two flashing tests pass (5.6% of a 10% limit; 0.95 of 1.0). Loudness −16.1 LUFS, peak −2.0 dB. Looked at every picture.
+- **Notes:** The pictures leave out every creature whose model needs a CC BY credit, so none needs a caption.
+
 ## 2026-12-16 12:21 — Where every song comes from, and the music marked
 - **Asked for:** Neal: search Suno and Aitubo for all the songs we use, so they can be marked properly.
 - **Done:** Searched Neal's library on both sites (reading only, nothing played). All 18 songs are in Aitubo and none is in Suno. Aitubo makes its songs with Suno, and on suno.com each song's ID opens it under an account that isn't ours, 18 different ones. Read the terms: Aitubo says users own the music they make and may use it commercially; Suno's terms leave it open. The contest allows AI music made before it opened if the tool's terms do (rules of 15 Dec); four of our songs are older than 18 Nov. Marked the music: the credits players read now say it's AI-made, with Aitubo and Suno; ASSET_PROVENANCE.md gives each song's date, maker, Suno ID and terms; each mp3 has back the 'made with suno' tag our conversion had removed; music.md (section 4 and the convert command), NEEDED.md and submission.md say what's known and what's left to decide.

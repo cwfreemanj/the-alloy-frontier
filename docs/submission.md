@@ -33,8 +33,9 @@ and how it looks.
 
 **The game's page takes:**
 - a title (3 to 40 characters), a line under it (up to 140) and a description (40 to 1,000);
-- up to 10 pictures, 16:9 and at least 1920×1080, and a banner of the same shape;
-- up to 4 videos of 5 to 60 seconds each.
+- up to 10 pictures, 16:9, 1920×1080 to 3840×2160 and up to 12 MB each, and a banner of the same kind;
+- up to 4 videos of 5 to 120 seconds each: 16:9, at least 1920×1080, 24 fps or more and up to 200 MB (the page's own limits
+  on 17 Dec). Any music in one has to be ours or licensed.
 
 **A separate prize for using Meshy:** many of our props were made with it. Entering takes a post on X about the game, and the
 email address of the Meshy account.
