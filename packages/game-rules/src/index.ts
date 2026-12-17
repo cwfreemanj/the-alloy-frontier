@@ -15,6 +15,7 @@ export * from './skills';
 export * from './elements';
 export * from './awakenings';
 export * from './adaptive';
+export * from './enemyRarity';
 export * from './raid';
 export * from './perks';
 export * from './titles';

@@ -92,6 +92,8 @@ export interface EnemyNetState {
   p2: boolean;
   /** Level (adaptive world; missing from older servers = the archetype's own). */
   lv?: number;
+  /** A rarer one (@alloy/game-rules enemyRarity.ts): 1 uncommon .. 5 mythic. Missing: common. Older browsers ignore it. */
+  rr?: number;
   cx?: number;
   cz?: number;
   /** Its health when full, when that isn't its kind's at its level (the Sow grows with the party). */

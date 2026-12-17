@@ -8,7 +8,7 @@
  * (sanity-checked), and a guest's character (kept in their browser).
  */
 import { randomBytes } from 'node:crypto';
-import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, mostExtraTargets, spreadExtent, statusFlags, targetsOf, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings, scaledArchetype, forPlayers, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
+import { AIM_HEIGHT, ATTACKS, DEBACLE, EMBACLE, ENEMIES, mostExtraTargets, spreadExtent, statusFlags, targetsOf, HERENET, HILDEGICEL, hiltMultiplier, keyAwakeningOf, meltsInto, pairJoined, shatters, wornAwakenings, scaledArchetype, forPlayers, rollEnemyRarity, rarityIndex, withRarity, type EnemyRarity, SHOT_HEIGHT, SKILLS, leastCooldown, leastAttackSeconds, rangedOf, CAPTAIN_FLUX, checkMove, targetMultiplier, heightOk, dist2, forwardPoint, inArc, inCircle, isNear, newMoveGuard, resetMoveGuard, type AttackId, type MoveGuard, type Vec2, shownTitle, respawnSecondsOf, type EnemyAttackDef } from '@alloy/game-rules';
 import { CHAT_LIMITS, LFG_LIMITS, LFG_NAMES, PARTY_LIMITS, WORLD_LIMITS, WORLD_PROTOCOL, emoteDef, findByName, newChatBucket, parseWorldClientMsg, takeChatToken, type AvatarState, type CharAction, type LfgEntry, type LfgWhat, type ChatBucket, type EnemyNetState, type EnemyShotInfo, type WorldClientMsg, type WorldPlayerInfo, type WorldServerMsg } from '@alloy/protocol';
 import { Ground, POCKETS, ShopStock, inspectView, placeGate, pocketOpen } from '@alloy/session';
 import { shopDay } from '@alloy/item-gen';
@@ -267,6 +267,8 @@ export class WorldRoom {
     const colliders = worldColliders();
     // The first slice's enemies and the three new paths' (stage 2).
     this.enemies = [...ENEMY_SPAWNS, ...FRONTIER_SPAWNS, ...MINE_SPAWNS].filter((s) => s.type !== 'dummy').map((s) => new EnemySim(s, colliders));
+    // Some come as rarer ones (enemyRarity.ts), rolled again each time they come back.
+    for (const e of this.enemies) e.setRarity(this.rollRarity(e));
     this.enemyPlace = new Map(this.enemies.map((e) => [e.id, placeAt(e.spawn.pos)?.id ?? null]));
     this.raids = new RaidDirector(
       {
@@ -989,7 +991,7 @@ export class WorldRoom {
     const calm = (st === 'idle' || st === 'patrol' || st === 'return') && e.brain.health >= e.def.maxHealth;
     const n = calm ? 1 : Math.max(this.bossFights.get(e.id) ?? 1, this.fighters(e).length);
     this.bossFights.set(e.id, n);
-    const want = forPlayers(scaledArchetype(ENEMIES[e.spawn.type], e.level), n);
+    const want = forPlayers(scaledArchetype(ENEMIES[e.spawn.type], e.areaLevel), n);
     if (want.maxHealth !== e.def.maxHealth) e.brain.setDef(want);
   }
 
@@ -1120,6 +1122,14 @@ export class WorldRoom {
     }
   }
 
+  /** Whether rare enemies are rolled (enemyRarity.ts): ALLOY_RARE_ENEMIES=0 turns them off (the tests do). */
+  rareEnemies = typeof process === 'undefined' || process.env.ALLOY_RARE_ENEMIES !== '0';
+
+  /** How rare an enemy comes this time (common when rare enemies are off). */
+  private rollRarity(e: EnemySim): EnemyRarity {
+    return this.rareEnemies ? rollEnemyRarity(Math.random(), ENEMIES[e.spawn.type]) : 'common';
+  }
+
   private respawnCheck(e: EnemySim): void {
     if (e.brain.alive || this.raids.owns(e.id)) return;
     const r = respawnSecondsOf(e.def);
@@ -1127,7 +1137,8 @@ export class WorldRoom {
     // Not on top of someone, unless they've stayed by its home for as long again (a boss would never come back to
     // players camping its arena).
     if (e.deadFor < r * 2) for (const m of this.members.values()) if (m.state && dist2({ x: m.state.x, z: m.state.z }, e.home) < RESPAWN_CLEAR_RADIUS) return;
-    // Respawn at the area's current level.
+    // Respawn at the area's current level, perhaps as a rarer one (enemyRarity.ts; a raid's own stay as they are).
+    e.setRarity(this.rollRarity(e));
     e.setLevel(this.levelFor(e));
     e.reset();
   }
@@ -1157,7 +1168,7 @@ export class WorldRoom {
     for (const e of this.enemies) {
       if (e.def.kind === 'dummy' || this.raids.owns(e.id)) continue;
       const want = this.levelFor(e);
-      if (want === e.level) continue;
+      if (want === e.areaLevel) continue;
       const st = e.brain.state;
       const calm = !e.brain.alive || ((st === 'idle' || st === 'patrol' || st === 'return') && e.brain.health >= e.def.maxHealth);
       if (calm) e.setLevel(want);
@@ -1991,13 +2002,15 @@ export function netState(e: EnemySim): EnemyNetState {
     st: Math.round(b.stateTime * 100) / 100,
     hp: Math.round(b.health * 100) / 100,
     p2: b.phase2,
-    lv: e.level,
+    lv: e.areaLevel,
   };
+  // A rarer one (enemyRarity.ts): its rarity's number. Missing: common. Older browsers ignore it.
+  if (e.rarity !== 'common') s.rr = rarityIndex(e.rarity);
   if (e.attackCenter) {
     s.cx = Math.round(e.attackCenter.x * 100) / 100;
     s.cz = Math.round(e.attackCenter.z * 100) / 100;
   }
-  if (e.def.maxHealth !== scaledArchetype(ENEMIES[e.spawn.type], e.level).maxHealth) s.mh = e.def.maxHealth;
+  if (e.def.maxHealth !== withRarity(scaledArchetype(ENEMIES[e.spawn.type], e.areaLevel), e.rarity).maxHealth) s.mh = e.def.maxHealth;
   // What a player's element left on it (elements.ts): the browsers show it.
   const fx = statusFlags(b);
   if (fx) s.fx = fx;
