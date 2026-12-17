@@ -20,7 +20,6 @@ reviewed it. These dated items come before everything below.
   - by Tue 15: 6 to 8 screenshots (16:9, at least 1920×1080), and a video of 60 seconds at most.
 - **Technical director:**
   - by Sat 12: with the creative director, settle the open names;
-  - the music: keep it, or make it again on our own Suno account (your item 9);
   - by Mon 14: the always-on server for judging, yes or no;
   - by Tue 15: the description, the controls, the known issues and the credits;
   - on Wed 16: post it.
@@ -278,9 +277,6 @@ reviewed it. These dated items come before everything below.
    Foundry, the Depths and the three new paths) and start a fight in each. Fourteen new tracks, made on your Aitubo
    account; the AI agent chose between takes by measuring them, since it can't listen. Say which to swap or make again
    ([music.md](music.md) has each track's prompt). About 20 minutes.
-   - **Decide too whether to keep the songs or make them again.** Their licence was checked on 16 Dec: Aitubo says they're
-     yours, but it makes them with Suno, under accounts that aren't ours, and Suno's terms leave our right to them open.
-     Making them again on a paid Suno account of our own would settle it ([music.md](music.md), section 4).
 10. **Review the river's server side** (your area: the server and authority). `guardMove` now refuses a position in the
    river's deep middle (`inDeepWater`: deep water, with the feet under its surface; on a bridge or a jetty they're above
    it). The browser's colliders stop a player before that point, so it only catches a changed browser. The ground is

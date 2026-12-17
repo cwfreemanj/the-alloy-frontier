@@ -123,8 +123,9 @@ Checked on 16 Dec 2026, on both sites and in Neal's library on each.
   ([rules](https://opengame.io/rules), 15 Dec 2026). Four of ours are older than 18 Nov: "Forge Warden" (28 Aug), "Mossheart
   Village" and "Whispering Grove" (4 Oct), and "Goblin Banner Run" (20 Oct).
 
-So our right to the music rests on Aitubo's word. To be sure of it, the songs would have to be made again on a paid Suno
-account of our own. That's Neal's decision ([NEEDED.md](NEEDED.md), his item 9).
+**Decision (Neal, 17 Dec 2026): we keep these songs.** Our right to them rests on what Aitubo tells its users. If that ever
+changes, they can be made again on a paid Suno account of our own: section 2 has twelve songs' descriptions, and Neal's
+Aitubo library has the other six's (only style tags for "Forge Warden").
 
 ## 5. Not checked yet
 
