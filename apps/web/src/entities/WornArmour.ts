@@ -12,7 +12,7 @@ import { BodySkin, skinToBody } from './ArmourSkin';
 import { toneArmour } from './ArmourTone';
 import { GirthFit } from './ArmourFit';
 import { drapeOverPauldrons, layerOver, liftCapeShoulders, restPoints, ShoulderReach, skinCape } from './CapeCloth';
-import { BACK_OF_SPINE, clothCape, dropCollar, frontPieces } from './ClothCape';
+import { BACK_OF_SPINE, capeGrid, clothCape, dropCollar, frontPieces } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
@@ -156,6 +156,41 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   // Capes hang from a chain of their own (CapeCloth): weighted by gravity, not stuck to the legs, and lifted over the
   // shoulders so pauldrons lie under them.
   if (type === 'cape' && limited) {
+    // As the forge hangs it (18 Dec 2026, the creative director: the forge's capes look 1000x better): its own cloth
+    // grids, the top rows pinned to the upper spine, its collar a cowl round the neck and its clasps riding the spine.
+    // Nothing is reshaped first: lifted over the shoulders and dented over the pauldrons, the mesh's creases became the
+    // cloth's rest shape, so it held unnatural folds; a mantle of our own stood off the shoulders. The cloth is kept
+    // out of the pauldrons as it moves.
+    const hung = capeGrid([...groups.values()].flatMap((g) => [...g.children] as THREE.Mesh[]));
+    if (hung) {
+      // The collar a cowl round the neck: its rim round the neck as built, its flare over the shoulders drawn in (it lay
+      // under pauldrons and stood off the shoulders).
+      const neck = restMetres(body, 'Neck');
+      if (neck) for (const m of hung.meshes) if (m.name === 'Collar') cowl(m.geometry, neck, body.heightM / MANNEQUIN_HEIGHT);
+      const arm = restMetres(body, 'LeftArm');
+      const armR = restMetres(body, 'RightArm');
+      const spine = restMetres(body, 'Spine2');
+      let shoulders: ShoulderReach | undefined;
+      if (spine) {
+        // Where it hangs and is pinned (its lengths stay the clean grid's): lifted over the shoulder tops, so it hangs
+        // clear of the back and the legs; with pauldrons under it, laid behind them and draped over them.
+        const geos = hung.grid.sheets.map((s) => new THREE.BufferGeometry().setFromPoints(s.rest));
+        const top = Math.max(...hung.grid.sheets.flatMap((s) => s.rest.map((p) => p.y)));
+        geos.forEach((g) => liftCapeShoulders(g, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT));
+        if (under?.length && arm && armR) {
+          const pts = restPoints(body, under);
+          layerOver(geos, pts, arm.z);
+          shoulders = new ShoulderReach(pts, { left: arm, right: armR });
+          drapeOverPauldrons(geos, shoulders);
+        }
+        hung.grid.sheets.forEach((s, i) => {
+          const A = geos[i].getAttribute('position');
+          s.placed = s.rest.map((_, j) => new THREE.Vector3().fromBufferAttribute(A, j));
+        });
+      }
+      const capes = clothCape(body, hung.meshes, shoulders, hung.grid);
+      if (capes) return capes;
+    }
     const parts = [...groups.values()].flatMap((g) => [...optimizeForGame(g).children] as THREE.Mesh[]);
     const spine = restMetres(body, 'Spine2');
     if (spine && parts.length) {
@@ -232,6 +267,9 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     const joint = chestPts.length ? restMetres(body, placeFrom(type, bone)) : null;
     if (joint) lieOver(meshes.map((m) => m.geometry), chestPts, joint);
     for (const mesh of meshes) {
+      // A pauldron is an open shell over the shoulder: seen from behind or below, its inside showed the world through
+      // it (18 Dec 2026). Drawn on both faces (its own copy of the material: others share it).
+      if (type === 'pauldrons') mesh.material = bothSides(mesh.material);
       const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);
       if (!s) continue;
       // The space this part covers (rest pose, metres): the body is tucked in under it (BodyTuck). Not a cape's:
@@ -244,6 +282,38 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     }
   }
   return out;
+}
+
+/** A cowl hugs the neck: beyond this far from its middle (m, across and front to back), a collar is drawn in. */
+const COWL_X = 0.11;
+const COWL_Z = 0.12;
+const COWL_KEEP = 0.25;
+/**
+ * Draw a cape's collar in round the neck (rest-pose metres): its parts within COWL_X / COWL_Z of the neck stay as built;
+ * beyond, only a quarter of the distance is kept, so the flare over the shoulders becomes a cowl.
+ */
+export function cowl(geo: THREE.BufferGeometry, neck: THREE.Vector3, k = 1): void {
+  const P = geo.getAttribute('position');
+  const ax = COWL_X * k;
+  const az = COWL_Z * k;
+  const pull = (d: number, a: number) => Math.sign(d) * (Math.abs(d) <= a ? Math.abs(d) : a + (Math.abs(d) - a) * COWL_KEEP);
+  for (let i = 0; i < P.count; i++) P.setXYZ(i, neck.x + pull(P.getX(i) - neck.x, ax), P.getY(i), neck.z + pull(P.getZ(i) - neck.z, az));
+  P.needsUpdate = true;
+  geo.computeVertexNormals();
+}
+
+/** Each material once, drawn on both faces (pauldrons). */
+const doubled = new WeakMap<THREE.Material, THREE.Material>();
+function bothSides(m: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] {
+  if (Array.isArray(m)) return m.map((x) => bothSides(x) as THREE.Material);
+  if (m.side === THREE.DoubleSide) return m;
+  let d = doubled.get(m);
+  if (!d) {
+    d = m.clone();
+    d.side = THREE.DoubleSide;
+    doubled.set(m, d);
+  }
+  return d;
 }
 
 /** lieOver: directions are binned this finely (radians), and only what's this near the shoulder joint counts (m). */
