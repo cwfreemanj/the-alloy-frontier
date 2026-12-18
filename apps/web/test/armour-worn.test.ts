@@ -757,10 +757,10 @@ describe('worn on a base body', () => {
   it("hangs a cape as the forge does: its own cloth grid, the top rows pinned, the collar a cowl round the neck (18 Dec)", () => {
     for (const f of CAPES) {
       const capes = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
-      const cloth = capes[0].userData.cloth as ClothCape & { n: number; pinned: Uint8Array };
+      const cloth = capes[0].userData.cloth as unknown as { n: number; pinned: Uint8Array };
       if (capes.some((m) => m.userData.grid)) {
         // Every cloth layer follows the grid; only the top row of each sheet is pinned (not a band, not the front).
-        const pinned = cloth.pinned.reduce((a, b) => a + b, 0);
+        const pinned = cloth.pinned.reduce((a: number, b: number) => a + b, 0);
         expect(pinned, `${f.id}: pinned`).toBeGreaterThan(5);
         expect(pinned / cloth.n, `${f.id}: share pinned`).toBeLessThan(0.15);
       }
