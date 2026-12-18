@@ -83,12 +83,12 @@ export class RarityAura {
     this.group.name = `aura-${rarity}`;
   }
 
-  /** Each frame: it pulses and turns; it dims while the enemy is dead. */
-  update(dt: number, alive: boolean): void {
+  /** Each frame: it pulses and turns; hidden while its enemy is dead or not drawn. */
+  update(dt: number, shown: boolean): void {
     this.t += dt;
     const k = this.tier / 5;
     const pulse = 0.5 + 0.5 * Math.sin(this.t * (2.2 + k * 1.5));
-    this.group.visible = alive;
+    this.group.visible = shown;
     (this.ring.material as THREE.MeshBasicMaterial).opacity = (0.45 + 0.4 * k) * (0.7 + 0.3 * pulse);
     // The inner ring swells out to the outer one, again and again.
     const s = (this.t * 0.6) % 1;
