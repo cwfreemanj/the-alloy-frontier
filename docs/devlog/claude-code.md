@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-18 09:05 — The quest-complete screen shows the forged weapon's mastery
+- **PR:** 199
+- **Asked for:** Neal (18 Dec): fix the first quest's Quest complete screen, which always listed Longsword mastery. Found while answering whether Alloy reads as a tech demo and whether to add a final boss (answer: it isn't one, and no final boss before the close).
+- **Done:** summaryMastery() in apps/web/src/ui/Panels.ts: the screen shows the mastery of the weapon the summary records (the one shown to Orla), else of the weapon in hand, else the longsword's, as the HUD does, labelled with the family's own name (Bow mastery, Short sword mastery). New unit test apps/web/test/quest-summary.test.ts (3 tests); the full-loop browser test checks the line.
+- **Not done / deferred:** Not merged: waits for Neal. No new contest build made or uploaded: after the merge, a new build has to reach OpenGame before entries close (Fri 18 Dec, 11:59 pm Pacific). No final boss: advised against before the close (time left, the judged copy plays on the live server until 11 Jan, and judges won't get that far); it fits the third quest chain after the turn-in.
+- **Verified:** npm run typecheck clean; npm test 189 files, 1416 tests passed; npm run build passed. npm run test:e2e: 78 passed (22.1 min), run in its own window station (the real cursor held in 0 of 22,161 looks). The 78th was a temporary, uncommitted test that finished the quest with a bow and pictured the screen: Bow mastery, Level 2, 41/100 XP.
+- **Notes:** The preview pane reads only the main checkout's .claude/launch.json and runs its dev server there, so it can't show a worktree's changes; the picture came from the browser run instead.
+
 ## 2026-12-17 22:43 — Every armour and accessory design can be found
 - **PR:** 197
 - **Asked for:** Kstarr: what about chestplates, gloves, boots, pants, capes and the rest of the items?
