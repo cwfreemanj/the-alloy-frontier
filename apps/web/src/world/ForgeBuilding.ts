@@ -266,8 +266,12 @@ export class ForgeBuilding {
     const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
     // ---- Floor: a low stone curb outside the walls, flagstones inside (flush with the ground) ----
-    add(box(8.4, 0.25, 7.2), stone(4, 0.3), 0, 0.12, -0.05).receiveShadow = true;
-    add(box(7.5, 0.05, 6.5), mat(tex.stone, 5, 4, { color: '#8a7a66' }), 0, 0.03, 0.0);
+    // (Until 18 Dec 2026 the curb was one solid block under the whole building: the floor stood 25 cm proud of the
+    // ground everyone inside walks on, so feet, the anvil and the trough sank into it.)
+    const curb = stone(4, 0.3);
+    add(box(8.4, 0.25, 0.4), curb, 0, 0.12, -3.45).receiveShadow = true;
+    for (const sx of [-1, 1]) add(box(0.4, 0.25, 7.2), curb, sx * 4.0, 0.12, -0.05).receiveShadow = true;
+    add(box(7.5, 0.05, 6.5), mat(tex.stone, 5, 4, { color: '#8a7a66' }), 0, 0.005, 0.0);
     // The curb is open at the doorway so the floor is level with the ground there.
     add(box(7.3, 0.04, 0.6), mat(tex.stone, 4, 0.4, { color: '#8a7a66' }), 0, 0.02, 3.35);
 
