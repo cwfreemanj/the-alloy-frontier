@@ -262,6 +262,8 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   }).toPass({ timeout: 15_000 });
   await page.locator('[data-option="0"]').click();
   await expect(page.getByText('Quest complete — The Edge You Made')).toBeVisible();
+  // The mastery of the weapon shown to Orla (a longsword here; a bow or a staff shows its own).
+  await expect(page.getByTestId('summary-mastery')).toHaveText('Longsword mastery');
   // Save/load
   await call(page, 'save');
   const before = await state(page);
