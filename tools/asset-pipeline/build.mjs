@@ -52,7 +52,9 @@ const clips = {
   // Boss (Maw J Laygo)
   bo_idle: { src: ['gs', 'great sword idle'] },
   bo_walk: { src: ['gs', 'great sword walk'] },
-  bo_run: { src: ['gs', 'great sword run'] },
+  // "great sword run" is the pack's backward run (it travels -2.5 m a cycle): the player and the Warden moonwalked
+  // with it (18 Dec 2026). "run (2)" is the forward run.
+  bo_run: { src: ['gs', 'great sword run (2)'] },
   bo_sweep: { src: ['gs', 'great sword slash (5)'] },
   bo_slam: { src: ['gs', 'great sword jump attack'] },
   bo_lunge: { src: ['gs', 'great sword attack'] },
