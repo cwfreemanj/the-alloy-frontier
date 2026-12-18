@@ -152,6 +152,24 @@ Rules for the generator:
 4. **Then:** selling scrolls, quest rewards, the proficiency requirement (after the tree), set bonuses,
    trading and giving between players.
 
+## 7. Every Workshop design can be found (2026-12-17)
+
+Until now a found piece kept its pattern's one design or rolled from a short list, so most of the Model Workshop's
+designs never appeared in the game: sabre, forked and serpentine blades, orrery and sun staves, compound and horn
+bows, petal and fan shields, robes, trousers, leather gloves and pointed boots, wizard and top hats, every cape but the
+cloak, most rings and necklaces. Found blueprints from both generators now roll a design from the type's full Workshop
+list (`DESIGNS` in `packages/item-gen/src/designs.ts`): 62% one of the blend's family signatures, as the Workshop rolls
+them (crystalline blends lean to shard and forked blades and crowns, sylvan to leaf blades, ranger hats and
+breeches), otherwise any design of the type.
+
+- Every item type with a look: weapons, shields, tools, helmet, chest, pauldrons, gloves, legs, boots, cape, ring and
+  necklace. The game has no hat, garment, trouser or leatherwork patterns yet (those crafting branches aren't
+  makeable), so their designs come on the metal pieces: a found helm can be a wizard hat, a chest plate a robe.
+- The design is hashed from the blueprint's id (first paths) or design seed (new paths), so the other rolls (blend,
+  name, rarity) are unchanged. Set pieces keep their set's design, and named pieces their own.
+- Blueprints and items already in saves keep the design they have: it is stored in them.
+- `apps/web/test/item-designs.test.ts` keeps the lists equal to the Workshop's and checks each design draws.
+
 ## 6. The real generator (2026-11-29)
 
 The creative director's generator replaced the stand-in in `found.ts`: rarity from the resources' rarity
