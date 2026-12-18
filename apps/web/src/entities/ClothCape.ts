@@ -427,6 +427,26 @@ export class ClothCape {
     this.ready = true;
   }
 
+  /**
+   * Back on after a moment off. When any worn gear changes, GearRack takes every piece off and puts back the ones that
+   * didn't change once the armour's code has answered, and the game may draw a frame or more in between. The cloth is
+   * carried with the upper spine from where it last was to where it is now, keeping its shape, so it neither whips
+   * across the gap nor snaps back to hanging straight.
+   */
+  resume(): void {
+    if (!this.ready) return;
+    this.body.root.updateWorldMatrix(true, true);
+    const move = this.spine.matrixWorld.clone().multiply(this.spineM.clone().invert());
+    const v = new THREE.Vector3();
+    for (let i = 0; i < this.n; i++) {
+      v.fromArray(this.P, i * 3).applyMatrix4(move).toArray(this.P, i * 3);
+      v.fromArray(this.Q, i * 3).applyMatrix4(move).toArray(this.Q, i * 3);
+    }
+    this.spineM.copy(this.spine.matrixWorld);
+    this.prevPin.fromArray(this.pinLocal, 0).applyMatrix4(this.spineM);
+    this.bodyVel = null;
+  }
+
   private normals(): void {
     const { P, N, tris } = this;
     N.fill(0);
@@ -718,6 +738,13 @@ export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?:
     });
   }
   set.add(cloth);
+  // A frame drawn while it's off (above) drops it from the set; put back on, it's stepped again (15 Dec: after a change
+  // of gear the cape hung stiff for the rest of the session, as a board on the back).
+  const sims2 = set;
+  cloth.meshes[0].addEventListener('added', () => {
+    sims2.add(cloth);
+    cloth.resume();
+  });
   for (const m of cloth.meshes) m.userData.cloth = cloth;
   return cloth.meshes;
 }

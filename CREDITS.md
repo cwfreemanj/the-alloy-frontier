@@ -43,5 +43,5 @@ clips cut or added.
 - Crits, slams, lightning, frost and fire bursts, casting circles, heals and level-ups: drawn with the Nova VFX Studio
 - Fires, ground smashes, heavy hits, skill shots and casting circles in 3D: built with Nova Orbit
 - Lettering: Cinzel by Natanael Gama and Crimson Pro by Jacques Le Bailly (SIL Open Font License 1.1)
-- Music: made with Aitubo's AI Music Generator
+- Music: made with AI, in Aitubo's AI Music Generator, which makes its songs with Suno
 - 3D engine: three.js (MIT)
