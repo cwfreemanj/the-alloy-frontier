@@ -24,6 +24,7 @@ import {
   isFrontierArea,
   isMaterialId,
   materialName,
+  pickDesign,
   sealBlueprint,
   stableStringify,
   type BlueprintContext,
@@ -271,7 +272,9 @@ export function convertDesign(seed: string, ctx: BlueprintContext, d: FrontierBl
     const base = BLUEPRINTS[BASE_FOR[d.branch]?.[depth >= 2 ? 1 : 0] ?? 'iron_longsword'] ?? BLUEPRINTS.iron_longsword;
     const armor = base.baseDefense !== undefined;
     const up = 1 + 0.05 * tier;
-    const shape = d.design.spec.shape && d.design.spec.shape !== 'auto' ? d.design.spec.shape : base.look?.shape;
+    // 'auto' (weapons, shields, pauldrons, tools): a design led by the blend's family, as the Workshop rolls it; set
+    // pieces share one (their design seed is the set's). Types without a design list keep their pattern's.
+    const shape = d.design.spec.shape && d.design.spec.shape !== 'auto' ? d.design.spec.shape : (base.look ? pickDesign(base.look.type, blend, d.design.spec.seed) : undefined) ?? base.look?.shape;
     piece = {
       ...base,
       id,

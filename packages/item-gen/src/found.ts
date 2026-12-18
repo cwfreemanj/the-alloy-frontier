@@ -8,6 +8,7 @@ import { BLUEPRINTS, getBlueprint, type BlueprintDefinition } from './blueprints
 import { isMaterialId } from './materials';
 import { FRONTIER_MATERIALS, type FrontierMaterialId } from './frontierMaterials';
 import { Rng, hashHex, stableStringify } from './rng';
+import { pickDesign } from './designs';
 import { RARITY_ORDER, type MaterialId, type Rarity } from './types';
 
 /** The first slice's areas, which this file's generator designs for. */
@@ -175,7 +176,10 @@ const BASES: Record<LegacyArea, string[]> = {
   quarry: ['ironglass_longsword', 'ironglass_mace', 'ironglass_shield', 'ironglass_helmet', 'ironglass_chestplate', 'ironglass_platelegs'],
   foundry: ['tempered_longsword', 'ironglass_longsword', 'ironglass_mace', 'ironglass_shield', 'ironglass_chestplate', 'ironglass_platelegs'],
 };
-/** Workshop silhouettes a design may take (all known to the game's look generator). */
+/**
+ * The designs a set piece's silhouette is fixed from (hashed by set and type). Kept as they were so every set keeps its
+ * design; other finds roll from DESIGNS (designs.ts), led by their blend's family.
+ */
 const SHAPES: Record<string, string[]> = {
   mace: ['flanged', 'spiked', 'cog', 'cage', 'hammer', 'turned'],
   shield: ['round', 'heater', 'kite', 'tower', 'cog', 'buckler'],
@@ -281,13 +285,12 @@ export function generateBlueprint(seed: string, ctx: BlueprintContext): Generate
   // Design: the area's look, or the set's.
   const id = `gbp_${hashHex(stableStringify({ g: GENERATOR, seed, ctx })).slice(0, 16)}`;
   const shapes = base.look ? SHAPES[base.look.type] : undefined;
-  const look = base.look
-    ? {
-        ...base.look,
-        ...(shapes ? { shape: set ? hashPick(`${set.id}:${base.look.type}`, shapes) : pickOf(r, shapes) } : {}),
-        blend: set ? set.blend : pickOf(r, AREA_BLENDS[area]),
-      }
-    : undefined;
+  // The design roll for SHAPES types; types with a DESIGNS list roll theirs by family instead (the draw stays, so the
+  // blend and name rolls after it are what they were).
+  const roll = shapes && !set ? r.next() : 0;
+  const blend = set ? set.blend : pickOf(r, AREA_BLENDS[area]);
+  const shape = !base.look ? undefined : set && shapes ? hashPick(`${set.id}:${base.look.type}`, shapes) : set ? undefined : (pickDesign(base.look.type, blend, id) ?? (shapes ? shapes[Math.floor(roll * shapes.length) % shapes.length] : undefined));
+  const look = base.look ? { ...base.look, ...(shape ? { shape } : {}), blend } : undefined;
   const word = set ? set.name : `${pickOf(r, RARITY_WORDS[rarity])}${tier >= 3 ? ` ${pickOf(r, AREA[area].words)}` : ''}`;
   const name = `${word} ${base.name}`.slice(0, BLUEPRINT_LIMITS.name);
   const up = 1 + 0.05 * tier;

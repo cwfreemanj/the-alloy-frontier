@@ -12,3 +12,4 @@ export * from './found';
 export * from './estimate';
 export * from './processes';
 export * from './frontierMaterials';
+export * from './designs';
