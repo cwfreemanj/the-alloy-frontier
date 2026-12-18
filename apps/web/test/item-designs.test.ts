@@ -29,7 +29,7 @@ describe('item designs', () => {
     expect([...seen].sort()).toEqual([...DESIGNS.long_sword].sort());
     expect(signature / 600).toBeGreaterThan(0.6);
     expect(pickDesign('long_sword', 'quarry_glass', 'same')).toBe(pickDesign('long_sword', 'quarry_glass', 'same'));
-    expect(pickDesign('helmet', 'quarry_glass', 'x')).toBeUndefined();
+    expect(pickDesign('bracers', 'quarry_glass', 'x')).toBeUndefined();
   });
 
   it('found long swords on the first paths come in many designs, and each draws as that design', () => {
@@ -54,5 +54,26 @@ describe('item designs', () => {
     const weapons = Object.entries(byType).filter(([t]) => ['long_sword', 'greatsword', 'dagger', 'staff', 'bow', 'axe', 'mace'].includes(t));
     expect(weapons.length).toBeGreaterThan(3);
     for (const [t, s] of weapons) expect(s.size, t).toBeGreaterThan(1);
+  });
+
+  it('found armour and accessories on the new paths roll their whole lists, cloth designs included', () => {
+    const byType: Record<string, Set<string>> = {};
+    for (let i = 0; i < 3000; i++) {
+      const area = (['ashfall', 'rimeglass', 'thornveil'] as const)[i % 3];
+      const l = foundBlueprint(`armour${i}`, { area, source: 'enemy', sourceId: 'x', level: 20, depth: 1 + (i % 3) }).piece.look;
+      if (l?.shape) (byType[l.type] ??= new Set()).add(l.shape);
+    }
+    for (const t of ['helmet', 'chest', 'gloves', 'legs', 'boots', 'cape', 'pauldrons']) expect(byType[t]?.size ?? 0, t).toBeGreaterThanOrEqual(DESIGNS[t].length - 1);
+    expect(byType.helmet).toContain('wizard');
+    expect(byType.legs).toContain('trousers');
+  });
+
+  it('every design of every type builds', () => {
+    for (const [type, list] of Object.entries(DESIGNS))
+      for (const shape of list) {
+        const g = generateEquipment(type, { seed: `all-${type}-${shape}`, rarity: 'epic', shape, blend: 'prism_ember' });
+        expect(g.meta.shape, `${type} ${shape}`).toBe(shape);
+        expect(g.parts.length, `${type} ${shape}`).toBeGreaterThan(0);
+      }
   });
 });
