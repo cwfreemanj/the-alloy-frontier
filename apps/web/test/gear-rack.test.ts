@@ -101,6 +101,49 @@ describe('changing worn armour', () => {
     expect(cape().some((p) => first.includes(p))).toBe(false);
   }, 120_000);
 
+  it('keeps a cape moving when other gear changes and a frame is drawn before it goes back on', async () => {
+    const body = newBody();
+    const rack = new GearRack(() => body);
+    type Cloth = { step(dt: number): void; meshes: THREE.Mesh[] };
+    const cloth = (): Cloth | null => {
+      let c: Cloth | null = null;
+      body.root.traverse((o) => {
+        if (o.userData.cloth && o.parent) c = o.userData.cloth as Cloth;
+      });
+      return c;
+    };
+    await wear(rack, gear('iron_pauldrons', 'iron_sabatons', 'emberleaf_cloak'));
+    const before = cloth();
+    expect(before).not.toBeNull();
+    for (let i = 0; i < 4; i++) body.update(1 / 30, { kind: 'loco', speed: 0 });
+    // The boots change: everything comes off, and what didn't change goes back on a moment later, once the armour's
+    // code has answered. In play the game draws a frame in that moment (a tenth of a second on a 4K film; 15 Dec's
+    // trailer had its cape stiff in every shot after one).
+    rack.set(gear('iron_pauldrons', 'ironglass_sabatons', 'emberleaf_cloak'));
+    body.update(1 / 60, { kind: 'loco', speed: 0 });
+    await Promise.all([import('../src/entities/WornArmour'), import('../src/entities/BodyTuck')]);
+    await new Promise((r) => setTimeout(r, 0));
+    const c = cloth()!;
+    expect(c).toBe(before); // the same cape, back on
+    let steps = 0;
+    const step = c.step.bind(c);
+    c.step = (dt) => {
+      steps++;
+      step(dt);
+    };
+    // It still moves: walked forward, the cloth trails behind and changes shape.
+    const shape = () => Array.from(c.meshes[0].geometry.getAttribute('position').array as Float32Array);
+    const a = shape();
+    for (let i = 0; i < 6; i++) {
+      body.root.position.z += 0.08;
+      body.root.updateMatrixWorld(true);
+      body.update(1 / 60, { kind: 'loco', speed: 4.8 });
+    }
+    expect(steps).toBe(6);
+    const b = shape();
+    expect(Math.max(...a.map((v, i) => Math.abs(v - b[i])))).toBeGreaterThan(0.002);
+  }, 120_000);
+
   it('gives each point the weights of the nearest skin, as sorting all the skin near it would', () => {
     const skin = BodySkin.of(newBody())!;
     const s = skin as unknown as { pts: Float32Array; bones: Uint16Array; weights: Float32Array };
