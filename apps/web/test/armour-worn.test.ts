@@ -678,7 +678,8 @@ describe('worn on a base body', () => {
             // The cape and the back half of the pauldrons, in the upper spine's frame. A pauldron point that the cape
             // covers (below its top edge there: a pauldron may rise over the edge it hangs from), further back than the
             // cape right there, shows through it. At its side edges too.
-            const pts = capes.flatMap((m) => {
+            // The sheet: the collar is a cowl round the neck whose edge tucks under the pauldrons' (18 Dec 2026).
+            const pts = capes.filter((m) => !/^Collar/.test(m.name)).flatMap((m) => {
               // Only what's drawn (a left-out collar's points are still in the buffer).
               const drawn = new Set(m.geometry.index ? Array.from(m.geometry.index.array) : []);
               return onSpine(b, m).filter((_, i) => !m.geometry.index || drawn.has(i));
@@ -707,7 +708,9 @@ describe('worn on a base body', () => {
     }
   }, 120_000);
 
-  it("leaves a cape's collar out while pauldrons are worn, and keeps its clasps (6 Dec)", () => {
+  // 18 Dec 2026 (the creative director): the collar is a cowl round the neck, worn with pauldrons or without; until then it
+  // spread over the shoulders, so it was left out while pauldrons were worn (6 Dec).
+  it("keeps a cape's collar as a cowl round the neck, clear of the shoulders, and its clasps, with pauldrons or without", () => {
     const pauldrons = FORGE.find((x) => x.type === 'pauldrons')!;
     /** The widest piece in front of the back that's drawn (m across), and how many such pieces. */
     const front = (b: CharacterBody, capes: THREE.Mesh[]) => {
@@ -737,17 +740,34 @@ describe('worn on a base body', () => {
       for (const f of CAPES) {
         const alone = wearPiece(b, f.type, f.spec) as THREE.Mesh[];
         const without = front(b, alone);
-        expect(without.widest, `${b.id} ${f.id}: the collar, round the neck (m)`).toBeGreaterThan(0.25);
+        expect(without.widest, `${b.id} ${f.id}: the collar, round the neck (m)`).toBeGreaterThan(0.18);
+        expect(without.widest, `${b.id} ${f.id}: the collar, not over the shoulders (m)`).toBeLessThan(0.34);
         for (const x of alone) x.removeFromParent();
         const worn = wearPiece(b, pauldrons.type, pauldrons.spec);
         const capes = wearPiece(b, f.type, f.spec, { under: worn }) as THREE.Mesh[];
         const over = front(b, capes);
-        expect(over.widest, `${b.id} ${f.id} over pauldrons: no collar (m)`).toBeLessThan(0.15);
+        expect(over.widest, `${b.id} ${f.id} over pauldrons: the collar, round the neck (m)`).toBeGreaterThan(0.18);
+        expect(over.widest, `${b.id} ${f.id} over pauldrons: the collar, clear of them (m)`).toBeLessThan(0.34);
         expect(over.pieces, `${b.id} ${f.id} over pauldrons: the clasps`).toBeGreaterThan(0);
         for (const x of [...worn, ...capes]) x.removeFromParent();
       }
     }
   }, 60_000);
+
+  it("hangs a cape as the forge does: its own cloth grid, the top rows pinned, the collar a cowl round the neck (18 Dec)", () => {
+    for (const f of CAPES) {
+      const capes = wearPiece(body, f.type, f.spec) as THREE.Mesh[];
+      const cloth = capes[0].userData.cloth as ClothCape & { n: number; pinned: Uint8Array };
+      if (capes.some((m) => m.userData.grid)) {
+        // Every cloth layer follows the grid; only the top row of each sheet is pinned (not a band, not the front).
+        const pinned = cloth.pinned.reduce((a, b) => a + b, 0);
+        expect(pinned, `${f.id}: pinned`).toBeGreaterThan(5);
+        expect(pinned / cloth.n, `${f.id}: share pinned`).toBeLessThan(0.15);
+      }
+      for (const x of capes) x.removeFromParent();
+    }
+    expect(CAPES.some((f) => (wearPiece(body, f.type, f.spec) as THREE.Mesh[]).some((m) => (m.removeFromParent(), m.userData.grid)))).toBe(true);
+  });
 
   it('steps a cape cheaply enough for a world of players', () => {
     const f = CAPES.find((x) => x.spec.shape === undefined || x.spec.shape === 'cloak') ?? CAPES[0];
@@ -809,7 +829,9 @@ describe('worn on a base body', () => {
         for (const p of pauldrons) {
           const worn = wearPiece(b, p.type, p.spec);
           const capes = wearPiece(b, f.type, f.spec, { under: worn }) as THREE.Mesh[];
-          const pts = capes.flatMap((m) => capeMetres(b, m));
+          // The sheet (18 Dec 2026: the collar is a cowl round the neck, and its edge tucks under the pauldrons' inner
+          // edge as a scarf does).
+          const pts = capes.filter((m) => !/^Collar/.test(m.name)).flatMap((m) => capeMetres(b, m));
           // Seen from behind, wherever the cape and a pauldron's back half overlap (within 1.5 cm), the cape is the one
           // further back: it lies over the pauldron.
           const pv = (worn as THREE.SkinnedMesh[]).flatMap((m) => capeMetres(b, m));
