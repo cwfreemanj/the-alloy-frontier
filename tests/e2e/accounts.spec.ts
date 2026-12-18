@@ -144,7 +144,7 @@ test('a signed-in character cannot be changed from the browser', async ({ browse
 test('a guest character can be brought into a new account', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await freshBrowser(browser);
-  await expect(page.getByTestId('acct-username')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('acct-username')).toBeVisible({ timeout: 60_000 }); // the title: slow to come on a busy computer
   await page.getByTestId('new-game').click(); // play as guest
   await page.evaluate(() => (window as unknown as { __alloy: { session: () => { talk: (n: string) => void } } }).__alloy.session().talk('orla'));
   await page.evaluate(() => (window as unknown as { __alloy: { save: () => string } }).__alloy.save());
@@ -820,8 +820,9 @@ test('a hidden way: nothing shows until it is earned; then its portal does, the 
   // The chest at the back of the cave: an epic blueprint, once.
   await go(2240, 21.6, 0);
   await actWhenThere(p, { k: 'search', id: 'chest-pocket_ashfall' });
-  const scrolls = await p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
-  expect(scrolls).toEqual(['epic']);
+  // The server's character update follows its reply to the action: wait for it.
+  const scrolls = () => p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
+  await expect.poll(scrolls).toEqual(['epic']);
   expect(await act(p, { k: 'search', id: 'chest-pocket_ashfall' })).toMatchObject({ ok: false, error: 'searched' });
   // The way back, where you came in: out by the portal.
   await go(2240, 1.2, 0);
@@ -867,8 +868,9 @@ test('the Deepwood’s hidden way: its keeper stands in the cave, the chest stay
   await debug();
   await expect.poll(keeper, { timeout: 10_000 }).toEqual([false]);
   await actWhenThere(p, { k: 'search', id: 'chest-pocket_thornveil' });
-  const scrolls = await p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
-  expect(scrolls).toEqual(['legendary']);
+  // The server's character update follows its reply to the action: wait for it.
+  const scrolls = () => p.evaluate(() => Object.values((window as unknown as { __alloy: W }).__alloy.session().data.inventory.scrolls ?? {}).map((s) => s.rarity));
+  await expect.poll(scrolls).toEqual(['legendary']);
   // Out by the way back: the keeper goes from the browser.
   await go(2440, 1.2, 0);
   await expect(p.getByTestId('prompt')).toContainText('Step back through', { timeout: 10_000 });
