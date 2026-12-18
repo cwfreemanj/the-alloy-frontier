@@ -3,6 +3,14 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-17 19:50 — The cape fix passes the browser tests; the trailers filmed again with it
+- **PR:** 196
+- **Asked for:** Neal (17 Dec, evening): the cape is frozen stiff in every frame of the trailer.
+- **Done:** Ran all browser tests on #196. Filmed all 44 trailer takes again on the fixed build (outside the repo, 36 minutes), and made both trailers, their phone copies and seven of the ten contest pictures (01, 02, 06 to 10) again. Replaced the contest trailer and those pictures in Neal's folder for the contest page; sent him the phone copy and the pictures.
+- **Not done / deferred:** Not merged: waits for Neal. Nothing uploaded: Neal posts the page. The banner and pictures 03 to 05 are unchanged (no hero in them). In picture 06 (the Frost Colossus) the hero stands, so the cape hangs straight and still reads flat; more folds at rest would be a change to the cloth's feel, for the creative director.
+- **Verified:** npm run test:e2e on cape-keeps-moving: 77 passed (17.4 min), run in its own window station (the real cursor held in 0 of 20,454 looks). Contest trailer: 1920x1080, 60 fps, 58.3 s, 90.1 MB, H.264 and AAC; flashing 6.9% (limit 10%) and 0.97 (limit 1.0); -16.1 LUFS, peak -2.1 dB; phone copy 29.0 MiB. Full trailer: 59.5 s, 92.2 MB; 7.0% and 0.94; -16.0 LUFS. Every shot of both compared with the 15 Dec cuts: the same apart from the cape, except three running shots.
+- **Notes:** The 15 Dec trail, glacier and Deepwood runs had the hero in the block pose by accident (a block left held by tests just before); the new ones are plain runs, and the Deepwood camera is 1.9 m up to keep a boulder below the hero. 30 of the 44 takes gave the same game events as on 15 Dec, 2 differ by a few frames (the cut lines them up on the beat), and 12 had no record to compare.
+
 ## 2026-12-17 18:31 — Capes keep moving after a change of gear
 - **PR:** 196
 - **Asked for:** Neal (17 Dec, evening): the cape is frozen stiff in every frame of the trailer.
