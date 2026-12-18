@@ -9,7 +9,7 @@ asks the player for something the others don't. Their models are stand-ins until
 | Path | Enemy | What it asks of you | Where |
 |---|---|---|---|
 | Ashfall Rift | **Tuyère** | Close in from the side. It keeps its distance and fires a long, narrow blast. | one in the first two zones, two in the caldera |
-| Ashfall Rift | **Clinker** | Break its guard (Guardbreaker), or wait out its slam and hit it after. It blocks most blows. | one in each of the deeper two zones |
+| Ashfall Rift | **Ember Minotaur** (id `clinker`) | Break its guard (Guardbreaker), or wait out its slam and hit it after. It blocks most blows. | one in each of the deeper two zones |
 | Rimeglass Hollow | **Frazil** | Deal with a swarm. Three small, fast, fragile slivers come together; a hammer shatters them. | a swarm of three in each zone |
 | Rimeglass Hollow | **Penitent** | Watch the still figures. It doesn't move until you're close, then shatters the ground around it at once. | one in each zone |
 | Thornveil Deepwood | **Woodwose** | Keep your distance from its charge, and finish it fast. Below 40% of its health it's roused: faster, with shorter windups. | one in each of the deeper two zones |
@@ -26,7 +26,7 @@ named the Ashfall's with their trade's words, and travellers named the others fo
 - **Tuyère** (French, from *tuyau*, a pipe): the nozzle that blows air into a forge or blast furnace. This one blows
   the furnace back out. [Merriam-Webster](https://www.merriam-webster.com/dictionary/tuyere),
   [Wikipedia](https://en.wikipedia.org/wiki/Tuyere).
-- **Clinker** (Dutch *klinker*, from *klinken*, to ring): first a hard paving brick, then the hard, fused lumps a furnace
+- **Ember Minotaur** (the creative director's name, 18 Dec 2026; it was the **Clinker**, Dutch *klinker*, from *klinken*, to ring): first a hard paving brick, then the hard, fused lumps a furnace
   leaves. It rings when struck. [Wiktionary](https://en.wiktionary.org/wiki/clinker),
   [Wikipedia](https://en.wikipedia.org/wiki/Clinker_brick).
 - **Frazil** (Canadian French *frasil*, from French *fraisil*, forge cinders): the loose needle-ice that forms in water

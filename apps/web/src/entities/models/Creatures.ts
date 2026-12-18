@@ -41,6 +41,8 @@ export interface CreatureSpec {
   moveSpeed?: number;
   /** The bone that carries its travel through a clip: kept in place, since the game moves the enemy itself. */
   travelBone?: string;
+  /** Which of that bone's position axes are its travel across the ground (default x and z; a Z-up rig's are x and y). */
+  travelAxes?: [number, number];
   /** It flies this high (metres), bobbing. */
   hover?: number;
   /** Turned this far (radians) so it faces the way it moves. */
@@ -60,17 +62,28 @@ export const AMBIENT: ReadonlySet<string> = new Set(['crab']);
 
 /** Which enemies wear which model (the block rig's placeholders, replaced), and the ambient creatures (AMBIENT). */
 export const CREATURES: Record<string, CreatureSpec> = {
-  // The Clinker, a slag hulk that blocks and slams: Toni García Vilche's Minotaur (CC BY 4.0). Its one long clip is a
-  // walk, a turn to its T-pose, a charging swing and a ready stance; the walk and the swing are used.
+  // The Ember Minotaur (the Clinker until 18 Dec 2026), a twin-bladed brute that guards and slams: Toni García Vilche's
+  // Minotaur (CC BY 4.0). Its one long clip is a walk, a horizontal swipe of both blades, a turn to its T-pose, an
+  // overhead slam of both blades and a ready stance; each is cut out on its own (18 Dec 2026, the creative director:
+  // it flew all over the place and moved stiffly). The walk is one stride cycle (1.3 s, it loops seamlessly); each
+  // attack is cut so its blow lands as the strike begins (45% in); its guard is the swipe's wind-up held, both blades
+  // crossed before its chest (the ready stance turned it half away).
   clinker: {
     file: 'minotaur.glb',
     size: 2.7,
     fit: 'height',
     idle: { clip: 'Idle' },
-    move: { clip: 'Walk/Attack', from: 0, to: 2.5 },
-    attack: { clip: 'Walk/Attack', from: 4.25, to: 5.6 },
-    moveSpeed: 1.4,
+    move: { clip: 'Walk/Attack', from: 0, to: 1.3 },
+    attack: { clip: 'Walk/Attack', from: 2.95, to: 3.58 },
+    attacks: {
+      bash: { clip: 'Walk/Attack', from: 2.95, to: 3.58 }, // both blades swept across
+      slagfall: { clip: 'Walk/Attack', from: 4.05, to: 5.4 }, // both blades raised and brought down, into a crouch
+    },
+    guard: { clip: 'Walk/Attack', from: 3.12, to: 3.16 }, // the blades crossed before its chest, held
+    moveSpeed: 1.55,
+    // Its root is Z-up: it travels along its own y (not z), and z is its height.
     travelBone: 'Position_01',
+    travelAxes: [0, 1],
   },
   // The Tuyère, which keeps its distance and breathes a long blast: DJMaesen's Lizardman (CC BY 4.0), idle only.
   tuyere: { file: 'lizardman.glb', size: 2.0, fit: 'height', idle: { clip: 'idleloop' } },
@@ -127,7 +140,7 @@ const templates = new Map<string, Template>();
 let loading: Promise<boolean> | null = null;
 
 /** Cut a part of a clip into its own clip, with the travel bone held where it starts. */
-export function partOf(source: THREE.AnimationClip, part: ClipPart, travelBone?: string): THREE.AnimationClip {
+export function partOf(source: THREE.AnimationClip, part: ClipPart, travelBone?: string, travelAxes: [number, number] = [0, 2], anchor?: ArrayLike<number>): THREE.AnimationClip {
   const from = part.from ?? 0;
   const to = part.to ?? source.duration;
   const tracks: THREE.KeyframeTrack[] = [];
@@ -141,12 +154,13 @@ export function partOf(source: THREE.AnimationClip, part: ClipPart, travelBone?:
       for (let k = 0; k < n; k++) values.push(t.values[i * n + k]);
     }
     if (!times.length) continue;
-    // The travel stays out: the bone keeps its first place across the ground (its height still moves).
-    if (travelBone && t.name === `${travelBone}.position`)
-      for (let i = 1; i < times.length; i++) {
-        values[i * 3] = values[0];
-        values[i * 3 + 2] = values[2];
-      }
+    // The travel stays out: the bone keeps one place across the ground (its height still moves): where it stands at
+    // rest if given (so every part of a long clip stands in the same spot: 18 Dec 2026, the Ember Minotaur jumped
+    // metres between its walk, its blows and its idle), else where the part starts.
+    if (travelBone && t.name === `${travelBone}.position`) {
+      const at = travelAxes.map((a) => anchor?.[a] ?? values[a]);
+      for (let i = 0; i < times.length; i++) travelAxes.forEach((a, j) => (values[i * 3 + a] = at[j]));
+    }
     const Track = t.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
     tracks.push(new Track(t.name, times, values));
   }
@@ -198,9 +212,11 @@ export function loadCreatures(): Promise<boolean> {
           ['death', spec.death],
           ...Object.entries(spec.attacks ?? {}).map(([id, part]): [string, ClipPart] => [`attack:${id}`, part]),
         ];
+        // Where the travelling bone stands at rest: every part of a clip is held there.
+        const rest = spec.travelBone ? gltf.scene.getObjectByName(spec.travelBone)?.position.toArray() : undefined;
         for (const [key, part] of parts) {
           const src = part && source.get(part.clip);
-          if (part && src) clips.set(key, partOf(src, part, spec.travelBone));
+          if (part && src) clips.set(key, partOf(src, part, spec.travelBone, spec.travelAxes, rest));
         }
         const scene = cloneSkinned(gltf.scene);
         const box = posedBounds(scene, clips.get('idle') ?? clips.get('move') ?? null);
@@ -209,7 +225,7 @@ export function loadCreatures(): Promise<boolean> {
         const centre = box.getCenter(new THREE.Vector3());
         const offset = new THREE.Vector3(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
         // Three times as far as the corners of its standing pose: room for its wings, its blows and its fall, and for
-        // the Clinker, whose clips carry it well away from where it stands.
+        // the Ember Minotaur, whose clips carried it well away from where it stood.
         readySkins(scene, centre, size.length() * 1.5);
         templates.set(type, { spec, scene, clips, scale, offset });
         return true;

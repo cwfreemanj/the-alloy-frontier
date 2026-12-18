@@ -14,7 +14,7 @@ Licence: https://creativecommons.org/licenses/by/4.0/. They were changed for the
 clips cut or added.
 
 - "Minotaur Low-Poly" by Toni García Vilche (https://sketchfab.com/zul_gv), CC BY 4.0:
-  https://sketchfab.com/3d-models/minotaur-low-poly-e822f283ec9f4985a19e6d60d0b26823 (the Clinker)
+  https://sketchfab.com/3d-models/minotaur-low-poly-e822f283ec9f4985a19e6d60d0b26823 (the Ember Minotaur)
 - "Lizardman" by DJMaesen (https://sketchfab.com/bumstrum), CC BY 4.0:
   https://sketchfab.com/3d-models/lizardman-a710eb3eaeab4200a2ff83abc9b0c4db (the Tuyère)
 - "Animated Dragon Three Motion Loops" by LasquetiSpice (https://sketchfab.com/LasquetiSpice), CC BY 4.0:

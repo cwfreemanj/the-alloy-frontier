@@ -234,11 +234,12 @@ export const FRONTIER_ENEMIES: Record<string, EnemyArchetype> = {
     resist: { slash: 1.1, pierce: 0.8, blunt: 1.2, magic: 0.85 },
     drops: [['foundry_cinder', 0.45, 1, 2], ['arc_oil', 0.25, 1, 1], ['saffron_sulfur', 0.25, 1, 1]],
   },
-  // Clinker: the hard, fused lumps a furnace leaves (Dutch klinker, from klinken, to ring). It hides behind a slab of
+  // The Ember Minotaur (the Clinker until 18 Dec 2026, renamed by the creative director; its id stays clinker): a
+  // twin-bladed brute of the Rift's furnaces. It hides behind a slab of
   // itself and blocks most blows: break its guard, or wait for its slam and hit it after.
   clinker: {
     id: 'clinker',
-    name: 'Clinker',
+    name: 'Ember Minotaur',
     kind: 'construct',
     level: 3,
     maxHealth: 150,
