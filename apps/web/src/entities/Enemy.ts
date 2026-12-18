@@ -215,6 +215,11 @@ export class Enemy {
     const height = (this.body instanceof CreatureBody ? this.body.height : 2.1 * ENEMIES[this.spawn.type].scale) * t.size;
     this.aura = new RarityAura(r, this.def.radius, height);
     this.object.add(this.aura.group);
+    // Shown only with its body. And if the enemy is frozen (far, or out of sight: online its rarity arrives after
+    // that), freeze it again so the aura gets its place: never worked out, it was drawn at the world's origin, by
+    // Emberhold's spawn (18 Dec 2026, the creative director: "this glowing ring found in the center of emberhold").
+    this.aura.group.visible = this.brain.alive && this.seen && !this.far;
+    this.rest();
   }
 
   get brain() {
@@ -237,6 +242,7 @@ export class Enemy {
     if (seen === this.seen) return;
     this.seen = seen;
     this.body.root.visible = seen;
+    if (this.aura) this.aura.group.visible = seen && !this.far && this.brain.alive;
     this.rest();
     // Back in view: standing as it should by now, not as it was when it was last seen.
     if (seen && !this.far) this.animate(0);
@@ -315,7 +321,7 @@ export class Enemy {
   /** A rarer one's aura pulses, and its motes rise (not when it's far, or dead). */
   private glowRare(dt: number): void {
     if (!this.aura) return;
-    this.aura.update(dt, this.brain.alive);
+    this.aura.update(dt, this.brain.alive && this.seen && !this.far);
     if (this.brain.alive && !this.far) Enemy.fx?.aura?.(this, this.aura.colour, this.aura.tier, dt);
   }
 
