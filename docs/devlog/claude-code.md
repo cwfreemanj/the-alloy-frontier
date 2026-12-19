@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-19 16:22 — The quest-complete fix brought up to date with main again
+- **PR:** 199
+- **Asked for:** Neal (19 Dec): clear PR 199's conflict with main, then merge it once the checks pass.
+- **Done:** Merged main (1273e12, with #200 to #203) into quest-summary-mastery. The only conflict was this log, where both sides added entries at the top: both kept, newest first. No code changed.
+- **Not done / deferred:** Not merged yet: waits for GitHub's check on this head. Entries for the OpenGame contest closed at 2:59 am Eastern today, so the fix can't be part of the judged copy; once merged it is on the live site. No new contest build.
+- **Verified:** npm run typecheck clean; npm test 190 files, 1422 tests passed; npm run build passed. Browser tests, slice boot and full loop: 2 passed (2.1 min), run in their own window station (the real cursor held in 0 of 2,483 looks).
+
 ## 2026-12-19 00:47 — OpenGame review returned the fix: the game knows OpenGame's frame by its pass, not its address
 - **PR:** 202
 - **Asked for:** Kstarr: yes, merge it (PR #202, then update the OpenGame entry).
