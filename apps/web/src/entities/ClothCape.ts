@@ -22,12 +22,13 @@ import { BodySkin } from './ArmourSkin';
 import { girthOf } from './WornArmour';
 import type { ShoulderReach } from './CapeCloth';
 import type { CharacterBody } from './models/Characters';
+import { clothBand, clothGrid } from '../world/workshop/core.js';
 
 const GRAVITY = new THREE.Vector3(0, -9.81, 0);
 const STEP = 1 / 120;
-/** Constraint passes per step (the forge: 7), and on which of them the body is collided. */
-const ITERATIONS = 5;
-const COLLIDE_ON = new Set([1, 3, 4]);
+/** Constraint passes per step (the forge's 7), and on which of them the body is collided (the forge: every one). */
+const ITERATIONS = 7;
+const COLLIDE_ON = new Set([1, 3, 5, 6]);
 /** Clearance kept off the torso (m): armour under the cape stands up to ~5 cm proud (the forge's). */
 /**
  * How much of a change in the body's speed the cloth feels as inertia (Unity's "world acceleration scale"). Our
@@ -35,7 +36,7 @@ const COLLIDE_ON = new Set([1, 3, 4]);
  * over the head when they stop; the rest of the change is handed to the cloth along with the body, so starting and
  * stopping lift it a hand's breadth rather than a metre. Its trailing in the wind is unaffected.
  */
-const WORLD_ACCEL = 0.3;
+const WORLD_ACCEL = 0.4;
 const BACK_CLEARANCE = 0.058;
 const BACK_SPHERE = 0.085;
 /** Limb capsules: [bone a, bone b, radius m], sized for the limb plus armour (the forge's). */
@@ -155,18 +156,31 @@ export function dropCollar(geo: THREE.BufferGeometry, front: Uint8Array): number
   return dropped;
 }
 
+/**
+ * A cape's cloth as the forge simulates it (18 Dec 2026, the creative director: the game's capes were sticky, held
+ * unnatural folds and jutted at the shoulders, where the forge's look 1000x better): each sheet's own rest grid (core
+ * clothGrid), placed on this body, its top row pinned to the upper spine, the forge's stretch, shear and bend between
+ * grid points. Every cloth layer is a band of its grid at an offset along its normal (`bands`, by mesh), exactly.
+ */
+export interface CapeGrid {
+  /** Each sheet's grid in rest-pose metres (row-major). */
+  sheets: Array<{ cols: number; rows: number; rest: THREE.Vector3[]; placed?: THREE.Vector3[] }>;
+  /** For each cloth layer: its sheet, band and offset. */
+  bands: Map<THREE.Mesh, { sheet: number; r0: number; r1: number; c0: number; c1: number; offset: number }>;
+}
+
 export class ClothCape {
   readonly meshes: THREE.Mesh[] = [];
-  private readonly n: number;
-  private readonly P: Float32Array;
-  private readonly Q: Float32Array;
-  private readonly N: Float32Array;
-  private readonly pinned: Uint8Array;
+  private n!: number;
+  private P!: Float32Array;
+  private Q!: Float32Array;
+  private N!: Float32Array;
+  private pinned!: Uint8Array;
   /** Pinned particles in the spine's frame. */
-  private readonly pinLocal: Float32Array;
-  private readonly restLocal: Float32Array;
-  private readonly cons: Float32Array; // [a, b, rest, stiffness] * k
-  private readonly tris: Uint32Array;
+  private pinLocal!: Float32Array;
+  private restLocal!: Float32Array;
+  private cons!: Float32Array; // [a, b, rest, stiffness] * k
+  private tris!: Uint32Array;
   /**
    * Each output vertex: its particle, and its offset along the particle's normal (m). Or, for the collar and clasps
    * (`rigid`), its place in the spine's frame.
@@ -198,158 +212,163 @@ export class ClothCape {
     backZ: number,
     /** The pauldrons worn under the cape, which the cloth is kept out of. */
     private readonly shoulders?: ShoulderReach,
+    /** The forge's grids for the cloth (capeGrid); without them the main layer's own mesh is welded into a sheet. */
+    grid?: CapeGrid,
   ) {
     this.spineBind = skin.target.skeleton.boneInverses[spineIdx].clone();
     this.f = skin.f;
     this.arms = ['LeftArm', 'RightArm'].map((name) => skin.target.skeleton.bones[skin.boneIndex(name)] ?? null);
-    // The main sheet: the layer with the most triangles. Its vertices, welded, are the candidate particles.
-    const main = [...sources].sort((x, y) => (y.geometry.index?.count ?? y.geometry.getAttribute('position').count) - (x.geometry.index?.count ?? x.geometry.getAttribute('position').count))[0];
-    const mp = main.geometry.getAttribute('position');
-    const key = (x: number, y: number, z: number) => `${Math.round(x / WELD)},${Math.round(y / WELD)},${Math.round(z / WELD)}`;
-    const ids = new Map<string, number>();
-    const all: THREE.Vector3[] = [];
-    const vToAll = new Uint32Array(mp.count);
-    for (let i = 0; i < mp.count; i++) {
-      const k = key(mp.getX(i), mp.getY(i), mp.getZ(i));
-      let id = ids.get(k);
-      if (id === undefined) {
-        ids.set(k, (id = all.length));
-        all.push(new THREE.Vector3(mp.getX(i), mp.getY(i), mp.getZ(i)));
-      }
-      vToAll[i] = id;
-    }
-    const index = main.geometry.index;
-    const triCount = (index ? index.count : mp.count) / 3;
-    const allTris: number[] = [];
-    for (let t = 0; t < triCount; t++) {
-      const a = vToAll[index ? index.getX(t * 3) : t * 3];
-      const b = vToAll[index ? index.getX(t * 3 + 1) : t * 3 + 1];
-      const c = vToAll[index ? index.getX(t * 3 + 2) : t * 3 + 2];
-      if (a !== b && b !== c && a !== c) allTris.push(a, b, c);
-    }
-    // Only its largest connected piece is cloth (the sheet itself); the other pieces (a collar band, a loose seam
-    // strip) follow it like the other layers. An island with nothing pinned would fall away forever.
-    const root = all.map((_, i) => i);
-    const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
-    for (let t = 0; t < allTris.length; t += 3) {
-      const a = find(allTris[t]);
-      root[find(allTris[t + 1])] = a;
-      root[find(allTris[t + 2])] = a;
-    }
-    // The sheet is the piece that hangs furthest (a collar or mantle can have more vertices), then the bigger.
-    const size = new Map<number, number>();
-    const lo = new Map<number, number>();
-    const hi = new Map<number, number>();
-    all.forEach((p, i) => {
-      const r = find(i);
-      size.set(r, (size.get(r) ?? 0) + 1);
-      lo.set(r, Math.min(lo.get(r) ?? Infinity, p.y));
-      hi.set(r, Math.max(hi.get(r) ?? -Infinity, p.y));
-    });
-    const drop = (r: number) => (hi.get(r) ?? 0) - (lo.get(r) ?? 0);
-    const best = [...size.keys()].filter((r) => (size.get(r) ?? 0) >= 12).sort((x, y) => drop(y) - drop(x) || (size.get(y) ?? 0) - (size.get(x) ?? 0))[0] ?? find(0);
-    const toP = new Int32Array(all.length).fill(-1);
-    const rest: THREE.Vector3[] = [];
-    all.forEach((p, i) => {
-      if (find(i) === best) {
-        toP[i] = rest.length;
-        rest.push(p);
-      }
-    });
-    const vToP = new Int32Array(mp.count);
-    for (let i = 0; i < mp.count; i++) vToP[i] = toP[vToAll[i]];
-    const n = (this.n = rest.length);
-    this.P = new Float32Array(n * 3);
-    this.Q = new Float32Array(n * 3);
-    this.N = new Float32Array(n * 3);
-    const tris: number[] = [];
-    for (let t = 0; t < allTris.length; t += 3) {
-      const a = toP[allTris[t]];
-      const b = toP[allTris[t + 1]];
-      const c = toP[allTris[t + 2]];
-      if (a >= 0 && b >= 0 && c >= 0) tris.push(a, b, c);
-    }
-    this.tris = Uint32Array.from(tris);
-    // Pinned: the top band, and anything in front of the back (collar, clasps).
-    // The top edge all the way across (it curves down over the shoulders, so each column's own top), as the forge pins
-    // the sheet's whole first row: pinned by its middle alone, the sheet swung round it and hung off to one side.
-    const colTop = (x: number) => {
-      let t = -Infinity;
-      for (const q of rest) if (Math.abs(q.x - x) < 0.03 && q.y > t) t = q.y;
-      return t;
-    };
-    this.pinned = new Uint8Array(n);
-    rest.forEach((p, i) => (this.pinned[i] = p.y > colTop(p.x) - PIN_BAND || p.z > backZ ? 1 : 0));
-    this.pinLocal = new Float32Array(n * 3);
-    this.restLocal = new Float32Array(n * 3);
-    rest.forEach((p, i) => restToBone(skin, spineIdx, p).toArray(this.restLocal, i * 3));
-    this.pinLocal.set(this.restLocal);
-    // Constraints: every edge (stretch and shear, as the triangles give them), and across each shared edge (bend).
-    const edges = new Map<string, number[]>();
-    const cons: number[] = [];
-    const len = (a: number, b: number) => rest[a].distanceTo(rest[b]);
-    const addEdge = (a: number, b: number, opp: number) => {
-      const k = a < b ? `${a}|${b}` : `${b}|${a}`;
-      const e = edges.get(k);
-      if (!e) {
-        edges.set(k, [opp]);
-        cons.push(a, b, len(a, b), 1);
-      } else if (e.length === 1) {
-        e.push(opp);
-        cons.push(e[0], opp, len(e[0], opp), 0.3);
-      }
-    };
-    for (let t = 0; t < this.tris.length; t += 3) {
-      const [a, b, c] = [this.tris[t], this.tris[t + 1], this.tris[t + 2]];
-      addEdge(a, b, c);
-      addEdge(b, c, a);
-      addEdge(c, a, b);
-    }
-    this.cons = Float32Array.from(cons);
-
-    // Output meshes: each layer's vertices follow their nearest main particle (the main sheet's are exact).
-    // The collar and clasps ride the upper spine rigidly instead, as the pinned top does. Following a particle keeps
-    // only a vertex's offset along that particle's normal, which is right for a lining or trim lying on the sheet, but
-    // it folded a collar band (around the neck, up to 30 cm from the sheet) onto the cape's top corners, and they stood
-    // up over the shoulders as flaps and spikes (Neal's screenshot, 6 Dec).
-    for (const src of sources) {
-      const sp = src.geometry.getAttribute('position');
-      const particle = new Uint32Array(sp.count);
-      const offset = new Float32Array(sp.count);
-      const rigid = frontPieces(src.geometry, (i) => src === main && vToP[i] >= 0, backZ);
-      const local = new Float32Array(sp.count * 3);
-      const normals = this.restNormals(rest);
-      const v = new THREE.Vector3();
-      for (let i = 0; i < sp.count; i++) {
-        v.set(sp.getX(i), sp.getY(i), sp.getZ(i));
-        if (rigid[i]) {
-          restToBone(skin, spineIdx, v).toArray(local, i * 3);
-          continue;
+    if (grid) this.fromGrid(grid, sources, skin, spineIdx, backZ);
+    else {
+      // The main sheet: the layer with the most triangles. Its vertices, welded, are the candidate particles.
+      const main = [...sources].sort((x, y) => (y.geometry.index?.count ?? y.geometry.getAttribute('position').count) - (x.geometry.index?.count ?? x.geometry.getAttribute('position').count))[0];
+      const mp = main.geometry.getAttribute('position');
+      const key = (x: number, y: number, z: number) => `${Math.round(x / WELD)},${Math.round(y / WELD)},${Math.round(z / WELD)}`;
+      const ids = new Map<string, number>();
+      const all: THREE.Vector3[] = [];
+      const vToAll = new Uint32Array(mp.count);
+      for (let i = 0; i < mp.count; i++) {
+        const k = key(mp.getX(i), mp.getY(i), mp.getZ(i));
+        let id = ids.get(k);
+        if (id === undefined) {
+          ids.set(k, (id = all.length));
+          all.push(new THREE.Vector3(mp.getX(i), mp.getY(i), mp.getZ(i)));
         }
-        let best = 0;
-        if (src === main && vToP[i] >= 0) best = vToP[i];
-        else {
-          let d = Infinity;
-          for (let j = 0; j < n; j++) {
-            const dd = rest[j].distanceToSquared(v);
-            if (dd < d) {
-              d = dd;
-              best = j;
+        vToAll[i] = id;
+      }
+      const index = main.geometry.index;
+      const triCount = (index ? index.count : mp.count) / 3;
+      const allTris: number[] = [];
+      for (let t = 0; t < triCount; t++) {
+        const a = vToAll[index ? index.getX(t * 3) : t * 3];
+        const b = vToAll[index ? index.getX(t * 3 + 1) : t * 3 + 1];
+        const c = vToAll[index ? index.getX(t * 3 + 2) : t * 3 + 2];
+        if (a !== b && b !== c && a !== c) allTris.push(a, b, c);
+      }
+      // Only its largest connected piece is cloth (the sheet itself); the other pieces (a collar band, a loose seam
+      // strip) follow it like the other layers. An island with nothing pinned would fall away forever.
+      const root = all.map((_, i) => i);
+      const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+      for (let t = 0; t < allTris.length; t += 3) {
+        const a = find(allTris[t]);
+        root[find(allTris[t + 1])] = a;
+        root[find(allTris[t + 2])] = a;
+      }
+      // The sheet is the piece that hangs furthest (a collar or mantle can have more vertices), then the bigger.
+      const size = new Map<number, number>();
+      const lo = new Map<number, number>();
+      const hi = new Map<number, number>();
+      all.forEach((p, i) => {
+        const r = find(i);
+        size.set(r, (size.get(r) ?? 0) + 1);
+        lo.set(r, Math.min(lo.get(r) ?? Infinity, p.y));
+        hi.set(r, Math.max(hi.get(r) ?? -Infinity, p.y));
+      });
+      const drop = (r: number) => (hi.get(r) ?? 0) - (lo.get(r) ?? 0);
+      const best = [...size.keys()].filter((r) => (size.get(r) ?? 0) >= 12).sort((x, y) => drop(y) - drop(x) || (size.get(y) ?? 0) - (size.get(x) ?? 0))[0] ?? find(0);
+      const toP = new Int32Array(all.length).fill(-1);
+      const rest: THREE.Vector3[] = [];
+      all.forEach((p, i) => {
+        if (find(i) === best) {
+          toP[i] = rest.length;
+          rest.push(p);
+        }
+      });
+      const vToP = new Int32Array(mp.count);
+      for (let i = 0; i < mp.count; i++) vToP[i] = toP[vToAll[i]];
+      const n = (this.n = rest.length);
+      this.P = new Float32Array(n * 3);
+      this.Q = new Float32Array(n * 3);
+      this.N = new Float32Array(n * 3);
+      const tris: number[] = [];
+      for (let t = 0; t < allTris.length; t += 3) {
+        const a = toP[allTris[t]];
+        const b = toP[allTris[t + 1]];
+        const c = toP[allTris[t + 2]];
+        if (a >= 0 && b >= 0 && c >= 0) tris.push(a, b, c);
+      }
+      this.tris = Uint32Array.from(tris);
+      // Pinned: the top band, and anything in front of the back (collar, clasps).
+      // The top edge all the way across (it curves down over the shoulders, so each column's own top), as the forge pins
+      // the sheet's whole first row: pinned by its middle alone, the sheet swung round it and hung off to one side.
+      const colTop = (x: number) => {
+        let t = -Infinity;
+        for (const q of rest) if (Math.abs(q.x - x) < 0.03 && q.y > t) t = q.y;
+        return t;
+      };
+      this.pinned = new Uint8Array(n);
+      rest.forEach((p, i) => (this.pinned[i] = p.y > colTop(p.x) - PIN_BAND || p.z > backZ ? 1 : 0));
+      this.pinLocal = new Float32Array(n * 3);
+      this.restLocal = new Float32Array(n * 3);
+      rest.forEach((p, i) => restToBone(skin, spineIdx, p).toArray(this.restLocal, i * 3));
+      this.pinLocal.set(this.restLocal);
+      // Constraints: every edge (stretch and shear, as the triangles give them), and across each shared edge (bend).
+      const edges = new Map<string, number[]>();
+      const cons: number[] = [];
+      const len = (a: number, b: number) => rest[a].distanceTo(rest[b]);
+      const addEdge = (a: number, b: number, opp: number) => {
+        const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+        const e = edges.get(k);
+        if (!e) {
+          edges.set(k, [opp]);
+          cons.push(a, b, len(a, b), 1);
+        } else if (e.length === 1) {
+          e.push(opp);
+          cons.push(e[0], opp, len(e[0], opp), 0.3);
+        }
+      };
+      for (let t = 0; t < this.tris.length; t += 3) {
+        const [a, b, c] = [this.tris[t], this.tris[t + 1], this.tris[t + 2]];
+        addEdge(a, b, c);
+        addEdge(b, c, a);
+        addEdge(c, a, b);
+      }
+      this.cons = Float32Array.from(cons);
+
+      // Output meshes: each layer's vertices follow their nearest main particle (the main sheet's are exact).
+      // The collar and clasps ride the upper spine rigidly instead, as the pinned top does. Following a particle keeps
+      // only a vertex's offset along that particle's normal, which is right for a lining or trim lying on the sheet, but
+      // it folded a collar band (around the neck, up to 30 cm from the sheet) onto the cape's top corners, and they stood
+      // up over the shoulders as flaps and spikes (Neal's screenshot, 6 Dec).
+      for (const src of sources) {
+        const sp = src.geometry.getAttribute('position');
+        const particle = new Uint32Array(sp.count);
+        const offset = new Float32Array(sp.count);
+        const rigid = frontPieces(src.geometry, (i) => src === main && vToP[i] >= 0, backZ);
+        const local = new Float32Array(sp.count * 3);
+        const normals = this.restNormals(rest);
+        const v = new THREE.Vector3();
+        for (let i = 0; i < sp.count; i++) {
+          v.set(sp.getX(i), sp.getY(i), sp.getZ(i));
+          if (rigid[i]) {
+            restToBone(skin, spineIdx, v).toArray(local, i * 3);
+            continue;
+          }
+          let best = 0;
+          if (src === main && vToP[i] >= 0) best = vToP[i];
+          else {
+            let d = Infinity;
+            for (let j = 0; j < n; j++) {
+              const dd = rest[j].distanceToSquared(v);
+              if (dd < d) {
+                d = dd;
+                best = j;
+              }
             }
           }
+          particle[i] = best;
+          offset[i] = v.clone().sub(rest[best]).dot(normals[best]);
         }
-        particle[i] = best;
-        offset[i] = v.clone().sub(rest[best]).dot(normals[best]);
+        const g = src.geometry.clone();
+        const mesh = new THREE.Mesh(g, src.material);
+        mesh.name = `${src.name} (cloth)`;
+        mesh.userData.worn = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        this.meshes.push(mesh);
+        this.outs.push({ mesh, particle, offset, rigid, local });
       }
-      const g = src.geometry.clone();
-      const mesh = new THREE.Mesh(g, src.material);
-      mesh.name = `${src.name} (cloth)`;
-      mesh.userData.worn = true;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      this.meshes.push(mesh);
-      this.outs.push({ mesh, particle, offset, rigid, local });
     }
 
     // The body: spheres round this body's torso, each riding the spine bone at its height, and the limb capsules.
@@ -393,6 +412,106 @@ export class ClothCape {
       const A = bone(a);
       const B = bone(b);
       if (A && B) this.colliders.push({ a: A.b, b: B.b, r, local: null, pa: new THREE.Vector3(), pb: new THREE.Vector3(), behind: a.includes('Leg') });
+    }
+  }
+
+  /** The sheets from the forge's grids (CapeGrid): particles, constraints, the pinned top rows, and every layer's map. */
+  private fromGrid(grid: CapeGrid, sources: THREE.Mesh[], skin: BodySkin, spineIdx: number, backZ: number): void {
+    const rest: THREE.Vector3[] = [];
+    const base: number[] = [];
+    for (const s of grid.sheets) {
+      base.push(rest.length);
+      rest.push(...s.rest);
+    }
+    const n = (this.n = rest.length);
+    this.P = new Float32Array(n * 3);
+    this.Q = new Float32Array(n * 3);
+    this.N = new Float32Array(n * 3);
+    this.pinned = new Uint8Array(n);
+    const tris: number[] = [];
+    const cons: number[] = [];
+    grid.sheets.forEach((s, k) => {
+      const at = (r: number, c: number) => base[k] + r * s.cols + c;
+      const add = (a: number, b: number, stiff: number) => cons.push(a, b, rest[a].distanceTo(rest[b]), stiff);
+      // The top row rides the upper spine, as the forge pins its first row.
+      for (let c = 0; c < s.cols; c++) this.pinned[at(0, c)] = 1;
+      for (let r = 0; r < s.rows; r++)
+        for (let c = 0; c < s.cols; c++) {
+          // The forge's constraints: stretch along rows and columns, shear across (a little firmer than its 0.6: a heel
+          // kicked back at a run went through the hem), bend over two.
+          if (c + 1 < s.cols) add(at(r, c), at(r, c + 1), 1);
+          if (r + 1 < s.rows) add(at(r, c), at(r + 1, c), 1);
+          if (r + 1 < s.rows && c + 1 < s.cols) add(at(r, c), at(r + 1, c + 1), 0.8);
+          if (r + 1 < s.rows && c > 0) add(at(r, c), at(r + 1, c - 1), 0.8);
+          if (c + 2 < s.cols) add(at(r, c), at(r, c + 2), 0.22);
+          if (r + 2 < s.rows) add(at(r, c), at(r + 2, c), 0.3);
+          // Wound so a face's normal is across x down, the forge's grid normal (core clothGrid), which the layers' offsets use.
+          if (r + 1 < s.rows && c + 1 < s.cols) tris.push(at(r, c), at(r, c + 1), at(r + 1, c), at(r, c + 1), at(r + 1, c + 1), at(r + 1, c));
+        }
+    });
+    this.tris = Uint32Array.from(tris);
+    this.cons = Float32Array.from(cons);
+    // Where it hangs and is pinned (CapeGrid's placed: over the pauldrons worn under it). Its lengths stay the clean
+    // grid's, so the cloth doesn't keep that drape as creases.
+    const placed = grid.sheets.flatMap((s) => (s.placed ?? s.rest).map((p) => p.clone()));
+    this.restLocal = new Float32Array(n * 3);
+    placed.forEach((p, i) => restToBone(skin, spineIdx, p).toArray(this.restLocal, i * 3));
+    this.pinLocal = new Float32Array(this.restLocal);
+    const normals = this.restNormals(rest);
+    const v = new THREE.Vector3();
+    for (const src of sources) {
+      const sp = src.geometry.getAttribute('position');
+      const particle = new Uint32Array(sp.count);
+      const offset = new Float32Array(sp.count);
+      const local = new Float32Array(sp.count * 3);
+      const band = grid.bands.get(src);
+      // Not cloth: the collar (the cowl round the neck) and the clasps ride the upper spine; what lies on the sheet
+      // (the leaves on a leaf cape) follows the nearest grid point.
+      const rigid = band ? new Uint8Array(sp.count) : frontPieces(src.geometry, () => false, backZ);
+      for (let i = 0; i < sp.count; i++) {
+        if (band) {
+          const bc = band.c1 - band.c0 + 1;
+          const r = band.r0 + Math.floor(i / bc);
+          const c = band.c0 + (i % bc);
+          particle[i] = base[band.sheet] + r * grid.sheets[band.sheet].cols + c;
+          offset[i] = band.offset;
+          continue;
+        }
+        v.set(sp.getX(i), sp.getY(i), sp.getZ(i));
+        if (rigid[i]) {
+          restToBone(skin, spineIdx, v).toArray(local, i * 3);
+          continue;
+        }
+        let best = 0;
+        let d = Infinity;
+        for (let j = 0; j < n; j++) {
+          const dd = rest[j].distanceToSquared(v);
+          if (dd < d) ((d = dd), (best = j));
+        }
+        particle[i] = best;
+        offset[i] = v.clone().sub(rest[best]).dot(normals[best]);
+      }
+      // As it hangs before it first moves (the drape over the pauldrons included): the particles' places, each vertex
+      // at its offset along its particle's normal.
+      const geo = src.geometry.clone();
+      const out = geo.getAttribute('position');
+      for (let i = 0; i < sp.count; i++) {
+        if (rigid[i]) continue;
+        const j = particle[i];
+        if (band) v.copy(placed[j]).addScaledVector(normals[j], offset[i]);
+        else v.set(sp.getX(i), sp.getY(i), sp.getZ(i)).add(placed[j]).sub(rest[j]);
+        out.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, src.material);
+      mesh.name = `${src.name} (cloth)`;
+      mesh.userData.worn = true;
+      mesh.userData.grid = true;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.meshes.push(mesh);
+      this.outs.push({ mesh, particle, offset, rigid, local });
     }
   }
 
@@ -711,20 +830,54 @@ export class ClothCape {
   }
 }
 
+/**
+ * A cape's parts as placed on the body (not yet merged), as the forge hangs them: its cloth sheets' rest grids, each
+ * layer's band of its sheet, and every part's mesh in rest-pose metres. Null when it has no cloth sheet (the fan and
+ * tabard designs), or a layer's mesh isn't its band of the grid.
+ */
+export function capeGrid(parts: THREE.Mesh[]): { grid: CapeGrid; meshes: THREE.Mesh[] } | null {
+  const sheets: CapeGrid['sheets'] = [];
+  const sheetOf = new Map<number, number>();
+  const bands: CapeGrid['bands'] = new Map();
+  const meshes: THREE.Mesh[] = [];
+  for (const m of parts) {
+    m.updateMatrix();
+    const geo = m.geometry.clone().applyMatrix4(m.matrix);
+    const mesh = new THREE.Mesh(geo, m.material);
+    mesh.name = m.name;
+    meshes.push(mesh);
+    const p = m.userData.cloth as Record<string, number> | undefined;
+    if (!p) continue;
+    const group = p.group ?? 0;
+    let k = sheetOf.get(group);
+    if (k === undefined) {
+      // The whole sheet's grid, from the first layer of it (as the forge does): no band, no offset.
+      const g = clothGrid({ ...p, r0: 0, r1: -1, c0: 0, c1: -1, offset: 0 });
+      const rest = Array.from({ length: g.cols * g.rows }, (_, i) => new THREE.Vector3().fromArray(g.pos, i * 3).applyMatrix4(m.matrix));
+      sheetOf.set(group, (k = sheets.length));
+      sheets.push({ cols: g.cols, rows: g.rows, rest });
+    }
+    const b = clothBand(p);
+    if ((b.r1 - b.r0 + 1) * (b.c1 - b.c0 + 1) !== geo.getAttribute('position').count) return null;
+    bands.set(mesh, { sheet: k, r0: b.r0, r1: b.r1, c0: b.c0, c1: b.c1, offset: p.offset ?? 0 });
+  }
+  return sheets.length ? { grid: { sheets, bands }, meshes } : null;
+}
+
 const sims = new WeakMap<CharacterBody, Set<ClothCape>>();
 
 /**
  * Hang a cape's meshes (rest-pose metres, as placed on this body) as cloth. Returns the meshes to show (added to the
  * body's root), or null if it can't (no skin, no spine): the caller falls back.
  */
-export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?: ShoulderReach): THREE.Mesh[] | null {
+export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?: ShoulderReach, grid?: CapeGrid): THREE.Mesh[] | null {
   const skin = BodySkin.of(body);
   if (!skin || !meshes.length) return null;
   const spineIdx = skin.boneIndex('Spine2');
   if (spineIdx < 0) return null;
   const spine = skin.target.skeleton.bones[spineIdx];
   const restSpine = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[spineIdx].clone().invert()).divideScalar(skin.f);
-  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE, shoulders);
+  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE, shoulders, grid);
   for (const m of cloth.meshes) body.root.add(m);
   let set = sims.get(body);
   if (!set) {

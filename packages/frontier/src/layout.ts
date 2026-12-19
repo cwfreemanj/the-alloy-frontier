@@ -277,7 +277,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   mere_keeper: E('The Merewife', 'thornveil', 'colossus', { hp: 860, dmg: 28, speed: 2, reach: 3, color: '#2c3a30', accent: '#7fe8c8', elite: true, drops: [['jade_seed', 1, 2, 3], ['starpetal', 0.8, 1, 2], ['heartvine', 0.3, 1, 1], ['heartbark', 0.2, 1, 1]] }),
   // The second roster (roster.ts, docs/enemies.md).
   tuyere: E('Tuyère', 'ashfall', 'wisp', { hp: 40, dmg: 11, speed: 2.2, reach: 7, color: '#3a2a24', accent: '#ff7a2e', drops: [['foundry_cinder', 0.45, 1, 2], ['arc_oil', 0.25, 1, 1], ['saffron_sulfur', 0.25, 1, 1]] }),
-  clinker: E('Clinker', 'ashfall', 'biped', { hp: 100, dmg: 10, speed: 1.9, reach: 1.9, color: '#2e2a28', accent: '#ff5a1a', drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['umbral_salts', 0.12, 1, 1]] }),
+  clinker: E('Ember Minotaur', 'ashfall', 'biped', { hp: 100, dmg: 10, speed: 1.9, reach: 1.9, color: '#2e2a28', accent: '#ff5a1a', drops: [['lumen_slag', 0.4, 1, 2], ['garnet_splinters', 0.3, 1, 1], ['umbral_salts', 0.12, 1, 1]] }),
   frazil: E('Frazil', 'rimeglass', 'wisp', { hp: 22, dmg: 4, speed: 4, reach: 1.3, color: '#d8f2ff', accent: '#ffffff', drops: [['frost_glass', 0.3, 1, 1], ['rime_flint', 0.2, 1, 1]] }),
   penitent: E('Penitent', 'rimeglass', 'biped', { hp: 80, dmg: 12, speed: 1.9, reach: 2.6, color: '#e8f2f8', accent: '#9fe8ff', drops: [['quench_slate', 0.4, 1, 2], ['cryo_silver', 0.2, 1, 1], ['glacial_heart', 0.08, 1, 1]] }),
   woodwose: E('Woodwose', 'thornveil', 'biped', { hp: 115, dmg: 11, speed: 2.7, reach: 2.1, color: '#4a3c26', accent: '#8fd16a', drops: [['briarwood', 0.45, 1, 2], ['moss_ichor', 0.3, 1, 1], ['amber_thorns', 0.25, 1, 1]] }),

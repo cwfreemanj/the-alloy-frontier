@@ -12,7 +12,7 @@ import { BodySkin, skinToBody } from './ArmourSkin';
 import { toneArmour } from './ArmourTone';
 import { GirthFit } from './ArmourFit';
 import { drapeOverPauldrons, layerOver, liftCapeShoulders, restPoints, ShoulderReach, skinCape } from './CapeCloth';
-import { BACK_OF_SPINE, clothCape, dropCollar, frontPieces } from './ClothCape';
+import { BACK_OF_SPINE, capeGrid, clothCape, dropCollar, frontPieces } from './ClothCape';
 import { buildModel, optimizeForGame } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { generateEquipment, MANNEQUIN, type EquipmentIngredients } from '../world/workshop/equipment.js';
@@ -156,6 +156,41 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   // Capes hang from a chain of their own (CapeCloth): weighted by gravity, not stuck to the legs, and lifted over the
   // shoulders so pauldrons lie under them.
   if (type === 'cape' && limited) {
+    // As the forge hangs it (18 Dec 2026, the creative director: the forge's capes look 1000x better): its own cloth
+    // grids, the top rows pinned to the upper spine, its collar a cowl round the neck and its clasps riding the spine.
+    // Nothing is reshaped first: lifted over the shoulders and dented over the pauldrons, the mesh's creases became the
+    // cloth's rest shape, so it held unnatural folds; a mantle of our own stood off the shoulders. The cloth is kept
+    // out of the pauldrons as it moves.
+    const hung = capeGrid([...groups.values()].flatMap((g) => [...g.children] as THREE.Mesh[]));
+    if (hung) {
+      // The collar a cowl round the neck: its rim round the neck as built, its flare over the shoulders drawn in (it lay
+      // under pauldrons and stood off the shoulders).
+      const neck = restMetres(body, 'Neck');
+      if (neck) for (const m of hung.meshes) if (m.name === 'Collar') cowl(m.geometry, neck, body.heightM / MANNEQUIN_HEIGHT);
+      const arm = restMetres(body, 'LeftArm');
+      const armR = restMetres(body, 'RightArm');
+      const spine = restMetres(body, 'Spine2');
+      let shoulders: ShoulderReach | undefined;
+      if (spine) {
+        // Where it hangs and is pinned (its lengths stay the clean grid's): lifted over the shoulder tops, so it hangs
+        // clear of the back and the legs; with pauldrons under it, laid behind them and draped over them.
+        const geos = hung.grid.sheets.map((s) => new THREE.BufferGeometry().setFromPoints(s.rest));
+        const top = Math.max(...hung.grid.sheets.flatMap((s) => s.rest.map((p) => p.y)));
+        geos.forEach((g) => liftCapeShoulders(g, { x: spine.x, z: spine.z }, top, body.heightM / MANNEQUIN_HEIGHT));
+        if (under?.length && arm && armR) {
+          const pts = restPoints(body, under);
+          layerOver(geos, pts, arm.z);
+          shoulders = new ShoulderReach(pts, { left: arm, right: armR });
+          drapeOverPauldrons(geos, shoulders);
+        }
+        hung.grid.sheets.forEach((s, i) => {
+          const A = geos[i].getAttribute('position');
+          s.placed = s.rest.map((_, j) => new THREE.Vector3().fromBufferAttribute(A, j));
+        });
+      }
+      const capes = clothCape(body, hung.meshes, shoulders, hung.grid);
+      if (capes) return capes;
+    }
     const parts = [...groups.values()].flatMap((g) => [...optimizeForGame(g).children] as THREE.Mesh[]);
     const spine = restMetres(body, 'Spine2');
     if (spine && parts.length) {
@@ -200,6 +235,8 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
   }
   // Capes hang free of the body: they aren't fitted to its girth.
   const fit = girth && type !== 'cape' ? girthOf(body) : null;
+  // Pauldrons over the chest piece: its shoulders, as worn (rest-pose metres).
+  const chestPts = type === 'pauldrons' && beneath?.length ? restPoints(body, beneath) : [];
   for (const [bone, g] of groups) {
     const bones = limited ? boneLimit(skin, type, bone) : null;
     const meshes = [...optimizeForGame(g).children] as THREE.Mesh[];
@@ -224,6 +261,15 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
         if (widen) fit.fingers.applyPalm(mesh.geometry, bone, widen);
         mesh.geometry.computeVertexNormals();
       }
+    }
+    // A pauldron lies over the chest piece's shoulder, never through it (18 Dec 2026: the two sat in the same space, so
+    // the shoulder showed through in patches that moved as the camera turned).
+    const joint = chestPts.length ? restMetres(body, placeFrom(type, bone)) : null;
+    if (joint) lieOver(meshes.map((m) => m.geometry), chestPts, joint);
+    for (const mesh of meshes) {
+      // A pauldron is an open shell over the shoulder: seen from behind or below, its inside showed the world through
+      // it (18 Dec 2026). Drawn on both faces (its own copy of the material: others share it).
+      if (type === 'pauldrons') mesh.material = bothSides(mesh.material);
       const s = skinToBody(body, mesh, bones ? { bones, fallback: bone } : null);
       if (!s) continue;
       // The space this part covers (rest pose, metres): the body is tucked in under it (BodyTuck). Not a cape's:
@@ -236,6 +282,114 @@ function wearSkinned(body: CharacterBody, type: ArmourType, spec: LookSpec, limi
     }
   }
   return out;
+}
+
+/** A cowl hugs the neck: beyond this far from its middle (m, across and front to back), a collar is drawn in. */
+const COWL_X = 0.11;
+const COWL_Z = 0.12;
+const COWL_KEEP = 0.25;
+/**
+ * Draw a cape's collar in round the neck (rest-pose metres): its parts within COWL_X / COWL_Z of the neck stay as built;
+ * beyond, only a quarter of the distance is kept, so the flare over the shoulders becomes a cowl.
+ */
+export function cowl(geo: THREE.BufferGeometry, neck: THREE.Vector3, k = 1): void {
+  const P = geo.getAttribute('position');
+  const ax = COWL_X * k;
+  const az = COWL_Z * k;
+  const pull = (d: number, a: number) => Math.sign(d) * (Math.abs(d) <= a ? Math.abs(d) : a + (Math.abs(d) - a) * COWL_KEEP);
+  for (let i = 0; i < P.count; i++) P.setXYZ(i, neck.x + pull(P.getX(i) - neck.x, ax), P.getY(i), neck.z + pull(P.getZ(i) - neck.z, az));
+  P.needsUpdate = true;
+  geo.computeVertexNormals();
+}
+
+/** Each material once, drawn on both faces (pauldrons). */
+const doubled = new WeakMap<THREE.Material, THREE.Material>();
+function bothSides(m: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] {
+  if (Array.isArray(m)) return m.map((x) => bothSides(x) as THREE.Material);
+  if (m.side === THREE.DoubleSide) return m;
+  let d = doubled.get(m);
+  if (!d) {
+    d = m.clone();
+    d.side = THREE.DoubleSide;
+    doubled.set(m, d);
+  }
+  return d;
+}
+
+/** lieOver: directions are binned this finely (radians), and only what's this near the shoulder joint counts (m). */
+const OVER_BIN = 0.1;
+const OVER_REACH = 0.34;
+/** Clearance over the piece beneath, the most a pauldron is moved, and how far (in bins) each push spreads. */
+const OVER_GAP = 0.008;
+const OVER_MAX = 0.07;
+const OVER_SPREAD = 2;
+
+/**
+ * Lift a pauldron off what's worn beneath it (the chest piece), seen from its shoulder joint: in each direction, where
+ * its outer surface lies inside the outermost point beneath, the whole pauldron moves out along that direction to just
+ * clear it, each push spread over its neighbours so it keeps its shape. Rest-pose metres.
+ */
+export function lieOver(geos: THREE.BufferGeometry[], beneath: THREE.Vector3[], joint: THREE.Vector3): void {
+  const nAz = Math.ceil((2 * Math.PI) / OVER_BIN);
+  const d = new THREE.Vector3();
+  const binOf = (v: THREE.Vector3): [number, number, number] => {
+    d.subVectors(v, joint);
+    const r = d.length();
+    if (r < 1e-4) return [0, 0, 0];
+    const az = Math.floor((Math.atan2(d.z, d.x) + Math.PI) / OVER_BIN) % nAz;
+    const el = Math.floor((Math.asin(Math.max(-1, Math.min(1, d.y / r))) + Math.PI / 2) / OVER_BIN);
+    return [az, el, r];
+  };
+  const key = (az: number, el: number) => ((az % nAz) + nAz) % nAz + el * nAz;
+  // The outermost point beneath, per direction.
+  const outer = new Map<number, number>();
+  for (const p of beneath) {
+    const [az, el, r] = binOf(p);
+    if (r === 0 || r > OVER_REACH) continue;
+    const k = key(az, el);
+    outer.set(k, Math.max(outer.get(k) ?? 0, r));
+  }
+  if (!outer.size) return;
+  // How far out each direction must move: its outward-facing surface (the side seen) clears what's beneath.
+  const need = new Map<number, number>();
+  const n = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (const g of geos) {
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    const P = g.getAttribute('position');
+    const N = g.getAttribute('normal');
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i);
+      const [az, el, r] = binOf(v);
+      if (r === 0 || r > OVER_REACH) continue;
+      if (n.fromBufferAttribute(N, i).dot(d) <= 0) continue; // its underside: hidden under its own top
+      let lim = 0;
+      for (let da = -1; da <= 1; da++) for (let de = -1; de <= 1; de++) lim = Math.max(lim, outer.get(key(az + da, el + de)) ?? 0);
+      const push = Math.min(OVER_MAX, lim + OVER_GAP - r);
+      const k = key(az, el);
+      if (push > 0) need.set(k, Math.max(need.get(k) ?? 0, push));
+    }
+  }
+  if (!need.size) return;
+  // Each vertex takes the strongest push near its direction, fading with distance, and moves out along it.
+  for (const g of geos) {
+    const P = g.getAttribute('position');
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i);
+      const [az, el, r] = binOf(v);
+      if (r === 0) continue;
+      let push = 0;
+      for (let da = -OVER_SPREAD; da <= OVER_SPREAD; da++)
+        for (let de = -OVER_SPREAD; de <= OVER_SPREAD; de++) {
+          const want = need.get(key(az + da, el + de));
+          if (want) push = Math.max(push, want * (1 - Math.max(Math.abs(da), Math.abs(de)) / (OVER_SPREAD + 1)));
+        }
+      if (push > 0) P.setXYZ(i, v.x + (d.x / r) * push, v.y + (d.y / r) * push, v.z + (d.z / r) * push);
+    }
+    P.needsUpdate = true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+  }
 }
 
 /** Put one workshop piece on a character: each part on its own bone (parts without one ride the chest). */

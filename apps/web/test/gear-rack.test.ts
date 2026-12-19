@@ -67,8 +67,13 @@ describe('changing worn armour', () => {
     await wear(new GearRack(() => fresh), gear(...changed));
     expect(look(body)).toEqual(look(fresh));
     // Taking a piece off leaves the rest as it is, and everything off leaves the bare body.
-    await wear(rack, gear(...changed.slice(1)));
+    await wear(rack, gear(...changed.filter((bp) => bp !== 'iron_platelegs')));
     expect(worn(body).every((p) => now.includes(p))).toBe(true);
+    // Taking the chest off refits only the pauldrons, which lie over it (18 Dec 2026).
+    const legless = worn(body);
+    await wear(rack, gear(...changed.filter((bp) => bp !== 'iron_platelegs' && bp !== 'iron_chestplate')));
+    const after = worn(body);
+    expect(after.filter((p) => !legless.includes(p)).length).toBeGreaterThan(0);
     await wear(rack, gear());
     expect(look(body)).toEqual(look(await bare()));
   }, 120_000);

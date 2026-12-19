@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIVE_WORLD, guestsOnly, onOpenGame, withoutSignIn } from '../src/edition';
+import { LIVE_WORLD, framedByOpenGame, guestsOnly, onOpenGame, withoutSignIn } from '../src/edition';
 import { worldCandidates } from '../src/net/WorldClient';
 import { NEEDS_ACCOUNT, chatHelp } from '../src/ui/Chat';
 import { CREDITS, parseCredits } from '../src/ui/Credits';
@@ -18,14 +18,14 @@ const ASKS = /\bsign(ed|ing)?[ -]?(in|up|out)\b|\baccounts?\b|\bpassword|\busern
 
 describe('which copy this is', () => {
   it('is the contest copy on every OpenGame address, the private previews included', () => {
-    for (const h of ['tux8vjgan87t.opengame.gg', 'p-abc123.opengame.gg', 'v-0f0f.opengame.gg']) {
+    for (const h of ['tux8vjgan87t.opengame.gg', 'p-abc123.opengame.gg', 'v-0f0f.opengame.gg', 'tux8vjgan87t.opengamesandbox.com']) {
       expect(onOpenGame(h), h).toBe(true);
       expect(guestsOnly(h), h).toBe(true);
     }
   });
 
   it('is the full game everywhere else, and ?contest only works on this computer', () => {
-    for (const h of ['alloy-frontier.onrender.com', 'alloy-frontier.vercel.app', 'localhost', 'evilopengame.gg', 'opengame.gg.example.com']) expect(guestsOnly(h), h).toBe(false);
+    for (const h of ['alloy-frontier.onrender.com', 'alloy-frontier.vercel.app', 'localhost', 'evilopengame.gg', 'opengame.gg.example.com', 'opengamesandbox.com.example.com', 'evilopengamesandbox.com']) expect(guestsOnly(h), h).toBe(false);
     expect(guestsOnly('localhost', '?debug&contest')).toBe(true);
     expect(guestsOnly('127.0.0.1', '?contest')).toBe(true);
     expect(guestsOnly('alloy-frontier.onrender.com', '?contest')).toBe(false);
@@ -40,6 +40,8 @@ describe('where each copy looks for the world', () => {
 
   it('on OpenGame: the live world, and never OpenGame itself (it only serves files)', () => {
     expect(worldCandidates(at('https://tux8vjgan87t.opengame.gg/'))).toEqual([LIVE_WORLD]);
+    // Where OpenGame serves games now (19 Dec 2026): the live world, never its own address.
+    expect(worldCandidates(at('https://tux8vjgan87t.opengamesandbox.com/'))).toEqual([LIVE_WORLD]);
     expect(worldCandidates(at('https://tux8vjgan87t.opengame.gg/'), 'https://other.example')).toEqual(['https://other.example']);
   });
 
@@ -126,5 +128,16 @@ describe('a browser that blocks storage', () => {
     expect(kept).toEqual({ store: real, lasting: true });
     new SaveSystem(kept.store).save(newSessionData(1));
     expect([...m.keys()].every((k) => k === SAVE_KEY || k === BACKUP_KEY)).toBe(true);
+  });
+
+  it("knows OpenGame's frame at any address: its pass, its page around it, or the page that opened it (19 Dec 2026)", () => {
+    const at = (search = '', hash = '', ancestorOrigins: string[] = []) => ({ search, hash, ancestorOrigins });
+    expect(framedByOpenGame(at('?og_pass=ogp1.abc'))).toBe(true);
+    expect(framedByOpenGame(at('', '#og-hold'))).toBe(true);
+    expect(framedByOpenGame(at('', '', ['https://opengame.io']))).toBe(true);
+    expect(framedByOpenGame(at(), 'https://opengame.io/g/qzs8j7vdpx')).toBe(true);
+    // Not OpenGame: an ordinary page, or a look-alike around it.
+    expect(framedByOpenGame(at())).toBe(false);
+    expect(framedByOpenGame(at('?pass=1', '#hold', ['https://evilopengame.io', 'https://opengame.io.example.com']), 'https://example.com/')).toBe(false);
   });
 });

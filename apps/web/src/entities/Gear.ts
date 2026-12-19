@@ -797,8 +797,12 @@ export class GearRack {
     if (!(body instanceof CharacterBody) || !body.isBase) return;
     void Promise.all([import('./WornArmour'), import('./BodyTuck')]).then(([{ wearPiece, ARMOUR_TYPES }, { tuckBody, coversOf }]) => {
       if (gen !== this.gen || this.body() !== body) return;
-      // The cape last, laid over the pauldrons (playtest, 2 Dec: they came up through it).
-      const order = [...list].sort((x, y) => Number(x.look.type === 'cape') - Number(y.look.type === 'cape'));
+      // The chest first and the pauldrons over it (18 Dec 2026: the two sat in the same space and fought), the cape last,
+      // laid over the pauldrons (playtest, 2 Dec: they came up through it).
+      const rank = (t: string) => (t === 'chest' ? 0 : t === 'pauldrons' ? 2 : t === 'cape' ? 3 : 1);
+      const order = [...list].sort((x, y) => rank(x.look.type) - rank(y.look.type));
+      const chest: THREE.Object3D[] = [];
+      let chestKey = '';
       const had = this.fittedTo === body ? this.fitted : new Map<string, never>();
       const fitted: typeof this.fitted = new Map();
       const shoulders: THREE.Object3D[] = [];
@@ -806,15 +810,18 @@ export class GearRack {
       for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         const cape = look.type === 'cape';
-        // A cape is fitted over the pauldrons and the chest (its mantle clears both): refitted when either changes.
-        const key = JSON.stringify([a.bp, a.rar, look, cape ? under : '']);
+        const pauldrons = look.type === 'pauldrons';
+        // A cape is fitted over the pauldrons and the chest (its mantle clears both), the pauldrons over the chest:
+        // refitted when what's beneath changes.
+        const key = JSON.stringify([a.bp, a.rar, look, cape ? under : pauldrons ? chestKey : '']);
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined, beneath: cape ? [...this.pieces] : undefined }).map((part) => ({ part, on: part.parent }));
+          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined, beneath: cape ? [...this.pieces] : pauldrons ? chest : undefined }).map((part) => ({ part, on: part.parent }));
           for (const { part, on } of parts) if (part.parent !== on) on?.add(part);
           fitted.set(key, parts);
           const worn = parts.map((p) => p.part);
           if (look.type === 'pauldrons') shoulders.push(...worn);
+          if (look.type === 'chest') ((chestKey = key), chest.push(...worn));
           if (look.type === 'pauldrons' || look.type === 'chest') under.push(key);
           this.pieces.push(...worn);
         } catch (e) {

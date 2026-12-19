@@ -177,7 +177,7 @@
  },
  "anims": {
   "file": "anims.glb",
-  "v": "0d0c788ac5"
+  "v": "3ebc72970c"
  },
  "clips": {
   "p_idle": {
@@ -471,13 +471,13 @@
    ]
   },
   "bo_run": {
-   "source": "gs:great sword run",
-   "duration": 0.7333,
-   "peak": 0.0667,
+   "source": "gs:great sword run (2)",
+   "duration": 0.6,
+   "peak": 0.6,
    "effector": "RightHand",
    "travel": [
     0,
-    -2.5333
+    4.1965
    ]
   },
   "bo_sweep": {

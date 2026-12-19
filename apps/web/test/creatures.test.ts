@@ -57,4 +57,22 @@ describe('creature models', () => {
     expect(Array.from(p.values).map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 0.1, 1, 0, 0, 1, 0, 0, 1]);
     expect(Array.from(clip.tracks.find((t) => t.name === 'Hips.foo')!.values)).toEqual([1, 2, 3]);
   });
+
+  it('keeps a Z-up rig in place too: its travel is along its own y, and z is its height', () => {
+    // The Ember Minotaur's root walks along y (18 Dec 2026: held only in x and z, it flew across the ground).
+    const pos = new THREE.VectorKeyframeTrack('Position_01.position', [0, 1, 2], [0, 3, 2.5, 0, 1.5, 2.6, 0, 0, 2.5]);
+    const clip = partOf(new THREE.AnimationClip('walk', 2, [pos]), { clip: 'walk' }, 'Position_01', [0, 1]);
+    expect(Array.from(clip.tracks[0].values).map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 3, 2.5, 0, 3, 2.6, 0, 3, 2.5]);
+    expect(CREATURES.clinker.travelAxes).toEqual([0, 1]);
+  });
+
+  it("cuts the Ember Minotaur's walk on one whole stride, and each blow where it lands", () => {
+    const m = CREATURES.clinker;
+    expect([m.move?.from, m.move?.to]).toEqual([0, 1.3]);
+    // Each attack's blow lands 45% in (where the strike begins): the swipe crosses ~3.24 s, the slam lands ~4.66 s.
+    const at45 = (p?: { from?: number; to?: number }) => (p?.from ?? 0) + 0.45 * ((p?.to ?? 0) - (p?.from ?? 0));
+    expect(at45(m.attacks?.bash)).toBeCloseTo(3.24, 1);
+    expect(at45(m.attacks?.slagfall)).toBeCloseTo(4.66, 1);
+    expect(m.guard).toBeTruthy();
+  });
 });

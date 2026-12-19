@@ -43,4 +43,8 @@ export function recipe(id: string, name: string, category: string, parts: Recipe
 export function aimY(x: number, y: number, z: number): number[];
 export function buildModel(r: Recipe, bank: MaterialBank): THREE.Group;
 export function optimizeForGame(group: THREE.Group): THREE.Group;
+/** A cloth sheet's full rest grid (row-major, r * cols + c): positions and outward normals. */
+export function clothGrid(p: Record<string, number>): { cols: number; rows: number; pos: Float32Array; nrm: Float32Array };
+/** The band of that grid one layer draws (rows r0..r1, columns c0..c1). */
+export function clothBand(p: Record<string, number>): { cols: number; rows: number; r0: number; r1: number; c0: number; c1: number };
 export function starterLibrary(): Recipe[];
