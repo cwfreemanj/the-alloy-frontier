@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIVE_WORLD, guestsOnly, onOpenGame, withoutSignIn } from '../src/edition';
+import { LIVE_WORLD, framedByOpenGame, guestsOnly, onOpenGame, withoutSignIn } from '../src/edition';
 import { worldCandidates } from '../src/net/WorldClient';
 import { NEEDS_ACCOUNT, chatHelp } from '../src/ui/Chat';
 import { CREDITS, parseCredits } from '../src/ui/Credits';
@@ -128,5 +128,16 @@ describe('a browser that blocks storage', () => {
     expect(kept).toEqual({ store: real, lasting: true });
     new SaveSystem(kept.store).save(newSessionData(1));
     expect([...m.keys()].every((k) => k === SAVE_KEY || k === BACKUP_KEY)).toBe(true);
+  });
+
+  it("knows OpenGame's frame at any address: its pass, its page around it, or the page that opened it (19 Dec 2026)", () => {
+    const at = (search = '', hash = '', ancestorOrigins: string[] = []) => ({ search, hash, ancestorOrigins });
+    expect(framedByOpenGame(at('?og_pass=ogp1.abc'))).toBe(true);
+    expect(framedByOpenGame(at('', '#og-hold'))).toBe(true);
+    expect(framedByOpenGame(at('', '', ['https://opengame.io']))).toBe(true);
+    expect(framedByOpenGame(at(), 'https://opengame.io/g/qzs8j7vdpx')).toBe(true);
+    // Not OpenGame: an ordinary page, or a look-alike around it.
+    expect(framedByOpenGame(at())).toBe(false);
+    expect(framedByOpenGame(at('?pass=1', '#hold', ['https://evilopengame.io', 'https://opengame.io.example.com']), 'https://example.com/')).toBe(false);
   });
 });
