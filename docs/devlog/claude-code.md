@@ -3,6 +3,13 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-19 00:47 — OpenGame review returned the fix: the game knows OpenGame's frame by its pass, not its address
+- **PR:** 202
+- **Asked for:** Kstarr: yes, merge it (PR #202, then update the OpenGame entry).
+- **Done:** Merged #202; Render deployed (render.yaml ALLOWED_ORIGINS synced with the opengamesandbox.com address). Deployed the build to OpenGame (release 00084fde); its review RETURNED it: 'asks players to sign up or sign in to an account' (SUB-23335). The review ran the entry at an address the game didn't know, so it wasn't the guests-only copy. edition.framedByOpenGame now also tells OpenGame's frame by its pass (?og_pass, #og-hold), the page around it (ancestorOrigins on opengame.io) or the page that opened it (referrer), decided once as the page opens; onOpenGame uses it. The published release (a32c00d) stayed live meanwhile.
+- **Not done / deferred:** Not merged or deployed: waiting for Kstarr's go-ahead on this new PR. Can't see the review machine's address; the pass and frame checks cover it whatever it is.
+- **Verified:** npm run typecheck clean; npm test passed. New test: framedByOpenGame by pass, hash, ancestor and referrer, look-alikes refused. In a browser on 127.0.0.1 with ?og_pass: no account words on the title screen, offline play; with ?og_pass&waking: 'Playing on your own until the shared world wakes up', no account words. Without the pass: accounts offered as before.
+
 ## 2026-12-19 00:19 — OpenGame moved games to opengamesandbox.com: the entry couldn't reach the world
 - **Asked for:** Kstarr: networking for Alloy seems down; players can't join each other.
 - **Done:** The Render world server was asleep (free plan) and woke on request: /healthz ok, accounts on Postgres, current build; no deploy since 18 Dec. The real fault: OpenGame now serves the game from https://tux8vjgan87t.opengamesandbox.com, not *.opengame.gg. edition.onOpenGame only knew .opengame.gg, so the entry took itself for an ordinary site, looked for the world on OpenGame's own address and showed 'Waking the world' forever; and the server's ALLOWED_ORIGINS only named the opengame.gg address. onOpenGame now knows both hosts; render.yaml ALLOWED_ORIGINS adds https://tux8vjgan87t.opengamesandbox.com (the old address kept).
