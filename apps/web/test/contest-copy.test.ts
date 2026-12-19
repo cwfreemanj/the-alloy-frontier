@@ -18,14 +18,14 @@ const ASKS = /\bsign(ed|ing)?[ -]?(in|up|out)\b|\baccounts?\b|\bpassword|\busern
 
 describe('which copy this is', () => {
   it('is the contest copy on every OpenGame address, the private previews included', () => {
-    for (const h of ['tux8vjgan87t.opengame.gg', 'p-abc123.opengame.gg', 'v-0f0f.opengame.gg']) {
+    for (const h of ['tux8vjgan87t.opengame.gg', 'p-abc123.opengame.gg', 'v-0f0f.opengame.gg', 'tux8vjgan87t.opengamesandbox.com']) {
       expect(onOpenGame(h), h).toBe(true);
       expect(guestsOnly(h), h).toBe(true);
     }
   });
 
   it('is the full game everywhere else, and ?contest only works on this computer', () => {
-    for (const h of ['alloy-frontier.onrender.com', 'alloy-frontier.vercel.app', 'localhost', 'evilopengame.gg', 'opengame.gg.example.com']) expect(guestsOnly(h), h).toBe(false);
+    for (const h of ['alloy-frontier.onrender.com', 'alloy-frontier.vercel.app', 'localhost', 'evilopengame.gg', 'opengame.gg.example.com', 'opengamesandbox.com.example.com', 'evilopengamesandbox.com']) expect(guestsOnly(h), h).toBe(false);
     expect(guestsOnly('localhost', '?debug&contest')).toBe(true);
     expect(guestsOnly('127.0.0.1', '?contest')).toBe(true);
     expect(guestsOnly('alloy-frontier.onrender.com', '?contest')).toBe(false);
@@ -40,6 +40,8 @@ describe('where each copy looks for the world', () => {
 
   it('on OpenGame: the live world, and never OpenGame itself (it only serves files)', () => {
     expect(worldCandidates(at('https://tux8vjgan87t.opengame.gg/'))).toEqual([LIVE_WORLD]);
+    // Where OpenGame serves games now (19 Dec 2026): the live world, never its own address.
+    expect(worldCandidates(at('https://tux8vjgan87t.opengamesandbox.com/'))).toEqual([LIVE_WORLD]);
     expect(worldCandidates(at('https://tux8vjgan87t.opengame.gg/'), 'https://other.example')).toEqual(['https://other.example']);
   });
 
