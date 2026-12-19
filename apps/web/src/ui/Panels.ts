@@ -1,6 +1,6 @@
 /** Merchant, dialogue, pause/settings, the title's choices and summary panels. */
-import type { ItemInstance } from '@alloy/item-gen';
-import { QUEST_EDGE_YOU_MAKE, smithXpToNext, weaponXpToNext } from '@alloy/game-rules';
+import type { ItemInstance, WeaponFamily } from '@alloy/item-gen';
+import { QUEST_EDGE_YOU_MAKE, WEAPON_FAMILIES, isWeaponFamily, smithXpToNext, weaponXpToNext, type ProgressionState } from '@alloy/game-rules';
 import type { Session } from '../state/Session';
 import type { CharacterSlot, CharacterSummary } from '../net/Accounts';
 import { CHARACTER_NAME_MAX, CHARACTER_NAME_MIN, checkCharacterName } from '@alloy/session';
@@ -467,10 +467,25 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
 }
 
 // ---------------- Quest summary ----------------
+/**
+ * The weapon mastery the quest summary shows: that of the weapon it records (the one shown to Orla), else of the one in
+ * hand, else the longsword's, as the HUD does. A bow or a staff can finish the quest, so it isn't always the longsword.
+ */
+export function summaryMastery(
+  item: ItemInstance | null,
+  inHand: WeaponFamily | null,
+  p: ProgressionState,
+): { label: string; level: number; xp: number; toNext: number } {
+  const family: WeaponFamily = item && isWeaponFamily(item.family) ? item.family : (inHand ?? 'longsword');
+  const m = p.weaponMastery[family] ?? { level: 1, xp: 0 };
+  return { label: `${WEAPON_FAMILIES[family].name} mastery`, level: m.level, xp: Math.round(m.xp), toNext: weaponXpToNext(m.level) };
+}
+
 export function summaryPanel(session: Session, onClose: () => void): HTMLElement {
   const d = session.data;
   const item: ItemInstance | null = d.summary?.itemId ? (d.inventory.items[d.summary.itemId] ?? null) : null;
   const p = d.progression;
+  const mastery = summaryMastery(item, session.weaponFamily, p);
   const mins = d.stats.completedAt ? Math.round((d.stats.completedAt - d.stats.startedAt) / 60000) : null;
   const canvas = h('canvas', { style: 'width:100%;height:120px' });
   const body = h(
@@ -486,8 +501,8 @@ export function summaryPanel(session: Session, onClose: () => void): HTMLElement
       { class: 'controls-grid' },
       h('span', { class: 'muted' }, 'Blacksmithing mastery'),
       h('b', null, `${p.professions.blacksmithing.mastery} (started 10) · ${p.professions.blacksmithing.xp}/${smithXpToNext(p.professions.blacksmithing.mastery)} XP`),
-      h('span', { class: 'muted' }, 'Longsword mastery'),
-      h('b', null, `Level ${p.weaponMastery.longsword.level} · ${Math.round(p.weaponMastery.longsword.xp)}/${weaponXpToNext(p.weaponMastery.longsword.level)} XP`),
+      h('span', { class: 'muted', 'data-testid': 'summary-mastery' }, mastery.label),
+      h('b', null, `Level ${mastery.level} · ${mastery.xp}/${mastery.toNext} XP`),
       h('span', { class: 'muted' }, 'Adventurer rank'),
       h('b', null, String(p.adventurer.rank)),
       h('span', { class: 'muted' }, 'Weapons forged'),
