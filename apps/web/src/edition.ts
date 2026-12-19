@@ -11,9 +11,16 @@ const THIS_COMPUTER = ['localhost', '127.0.0.1', '[::1]'];
 /** Where the shared world runs, for a copy on OpenGame whose build named no other (VITE_WORLD_URL). */
 export const LIVE_WORLD = 'https://alloy-frontier.onrender.com';
 
-/** Served by OpenGame: the published game, a private preview or an experiment, each at its own *.opengame.gg address. */
+/**
+ * OpenGame's game addresses: each game, preview or experiment at its own address under one of these. Games moved to
+ * *.opengamesandbox.com by 19 Dec 2026; seen as an ordinary site there, the entry looked for the world on OpenGame's
+ * own address and waited forever ("waking the world"), so players couldn't join each other.
+ */
+const OPENGAME_HOSTS = ['.opengame.gg', '.opengamesandbox.com'];
+
+/** Served by OpenGame: the published game, a private preview or an experiment. */
 export function onOpenGame(hostname: string): boolean {
-  return hostname.endsWith('.opengame.gg');
+  return OPENGAME_HOSTS.some((h) => hostname.endsWith(h));
 }
 
 /** Is the copy at this address for guests only? */
