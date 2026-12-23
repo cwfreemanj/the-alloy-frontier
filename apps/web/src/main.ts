@@ -19,7 +19,9 @@ async function boot(): Promise<void> {
   // procedural placeholder rigs rather than failing to start.
   if (loading) loading.textContent = 'Kindling the forge… loading characters';
   let failed = false;
-  const armourLab = new URLSearchParams(location.search).has('armorlab');
+  const asks = new URLSearchParams(location.search);
+  const armourLab = asks.has('armorlab');
+  const gearLab = asks.has('gearlab');
   let asked = () => {};
   const onTheirWay = new Promise<void>((done) => (asked = done));
   // With them, the enemies' own models (Creatures.ts, ~1.2 MB): any that fails keeps its block rig.
@@ -30,13 +32,21 @@ async function boot(): Promise<void> {
       },
       { asked },
     ).finally(asked),
-    armourLab ? Promise.resolve(true) : loadCreatures(),
+    armourLab || gearLab ? Promise.resolve(true) : loadCreatures(),
   ]);
   // ?armorlab: the Armour Lab (workshop armour on the game's characters), instead of the game.
   if (armourLab) {
     await models;
     const { startArmourLab } = await import('./dev/ArmourLab');
     startArmourLab(canvas, ui);
+    loading?.remove();
+    return;
+  }
+  // ?gearlab: the Gear Lab (forge pieces as generated and with the game's finish), instead of the game.
+  if (gearLab) {
+    await models;
+    const { startGearLab } = await import('./dev/GearLab');
+    startGearLab(canvas, ui);
     loading?.remove();
     return;
   }

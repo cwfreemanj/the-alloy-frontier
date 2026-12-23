@@ -6,9 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { SHADOW_LAYER, bakeGroup, oneShadow } from '../src/world/Bake';
 import { buildShaders, buildShadersInPlay } from '../src/world/Shaders';
-import { GEAR_STUFFS, gearScraps } from '../src/world/WorkshopModels';
+import { GEAR_STUFFS, gearScraps } from '../src/entities/GearBuild';
+import { gearMaterial } from '../src/entities/finish';
+import { stuffOf } from '../src/entities/finish/stuff';
 import { DEFAULT_MATERIALS } from '../src/world/workshop/core.js';
 import { EQUIPMENT_TYPES, RARITIES, generateEquipment } from '../src/world/workshop/equipment.js';
+import type { RecipePart } from '../src/world/workshop/core.js';
+import { BLUEPRINTS } from '@alloy/item-gen';
 
 const stone = new THREE.MeshStandardMaterial({ name: 'stone' });
 const brass = new THREE.MeshStandardMaterial({ name: 'brass' });
@@ -261,13 +265,28 @@ describe("gear's shaders", () => {
       return JSON.stringify({ picture: !!d.tex, bumps: !!(d.tex && d.bump), flat: !!d.flat, double: !!d.double, clear: (d.opacity ?? 1) < 1 });
     };
     const built = new Set(GEAR_STUFFS.map(kind));
+    // The finish draws all of it with one material, but for what it leaves to the workshop's own.
     const used = new Set<string>();
-    for (const { id } of EQUIPMENT_TYPES)
+    let finished = 0;
+    // Every type there's a design of (a potion is only ever a picture).
+    const types = new Set(Object.values(BLUEPRINTS).flatMap((b) => (b.look ? [b.look.type] : [])));
+    expect(EQUIPMENT_TYPES.filter((t) => types.has(t.id as never)).length).toBe(types.size);
+    for (const id of types)
       for (const r of RARITIES)
-        for (let i = 0; i < 12; i++) for (const p of generateEquipment(id, { seed: `${id}-${i}`, rarity: r.id }).parts as Array<{ mat?: string }>) if (p.mat) used.add(p.mat);
-    expect(used.size).toBeGreaterThan(5);
+        for (let i = 0; i < 12; i++)
+          for (const p of generateEquipment(id, { seed: `${id}-${i}`, rarity: r.id }).parts as RecipePart[]) {
+            if (stuffOf(p)) finished++;
+            else if (p.mat) used.add(p.mat);
+          }
+    expect(finished).toBeGreaterThan(5000);
+    expect(used.size).toBeGreaterThan(0);
     expect([...used].filter((m) => !built.has(kind(m)))).toEqual([]);
     const scraps = gearScraps();
-    for (const worn of [false, true]) expect(scraps.filter((s) => !!(s as THREE.SkinnedMesh).isSkinnedMesh === worn).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS]);
+    for (const worn of [false, true]) {
+      const some = scraps.filter((s) => !!(s as THREE.SkinnedMesh).isSkinnedMesh === worn);
+      // Its own material, that from both sides (pauldrons), and what's left to the workshop's.
+      expect(some.slice(0, 2).map((s) => s.material)).toEqual([gearMaterial(), gearMaterial(true)]);
+      expect(some.slice(2).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS]);
+    }
   });
 });

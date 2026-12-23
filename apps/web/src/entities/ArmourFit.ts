@@ -56,6 +56,17 @@ interface Ring {
   h1: number;
 }
 
+/** How a ring of a piece is scaled across the limb (ra, rb), and round where (c0, c1). */
+interface FittedRing {
+  ra: number;
+  rb: number;
+  c0: number;
+  c1: number;
+}
+/** plate(): how far each way (m, on the mannequin) a plate's fit is evened out, and how far apart it's worked out. */
+const PLATE_EVEN = 0.09;
+const KNOT = 0.01;
+
 function sampleTable(t: RingTable, s: number): Ring | null {
   if (!t.length) return null;
   let row = t[t.length - 1];
@@ -160,14 +171,84 @@ export class GirthFit {
     if (foot) return void this.feet[foot[1] as 'Left' | 'Right']?.fit(v);
     const r = regionOf(bone);
     if (!r) return;
+    const [along] = this.axes(r);
+    const sM = r === 'armR' ? -onMannequin.getComponent(along) : onMannequin.getComponent(along);
+    const sC = r === 'armR' ? -v.getComponent(along) : v.getComponent(along);
+    const fitted = this.fittedRing(r, sM, sC);
+    if (fitted) this.apply(v, r, fitted);
+  }
+
+  /**
+   * As fit(), for hard plate: the body's rings are measured in thin slices, and their small unevenness is nothing on
+   * cloth but shows as dents in a breastplate, so plate takes them evened out along the limb (`PLATE_EVEN` either way).
+   * `onBody`: where a place along the mannequin's limb is along this body's (both in the region's own direction).
+   */
+  plate(bone: string, onBody: (s: number) => number): (v: THREE.Vector3, onMannequin: THREE.Vector3) => void {
+    const r = regionOf(bone);
+    if (!r || !this.tables.get(r)?.length) return () => {};
+    const [along] = this.axes(r);
+    const knots = new Map<number, FittedRing | null>();
+    const knot = (i: number): FittedRing | null => {
+      let k = knots.get(i);
+      if (k === undefined) {
+        k = null;
+        let of = 0;
+        for (let n = -4; n <= 4; n++) {
+          const s = i * KNOT + (n / 4) * PLATE_EVEN;
+          const ring = this.fittedRing(r, s, onBody(s));
+          if (!ring) continue;
+          const w = Math.exp(-((n / 4) ** 2) * 2);
+          k ??= { ra: 0, rb: 0, c0: 0, c1: 0 };
+          for (const x of ['ra', 'rb', 'c0', 'c1'] as const) k[x] += ring[x] * w;
+          of += w;
+        }
+        if (k) for (const x of ['ra', 'rb', 'c0', 'c1'] as const) k[x] /= of;
+        knots.set(i, k);
+      }
+      return k;
+    };
+    return (v, onM) => {
+      const s = (r === 'armR' ? -onM.getComponent(along) : onM.getComponent(along)) / KNOT;
+      const i = Math.floor(s);
+      const a = knot(i);
+      const b = knot(i + 1);
+      if (!a || !b) return;
+      const t = s - i;
+      this.apply(v, r, { ra: a.ra + (b.ra - a.ra) * t, rb: a.rb + (b.rb - a.rb) * t, c0: a.c0 + (b.c0 - a.c0) * t, c1: a.c1 + (b.c1 - a.c1) * t });
+    };
+  }
+
+  /**
+   * As plate(), for what caps a shoulder: round the arm's joint and to the arm's own thickness there. The chest's width at
+   * each height (the region a collarbone belongs to) drew its lower lames out along the arm, almost to the elbow.
+   */
+  shoulder(side: 'Left' | 'Right', joint: THREE.Vector3, onMannequin: THREE.Vector3): (v: THREE.Vector3) => void {
+    const r: Region = side === 'Left' ? 'armL' : 'armR';
+    let ra = 0;
+    let rb = 0;
+    let of = 0;
+    for (let out = 0.02; out < 0.13; out += 0.02) {
+      const ring = this.fittedRing(r, Math.abs(onMannequin.x) + out, Math.abs(joint.x) + out * this.k);
+      if (ring) ((ra += ring.ra), (rb += ring.rb), of++);
+    }
+    const most = 1.12;
+    const y = of ? THREE.MathUtils.clamp(ra / of, 1, most) : 1;
+    const z = of ? THREE.MathUtils.clamp(rb / of, 1, most) : 1;
+    return (v) => v.set(v.x, joint.y + (v.y - joint.y) * y, joint.z + (v.z - joint.z) * z);
+  }
+
+  /** Scale a point across its limb, round this body's ring there. */
+  private apply(v: THREE.Vector3, r: Region, f: FittedRing): void {
+    const [, a, b] = this.axes(r);
+    const ca = f.c0 * (r === 'armR' || r === 'legR' ? -1 : 1);
+    v.setComponent(a, ca + (v.getComponent(a) - ca) * f.ra);
+    v.setComponent(b, f.c1 + (v.getComponent(b) - f.c1) * f.rb);
+  }
+
+  /** How a piece's ring at `sM` along the mannequin is scaled, and round what, to fit this body at `sC`. */
+  private fittedRing(r: Region, sM: number, sC: number): FittedRing | null {
     const mine = this.tables.get(r);
-    if (!mine?.length) return;
-    const [along, a, b] = this.axes(r);
-    const flip = r === 'armR' || r === 'legR' ? -1 : 1;
-    const m = [onMannequin.x, onMannequin.y, onMannequin.z];
-    const c = [v.x, v.y, v.z];
-    const sM = r === 'armR' ? -m[along] : m[along];
-    const sC = r === 'armR' ? -c[along] : c[along];
+    if (!mine?.length) return null;
     // Beyond the mannequin's measured rings (a skirt below the hips, a cuff past the wrist), use the last ring
     // there rather than whatever this body has further along: both move to the edge together.
     const tm = this.mannequinTable(r);
@@ -204,11 +285,7 @@ export class GirthFit {
         };
       }
     }
-    if (!fitted) return;
-    const ca = fitted.c0 * flip;
-    c[a] = ca + (c[a] - ca) * fitted.ra;
-    c[b] = fitted.c1 + (c[b] - fitted.c1) * fitted.rb;
-    v.set(c[0], c[1], c[2]);
+    return fitted;
   }
 
   /** For the lab: each region's measured table (rows, range along it, and a sample row). */

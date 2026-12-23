@@ -125,7 +125,7 @@ const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES, holdsShield } from '@alloy/session';
 import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
-import { gearScraps } from '../world/WorkshopModels';
+import { gearScraps } from '../entities/GearBuild';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
@@ -212,10 +212,10 @@ function keepAutoStep(step: number): void {
 }
 const presetFor = (s: Kept, auto: AutoGraphics): Preset => (s.picked ? s.quality : auto.step.preset);
 
-/** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)". */
+/** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)", as the smith under them's does. */
 function countSkinnedArmour(o: THREE.Object3D): number {
   let n = 0;
-  o.traverse((c) => ((c as THREE.SkinnedMesh).isSkinnedMesh && c.name.endsWith('(skinned)') ? n++ : 0));
+  o.traverse((c) => ((c as THREE.SkinnedMesh).isSkinnedMesh && c.name.endsWith('(skinned)') && c.name !== 'smith (skinned)' ? n++ : 0));
   return n;
 }
 
