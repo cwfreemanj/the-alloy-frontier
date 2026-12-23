@@ -65,7 +65,7 @@ function roomOf(skin: BodySkin, mesh: THREE.SkinnedMesh, rest: Float32Array): Fl
 /** The spaces worn pieces cover (rest pose, metres), from what WornArmour.wearPiece returned. */
 export function coversOf(pieces: Iterable<THREE.Object3D>): THREE.Box3[] {
   const out: THREE.Box3[] = [];
-  for (const p of pieces) if (p.userData.covers instanceof THREE.Box3) out.push(p.userData.covers);
+  for (const p of pieces) for (const c of [p.userData.covers].flat()) if (c instanceof THREE.Box3) out.push(c);
   return out;
 }
 
@@ -78,8 +78,9 @@ export function tuckBody(body: CharacterBody, covers: THREE.Box3[], depth = TUCK
   body.root.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     // The body's own skin only: worn armour is skinned to the same skeleton, and tucking it too pulled each piece
-    // back into the body it was meant to cover.
-    if (!mesh.isSkinnedMesh || mesh.userData.worn) return;
+    // back into the body it was meant to cover. A smith's mannequin isn't drawn, and their clothes are drawn in by their
+    // own rule (person/index.ts).
+    if (!mesh.isSkinnedMesh || mesh.userData.worn || !mesh.visible) return;
     // This character's own copy of the shape, with the original kept.
     // The models store positions compressed (normalised integers, sometimes interleaved): read them through the
     // attribute (which decodes them) into plain floats, or the tuck moves raw integers by metres, i.e. not at all.

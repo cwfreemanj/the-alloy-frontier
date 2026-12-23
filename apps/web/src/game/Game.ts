@@ -125,7 +125,7 @@ const FRONTIER_ENEMY = new Set(FRONTIER_SPAWNS.map((s) => s.id));
 import { GAME_NODES, holdsShield } from '@alloy/session';
 import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
-import { gearScraps } from '../world/WorkshopModels';
+import { gearScraps } from '../entities/GearBuild';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';

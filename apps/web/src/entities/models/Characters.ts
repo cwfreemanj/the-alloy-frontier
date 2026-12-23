@@ -16,6 +16,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { readySkins } from './skins';
 import { PERSON_LOOKS, dressPerson } from './Person';
+import { dressSmith, loadSmiths, type Person } from '../person';
+import { gearFinish } from '../GearBuild';
 
 /** ybot and xbot: Mixamo's unclothed base bodies, for modular armour (docs/armour-lab.md). */
 export type CharacterId =
@@ -218,7 +220,9 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
     let done = 0;
     const lib = new Library(manifest);
     const asked = files.map((f) => ({ ...f, file: loader.loadAsync(f.url) }));
+    const smiths = opts.bases === false ? null : loadSmiths(base);
     opts.asked?.();
+    await smiths;
     await Promise.all(
       asked.map(async (f) => {
         const gltf = await f.file;
@@ -353,8 +357,11 @@ export class CharacterBody {
   readonly isBase: boolean;
   /** Metres per model unit. */
   readonly unit: number;
-  /** A base body's hair (Person.ts), hidden under a helmet. */
+  /** A painted base body's hair (Person.ts), hidden under a helmet. */
   private hair: THREE.Object3D[] = [];
+  /** A base body's smith (person/), whose clothes and hair give way to what's worn over them. */
+  readonly person: Person | null = null;
+  private readonly over = { helmet: false, armour: [] as string[], covers: [] as THREE.Box3[] };
   private readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
   private readonly slots = new Map<string, Slot>();
@@ -396,9 +403,10 @@ export class CharacterBody {
       }
     });
     if (t.meta.base && (id === 'ybot' || id === 'xbot')) {
-      const dressed = dressPerson(this.model, PERSON_LOOKS[id], t.meta.heightCm * this.unit);
-      this.materials.push(...dressed.materials);
-      this.hair = dressed.hair;
+      this.person = gearFinish() ? dressSmith(this, id) : null;
+      const painted = this.person ? null : dressPerson(this.model, PERSON_LOOKS[id], t.meta.heightCm * this.unit);
+      this.materials.push(...(this.person ?? painted!).materials);
+      this.hair = painted?.hair ?? [];
     }
     this.mixer = new THREE.AnimationMixer(this.model);
 
@@ -563,6 +571,19 @@ export class CharacterBody {
   /** Show or hide a base body's hair (hidden under a helmet, so it doesn't come through it). */
   showHair(on: boolean): void {
     for (const h of this.hair) h.visible = on;
+    this.over.helmet = !on;
+    this.redress();
+  }
+
+  /** What's worn on a base body: armour by type, and the space it takes up (BodyTuck's coversOf). */
+  wearing(armour: string[], covers: THREE.Box3[]): void {
+    this.over.armour = armour;
+    this.over.covers = covers;
+    this.redress();
+  }
+
+  private redress(): void {
+    this.person?.under(new Set([...this.over.armour, ...(this.over.helmet ? ['helmet'] : [])]), this.over.covers);
   }
 
   setTint(color: THREE.Color | null, intensity = 0): void {

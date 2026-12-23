@@ -18,8 +18,9 @@ import * as THREE from 'three';
 import { RESOURCES, recipeFromBlend } from '../world/workshop/frontierResources.js';
 import { getBlueprint, lookCode, lookFromCode, type PieceLook } from '@alloy/item-gen';
 import type { EquipmentIngredients, EquipmentMeta } from '../world/workshop/equipment.js';
-import { buildModel, optimizeForGame } from '../world/workshop/core.js';
+import { buildModel } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
+import { buildGear, gearFinish, mergeGear } from './GearBuild';
 import { toneArmour } from './ArmourTone';
 import { CharacterBody } from './models/Characters';
 import { gripShift, holdOf, holdTurn, type Hold } from './Holds';
@@ -82,7 +83,8 @@ export function lookMaterials(look: LookSpec): { shape?: string; blend?: string;
  */
 export function gearLook(blueprintId: string, rarity: string, given?: LookSpec): Promise<GearLook | null> {
   const look = given ?? getBlueprint(blueprintId)?.look;
-  const key = `${blueprintId}|${rarity}|${lookToNet(look) ?? ''}`;
+  const finished = gearFinish();
+  const key = `${blueprintId}|${rarity}|${lookToNet(look) ?? ''}|${finished ? 'f' : ''}`;
   let p = looks.get(key);
   if (!p) {
     p = !look
@@ -97,7 +99,7 @@ export function gearLook(blueprintId: string, rarity: string, given?: LookSpec):
             const recipe = toneArmour(generateEquipment(look.type, { seed: blueprintId, rarity, ...lookMaterials(look) }));
             // A bow's string is kept out of the merge, as its own mesh, so a bow in hand can draw it (Holds.ts).
             const string = recipe.meta.type === 'bow' ? recipe.parts.find((p) => p.name === 'String') : undefined;
-            const group = optimizeForGame(buildModel(string ? { ...recipe, parts: recipe.parts.filter((p) => p !== string) } : recipe, gearBank()));
+            const group = mergeGear(buildGear(string ? { ...recipe, parts: recipe.parts.filter((p) => p !== string) } : recipe, finished));
             if (string) {
               const mesh = buildModel({ ...recipe, parts: [string] }, gearBank()).children[0];
               mesh.name = 'String';
@@ -302,7 +304,7 @@ const BACK_CELLS = 16;
 
 /**
  * Where a shield's back actually is, across its outline: for a grid over its face, the depth (local z) of its rearmost
- * surface there, or NaN where the shield doesn't cover. Cast once through its meshes along its face normal. A shield is
+ * surface there, or NaN where the shield doesn't cover. Read once from its meshes, along its face normal. A shield is
  * curved, so its bounding box's back is its edges' depth, well behind the back where the arm is (11 Dec 2026: measured
  * against the box, the arm always counted as through it, and the shield stood 10 cm off the forearm).
  */
@@ -317,57 +319,59 @@ export interface ShieldSurfaces {
 
 export function shieldBack(piece: THREE.Object3D, box = localBox(piece)): ShieldSurfaces {
   piece.updateMatrixWorld(true);
-  const meshes: THREE.Object3D[] = [];
-  piece.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes.push(o);
-  });
+  const toLocal = piece.matrixWorld.clone().invert();
   const n = BACK_CELLS;
   const w = (box.max.x - box.min.x) / n;
   const h = (box.max.y - box.min.y) / n;
   const depth = new Float32Array(n * n).fill(NaN);
   const board = new Float32Array(n * n).fill(NaN);
   const face = new Float32Array(n * n).fill(NaN);
-  const ray = new THREE.Raycaster();
-  const o = new THREE.Vector3();
-  const d = new THREE.Vector3();
-  const local = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      o.set(box.min.x + (i + 0.5) * w, box.min.y + (j + 0.5) * h, box.max.z + 1);
-      piece.localToWorld(o);
-      d.set(box.min.x + (i + 0.5) * w, box.min.y + (j + 0.5) * h, box.min.z - 1);
-      piece.localToWorld(d);
-      // Both ways: a one-sided material only answers a ray from the side it faces (the back faces face backwards).
-      let back = Infinity;
-      let fore = -Infinity;
-      for (const [from, to] of [[o, d], [d, o]]) {
-        ray.set(from, dir.copy(to).sub(from).normalize());
-        for (const hit of ray.intersectObjects(meshes, false)) {
-          const z = piece.worldToLocal(local.copy(hit.point)).z;
-          back = Math.min(back, z);
-          fore = Math.max(fore, z);
-        }
-      }
-      if (back < Infinity) depth[i * n + j] = board[i * n + j] = back;
-      if (fore > -Infinity) face[i * n + j] = fore;
-    }
-  }
-  // And every vertex in its cell: a narrow part (a grip, a strap) can fall between the rays.
-  const toLocal = piece.matrixWorld.clone().invert();
   const m = new THREE.Matrix4();
-  for (const mesh of meshes as THREE.Mesh[]) {
-    const P = mesh.geometry.getAttribute('position');
-    if (!P) continue;
+  const local = new THREE.Vector3();
+  piece.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const P = mesh.isMesh ? mesh.geometry.getAttribute('position') : null;
+    if (!P) return;
     m.multiplyMatrices(toLocal, mesh.matrixWorld);
+    // Every point, where it lies on the grid (in cells, a cell's middle on a whole number) and how deep.
+    const at = new Float64Array(P.count * 3);
     for (let k = 0; k < P.count; k++) {
       local.fromBufferAttribute(P, k).applyMatrix4(m);
-      const i = Math.min(n - 1, Math.max(0, Math.floor((local.x - box.min.x) / w)));
-      const j = Math.min(n - 1, Math.max(0, Math.floor((local.y - box.min.y) / h)));
-      const c = i * n + j;
+      at[k * 3] = (local.x - box.min.x) / w - 0.5;
+      at[k * 3 + 1] = (local.y - box.min.y) / h - 0.5;
+      at[k * 3 + 2] = local.z;
+      // In its cell: a narrow part (a grip, a strap) can fall between the cells' middles.
+      const c = Math.min(n - 1, Math.max(0, Math.round(at[k * 3]))) * n + Math.min(n - 1, Math.max(0, Math.round(at[k * 3 + 1])));
       if (!(depth[c] <= local.z)) depth[c] = local.z;
     }
-  }
+    // Every triangle at the cells whose middles it covers, whichever way it faces. (Rays through the middles found the
+    // same, but asked every triangle for every cell: a third of a second for a finished shield.)
+    const ix = mesh.geometry.index;
+    const corners = ix ? ix.count : P.count;
+    for (let t = 0; t + 2 < corners; t += 3) {
+      const a = (ix ? ix.getX(t) : t) * 3;
+      const b = (ix ? ix.getX(t + 1) : t + 1) * 3;
+      const c = (ix ? ix.getX(t + 2) : t + 2) * 3;
+      const [ax, ay, bx, by, cx, cy] = [at[a], at[a + 1], at[b], at[b + 1], at[c], at[c + 1]];
+      const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      if (Math.abs(area) < 1e-12) continue; // seen edge on
+      const i1 = Math.min(n - 1, Math.floor(Math.max(ax, bx, cx)));
+      const j0 = Math.max(0, Math.ceil(Math.min(ay, by, cy)));
+      const j1 = Math.min(n - 1, Math.floor(Math.max(ay, by, cy)));
+      for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, cx))); i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          const v = ((i - ax) * (cy - ay) - (cx - ax) * (j - ay)) / area;
+          const u = ((bx - ax) * (j - ay) - (i - ax) * (by - ay)) / area;
+          if (v < 0 || u < 0 || u + v > 1) continue;
+          const z = at[a + 2] + v * (at[b + 2] - at[a + 2]) + u * (at[c + 2] - at[a + 2]);
+          const k = i * n + j;
+          if (!(depth[k] <= z)) depth[k] = z;
+          if (!(board[k] <= z)) board[k] = z;
+          if (!(face[k] >= z)) face[k] = z;
+        }
+      }
+    }
+  });
   /** Over the cells within r of (x, y): the least (rearmost) or greatest of a map, NaN if none is covered. */
   const pick = (map: Float32Array, x: number, y: number, r: number, most: boolean): number => {
     let out = NaN;
@@ -664,7 +668,7 @@ export function skullOf(body: CharacterBody): SkullFit | null {
     let top = -Infinity;
     body.root.traverse((o) => {
       const mesh = o as THREE.SkinnedMesh;
-      if (!mesh.isSkinnedMesh) return;
+      if (!mesh.isSkinnedMesh || mesh.userData.worn) return;
       const at = mesh.skeleton.bones.findIndex((b) => b.name.replace(/^mixamorig:?/, '') === 'Head');
       if (at < 0) return;
       const g = mesh.geometry;
@@ -811,25 +815,27 @@ export class GearRack {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         const cape = look.type === 'cape';
         const pauldrons = look.type === 'pauldrons';
-        // A cape is fitted over the pauldrons and the chest (its mantle clears both), the pauldrons over the chest:
+        // A cape is fitted over the pauldrons, the chest and the legs (it hangs clear of them), the pauldrons over the chest:
         // refitted when what's beneath changes.
         const key = JSON.stringify([a.bp, a.rar, look, cape ? under : pauldrons ? chestKey : '']);
         try {
           // The seed is the blueprint, as for every other look: every copy of a blueprint looks alike at a rarity.
-          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined, beneath: cape ? [...this.pieces] : pauldrons ? chest : undefined }).map((part) => ({ part, on: part.parent }));
+          const parts = had.get(key) ?? wearPiece(body, look.type as (typeof ARMOUR_TYPES)[number], { seed: a.bp, rarity: a.rar, ...lookMaterials(look) }, { under: cape ? shoulders : undefined, beneath: cape ? [...this.pieces, ...(chest.length || !body.person ? [] : [body.person.shirt()])] : pauldrons ? chest : undefined }).map((part) => ({ part, on: part.parent }));
           for (const { part, on } of parts) if (part.parent !== on) on?.add(part);
           fitted.set(key, parts);
           const worn = parts.map((p) => p.part);
           if (look.type === 'pauldrons') shoulders.push(...worn);
           if (look.type === 'chest') ((chestKey = key), chest.push(...worn));
-          if (look.type === 'pauldrons' || look.type === 'chest') under.push(key);
+          if (look.type === 'pauldrons' || look.type === 'chest' || look.type === 'legs') under.push(key);
           this.pieces.push(...worn);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }
       }
       [this.fitted, this.fittedTo] = [fitted, body];
-      tuckBody(body, coversOf(this.pieces));
+      const covers = coversOf(this.pieces);
+      tuckBody(body, covers);
+      body.wearing(order.map(({ look }) => look.type), covers);
     });
   }
 }

@@ -26,13 +26,14 @@ import {
 } from '@alloy/world';
 import { TIMES, ParticleField, createPost, createSky, sunDirection, type Emitter, type ParticlePreset, type Post, type TimeKey, type TimeOfDay } from './workshop/fx.js';
 import { rng } from './workshop/core.js';
-import { forgeRoom, gameModel, gearBank, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
+import { forgeRoom, gameModel, setModelGlow, themeMaterial, windowGlow } from './WorkshopModels';
 import { buildEmberholdTerrain } from './EmberholdTerrain';
 import { FRONTIER_SCENERY, FRONTIER_TREE_NODES, buildGameColliders, playableSdfX } from '@alloy/frontier';
 import { LightPool } from './LightPool';
 import { buildFrontierProps, fogAt, frontierEmitters } from './FrontierLooks';
 import { buildRivers } from './RiverWorld';
 import { askForReflections, buildShaders, buildShadersInPlay, uploadPictures } from './Shaders';
+import { newAmbient, setGearAmbient, worldAmbient, type GearAmbient } from '../entities/finish/GearMaterial';
 import { SHADOW_LAYER, bake, bakeGroup, type Piece } from './Bake';
 import { freeze, frozen } from '../core/still';
 import { Turns } from '../core/Turns';
@@ -164,6 +165,21 @@ interface HotLight {
   base: number;
   flicker?: boolean;
   pulse?: boolean;
+}
+
+/**
+ * A time-of-day preset, tuned for play: the workshop's golden hour keeps its colour, sky and fog, but the sun sits
+ * higher and the fill is stronger so the third-person view (which looks across the long low-sun shadows rather than
+ * down on them) stays readable.
+ */
+export function playLight(time: TimeKey): TimeOfDay {
+  const t = TIMES[time];
+  return {
+    ...t,
+    sun: { ...t.sun, el: Math.max(t.sun.el, 30), intensity: t.sun.intensity * 1.15 },
+    hemi: [t.hemi[0], t.hemi[1], Math.max(t.hemi[2], 0.6) * 1.9],
+    exposure: t.exposure * 1.12,
+  };
 }
 
 export class EmberholdWorld {
@@ -305,13 +321,7 @@ export class EmberholdWorld {
     this.freezeStatic();
     scene.add(this.group);
     // Its shaders start building now, on the browser's other threads, while the game makes everything else (Game.prewarm
-    // asks for the rest and waits). With scraps of what gear is made of, never seen: its reflections are prepared first,
-    // and a weapon picked up later is drawn at once.
-    for (const stock of ['forged', 'polished', 'crystal']) {
-      const scrap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), gearBank().get(stock));
-      scrap.visible = false;
-      this.group.add(scrap);
-    }
+    // asks for the rest and waits). What gear is drawn with comes after the title's up (Game.buildLooks).
     void this.compileEverything();
     // Authored models replace the workshop scenery as they arrive (the game doesn't wait).
     void this.upgradeScenery();
@@ -563,19 +573,8 @@ export class EmberholdWorld {
         }
   }
 
-  /**
-   * The scene's time-of-day preset, tuned for play: the workshop's golden hour keeps its colour,
-   * sky and fog, but the sun sits higher and the fill is stronger so the third-person view (which
-   * looks across the long low-sun shadows rather than down on them) stays readable.
-   */
   private light(): TimeOfDay {
-    const t = TIMES[this.time];
-    return {
-      ...t,
-      sun: { ...t.sun, el: Math.max(t.sun.el, 30), intensity: t.sun.intensity * 1.15 },
-      hemi: [t.hemi[0], t.hemi[1], Math.max(t.hemi[2], 0.6) * 1.9],
-      exposure: t.exposure * 1.12,
-    };
+    return playLight(this.time);
   }
 
   /** Instanced meshes per model and 96 m chunk, so frustum culling skips what is off screen. */
@@ -907,11 +906,19 @@ export class EmberholdWorld {
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 160);
   }
 
+  /** What gear mirrors out here: this sky above it, this place's haze round it, the ground below (GearMaterial.ts). */
+  private readonly ambient = newAmbient();
+  private gearLight(): GearAmbient {
+    return worldAmbient(this.ambient, this.hemi.color, this.fog.color, this.sunDir, this.underground ? 0.55 : 1, !this.underground);
+  }
+
   render(time: number): void {
     // Count every pass of the frame in renderer.info (the perf overlay reads it after rendering).
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
+    setGearAmbient(this.gearLight());
     if (this.post) this.post.render(time);
     else this.renderer.render(this.scene, this.camera);
+    setGearAmbient(null); // the menus' own little scenes are drawn in the room's light
   }
 }

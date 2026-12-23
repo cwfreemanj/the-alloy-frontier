@@ -166,15 +166,3 @@ export function gearBank(): MaterialBank {
   }
   return gear;
 }
-
-/** What gear is made of, one of each that has a shader of its own (the others differ in colour, not in shader). */
-export const GEAR_STUFFS = ['forged', 'polished', 'crystal', 'cloth', 'mail', 'glass'] as const;
-
-/**
- * A scrap of each, as it's held and as it's worn (bent with a body), never shown: to have their shaders built before the
- * first piece is put on (Game.buildLooks).
- */
-export function gearScraps(): THREE.Mesh[] {
-  const shape = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-  return GEAR_STUFFS.flatMap((s) => [new THREE.Mesh(shape, gearBank().get(s)), new THREE.SkinnedMesh(shape, gearBank().get(s))]);
-}

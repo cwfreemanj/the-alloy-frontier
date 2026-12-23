@@ -39,6 +39,12 @@ const COLLIDE_ON = new Set([1, 3, 5, 6]);
 const WORLD_ACCEL = 0.4;
 const BACK_CLEARANCE = 0.058;
 const BACK_SPHERE = 0.085;
+/**
+ * Where what's worn on the back stands further out than that (a breastplate's flared hem, its belt), the cape is kept
+ * this far (m) off it. Nothing further off the back than `WORN_MOST` counts: that's an arm, not the back.
+ */
+const WORN_GAP = 0.024;
+const WORN_MOST = 0.15;
 /** Limb capsules: [bone a, bone b, radius m], sized for the limb plus armour (the forge's). */
 const LIMBS: Array<[string, string, number]> = [
   ['LeftUpLeg', 'LeftLeg', 0.1],
@@ -50,6 +56,11 @@ const LIMBS: Array<[string, string, number]> = [
   ['LeftForeArm', 'LeftHand', 0.06],
   ['RightForeArm', 'RightHand', 0.06],
 ];
+/**
+ * A capelet, its hem above the hips, lies over the arms, and a smith's shirt sleeves stand this much further out than the
+ * arms these were sized for (m). (A long cape hangs behind them; given the same room, it was pushed aside at a run.)
+ */
+const SLEEVES = 0.018;
 /**
  * How far (m) behind the upper spine a cape's back begins: in front of it are the collar and the clasps, which ride the
  * spine rigidly.
@@ -214,6 +225,8 @@ export class ClothCape {
     private readonly shoulders?: ShoulderReach,
     /** The forge's grids for the cloth (capeGrid); without them the main layer's own mesh is welded into a sheet. */
     grid?: CapeGrid,
+    /** What's worn under the cape, as points (rest-pose metres): the back's clearance is measured from it. */
+    worn: THREE.Vector3[] = [],
   ) {
     this.spineBind = skin.target.skeleton.boneInverses[spineIdx].clone();
     this.f = skin.f;
@@ -403,15 +416,25 @@ export class ClothCape {
           const nx = Math.sin(a) / hx;
           const nz = Math.cos(a) / hz;
           const nl = Math.hypot(nx, nz);
-          const c = new THREE.Vector3(ring.c0 + hx * Math.sin(a) + (nx / nl) * (BACK_CLEARANCE - BACK_SPHERE), y, ring.c1 + hz * Math.cos(a) + (nz / nl) * (BACK_CLEARANCE - BACK_SPHERE));
+          const [x, z] = [ring.c0 + hx * Math.sin(a), ring.c1 + hz * Math.cos(a)];
+          let clear = BACK_CLEARANCE;
+          if (nz < 0)
+            for (const q of worn) {
+              if (Math.abs(q.y - y) > (hi - lo) / 14 || Math.abs((q.x - x) * nz - (q.z - z) * nx) > 0.05 * nl) continue;
+              const out = ((q.x - x) * nx + (q.z - z) * nz) / nl + WORN_GAP;
+              if (out > clear && out < WORN_MOST) clear = out;
+            }
+          const c = new THREE.Vector3(x + (nx / nl) * (clear - BACK_SPHERE), y, z + (nz / nl) * (clear - BACK_SPHERE));
           this.colliders.push({ a: b.b, b: null, r: BACK_SPHERE, local: restToBone(skin, b.i, c), pa: new THREE.Vector3(), pb: new THREE.Vector3() });
         }
       }
     }
+    const hem = Math.min(...sources.map((m) => new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute).min.y));
+    const sleeves = body.person && yHips !== null && hem > yHips ? SLEEVES : 0;
     for (const [a, b, r] of LIMBS) {
       const A = bone(a);
       const B = bone(b);
-      if (A && B) this.colliders.push({ a: A.b, b: B.b, r, local: null, pa: new THREE.Vector3(), pb: new THREE.Vector3(), behind: a.includes('Leg') });
+      if (A && B) this.colliders.push({ a: A.b, b: B.b, r: /tArm$/.test(a) ? r + sleeves : r, local: null, pa: new THREE.Vector3(), pb: new THREE.Vector3(), behind: a.includes('Leg') });
     }
   }
 
@@ -870,14 +893,14 @@ const sims = new WeakMap<CharacterBody, Set<ClothCape>>();
  * Hang a cape's meshes (rest-pose metres, as placed on this body) as cloth. Returns the meshes to show (added to the
  * body's root), or null if it can't (no skin, no spine): the caller falls back.
  */
-export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?: ShoulderReach, grid?: CapeGrid): THREE.Mesh[] | null {
+export function clothCape(body: CharacterBody, meshes: THREE.Mesh[], shoulders?: ShoulderReach, grid?: CapeGrid, worn?: THREE.Vector3[]): THREE.Mesh[] | null {
   const skin = BodySkin.of(body);
   if (!skin || !meshes.length) return null;
   const spineIdx = skin.boneIndex('Spine2');
   if (spineIdx < 0) return null;
   const spine = skin.target.skeleton.bones[spineIdx];
   const restSpine = new THREE.Vector3().setFromMatrixPosition(skin.target.skeleton.boneInverses[spineIdx].clone().invert()).divideScalar(skin.f);
-  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE, shoulders, grid);
+  const cloth = new ClothCape(body, spine, skin, spineIdx, meshes, restSpine.z - BACK_OF_SPINE, shoulders, grid, worn);
   for (const m of cloth.meshes) body.root.add(m);
   let set = sims.get(body);
   if (!set) {
