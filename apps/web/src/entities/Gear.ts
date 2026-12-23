@@ -811,6 +811,8 @@ export class GearRack {
       const fitted: typeof this.fitted = new Map();
       const shoulders: THREE.Object3D[] = [];
       const under: string[] = [];
+      /** What's really on: clothes stay where a piece couldn't be made. */
+      const really: string[] = [];
       for (const { a, look } of order) {
         if (!(ARMOUR_TYPES as readonly string[]).includes(look.type)) continue;
         const cape = look.type === 'cape';
@@ -828,6 +830,7 @@ export class GearRack {
           if (look.type === 'chest') ((chestKey = key), chest.push(...worn));
           if (look.type === 'pauldrons' || look.type === 'chest' || look.type === 'legs') under.push(key);
           this.pieces.push(...worn);
+          if (worn.length) really.push(look.type);
         } catch (e) {
           console.warn(`No look for ${a.bp}: ${(e as Error).message}`);
         }
@@ -835,7 +838,7 @@ export class GearRack {
       [this.fitted, this.fittedTo] = [fitted, body];
       const covers = coversOf(this.pieces);
       tuckBody(body, covers);
-      body.wearing(order.map(({ look }) => look.type), covers);
+      body.wearing(really, covers);
     });
   }
 }

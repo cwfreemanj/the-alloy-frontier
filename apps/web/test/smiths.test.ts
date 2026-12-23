@@ -7,11 +7,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BLUEPRINTS } from '@alloy/item-gen';
 import { createBody, loadCharacters, type CharacterBody } from '../src/entities/models/Characters';
 import { playerAnims } from '../src/entities/models/animSets';
-import { lookMaterials, skullOf } from '../src/entities/Gear';
+import { GearRack, lookMaterials, skullOf } from '../src/entities/Gear';
 import { setGearFinish } from '../src/entities/GearBuild';
 import { girthOf, wearPiece } from '../src/entities/WornArmour';
 import { coversOf } from '../src/entities/BodyTuck';
@@ -236,6 +236,45 @@ describe('the smiths', () => {
       body.wearing([], []);
       expect(read()).toEqual(loose);
     });
+
+    // 22 Dec 2026: letting go of one smith's drawn-in clothes freed the buffers every smith dressed alike was drawn from.
+    it(`${id}: lets go of its own clothes only, when it changes and when it leaves`, () => {
+      const [one, two] = [bodyOf(id), bodyOf(id)];
+      const look = BLUEPRINTS.iron_sabatons.look!;
+      const covers = coversOf(wearPiece(one, 'boots', { seed: 'iron_sabatons', rarity: 'rare', ...lookMaterials(look) }));
+      for (const leave of [() => two.wearing([], []), () => two.dispose()]) {
+        one.wearing(['boots'], covers);
+        two.wearing(['boots'], covers);
+        const shared = one.person!.mesh.geometry;
+        const own = two.person!.mesh.geometry;
+        expect(own).not.toBe(shared);
+        expect(own.getAttribute('normal')).toBe(shared.getAttribute('normal'));
+        // What three frees with it: whatever it still holds at that moment.
+        const freed: string[] = [];
+        own.addEventListener('dispose', () => freed.push(...Object.keys(own.attributes), ...(own.index ? ['index'] : [])));
+        leave();
+        expect(freed).toEqual(['position']);
+        expect(two.person!.mesh.geometry).not.toBe(own);
+        expect(shared.index).toBeTruthy();
+      }
+      one.wearing([], []);
+    });
+
+    // 22 Dec 2026: a chest piece that couldn't be made took the shirt off all the same, and left no body there.
+    it(`${id}: keeps its clothes where a piece of armour can't be made`, async () => {
+      const body = bodyOf(id);
+      const wearing = vi.spyOn(body, 'wearing');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const good = BLUEPRINTS.iron_sabatons.look!;
+      // Reading its colours throws, as any fault in making it would.
+      const bad = { type: 'chest', shape: 'cuirass', toJSON: () => 'bad', get blend(): string { throw new Error('no such blend'); } };
+      const rack = new GearRack(() => body);
+      (rack as unknown as { gear: unknown }).gear = { armour: [{ bp: 'bad', rar: 'common', look: bad }, { bp: 'iron_sabatons', rar: 'common', look: good }] };
+      rack.refresh();
+      await vi.waitFor(() => expect(wearing).toHaveBeenCalled(), { timeout: 20_000 });
+      expect(wearing.mock.calls.at(-1)![0]).toEqual(['boots']);
+      warn.mockRestore();
+    }, 30_000);
 
     // 22 Dec 2026: the box round a shoulder plate takes in the collar and half the chest, and all of the shirt in it was drawn in.
     it(`${id}: a shirt under shoulder plates alone gives way to the plates, and to nothing else`, () => {

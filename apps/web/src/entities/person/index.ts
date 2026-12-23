@@ -147,6 +147,8 @@ export interface Person {
   shirt(): THREE.SkinnedMesh;
   /** Dress for what's worn over it: armour by type, and the space it takes up (WornArmour's covers: rest pose, metres). */
   under(types: ReadonlySet<string>, covers?: THREE.Box3[]): void;
+  /** Let go of what's this smith's alone (the body does its materials). */
+  dispose(): void;
 }
 
 /** By body and what's left out: every smith dressed alike shares one. */
@@ -173,6 +175,17 @@ function dressedAs(id: string, f: SmithFile, skin: BodySkin, hidden: ReadonlySet
   g.name = `smith ${key}`;
   dressed.set(key, g);
   return g;
+}
+
+/**
+ * Let go of clothes drawn in for one smith. Only where their points lie is their own: the rest belongs to every smith
+ * dressed alike, and three frees the buffer of whatever a geometry still holds when it's disposed.
+ */
+function letGo(g: THREE.BufferGeometry | null): void {
+  if (!g) return;
+  g.setIndex(null);
+  for (const name of Object.keys(g.attributes)) if (name !== 'position') g.deleteAttribute(name);
+  g.dispose();
 }
 
 /** Give a base body its smith, and stop drawing the mannequin. Null without the smith's file. */
@@ -217,9 +230,17 @@ export function dressSmith(body: CharacterBody, id: 'ybot' | 'xbot'): Person | n
       was = key;
       const hidden = hiddenBy(types, !covers.some((c) => c.distanceToPoint(elbow) < 0.01));
       const g = dressedAs(id, f, skin, hidden);
-      drawnIn?.dispose();
+      const before = drawnIn;
       drawnIn = drawIn(g, f, skin, hidden, covers);
       mesh.geometry = drawnIn ?? g;
+      letGo(before);
+    },
+    dispose() {
+      if (!drawnIn) return;
+      mesh.geometry = dressedAs(id, f, skin, hiddenBy(new Set(), false));
+      letGo(drawnIn);
+      drawnIn = null;
+      was = '';
     },
   };
 }

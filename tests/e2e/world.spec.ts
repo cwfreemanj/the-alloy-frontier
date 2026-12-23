@@ -501,11 +501,11 @@ test('worn armour shows on a base body, and the other player receives it', async
   });
   await expect.poll(async () => ((await state(b.p)).world.others as Array<{ name: string; lk?: string | null }>).find((o) => o.name.startsWith('Wearer'))?.lk ?? '', { timeout: 15_000 }).toMatch(/^long_sword:.*:starsteel,,ember_opal,$/);
   for (const bp of ['iron_chestplate', 'iron_platelegs', 'emberleaf_cloak']) expect(await a.p.evaluate((x) => (window as unknown as { __alloy: { wear: (b: string) => Promise<boolean> } }).__alloy.wear(x), bp)).toBe(true);
-  // The wearer's own body: skinned armour pieces added under its skeleton.
+  // The wearer's own body: skinned armour pieces added under its skeleton, one mesh each (the cloak is cloth, not skinned).
   type Skinned = { skinnedArmour: () => number };
-  await expect.poll(() => a.p.evaluate(() => (window as unknown as { __alloy: Skinned }).__alloy.skinnedArmour()), { timeout: 20_000 }).toBeGreaterThan(3);
+  await expect.poll(() => a.p.evaluate(() => (window as unknown as { __alloy: Skinned }).__alloy.skinnedArmour()), { timeout: 20_000 }).toBe(2);
   // The watcher receives the list and dresses the wearer too.
-  await expect.poll(() => b.p.evaluate(() => (window as unknown as { __alloy: { remoteArmour: () => number } }).__alloy.remoteArmour()), { timeout: 20_000 }).toBeGreaterThan(3);
+  await expect.poll(() => b.p.evaluate(() => (window as unknown as { __alloy: { remoteArmour: () => number } }).__alloy.remoteArmour()), { timeout: 20_000 }).toBe(2);
   expect([...a.errors, ...b.errors]).toEqual([]);
   await a.ctx.close();
   await b.ctx.close();

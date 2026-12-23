@@ -608,6 +608,7 @@ export class CharacterBody {
   dispose(): void {
     this.mixer.stopAllAction();
     this.root.removeFromParent();
+    this.person?.dispose();
     for (const m of this.materials) m.dispose();
   }
 }

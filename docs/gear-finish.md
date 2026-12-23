@@ -151,16 +151,16 @@ player, two rounds of each version in turn:
 
 | | Before | Now |
 | --- | --- | --- |
-| Village, starting gear | 64 and 61 fps, 1,166 draws | 68 and 66 fps, 1,155 draws |
-| Village, full iron set | 59 and 59 fps, 1,423 draws | 68 and 66 fps, 1,169 draws |
-| Quarry, full iron set | 83 and 89 fps | 113 and 102 fps |
+| Village, starting gear | 80 and 77 fps, 1,166 draws | 79 and 74 fps, 1,155 draws |
+| Village, full iron set | 73 and 70 fps, 1,423 draws | 77 and 74 fps, 1,169 draws |
+| Quarry, full iron set | 131 and 127 fps, 1,476 draws | 137 and 137 fps, 1,222 draws |
 | Loading to the title (middle of five) | 2.71 s | 2.80 s |
 | Models to download | 28.4 MB | 29.2 MB |
 
 - **More triangles, far fewer draw calls.** A sword is 6,500 to 12,000 triangles instead of 700 to 3,000, in one draw
   instead of four to six.
-- **The longest pause as a piece goes on** is shorter for most (a shield 155 ms to 110 ms) and longer for two: pauldrons
-  (50 ms to 110 ms) and a longsword (23 ms to 43 ms). A character who arrives fully dressed still builds everything in one
+- **The longest pause as a piece goes on** is shorter for a shield (168 ms to 104 ms) and a helmet (41 ms to 30 ms), and
+  longer for pauldrons (45 ms to 118 ms), platelegs (83 ms to 116 ms) and a longsword (23 ms to 52 ms). A character who arrives fully dressed still builds everything in one
   go, about half a second, as before.
 
 ## Still open

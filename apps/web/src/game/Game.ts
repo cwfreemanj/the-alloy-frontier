@@ -212,10 +212,10 @@ function keepAutoStep(step: number): void {
 }
 const presetFor = (s: Kept, auto: AutoGraphics): Preset => (s.picked ? s.quality : auto.step.preset);
 
-/** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)". */
+/** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)", as the smith under them's does. */
 function countSkinnedArmour(o: THREE.Object3D): number {
   let n = 0;
-  o.traverse((c) => ((c as THREE.SkinnedMesh).isSkinnedMesh && c.name.endsWith('(skinned)') ? n++ : 0));
+  o.traverse((c) => ((c as THREE.SkinnedMesh).isSkinnedMesh && c.name.endsWith('(skinned)') && c.name !== 'smith (skinned)' ? n++ : 0));
   return n;
 }
 

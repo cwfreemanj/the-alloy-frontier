@@ -335,7 +335,7 @@ display name, and "Ch36" is only a download file name.
   - **Older servers** relay an unknown field without checking it, so a redeploy can't break players mid-session.
   - **`WORLD_PROTOCOL` is unchanged.**
 - **For tests:** a guest-only debug hook, `wear(blueprintId)`, makes an item, puts it in the bag and equips it.
-  `skinnedArmour()` and `remoteArmour()` count the pieces drawn on your body and on other players.
+  `skinnedArmour()` and `remoteArmour()` count the skinned pieces drawn on your body and on other players (one mesh each, without the smith).
 
 ## Every slot checked (2026-12-01)
 
