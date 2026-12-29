@@ -30,6 +30,8 @@ const ELEVATION = (12 * Math.PI) / 180;
 const PIXEL_CAP: Record<StageQuality, number> = { low: 1, medium: 1.25, high: 1.5 };
 /** The slow sway is drawn at most this often (ms). */
 const IDLE_FRAME = 1000 / 30;
+/** The hall a piece mirrors (entities/finish/hall.ts): how it's tipped and turned to start with (radians), and how fast it goes round. */
+const [HALL_TIP, HALL_TURN, HALL_PACE] = [0.42, 0.45, 0.13];
 /** How quickly the light follows a new step (seconds: the easing's time constant). */
 const EASE = 0.28;
 
@@ -431,6 +433,9 @@ export class ForgeStage {
     this.pivot.position.y = (this.calm ? 0 : Math.sin(s * 1.3) * 0.012) - jolt * 0.025;
     this.flash.intensity = since < 450 ? (this.struck.over ? 2.2 : 3.4) * Math.exp(-since / 110) : 0;
     this.fire.intensity = this.lit.fire * (this.calm ? 1 : 1 + 0.07 * Math.sin(s * 7.3) + 0.05 * Math.sin(s * 12.7));
+    // The hall it mirrors goes slowly round it, so windows and hearth slide along the metal; tipped, so that a blade's face,
+    // seen from a little above, looks out at them and not at the floor.
+    for (const m of this.metals) m.envMapRotation.set(HALL_TIP, HALL_TURN + (this.calm ? 0 : s * HALL_PACE), 0);
     r.render(this.scene, this.camera);
     if (this.piece) this.canvas.dataset.picture = 'forge';
   }

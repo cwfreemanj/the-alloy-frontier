@@ -284,9 +284,9 @@ describe("gear's shaders", () => {
     const scraps = gearScraps();
     for (const worn of [false, true]) {
       const some = scraps.filter((s) => !!(s as THREE.SkinnedMesh).isSkinnedMesh === worn);
-      // Its own material, that from both sides (pauldrons), and what's left to the workshop's.
+      // Its own material, that from both sides (pauldrons), what's left to the workshop's, and the lightning in a held weapon.
       expect(some.slice(0, 2).map((s) => s.material)).toEqual([gearMaterial(), gearMaterial(true)]);
-      expect(some.slice(2).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS]);
+      expect(some.slice(2).map((s) => (s.material as THREE.Material).name)).toEqual([...GEAR_STUFFS, ...(worn ? [] : ['storm-arc-weapon'])]);
     }
   });
 });

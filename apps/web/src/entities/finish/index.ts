@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildModel, optimizeForGame, type MaterialBank, type Recipe, type RecipePart } from '../../world/workshop/core.js';
 import { weld } from './Billet';
-import { GearMaterial } from './GearMaterial';
+import { GearMaterial, STONE_DEEP } from './GearMaterial';
 import { GRAIN, GRAIN_TILE, type Grain } from './grain';
 import { proudOf } from './harness';
 import { makePart, Smith, type Made } from './parts';
@@ -53,19 +53,84 @@ function readied(p: Look, s: Stuff, made: Made, shape: string): { tile: readonly
     lathe: made.across ?? (grain === 'steel' && TURNED.has(shape)),
     tint: tintOf(p as RecipePart, s).map((x) => Math.min(255, Math.round(x * (made.tone ?? 1)))),
     glow: made.glow ?? s.glow,
-    stone: s.stone ? 255 : 0,
+    // (Glass has no metal to it, so its byte for that says how silvered it is.)
+    stone: s.glass ? 128 : s.stone ? 255 : 0,
     layer: GRAIN[grain],
-    metal: byte(made.metal ?? s.metal),
+    metal: byte(s.glass || (made.metal ?? s.metal)),
     rough: byte(made.rough ?? s.rough),
     deep: byte(made.deep ?? s.deep),
     welded: byte(made.welded ?? s.welded),
   };
 }
 
+/** How thick a stone is through its middle, more or less: its two smaller measures. */
+function thickness(g: THREE.BufferGeometry): number {
+  const [a, b] = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute).getSize(new THREE.Vector3()).toArray().sort((x, y) => x - y);
+  return Math.sqrt(a * b);
+}
+
+/** Which facet each of a shape's points is on: triangles that share corners are one. (Billet.done gives each side of a crease its own.) */
+function facetsOf(g: THREE.BufferGeometry): (point: number) => number {
+  const index = g.index!;
+  const of = Array.from({ length: g.attributes.position.count }, (_, i) => i);
+  const find = (i: number): number => {
+    while (of[i] !== i) i = of[i] = of[of[i]];
+    return i;
+  };
+  for (let t = 0; t < index.count; t += 3) {
+    of[find(index.getX(t + 1))] = find(index.getX(t));
+    of[find(index.getX(t + 2))] = find(index.getX(t));
+  }
+  return find;
+}
+
+/** Where on its own facet each of a stone's points lies (metres): what you see through that facet is laid out by it. */
+function windows(g: THREE.BufferGeometry): void {
+  const P = g.attributes.position;
+  const index = g.index!;
+  const facet = facetsOf(g);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const across = new THREE.Vector3();
+  const along = new THREE.Vector3();
+  // The way each facet lies, by its corners. (Not by its shading, which leans a little its own way at each of them: laid out
+  // by that, a small stone's facets were stretched ten times over, and nothing was to be seen in it.)
+  const lies = new Map<number, { way: THREE.Vector3; size: number }>();
+  for (let t = 0; t < index.count; t += 3) {
+    const at = facet(index.getX(t));
+    let f = lies.get(at);
+    if (!f) lies.set(at, (f = { way: new THREE.Vector3(), size: 0 }));
+    p.fromBufferAttribute(P, index.getX(t));
+    across.fromBufferAttribute(P, index.getX(t + 1)).sub(p);
+    along.fromBufferAttribute(P, index.getX(t + 2)).sub(p);
+    n.crossVectors(across, along);
+    f.way.add(n);
+    f.size += n.length();
+  }
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i);
+    const f = lies.get(facet(i));
+    // (Something round, such as a glowing core, has no facets: there the pattern runs together into one even light.)
+    if (f && f.way.length() > 0.75 * f.size) n.copy(f.way).normalize();
+    else n.fromBufferAttribute(g.attributes.normal, i);
+    across.set(0, 1, 0).cross(n);
+    if (across.lengthSq() < 0.05) across.set(1, 0, 0).cross(n);
+    along.crossVectors(n, across.normalize());
+    // Each has its own part of the pattern, or a prism's sides would all show the same
+    // (and drawn out along the stone, which breaks and grows that way).
+    g.attributes.uv.setXY(i, p.dot(across) + n.x * 0.31 + n.y * 0.17, p.dot(along) * 0.45 + n.z * 0.23);
+  }
+}
+
 /** Give a part's shape its stuff (and its straps and studs theirs): the attributes GearMaterial reads. */
 function dress(g: THREE.BufferGeometry, p: RecipePart, s: Stuff, made: Made, rarity: number): void {
   const n = g.attributes.position.count;
   const looks = [readied(p, s, made, p.shape)];
+  // (A stone has no grain, so its byte for that says how deep you see into it.)
+  if (looks[0].stone === 255) {
+    looks[0].deep = Math.max(1, byte(thickness(g) / STONE_DEEP));
+    if (made.glow === undefined) windows(g);
+  }
   if (made.second) looks.push(readied({ ...p, tint: made.second }, s, made, p.shape));
   for (const o of made.also ?? []) {
     const os = stuffOf(o as RecipePart, rarity);
@@ -125,6 +190,48 @@ function tiltFacets(g: THREE.BufferGeometry, by: number, rnd: () => number): voi
   }
 }
 
+/**
+ * Shade each facet of glass or ground steel as a mirror of its own (parts.ts, Made.mirror): a flat mirror as narrow as a
+ * blade shows one spot of the world, and one bowed a little, as hand-poured glass is, shows sky, roofs and ground along its
+ * length. `mirrors`: which of the billet's stuffs do.
+ */
+function mirrorFacets(g: THREE.BufferGeometry, { bow: [along, across], flat = false, lean = 1, tilt = 0 }: NonNullable<Made['mirror']>, mirrors: (stuff: number) => boolean, rnd: () => number): void {
+  const P = g.attributes.position;
+  const N = g.attributes.normal;
+  const kind = g.attributes.kind;
+  const find = facetsOf(g);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const facets = new Map<number, { box: THREE.Box3; faces: THREE.Vector3; own: THREE.Vector3 }>();
+  for (let i = 0; i < P.count; i++) {
+    if (!mirrors(kind.getX(i))) continue;
+    const k = find(i);
+    let f = facets.get(k);
+    if (!f) facets.set(k, (f = { box: new THREE.Box3(), faces: new THREE.Vector3(), own: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(tilt * 2) }));
+    f.box.expandByPoint(p.fromBufferAttribute(P, i));
+    f.faces.add(n.fromBufferAttribute(N, i));
+  }
+  for (const { faces } of facets.values()) {
+    faces.x *= lean;
+    faces.y *= lean;
+    faces.normalize();
+  }
+  const c = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const f = facets.get(find(i));
+    if (!f) continue;
+    p.fromBufferAttribute(P, i).sub(f.box.getCenter(c));
+    if (flat) n.copy(f.faces);
+    else n.fromBufferAttribute(N, i);
+    p.addScaledVector(n, -p.dot(n));
+    n.x += p.x * across + f.own.x;
+    n.y += p.y * along + f.own.y;
+    n.z += p.z * across + f.own.z;
+    n.normalize();
+    N.setXYZ(i, n.x, n.y, n.z);
+  }
+}
+
 /** Is a mesh one of ours (its stuff in its vertices)? */
 export const isFinished = (o: THREE.Object3D): o is THREE.Mesh => Boolean((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.attributes.gearKind);
 
@@ -148,6 +255,7 @@ export function finishRecipe(designed: Recipe, bank: MaterialBank): THREE.Group 
       const g = made.billet.done(made.made.crease);
       if (made.made.facet) tiltFacets(g, made.made.facet, smith.rnd);
       const as = { ...p, mat: made.made.mat ?? p.mat, tint: made.made.tint ?? p.tint };
+      if (made.made.mirror) mirrorFacets(g, made.made.mirror, (k) => !k || made.made.also?.[k - 1]?.mat === 'glass', smith.rnd);
       dress(g, as, stuffOf(as, rarity) ?? own, made.made, rarity);
       mesh = new THREE.Mesh(g, gearMaterial());
       mesh.name = p.name;

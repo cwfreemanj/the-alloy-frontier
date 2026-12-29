@@ -15,21 +15,23 @@ export interface Stuff {
   /** Its own light, as the workshop's materials measure it (x its colour). */
   glow: number;
   stone: boolean;
+  /** Mirror glass: how silvered it is from within, 0..1, so how much it shows of what's round it (0: it isn't glass). */
+  glass: number;
   /** How much the grain's layers show in the colour (pattern-welded steel), 0..1. */
   welded: number;
   /** Metal reads by what it reflects: how far its colour is lifted toward white, 0..1 (below 0: darker). */
   lift: number;
 }
 
-const stuff = (o: Partial<Stuff> & { grain: Grain }): Stuff => ({ metal: 0, rough: 0.6, deep: 0.6, glow: 0, stone: false, welded: 0, lift: 0, ...o });
+const stuff = (o: Partial<Stuff> & { grain: Grain }): Stuff => ({ metal: 0, rough: 0.6, deep: 0.6, glow: 0, stone: false, glass: 0, welded: 0, lift: 0, ...o });
 
 /** The workshop's gear materials (core.js, DEFAULT_MATERIALS), as this finish works them. */
 const STUFFS: Record<string, Stuff> = {
-  // Plate: browned, blued or bright, it keeps the skin of oxide the fire gave it, so it's never a plain mirror.
-  forged: stuff({ grain: 'hammered', metal: 0.9, rough: 0.35, deep: 0.42, lift: -0.2 }),
-  forged_rough: stuff({ grain: 'hammered', metal: 0.84, rough: 0.42, deep: 0.5, lift: -0.22 }),
-  polished: stuff({ grain: 'steel', metal: 1, rough: 0.24, deep: 0.5, lift: 0.16 }),
-  brass: stuff({ grain: 'steel', metal: 1, rough: 0.3, deep: 0.35, lift: 0.06 }),
+  // Plate: browned, blued or bright, it keeps the skin of oxide the fire gave it, burnished until the world shows in it.
+  forged: stuff({ grain: 'hammered', metal: 0.94, rough: 0.1, deep: 0.26, lift: -0.06 }),
+  forged_rough: stuff({ grain: 'hammered', metal: 0.92, rough: 0.13, deep: 0.32, lift: 0 }),
+  polished: stuff({ grain: 'steel', metal: 1, rough: 0.12, deep: 0.32, lift: 0.16 }),
+  brass: stuff({ grain: 'steel', metal: 1, rough: 0.17, deep: 0.28, lift: 0.06 }),
   leather: stuff({ grain: 'leather', rough: 0.66, deep: 0.85, lift: -0.2 }),
   timber_stock: stuff({ grain: 'wood', rough: 0.6, deep: 0.9, lift: -0.2 }),
   ivory: stuff({ grain: 'bone', rough: 0.42, deep: 0.8 }),
@@ -37,6 +39,12 @@ const STUFFS: Record<string, Stuff> = {
   mail: stuff({ grain: 'mail', metal: 0.95, rough: 0.46, deep: 1, lift: -0.36 }),
   crystal: stuff({ grain: 'plain', rough: 0.1, deep: 0, glow: 0.42, stone: true }),
   gem: stuff({ grain: 'plain', rough: 0.07, deep: 0, glow: 0.85, stone: true }),
+  // The iron in ironglass silvers it: a blade of it is a mirror, dark and cold where you see into it. (Only this finish's: a
+  // recipe says crystal, and the blade, axe or pane made of it says it's this: parts.ts.)
+  glass: stuff({ grain: 'plain', rough: 0.05, deep: 0, glow: 0.5, glass: 1 }),
+  // The same laid thin over iron, as armour has it: hardly silvered, so what it mirrors comes back in its own deep colour.
+  // (A whole suit of the blade's glass is chrome.)
+  glaze: stuff({ grain: 'plain', rough: 0.1, deep: 0, glow: 0.22, glass: 0.1 }),
   glowline: stuff({ grain: 'plain', rough: 0.3, deep: 0, glow: 1.9 }),
 };
 
@@ -56,15 +64,15 @@ export function stuffOf(p: RecipePart, rarity = 0): Stuff | null {
   if (!base) return null;
   const s = { ...base };
   if (base.metal > 0.5 && p.mat !== 'mail') {
-    // Not a full mirror: a blade turned from the light went black, and a player looks at one all day.
-    if (HONED.has(p.name)) Object.assign(s, { grain: 'steel', metal: 0.78, rough: 0.3, deep: DRAWN.has(p.name) ? 0.22 : 0.55, lift: -0.16 });
-    else if (FITTING.has(p.name)) Object.assign(s, { grain: 'steel', rough: p.mat === 'forged_rough' ? 0.38 : 0.3, deep: 0.32, lift: -0.06 });
+    // Ground bright, with the lines of the stone still in it: not quite a mirror, or a blade turned from the light goes black.
+    if (HONED.has(p.name)) Object.assign(s, { grain: 'steel', metal: 0.92, rough: 0.1, deep: DRAWN.has(p.name) ? 0.16 : 0.28, lift: 0.26 });
+    else if (FITTING.has(p.name)) Object.assign(s, { grain: 'steel', rough: p.mat === 'forged_rough' ? 0.3 : 0.17, deep: 0.26, lift: -0.04 });
     if (s.grain === 'steel' && FLAT.has(p.shape) && golden(p)) Object.assign(s, { grain: 'cast', deep: 0.5 });
   }
   // The better the piece, the better it was finished: cleaner metal, deeper polish.
   if (s.metal > 0.5) {
-    s.rough *= 1.12 - rarity * 0.045;
-    s.deep *= 1.1 - rarity * 0.05;
+    s.rough *= 1.25 - rarity * 0.1;
+    s.deep *= 1.12 - rarity * 0.06;
   }
   return s;
 }
@@ -78,7 +86,7 @@ const DEFAULT_TINT: Record<string, string> = { forged: '#c9ccd0', forged_rough: 
  * colour is drawn this far toward the grey of the steel under it, and lifted this much.
  */
 const RUSSET = 0.28;
-const RUSSET_LIFT = 1.2;
+const RUSSET_LIFT = 1.3;
 /** Iron's own dark red-brown, hammered: not a foundry's copper red, ironwood's bronze, a prism's plum or a gold trim. */
 const russet = (p: RecipePart, s: Stuff): boolean => {
   const m = hex.exec(p.tint ?? DEFAULT_TINT[p.mat] ?? '');

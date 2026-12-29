@@ -115,7 +115,10 @@ describe('every design, finished', () => {
         for (const x of [0.001, 0.06, -0.12])
           for (const y of [0.002, 0.1, -0.12]) {
             ray.set(new THREE.Vector3(drawn.pos[0] + x, drawn.pos[1] + y, 1), new THREE.Vector3(0, 0, -1));
-            const hit = ray.intersectObject(face, false)[0];
+            // (On one of ironglass, the glass itself, not the lead that stands up between its panes.)
+            const wear = face.geometry.getAttribute('gearWear');
+            const hits = ray.intersectObject(face, false);
+            const hit = hits.find((h) => Math.abs(wear.getZ(h.face!.a) - 0.5) < 0.1) ?? hits[0];
             if (!hit) continue; // (past the edge of a small or an open one)
             looked++;
             const want = drawn.pos[2] - curve * (x * x + 0.35 * y * y) + depth / 2 + bevel;

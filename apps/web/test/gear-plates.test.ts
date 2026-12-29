@@ -113,7 +113,7 @@ describe('a gauntlet', () => {
         for (const m of wearPiece(body, 'gloves', { seed: id, rarity: 'rare', ...lookMaterials(look) }) as THREE.SkinnedMesh[]) {
           const [wear, B, W] = ['gearWear', 'skinIndex', 'skinWeight'].map((n) => m.geometry.getAttribute(n));
           for (let i = 0; i < wear.count; i++) {
-            if (wear.getZ(i) < 0.5) continue; // not a stone
+            if (wear.getZ(i) < 0.75) continue; // not a stone (a half is mirror glass)
             for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0) stones.add(m.skeleton.bones[B.getComponent(i, k)].name.replace(/^mixamorig:?/, ''));
           }
         }

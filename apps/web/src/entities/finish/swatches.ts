@@ -33,6 +33,11 @@ export const GRAIN = {
   skin: 12,
   /** Hair, combed one way (v: along it). */
   hair: 13,
+  /**
+   * The inside of a cut stone, not a surface: the broken faces at its back (r, g: which way each is tipped; a: how bright)
+   * and the veils and clouds that hang in it (b).
+   */
+  within: 14,
 } as const;
 export type Grain = keyof typeof GRAIN;
 export const LAYERS = Object.keys(GRAIN).length;
@@ -53,6 +58,7 @@ export const GRAIN_TILE: Record<Grain, [number, number]> = {
   plain: [1, 1],
   skin: [0.03, 0.03],
   hair: [0.021, 0.15],
+  within: [1, 1],
 };
 
 const TAU = Math.PI * 2;
@@ -108,6 +114,8 @@ function layers(x: number, y: number, fx: number, fy: number, n: number, seed: n
 
 /** Distance to the nearest and the second nearest of a scatter of points, `n` cells across the swatch (cell units). */
 const near: [number, number] = [0, 0];
+/** Which one that nearest point was. */
+const whose: [number, number] = [0, 0];
 function scatter(x: number, y: number, n: number, seed: number, jitter = 0.85): [number, number] {
   const cx = Math.floor(x * n);
   const cy = Math.floor(y * n);
@@ -120,7 +128,7 @@ function scatter(x: number, y: number, n: number, seed: number, jitter = 0.85): 
       const dx = cx + i + 0.5 + (at(gx, gy, seed) - 0.5) * jitter - x * n;
       const dy = cy + j + 0.5 + (at(gx, gy, seed + 7) - 0.5) * jitter - y * n;
       const d = dx * dx + dy * dy;
-      if (d < f1) ((f2 = f1), (f1 = d));
+      if (d < f1) ((f2 = f1), (f1 = d), (whose[0] = gx), (whose[1] = gy));
       else if (d < f2) f2 = d;
     }
   near[0] = Math.sqrt(f1);
@@ -133,8 +141,8 @@ type Spot = [h: number, open: number, rough: number];
 const spot: Spot = [0, 0.5, 0.5];
 const set = (h: number, open: number, rough: number): Spot => ((spot[0] = h), (spot[1] = open), (spot[2] = rough), spot);
 
-/** Each stuff's surface at (x, y), 0..1 across the swatch, and how steep its heights are drawn. */
-const SWATCH: Record<Grain, { steep: number; at: (x: number, y: number) => Spot }> = {
+/** Each stuff's surface at (x, y), 0..1 across the swatch, and how steep its heights are drawn (or which way it leans, given outright). */
+const SWATCH: Record<Grain, { steep: number; at: (x: number, y: number) => Spot; lean?: (x: number, y: number) => [number, number] }> = {
   steel: {
     steep: 1.1,
     at: (x, y) => {
@@ -318,6 +326,22 @@ const SWATCH: Record<Grain, { steep: number; at: (x: number, y: number) => Spot 
       return set(strand * 0.55 - gap * 0.4, 0.5 + (strand - 0.5) * 0.42 - gap * 0.22, 0.5 + (strand - 0.5) * 0.3 + gap * 0.2);
     },
   },
+  within: {
+    steep: 0,
+    lean: (x, y) => {
+      scatter(x, y, 6, 141, 1);
+      return [(at(whose[0], whose[1], 142) - 0.5) * 1.7, (at(whose[0], whose[1], 143) - 0.5) * 1.7];
+    },
+    at: (x, y) => {
+      scatter(x, y, 6, 141, 1);
+      const own = at(whose[0], whose[1], 144);
+      // Healed cracks, thin as paper and curling, and a cloud of fine bubbles here and there.
+      const curl = layers(x, y, 3, 3, 3, 145);
+      const sheet = step(0.045, 0, Math.abs(curl - 0.5)) * step(0.45, 0.75, layers(x, y, 4, 4, 2, 149));
+      const cloud = step(0.55, 0.85, layers(x, y, 3, 3, 4, 152)) * (0.7 + 0.3 * noise(x * 60, y * 60, 60, 60, 157));
+      return set(0, clamp01(sheet * 0.7 + cloud * 0.6), own);
+    },
+  },
 };
 
 /** Every swatch, `size` texels each way, one after the other: about a fifth of a second of work. */
@@ -327,7 +351,7 @@ export function drawSwatches(size: number): Uint8Array<ArrayBuffer> {
   const h = new Float32Array(n * n);
   const byte = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0);
   for (const [name, layer] of Object.entries(GRAIN) as Array<[Grain, number]>) {
-    const { steep, at: spotAt } = SWATCH[name];
+    const { steep, at: spotAt, lean } = SWATCH[name];
     const base = layer * n * n * 4;
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
@@ -344,8 +368,7 @@ export function drawSwatches(size: number): Uint8Array<ArrayBuffer> {
       for (let x = 0; x < n; x++) {
         const l = x === 0 ? n - 1 : x - 1;
         const r = x === n - 1 ? 0 : x + 1;
-        const nx = (h[y * n + l] - h[y * n + r]) * k;
-        const ny = (h[up + x] - h[dn + x]) * k;
+        const [nx, ny] = lean ? lean((x + 0.5) / n, (y + 0.5) / n) : [(h[y * n + l] - h[y * n + r]) * k, (h[up + x] - h[dn + x]) * k];
         const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
         const i = base + (y * n + x) * 4;
         data[i] = byte(nx * inv * 0.5 + 0.5);

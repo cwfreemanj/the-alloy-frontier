@@ -126,6 +126,7 @@ import { GAME_NODES, holdsShield } from '@alloy/session';
 import { EmberholdWorld, PROP_SIGHT } from '../world/EmberholdWorld';
 import { riverVolume } from '../world/RiverWorld';
 import { gearScraps } from '../entities/GearBuild';
+import { gentleStorms } from '../entities/StormBlade';
 import { orlaDialogue } from './Dialogue';
 import { READINGS } from './Readings';
 import { BenchMarkStones } from '../world/BenchMarkStones';
@@ -211,6 +212,8 @@ function keepAutoStep(step: number): void {
   }
 }
 const presetFor = (s: Kept, auto: AutoGraphics): Preset => (s.picked ? s.quality : auto.step.preset);
+/** A breath between things made while the game is played. */
+const rest = (): Promise<void> => new Promise((done) => setTimeout(done, 200));
 
 /** Skinned armour pieces (from WornArmour) under an object: their names end in "(skinned)", as the smith under them's does. */
 function countSkinnedArmour(o: THREE.Object3D): number {
@@ -1059,6 +1062,7 @@ export class Game {
     else if (this.preset !== this.drawn) void this.changePreset(this.preset);
     else if (this.scale !== this.drawnScale) this.resize();
     if (this.effects) this.effects.reduceFlashes = this.settings.reduceFlashes;
+    gentleStorms(this.settings.reduceFlashes);
     this.cam.settings = { sensitivity: this.settings.sensitivity, invertY: this.settings.invertY };
     this.hud.perf.style.display = this.settings.showPerf ? 'block' : 'none';
     try {
@@ -1080,7 +1084,9 @@ export class Game {
     } finally {
       if (this.rehearsing === q) this.rehearsing = null;
     }
-    if (q === this.preset && q !== this.drawn) this.usePreset(q);
+    if (q !== this.preset || q === this.drawn) return;
+    this.usePreset(q);
+    await this.buildGearLooks();
   }
 
   /** Draw with a preset: its lamps and shadows, its grass and post-processing, and how far one sees. */
@@ -2393,11 +2399,7 @@ export class Game {
    * loading screen doesn't wait for them.
    */
   private async buildLooks(): Promise<void> {
-    const rest = () => new Promise((done) => setTimeout(done, 200));
-    for (const scrap of gearScraps()) {
-      await rest();
-      await this.world.prepare([scrap]);
-    }
+    await this.buildGearLooks();
     const kinds = new Set<string>();
     for (const n of this.nodes) {
       const k = `${n.def.kind ?? ''}|${n.def.look ?? n.def.material}|${n.def.rarity ?? ''}`;
@@ -2406,6 +2408,14 @@ export class Game {
       await rest();
       n.ensureLook();
       await this.world.prepare([n.object]);
+    }
+  }
+
+  /** What gear is drawn with, under the lamps of the preset drawn now: another preset has more or fewer, so other shaders. */
+  private async buildGearLooks(): Promise<void> {
+    for (const scrap of gearScraps()) {
+      await rest();
+      await this.world.prepare([scrap]);
     }
   }
 

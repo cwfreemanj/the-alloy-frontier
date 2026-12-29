@@ -14,6 +14,7 @@ import { freeze, frozen } from '../core/still';
 import { bakeGroup } from './Bake';
 import type { Prepare } from './Shaders';
 import { FIRE_SPOTS } from '../fx/Vfx';
+import { showInMirrors } from './WorldMirror';
 
 // ---------------- Procedural textures ----------------
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
@@ -553,6 +554,7 @@ export class ForgeBuilding {
     }
     await this.prepare(fresh);
     for (const change of changes) change();
+    showInMirrors(this.group);
     if (frozen(this.group)) freeze(this.group); // where the new pieces stand
   }
 
@@ -579,6 +581,14 @@ export class ForgeBuilding {
       m.colorWrite = !inside;
       m.depthWrite = !inside;
     }
+  }
+
+  /** Draw something that sees the roof from below, whoever is inside: the picture that polished gear mirrors. */
+  roofed(draw: () => void): void {
+    const inside = this.inside;
+    this.setInside(false);
+    draw();
+    this.setInside(inside);
   }
 
   /** Coals breathe, flames flicker, lantern glass and the masterwork's ember fuller pulse. */

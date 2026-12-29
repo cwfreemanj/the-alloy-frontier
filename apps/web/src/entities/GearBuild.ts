@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { buildModel, optimizeForGame, type Recipe } from '../world/workshop/core.js';
 import { gearBank } from '../world/WorkshopModels';
 import { finishRecipe, gearMaterial, isFinished, mergeFinished } from './finish';
+import { stormScrap } from './StormBlade';
 
 let finish = true;
 /** Whether gear is built with the game's finish. */
@@ -35,5 +36,5 @@ export const GEAR_STUFFS = ['cloth', 'clockface'] as const;
  */
 export function gearScraps(): THREE.Mesh[] {
   const shape = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-  return [gearMaterial(), gearMaterial(true), ...GEAR_STUFFS.map((s) => gearBank().get(s))].flatMap((m) => [new THREE.Mesh(shape, m), new THREE.SkinnedMesh(shape, m)]);
+  return [...[gearMaterial(), gearMaterial(true), ...GEAR_STUFFS.map((s) => gearBank().get(s))].flatMap((m) => [new THREE.Mesh(shape, m), new THREE.SkinnedMesh(shape, m)]), stormScrap(shape)];
 }

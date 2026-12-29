@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { gearLook, holdable } from './Gear';
 import { holdOf, type Hold } from './Holds';
+import { StormBlade } from './StormBlade';
 import { blueprintOf, getBlueprint, lookOfPiece, type BlueprintDefinition, type ItemInstance, type PieceLook, type Rarity, type ToolKind } from '@alloy/item-gen';
 
 export const RARITY_COLORS: Record<Rarity, string> = {
@@ -21,7 +22,8 @@ export interface SwordVisual {
   bladeMaterial: THREE.MeshStandardMaterial;
   /** Local-space point at the blade tip (for effects). */
   tip: THREE.Object3D;
-  glow?: THREE.MeshStandardMaterial;
+  /** The light in a weapon that has some of its own, and how strong it is now. */
+  glow?: { emissiveIntensity: number };
   /** How it's held, and so which hand it's in (Holds.ts). */
   hold: Hold;
 }
@@ -194,8 +196,8 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
   // Known now, from the look's type, so it goes in the hand that holds it before the look has loaded.
   const hold = holdOf((look ?? getBlueprint(blueprintId)?.look)?.type);
   const bladeMaterial = new THREE.MeshStandardMaterial({ color: '#8f969c', metalness: 0.85, roughness: 0.3 });
-  // A Storm Arc imbuement crackles along the blade, as on the drawn sword.
-  const glow = stormArc ? new THREE.MeshStandardMaterial({ color: '#45e0ff', emissive: '#45e0ff', emissiveIntensity: 1.8, transparent: true, opacity: 0.85 }) : undefined;
+  // An awakened Storm Arc: lightning in the weapon itself.
+  const glow = stormArc ? new StormBlade() : undefined;
   void gearLook(blueprintId, rarity, look).then((built) => {
     if (!built) {
       const drawn = fallback();
@@ -206,11 +208,7 @@ export function buildWorkshopWeapon(blueprintId: string, rarity: string, look?: 
     const held = holdable(built, hold);
     g.add(held.group);
     tip.position.y = -held.reach;
-    if (glow) {
-      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.012, held.reach * 0.7, 0.03), glow);
-      arc.position.y = -held.reach * 0.6;
-      g.add(arc);
-    }
+    glow?.over(held.group, g, held.reach);
   });
   return { group: g, bladeMaterial, tip, glow, hold };
 }

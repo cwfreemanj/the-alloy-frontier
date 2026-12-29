@@ -52,7 +52,7 @@ them.
 
 | When | What |
 | --- | --- |
-| At rest | An imbued edge keeps its soft pulse. Every second or so a small arc jumps along it, and now and then a spark drops off. |
+| At rest | Lightning strikes along the weapon now and then and fades, and between the strikes an ironglass blade is a clear mirror (`entities/StormBlade.ts`, since 29 Dec; it was a glowing bar down the middle). Every second or so a small arc jumps along it, and now and then a spark drops off. |
 | Wind-up (0.25 s) | The blade brightens and crackles all the time. Arcs leap off it into the air, motes of light are drawn in to it, and a blue glow gathers on the ground underneath. |
 | The discharge | A flash of real light lights the ground and everything around. Eleven thick forked bolts lash out to the edge of its 4.5 m reach and strike again three times as they fade, each grounding in sparks. The spin leaves an electric trail. A ring rolls across the ground, then a deeper blue one. The bolts leave a branching burn on the ground (a Lichtenberg figure, as real lightning does) that glows blue and cools to black over three seconds. Sparks fly out flat, motes drift up, and the camera kicks. |
 | What it hits | Small arcs crawl over it for half a second, following it as it reels. |
@@ -182,7 +182,8 @@ is no protocol change.
 
 A new setting beside "Reduce camera shake", for anyone bothered by flashing light:
 - the flashes of real light drop to 30%;
-- the brightest flares shrink and dim by about half.
+- the brightest flares shrink and dim by about half;
+- the lightning in an awakened weapon comes and goes softly instead of striking.
 
 ### Sounds (part 4)
 

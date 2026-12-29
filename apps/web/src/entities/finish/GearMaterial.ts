@@ -3,9 +3,11 @@
  * vertices, not from the material, so a sword's steel, leather, brass and gem are one draw call:
  *
  *   gearTint  rgb: the stuff's colour (sRGB); a: how much of its own light it gives off (x GLOW)
- *   gearKind  x: the grain (a layer of the texture array, / 255), y: metalness, z: roughness, w: how strong the grain is
+ *   gearKind  x: the grain (a layer of the texture array, / 255), y: metalness (glass: how silvered), z: roughness,
+ *             w: how strong the grain is (cut stone: how thick it is, x STONE_DEEP)
  *   gearWear  x: how exposed the spot is (1: a sharp edge, rubbed bright), y: how open to the light (0: deep in a corner),
- *             z: 1 for cut stone, w: 1 where the grain's light and dark layers show in the colour (pattern-welded steel)
+ *             z: 1 for cut stone, a half for mirror glass (ironglass), w: 1 where the grain's light and dark layers show in
+ *             the colour (pattern-welded steel)
  *   uv        in swatches of its grain (grain.ts, GRAIN_TILE)
  *
  * It is three's own standard material with those read in, so lights, shadows, fog, skinning, reflections and tone mapping
@@ -16,6 +18,8 @@ import { GRAIN, GRAIN_TILE, grainTexture } from './grain';
 
 /** A glow of 1 in the vertices is this much light. */
 export const GLOW = 2.4;
+/** The thickest a stone can be said to be (m). */
+export const STONE_DEEP = 0.16;
 
 /**
  * What light the reflected room gives, by where it comes from (x its own). In the menus and at the forge it's as painted; the
@@ -35,6 +39,22 @@ export const GEAR_AMBIENT = {
   gearHorizon: { value: new THREE.Color(0, 0, 0) },
   gearSun: { value: new THREE.Vector3(0, 0, 1) },
 };
+/**
+ * What polished gear mirrors: a live picture of the world round the player (world/WorldMirror.ts makes it), lent to the gear
+ * while the world is drawn. Without one (the menus, low graphics) it mirrors the painted room.
+ */
+export const GEAR_WORLD = {
+  /** The newest picture and the one before it. */
+  gearWorld: { value: null as THREE.Texture | null },
+  gearWorldWas: { value: null as THREE.Texture | null },
+  /** Where each was taken from, and how far below that the ground is. */
+  gearWorldAt: { value: new THREE.Vector4() },
+  gearWorldWasAt: { value: new THREE.Vector4() },
+  /** x: pixels along one of its sides (0: there's none), y: how far the newer has taken over, z and w: how far off things are in each. */
+  gearWorldHow: { value: new THREE.Vector4(0, 1, 1, 1) },
+};
+/** Whether anything polished was drawn since this was last cleared: without it, no picture need be made. */
+export const GEAR_SEEN = { polished: false };
 export interface GearAmbient {
   up: THREE.Color;
   side: THREE.Color;
@@ -84,12 +104,37 @@ varying vec4 vGearTint;
 varying vec4 vGearKind;
 varying vec4 vGearWear;
 varying vec2 vGearUv;
+#ifndef GEAR_PERSON
+	varying vec4 vGearLean;
+#endif
 `;
+/**
+ * Held as people hold them, most blades mirror empty sky over the player's head. So what a held thing's flat side (all of
+ * them are made flat across z) mirrors is turned down toward the horizon, as if it were held a little more upright: it fills
+ * with roofs, trees and fires. All of the thing turns by the same, so its picture isn't bent, and still slides as it moves.
+ * `vGearLean`: the axis it turns about (x and z: it's level), and the turn's cosine and sine. (All 0: worn, so it has no one side.)
+ */
 const VERTEX_MAIN = /* glsl */ `
 vGearTint = gearTint;
 vGearKind = gearKind;
 vGearWear = gearWear;
 vGearUv = uv;
+#if defined( USE_SKINNING ) && ! defined( GEAR_PERSON )
+vGearLean = vec4( 0.0 );
+#elif ! defined( GEAR_PERSON )
+{
+	vec3 gearFlat = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );
+	vec3 gearTo = normalize( cameraPosition - modelMatrix[ 3 ].xyz );
+	vec3 gearSees = reflect( - gearTo, gearFlat );
+	// The horizon it's nearest to; straight overhead, the one behind the camera.
+	vec2 gearAim = gearSees.xz + 0.4 * gearTo.xz;
+	float gearSure = length( gearAim );
+	gearAim /= max( 0.0001, gearSure );
+	float gearHigh = max( 0.0, atan( gearSees.y, dot( gearSees.xz, gearAim ) ) - 0.05 );
+	float gearLean = 0.8 * gearHigh * gearHigh / ( gearHigh + 0.12 ) * smoothstep( 0.0, 0.25, gearSure ) * smoothstep( 0.1, 0.5, abs( dot( gearFlat, gearTo ) ) );
+	vGearLean = vec4( gearAim.y, - gearAim.x, cos( gearLean ), sin( gearLean ) );
+}
+#endif
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
@@ -105,24 +150,150 @@ varying vec4 vGearTint;
 varying vec4 vGearKind;
 varying vec4 vGearWear;
 varying vec2 vGearUv;
+#ifndef GEAR_PERSON
+	varying vec4 vGearLean;
+#endif
 vec3 gearFrom( float y ) {
 	return y > 0.0 ? mix( gearSide, gearUp, smoothstep( 0.05, 0.75, y ) ) : mix( gearSide, gearDown, smoothstep( 0.0, 0.45, - y ) );
 }
+#ifndef GEAR_PERSON
+uniform samplerCube gearWorld;
+uniform samplerCube gearWorldWas;
+uniform vec4 gearWorldAt;
+uniform vec4 gearWorldWasAt;
+uniform vec4 gearWorldHow;
+// Where this spot lies from the middle of a picture, and what's round it there: things "reach" metres off, and the ground.
+// (Worked out once for all that's looked at from here. This shader takes a while to build, and for longer the more is in it.)
+struct GearPlace {
+	vec3 off;
+	float things;
+	float ground;
+};
+GearPlace gearNow;
+GearPlace gearWas;
+GearPlace gearPlaced( vec3 at, vec4 from, float reach ) {
+	vec3 o = at - from.xyz;
+	o *= min( 1.0, 0.5 * reach / max( 0.001, length( o ) ) );
+	return GearPlace( o, reach * reach - dot( o, o ), max( 0.05, o.y + from.w ) );
+}
+// Which way what's seen from there lies from the middle.
+vec3 gearThere( GearPlace p, vec3 dir ) {
+	float b = dot( p.off, dir );
+	return p.off + dir * min( sqrt( b * b + p.things ) - b, p.ground / max( 0.001, - dir.y ) );
+}
+vec3 gearSeen( vec3 dir, float lod ) {
+	vec3 c = min( textureLod( gearWorld, gearThere( gearNow, dir ), lod ).rgb, vec3( 8.0 ) );
+	if ( gearWorldHow.y < 1.0 ) c = mix( min( textureLod( gearWorldWas, gearThere( gearWas, dir ), lod ).rgb, vec3( 8.0 ) ), c, gearWorldHow.y );
+	return c;
+}
+// The world in a surface this rough, seen this way by a pixel this wide (radians).
+vec3 gearMirrored( vec3 dir, float rough, float pixel ) {
+	float wide = max( 2.6 * rough * rough, pixel );
+	float lod = log2( max( 0.0001, wide * gearWorldHow.x * 0.6366 ) );
+	// Rougher: five looks, each a little sharper, or the picture's pixels would show. The middle, then four round it.
+	int looks = lod > 1.6 ? 5 : 1;
+	lod = max( 0.0, looks > 1 ? lod - 0.9 : lod );
+	vec3 s = normalize( cross( dir, abs( dir.y ) < 0.9 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) ) * wide * 0.36;
+	vec3 u = cross( dir, s );
+	vec2 to = vec2( 0.0 );
+	vec4 c = vec4( 0.0 );
+	for ( int i = 0; i < looks; i ++ ) {
+		c += vec4( gearSeen( normalize( dir + s * to.x + u * to.y ), lod ), 1.0 ) * ( i == 0 ? 2.0 : 1.0 );
+		to = i == 0 ? vec2( 1.0, 0.4 ) : vec2( - to.y, to.x );
+	}
+	return c.rgb / c.a;
+}
+#endif
+`;
+
+/** What's round it, a little out of focus: the world, or the painted hall in the world's light. */
+const ROUND = /* glsl */ `
+#if defined( USE_ENVMAP ) && ! defined( GEAR_PERSON )
+vec3 gearRound( vec3 dir ) {
+	vec3 c;
+	if ( gearWorldHow.x > 0.5 ) c = gearSeen( dir, log2( max( 1.0, 0.05 * gearWorldHow.x ) ) );
+	else c = textureLod( envMap, envMapRotation * dir, roughnessToMip( 0.3 ) ).rgb * envMapIntensity * gearFrom( dir.y );
+	return c;
+}
+#endif
 `;
 
 /** The room's light, in the colours of the world it stands in. */
 const AMBIENT = /* glsl */ `
+float gearLive = 0.0;
 #ifdef USE_ENVMAP
 	vec3 gearOut = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
-	radiance *= gearFrom( gearOut.y ) * mix( gearSoft, 1.0, gearMetal );
+	radiance *= gearFrom( gearOut.y ) * mix( gearSoft, 1.0, max( gearMetal, gearGlaze ) );
+	// (Out in the world nobody stands by the hall's windows, or over its dark floor: its light is even there.)
+	if ( gearSoft < 1.0 ) iblIrradiance = vec3( PI * 0.7 * envMapIntensity );
 	iblIrradiance *= gearFrom( inverseTransformDirection( geometryNormal, viewMatrix ).y ) * mix( gearSoft, 1.0, gearMetal );
 	// The horizon's line: thinner on what's better polished.
 	float gearWide = 0.1 + 0.32 * material.roughness;
 	float gearLine = ( gearOut.y - 0.1 ) / gearWide;
-	radiance += gearHorizon * gearMetal * exp( - gearLine * gearLine ) * ( 0.4 + 0.6 * smoothstep( -0.5, 1.0, dot( gearOut, gearSun ) ) ) * 0.1 / ( gearWide * gearWide + 0.09 );
+	radiance += gearHorizon * max( gearMetal, gearGlaze ) * exp( - gearLine * gearLine ) * ( 0.4 + 0.6 * smoothstep( -0.5, 1.0, dot( gearOut, gearSun ) ) ) * 0.1 / ( gearWide * gearWide + 0.09 );
 	// Ground steel stays the grey of steel, and blued plate stays blue: with all the gold of the evening in them, the one
 	// read as brass and the other as bronze.
-	radiance = mix( radiance, vec3( 0.93, 0.99, 1.06 ) * dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ), max( 0.65 * gearGround, 0.85 * gearCool ) );
+	radiance = mix( radiance, vec3( 0.93, 0.99, 1.06 ) * dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ), max( 0.65 * gearGround, 0.85 * max( gearCool, gearGlaze ) ) );
+	#ifndef GEAR_PERSON
+		vec3 gearAt = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+		if ( gearWorldHow.x > 0.5 ) {
+			gearNow = gearPlaced( gearAt, gearWorldAt, gearWorldHow.z );
+			gearWas = gearPlaced( gearAt, gearWorldWasAt, gearWorldHow.w );
+			vec3 gearDx = dFdx( gearOut );
+			vec3 gearDy = dFdy( gearOut );
+			float gearPixel = sqrt( max( dot( gearDx, gearDx ), dot( gearDy, gearDy ) ) );
+			// Where a suit's plates look down there's only bare ground to mirror, and they went flat and dull with it: there they
+			// keep most of the hall's bands of light and dark, which show their shape. (A blade or a mirror shows what there is.)
+			float gearDull = 0.65 * smoothstep( -0.02, 0.16, - gearOut.y ) * ( 1.0 - max( gearSilver, gearGround ) );
+			gearLive = max( gearStone, max( gearGlass, gearMetal * smoothstep( 0.62, 0.4, material.roughness ) ) * ( 1.0 - gearDull ) );
+			if ( gearLive > 0.0 ) {
+				// Less of a round thing mirrors the empty sky overhead, too: what would is turned down toward the horizon behind
+				// the camera. And what would mirror the bare ground is turned up toward it: a plate that leans down a little,
+				// as half of a suit's do, had nothing else in it. (For the flat side of a held thing see VERTEX_MAIN.)
+				vec3 gearHome = cameraPosition - gearAt;
+				float gearLean = ( 0.62 * smoothstep( -0.2, 0.95, gearOut.y ) + 0.65 * min( 0.0, gearOut.y ) ) * smoothstep( 0.1, 0.6, dot( geometryNormal, geometryViewDir ) );
+				vec4 gearTurn = vec4( vec2( gearHome.z, - gearHome.x ) / max( 0.01, length( gearHome.xz ) ), cos( gearLean ), sin( gearLean ) );
+				if ( max( gearSilver, gearGround ) > 0.5 && dot( vGearLean.zw, vGearLean.zw ) > 0.5 ) gearTurn = vGearLean;
+				vec3 gearHinge = vec3( gearTurn.x, 0.0, gearTurn.y );
+				vec3 gearLook = gearOut * gearTurn.z + cross( gearHinge, gearOut ) * gearTurn.w + gearHinge * dot( gearHinge, gearOut ) * ( 1.0 - gearTurn.z );
+				radiance = mix( radiance, gearMirrored( gearLook, material.roughness * ( 1.0 - gearSilver ), gearPixel ), gearLive );
+			}
+		}
+		// Which way what's seen inside glass or a stone lies.
+		vec3 gearInto = inverseTransformDirection( refract( - geometryViewDir, geometryNormal, 0.7 ), viewMatrix );
+		vec4 gearBack = vec4( 0.0 );
+		float gearVeil = 0.0;
+		if ( gearStone > 0.0 ) {
+			// You see into a stone to the broken faces at its back, and each throws forward its own piece of what's round it,
+			// in the stone's colour. In between hang its veils: nearer than the back, so they slide over it as you pass.
+			vec3 gearGo = refract( - geometryViewDir, geometryNormal, 0.62 );
+			vec3 gearIn = gearGo / max( 0.25, - dot( gearGo, geometryNormal ) );
+			vec2 gearDrift = clamp( vec2( dot( gearT, gearIn ), dot( gearB, gearIn ) ) * gearPer, -4.0, 4.0 ) * gearThick;
+			float gearCut = 0.5 / max( 0.0006, gearThick );
+			gearBack = textureGrad( gearGrain, vec3( ( vGearUv + gearDrift * 0.7 ) * gearCut, ${GRAIN.within}.0 ), gearU0 * gearCut, gearU1 * gearCut );
+			gearVeil = textureGrad( gearGrain, vec3( ( vGearUv + gearDrift * 0.16 ) * gearCut * 1.6 + 0.37, ${GRAIN.within}.0 ), gearU0 * gearCut * 1.6, gearU1 * gearCut * 1.6 ).b;
+			gearVeil += 0.7 * textureGrad( gearGrain, vec3( ( vGearUv + gearDrift * 0.42 ) * gearCut + 0.71, ${GRAIN.within}.0 ), gearU0 * gearCut, gearU1 * gearCut ).b;
+			vec2 gearTip = gearBack.rg * 2.0 - 1.0;
+			vec3 gearFar = normalize( geometryNormal + ( gearT * gearTip.x + gearB * gearTip.y ) * sign( gearPer ) / max( 1e-12, max( length( gearT ), length( gearB ) ) ) );
+			gearInto = inverseTransformDirection( reflect( gearGo, gearFar ), viewMatrix );
+		}
+		if ( gearStone + gearGlass > 0.0 ) {
+			vec3 gearBehind = gearRound( gearInto );
+			float gearFace = saturate( dot( geometryNormal, geometryViewDir ) );
+			// What glass doesn't mirror goes in: under its silver it's deep and dark, with what's behind it showing through, bent.
+			// (Only a little of it: laid over brown earth, its blue made the mirrored ground a dead grey.)
+			totalEmissiveRadiance += gearGlass * smoothstep( 0.5, 1.0, gearSilver ) * gearBase * gearBehind * 0.2 * ( 0.25 + 0.75 * gearFace );
+			// Laid as a glaze over iron it's never empty: what light goes in comes back blue, whatever colour the evening is.
+			totalEmissiveRadiance += gearGlaze * gearBase * dot( iblIrradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) * 0.12 * gearOpen;
+			// A stone's colour deepens the farther in you see: straight into a face, the most.
+			float gearThin = gearWear.x * gearWear.x;
+			vec3 gearSoak = mix( gearBase, gearBase * gearBase * 1.3, 0.75 * gearFace );
+			vec3 gearBody = gearSoak * gearBehind * 1.6;
+			gearBody += gearBase * gearVeil * iblIrradiance * 0.08;
+			gearBody += ( gearSoak * ( 0.08 + 1.15 * gearBack.a * gearBack.a * gearBack.a ) + ( gearBase + 0.1 ) * ( 0.2 * gearVeil + 1.3 * gearThin ) ) * gearTint.a * ${GLOW.toFixed(1)};
+			totalEmissiveRadiance += gearStone * gearBody;
+		}
+	#endif
 #endif
 `;
 
@@ -136,13 +307,21 @@ vec4 gearWear = clamp( vGearWear, 0.0, 1.0 );
 float gearLayer = floor( gearKind.x * 255.0 + 0.5 );
 float gearMetal = gearKind.y;
 float gearDeep = gearKind.w;
-float gearStone = gearWear.z;
+float gearStone = smoothstep( 0.7, 0.8, gearWear.z );
+float gearGlass = smoothstep( 0.3, 0.4, gearWear.z ) - gearStone;
 // A thin line of light along a blade (its uv counts its own width: parts.ts, inlayLine) fades into the steel as it gets
 // thinner than a pixel; left lit, some pixels would catch it and the next ones not.
 float gearLit = abs( gearLayer - ${GRAIN.plain}.0 ) < 0.5 ? min( 1.0, ${(2 / GRAIN_TILE.plain[0]) * 0.75} / max( 0.001, fwidth( vGearUv.x ) ) ) : 1.0;
 gearTint = mix( vec4( 0.46, 0.46, 0.46, 0.0 ), gearTint, gearLit );
 gearMetal = mix( 0.78, gearMetal, gearLit );
 gearStone *= gearLit;
+gearGlass *= gearLit;
+float gearThick = gearDeep * ${STONE_DEEP};
+gearDeep *= 1.0 - gearStone;
+float gearSilver = gearMetal * gearGlass;
+gearMetal -= gearSilver;
+// Glass laid over iron as a glaze, as a suit's plates have it, and not a mirror through and through.
+float gearGlaze = gearGlass * ( 1.0 - smoothstep( 0.1, 0.5, gearSilver ) );
 float gearOpen = gearWear.y;
 vec4 gearTexel = texture( gearGrain, vec3( vGearUv, gearLayer ) );
 vec3 gearBase = pow( gearTint.rgb, vec3( 2.2 ) );
@@ -150,7 +329,7 @@ float gearHigh = ( gearTexel.b - 0.5 ) * 2.0 * gearDeep;
 // How blue a metal is, 0..1.
 float gearCool = gearMetal * smoothstep( 0.04, 0.32, ( gearBase.b - gearBase.r ) / max( gearBase.b, 0.02 ) );
 // Rubbed edges: broken up by the grain, so the wear is never an even stripe.
-float gearRub = smoothstep( 0.46, 0.98, gearWear.x + gearHigh * 0.55 + ( gearTexel.a - 0.5 ) * 0.5 ) * ( 1.0 - gearStone );
+float gearRub = smoothstep( 0.46, 0.98, gearWear.x + gearHigh * 0.55 + ( gearTexel.a - 0.5 ) * 0.5 ) * ( 1.0 - gearStone - gearGlass );
 // A blade's edge, a millimetre or two wide, is caught by some pixels and missed by the next once they're wider than it is:
 // a dotted white line that crawls as it moves. Far off, it's neither paler nor shinier than what's beside it. (How wide a
 // pixel is here, in metres: the same for a whole face, where a slope read from the edge itself would jump at each triangle.)
@@ -176,11 +355,12 @@ gearCol *= 1.0 - 0.8 * gearMetal * min( 1.0, 2.6 * max( emissive.r, max( emissiv
 #endif
 // Stone lets light in, so little of it scatters back off the face.
 gearCol = mix( gearCol, gearBase * gearBase * 0.8, gearStone );
+gearCol = mix( gearCol, gearBase * gearBase * 0.2, gearGlass );
 diffuseColor.rgb *= min( gearCol, vec3( 1.0 ) );
 `;
 
 const ROUGH = /* glsl */ `
-float roughnessFactor = roughness * clamp( gearKind.z + ( gearTexel.a - 0.5 ) * 0.55 * gearDeep + gearGrime * 0.22 * ( 1.0 - gearStone ), 0.05, 1.0 );
+float roughnessFactor = roughness * clamp( gearKind.z + ( gearTexel.a - 0.5 ) * 0.55 * gearDeep + gearGrime * 0.22 * ( 1.0 - gearStone - gearGlass ), 0.05, 1.0 );
 roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.27 ), gearRub * gearMetal );
 roughnessFactor = mix( roughnessFactor, max( roughnessFactor, 0.62 ), gearFine * smoothstep( 0.0, 0.3, gearWear.x ) );
 `;
@@ -190,21 +370,25 @@ float metalnessFactor = metalness * gearMetal * mix( 1.0, 0.72, gearGrime );
 
 /** The grain's slope, laid along the surface's own uv (three's getTangentFrame, for a grain that isn't a normal map). */
 const BUMP = /* glsl */ `
+// (Slopes are read out here, where every pixel does: inside a branch, a graphics card may give anything.)
+vec3 gearQ0 = dFdx( - vViewPosition );
+vec3 gearQ1 = dFdy( - vViewPosition );
+vec2 gearU0 = dFdx( vGearUv );
+vec2 gearU1 = dFdy( vGearUv );
+vec3 gearP1 = cross( gearQ1, normal );
+vec3 gearP0 = cross( normal, gearQ0 );
+// The ways its uv runs over the surface. Times "gearPer", a metre that way is a metre of uv. (A stone looks in by them: AMBIENT.)
+vec3 gearT = gearP1 * gearU0.x + gearP0 * gearU1.x;
+vec3 gearB = gearP1 * gearU0.y + gearP0 * gearU1.y;
+float gearPer = dot( gearQ0, gearP1 );
+gearPer = abs( gearPer ) > 1e-12 ? 1.0 / gearPer : 0.0;
 if ( gearDeep > 0.004 ) {
 	vec3 gearSlope = vec3( ( gearTexel.rg * 2.0 - 1.0 ) * gearDeep, 1.0 );
-	vec3 gq0 = dFdx( - vViewPosition );
-	vec3 gq1 = dFdy( - vViewPosition );
-	vec2 gs0 = dFdx( vGearUv );
-	vec2 gs1 = dFdy( vGearUv );
-	vec3 gp1 = cross( gq1, normal );
-	vec3 gp0 = cross( normal, gq0 );
-	vec3 gT = gp1 * gs0.x + gp0 * gs1.x;
-	vec3 gB = gp1 * gs0.y + gp0 * gs1.y;
-	float gT2 = dot( gT, gT );
-	float gB2 = dot( gB, gB );
+	float gT2 = dot( gearT, gearT );
+	float gB2 = dot( gearB, gearB );
 	// Each axis to its own length: a swatch isn't always as wide as it's tall.
-	gT *= gT2 > 0.0 ? inversesqrt( gT2 ) : 0.0;
-	gB *= gB2 > 0.0 ? inversesqrt( gB2 ) : 0.0;
+	vec3 gT = gearT * ( gT2 > 0.0 ? inversesqrt( gT2 ) : 0.0 );
+	vec3 gB = gearB * ( gB2 > 0.0 ? inversesqrt( gB2 ) : 0.0 );
 	#ifdef DOUBLE_SIDED
 		gT *= faceDirection;
 		gB *= faceDirection;
@@ -213,34 +397,25 @@ if ( gearDeep > 0.004 ) {
 }
 `;
 
-/**
- * Light of its own: glowing lines and stones, and the forge's heat (`emissive`), which only metal takes. A stone is lit
- * from within: brightest where you look straight in, with its far facets showing through.
- */
+/** Light of its own: glowing lines, and the forge's heat (`emissive`), which only metal takes. (A stone's is with what it's lit by: AMBIENT.) */
 const LIGHT = /* glsl */ `
 #ifndef GEAR_PERSON
 // (Thin edges run hotter than the body of the metal, and scale flecks it darker.)
-totalEmissiveRadiance *= gearMetal * ( 0.95 + 0.45 * gearWear.x + 0.35 * gearHigh ) * mix( 1.0, 0.7, gearGrime );
+totalEmissiveRadiance *= ( gearMetal + gearGlass ) * ( 0.95 + 0.45 * gearWear.x + 0.35 * gearHigh ) * mix( 1.0, 0.7, gearGrime );
 #endif
 {
-	float gearGlow = gearTint.a * ${GLOW.toFixed(1)};
-	vec3 gearEye = normalize( vViewPosition );
-	float gearFace = saturate( dot( normal, gearEye ) );
-	vec3 gearIn = refract( - gearEye, normal, 0.62 );
-	// The far side's facets, seen through the near one.
-	float gearFacet = smoothstep( -0.35, 0.75, sin( dot( gearIn, vec3( 9.0, 14.0, 6.0 ) ) ) * sin( dot( gearIn, vec3( -8.0, 5.0, 12.0 ) ) ) );
-	// Deep colour where it's thick, pale and bright where it thins to an edge.
-	vec3 gearDeepCol = gearBase * gearBase * 0.9 + gearBase * 0.05;
-	vec3 gearBody = mix( gearDeepCol, gearBase * 1.25, gearFacet * 0.5 ) * ( 0.3 + 0.7 * gearFace ) + ( gearBase + 0.1 ) * gearWear.x * gearWear.x * 1.5;
-	totalEmissiveRadiance += mix( gearBase, gearBody * 1.15, gearStone ) * gearGlow;
+	// Glass has its cold light only along its edges, where it's thin.
+	vec3 gearCold = gearBase * 0.12 + ( gearBase + 0.25 ) * gearWear.x * gearWear.x * ( 0.3 + 0.7 * gearSilver );
+	totalEmissiveRadiance += mix( gearBase * ( 1.0 - gearStone ), gearCold, gearGlass ) * gearTint.a * ${GLOW.toFixed(1)};
 }
 `;
 
 /** Stone reflects more than leather or wood does; and plate, whatever colour its skin of oxide is, has steel's own sheen over it. */
 const STONE = /* glsl */ `
-material.specularColorBlended = mix( material.specularColorBlended, mix( vec3( 0.42, 0.40, 0.38 ), vec3( 0.30, 0.38, 0.52 ), gearCool ), 0.22 * gearIron * gearMetal );
-material.specularColor = mix( material.specularColor, vec3( 0.13 ), gearStone );
-material.specularColorBlended = mix( material.specularColorBlended, vec3( 0.13 ), gearStone );
+material.specularColorBlended = mix( material.specularColorBlended, mix( vec3( 0.42, 0.40, 0.38 ), vec3( 0.30, 0.38, 0.52 ), gearCool ), 0.55 * gearIron * gearMetal );
+vec3 gearFront = mix( vec3( 0.13 ), mix( 0.04 + 0.8 * gearBase, 0.52 + 0.36 * gearBase, gearSilver ), gearGlass );
+material.specularColor = mix( material.specularColor, gearFront, gearStone + gearGlass );
+material.specularColorBlended = mix( material.specularColorBlended, gearFront, gearStone + gearGlass );
 `;
 
 /** Less light reaches a corner: the sky's and the room's most of all. */
@@ -250,6 +425,8 @@ const SHADE = /* glsl */ `
 	#ifdef GEAR_PERSON
 		// Light goes a little way into skin and comes out red: its shadows are warm, never grey.
 		float gearFlesh = 1.0 - step( 0.5, abs( gearLayer - ${GRAIN.skin}.0 ) );
+		// Clothes were shaded with the arms held out. Once they hang, the armpit's shadow is down the side of the shirt.
+		gearAo = mix( mix( 0.34, 1.0, gearAo ), gearAo, gearFlesh );
 		vec3 gearWarm = mix( vec3( gearAo ), pow( vec3( max( gearAo, 0.001 ) ), vec3( 0.62, 1.0, 1.12 ) ), gearFlesh );
 		float gearRimLit = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
 		reflectedLight.indirectDiffuse *= gearWarm * mix( vec3( 1.0 ), vec3( 1.1, 0.99, 0.95 ) + gearRimLit * vec3( 0.32, 0.12, 0.06 ), gearFlesh );
@@ -262,15 +439,33 @@ const SHADE = /* glsl */ `
 	reflectedLight.indirectSpecular *= mix( gearAo, 1.0, 0.12 ) * mix( 1.0, 0.2, gearCloth );
 	// (Limited here, not where the light comes in: dark plate needs all of a lamp to shine, and a pale blade far less.)
 	float gearLamp = max( reflectedLight.indirectSpecular.r, max( reflectedLight.indirectSpecular.g, reflectedLight.indirectSpecular.b ) );
-	float gearKnee = gearPeak * 0.4;
-	reflectedLight.indirectSpecular *= gearLamp > gearKnee ? ( gearKnee + ( gearLamp - gearKnee ) / ( 1.0 + ( gearLamp - gearKnee ) / ( gearPeak - gearKnee ) ) ) / gearLamp : 1.0;
+	// (A mirror shows the sky as bright as it is, or it's a grey one.)
+	float gearMost = mix( gearPeak, 1.7, max( gearGlass, 0.7 * gearLive ) );
+	float gearKnee = gearMost * 0.4;
+	reflectedLight.indirectSpecular *= gearLamp > gearKnee ? ( gearKnee + ( gearLamp - gearKnee ) / ( 1.0 + ( gearLamp - gearKnee ) / ( gearMost - gearKnee ) ) ) / gearLamp : 1.0;
 	reflectedLight.directDiffuse *= mix( 0.55, 1.0, gearAo );
 	reflectedLight.directSpecular *= mix( 0.4, 1.0, gearAo ) * mix( 1.0, 0.2, gearCloth );
 	// A blade's face is flat, so all of it mirrors the sun at once. It gleams; it doesn't go white and light the screen.
 	float gearGleam = max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) );
-	reflectedLight.directSpecular *= gearGleam > 0.2 ? 0.2 * pow( gearGleam * 5.0, 0.32 ) / gearGleam : 1.0;
+	reflectedLight.directSpecular *= gearGleam > 0.2 ? 0.2 * pow( gearGleam * 5.0, 0.17 ) / gearGleam : 1.0;
 }
 `;
+
+/** Farther off than this (m), what a blade mirrors is a few pixels. */
+const MIRROR_SIGHT = 32;
+const shines = new WeakMap<THREE.BufferGeometry, boolean>();
+/** Is any of this gear polished enough to show what's round it? Asked of each piece once. */
+function polished(g: THREE.BufferGeometry): boolean {
+  let yes = shines.get(g);
+  if (yes === undefined) {
+    const kind = g.attributes.gearKind;
+    const wear = g.attributes.gearWear;
+    yes = false;
+    for (let i = 0; kind && i < kind.count && !yes; i++) yes = (kind.getY(i) > 0.5 && kind.getZ(i) < 0.42) || wear.getZ(i) > 0.2;
+    shines.set(g, yes);
+  }
+  return yes;
+}
 
 export class GearMaterial extends THREE.MeshStandardMaterial {
   readonly isGearMaterial = true;
@@ -290,10 +485,11 @@ export class GearMaterial extends THREE.MeshStandardMaterial {
 
   override onBeforeCompile(shader: THREE.WebGLProgramParametersWithUniforms): void {
     shader.uniforms.gearGrain = { value: grainTexture() };
-    Object.assign(shader.uniforms, GEAR_AMBIENT);
+    Object.assign(shader.uniforms, GEAR_AMBIENT, GEAR_WORLD);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)
+      .replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${ROUND}`)
       .replace('#include <color_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', ROUGH)
       .replace('#include <metalnessmap_fragment>', METAL)
@@ -305,6 +501,14 @@ export class GearMaterial extends THREE.MeshStandardMaterial {
   }
 
   override customProgramCacheKey(): string {
-    return 'alloy-gear-26';
+    return 'alloy-gear-53';
+  }
+
+  /** Something polished is being drawn, near enough for what it mirrors to show. */
+  override onBeforeRender(_r: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera, geometry: THREE.BufferGeometry, object: THREE.Object3D): void {
+    if (GEAR_SEEN.polished || !polished(geometry)) return;
+    const a = camera.matrixWorld.elements;
+    const b = object.matrixWorld.elements;
+    if (Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]) < MIRROR_SIGHT) GEAR_SEEN.polished = true;
   }
 }

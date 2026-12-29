@@ -101,12 +101,14 @@ export async function readSmith(zipped: ArrayBuffer): Promise<SmithFile> {
     for (let k = 0; k < 3; k++) position[i * 3 + k] = unpack(view.getUint16(o + k * 2, true), h.box.min[k], h.box.max[k]);
     for (let k = 0; k < 3; k++) normal[i * 4 + k] = view.getInt8(o + 8 + k);
     for (let k = 0; k < 2; k++) uv[i * 2 + k] = unpack(view.getUint16(o + 12 + k * 2, true), h.uv.min[k], h.uv.max[k]);
-    let s = 16;
-    for (const a of Object.values(four)) {
-      a.set(raw.subarray(o + s, o + s + 4), i * 4);
-      s += 4;
-    }
   }
+  // The rest are four bytes each, copied as one number.
+  const words = new Uint32Array(raw.buffer);
+  const wide = h.stride / 4;
+  Object.values(four).forEach((a, k) => {
+    const to = new Uint32Array(a.buffer);
+    for (let i = 0; i < n; i++) to[i] = words[i * wide + 4 + k];
+  });
   return {
     header: h,
     index,

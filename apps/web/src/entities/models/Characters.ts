@@ -16,6 +16,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { readySkins } from './skins';
 import { PERSON_LOOKS, dressPerson } from './Person';
+import { drawGrain, grainStarted } from '../finish/grain';
 import { dressSmith, loadSmiths, type Person } from '../person';
 import { gearFinish } from '../GearBuild';
 
@@ -206,6 +207,7 @@ export function retargetClip(clip: THREE.AnimationClip, rest: Rest, reach = Infi
 export async function loadCharacters(onProgress?: (fraction: number) => void, opts: { bases?: boolean; asked?: () => void } = {}): Promise<boolean> {
   if (library) return true;
   const base = `${import.meta.env.BASE_URL}models/`;
+  if (opts.bases !== false) void drawGrain(); // (in the background, from the first moment: loadSmiths waits for it)
   try {
     const res = await fetch(`${base}manifest.json`, { cache: 'no-cache' });
     if (!res.ok) return false;
@@ -221,6 +223,7 @@ export async function loadCharacters(onProgress?: (fraction: number) => void, op
     const lib = new Library(manifest);
     const asked = files.map((f) => ({ ...f, file: loader.loadAsync(f.url) }));
     const smiths = opts.bases === false ? null : loadSmiths(base);
+    await grainStarted();
     opts.asked?.();
     await smiths;
     await Promise.all(

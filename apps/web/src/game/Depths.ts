@@ -7,6 +7,7 @@ import type { DepthsView } from '@alloy/protocol';
 import { dist2, type Vec2 } from '@alloy/game-rules';
 import type * as THREE from 'three';
 import { DepthsWorld } from '../world/DepthsWorld';
+import { showInMirrors } from '../world/WorldMirror';
 
 /** The Depths as an area, for the HUD (they count as the Foundry's for levels and finds). */
 export const DEPTHS_ZONE: Zone = { ...BASE_ZONES[3], name: 'The Foundry Depths', subtitle: 'Under the Dormant Foundry, where its iron was made' };
@@ -24,10 +25,12 @@ export class DepthsClient {
   ) {
     this.world = new DepthsWorld(quality);
     scene.add(this.world.group);
+    showInMirrors(this.world.group);
     // The way down, in the Dormant Foundry: a stairhouse whose mouth faces the foundry's heart, its walls solid.
     const heart = BASE_ZONES.find((z) => z.id === 'foundry')?.center ?? { x: DEPTHS_WAY_DOWN.x, z: DEPTHS_WAY_DOWN.z - 1 };
     const house = DepthsWorld.wayDown(DEPTHS_WAY_DOWN, terrainHeight(DEPTHS_WAY_DOWN.x, DEPTHS_WAY_DOWN.z), heart);
     scene.add(house.group);
+    showInMirrors(house.group);
     for (const c of house.colliders) this.colliders.add(c);
   }
 

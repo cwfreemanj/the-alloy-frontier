@@ -8,9 +8,10 @@
 import * as THREE from 'three';
 import type { Recipe, RecipePart } from '../../world/workshop/core.js';
 import { Billet } from './Billet';
-import { blade, bladeForm, knapped, type BladeForm, type BladeSpec } from './blade';
+import { blade, bladeForm, knapped, prism, type BladeForm, type BladeSpec } from './blade';
 import type { Grain } from './grain';
 import { HARNESS, HARNESS_TYPES } from './harness';
+import { glaze, lattice } from './panes';
 import { boneOf, num, ptsOf } from './read';
 import { around, bar, clamp, eased, hoop, lerp, loftSide, middleOf, plate, ramp, smoothed, stone, through, tube, turned, inwards, type Flat, type Girth, type Pt, type Station } from './shapes';
 
@@ -31,6 +32,13 @@ export interface Made {
   across?: boolean;
   /** Tilt each facet a little its own way (cut and struck stone), in radians. */
   facet?: number;
+  /**
+   * It's a mirror (glass, or a ground blade), so how each of its facets is shaded is what it shows. `bow`: a little rounded,
+   * up the part's y and across it (radians a metre), so that it holds a picture of the world and not one spot of it. `flat`:
+   * otherwise flat, though the sheet it's in is curved; `lean`: it faces that many times as far out as the sheet does
+   * there; `tilt`: and a little its own way (radians).
+   */
+  mirror?: { bow: [along: number, across: number]; flat?: boolean; lean?: number; tilt?: number };
   /** Nothing to draw: another part has it (a carved fuller, one helix for a row of rings). */
   none?: boolean;
   /** Made where it stands in the recipe, not in the part's own space. */
@@ -45,11 +53,18 @@ export interface Made {
 }
 export type Maker = (b: Billet, p: RecipePart, s: Smith) => Made | void;
 
+/** Ironglass where a blade is made of it: its colour in a piece that has no stone of its own. */
+const IRONGLASS = '#7cb6d4';
+
 /** The recipe being finished: what a maker may need to know about the other parts. */
 export class Smith {
   readonly named = new Map<string, RecipePart[]>();
   readonly type: string;
   private seed: number;
+  /** Is it a glasswright's piece: ironglass, and not only a little of it as inlay? Then its panes, plates and edges are glass. */
+  readonly glazed: boolean;
+  /** The colour of that glass in this piece. */
+  readonly pane: string;
   /** The sword's blade: its shape, and where its base is. */
   readonly blade: { spec: BladeSpec; form: BladeForm; part: RecipePart } | null = null;
 
@@ -58,7 +73,10 @@ export class Smith {
     /** 0 common .. 5 mythic. */
     readonly rarity: number,
   ) {
-    this.type = String((recipe as { meta?: { type?: unknown } }).meta?.type ?? '');
+    const meta = (recipe as { meta?: { type?: unknown; ingredients?: { crystal?: unknown }; proportions?: { crystal?: number } } }).meta;
+    this.type = String(meta?.type ?? '');
+    this.glazed = meta?.ingredients?.crystal === 'ironglass' && (meta.proportions?.crystal ?? 0) > 0.2;
+    this.pane = recipe.parts.find((p) => p.mat === 'crystal')?.tint ?? IRONGLASS;
     let h = 2166136261;
     for (const c of `${recipe.id}|${recipe.name}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     this.seed = h >>> 0;
@@ -137,10 +155,10 @@ const SHAPE: Record<string, Maker> = {
     }
     turned(b, drum(rb, rt, h, 0.0016), { seg: facetsFor(Math.max(rt, rb)) });
   },
-  cone: (b, p) => {
+  cone: (b, p, s) => {
     const r = num(p, 'r', 0.5);
     const h = num(p, 'h', 1);
-    const n = num(p, 'seg', 16);
+    const n = cutsAsGlass(p, s) ? 5 : num(p, 'seg', 16);
     turned(b, eased([[0, 0], [r, 0], [r * 0.9, h * 0.08], [r * 0.07, h * 0.965], [0, h]], Math.min(0.0012, r * 0.12)), n <= 6 ? { seg: n * 1, facets: true } : { seg: facetsFor(r) });
     return n <= 6 ? { crease: 20 } : undefined;
   },
@@ -192,7 +210,9 @@ const SHAPE: Record<string, Maker> = {
     turned(b, through(ptsOf(p).map(([r, y]): Pt => [Math.max(0, r), y]), 4), { seg: 24 });
   },
   blade: (b, p, s) => {
-    blade(b, bladeSpec(p, s), 16);
+    const spec = bladeSpec(p, s);
+    blade(b, spec, 16);
+    return ground(spec.len);
   },
   extrude: (b, p) => cutPlate(b, p),
   sweep: (b, p, s) => {
@@ -201,7 +221,9 @@ const SHAPE: Record<string, Maker> = {
     const r = num(p, 'r', 0.05);
     const r2 = num(p, 'r2', r);
     const flat = num(p, 'flat', 1);
-    tube(b, pts, (t) => lerp(r, r2, t), { sides: s?.type === 'ring' ? 18 : clamp(Math.round(num(p, 'sides', 8) * 1.4), 6, 16), steps: clamp((pts.length - 1) * 6, 10, 72), flat });
+    // Glass is cut six-sided, an edge to the inside of the curve and one to the outside.
+    const sides = cutsAsGlass(p, s) ? 6 : s?.type === 'ring' ? 18 : clamp(Math.round(num(p, 'sides', 8) * 1.4), 6, 16);
+    tube(b, pts, (t) => lerp(r, r2, t), { sides, steps: clamp((pts.length - 1) * 6, 10, 72), flat });
   },
   gear: (b, p) => {
     const r = num(p, 'r', 0.5);
@@ -432,6 +454,9 @@ function bladeSpec(p: RecipePart, s: Smith): BladeSpec {
   return spec;
 }
 
+/** How strong a line of light is on a piece: any more on glass, and its glare is all there is to see. */
+const calm = (s: Smith): number => (s.glazed ? 0.9 : 1.4);
+
 /** A thin line of light laid along a blade's face: at `x(y)`, `half` wide, a hair above the surface. */
 function inlayLine(b: Billet, f: BladeForm, from: number, to: number, x: (y: number) => number, half: (t: number) => number, lift = 0.0002, steps = 40): void {
   for (const side of [1, -1]) {
@@ -448,10 +473,15 @@ function inlayLine(b: Billet, f: BladeForm, from: number, to: number, x: (y: num
   }
 }
 
+/**
+ * A ground face is flat, with a hard line where it meets the next, and hollowed a little along its length: so each face has
+ * its own piece of the world in it, sky running down into roofs and ground. Shaded as one curve, a blade looked painted.
+ */
+const ground = (len: number): Made => ({ crease: 6, mirror: { bow: [0.5 / len, 2 / len] } });
 /** Blackened steel. */
 const FULLER = '#3a3a40';
 /** From rare up a blade's steel is pattern-welded: its folded layers show. */
-const folded = (s: Smith): Made => (s.rarity >= 2 ? { grain: 'welded', welded: [0, 0, 0.6, 0.68, 0.76, 0.85][s.rarity], deep: 0.36, rough: 0.27 } : {});
+const folded = (s: Smith): Made => (s.rarity >= 2 ? { grain: 'welded', welded: [0, 0, 0.6, 0.68, 0.76, 0.85][s.rarity], deep: 0.32, rough: 0.2 - s.rarity * 0.018 } : {});
 
 /** The part a sword's blade begins with, however it's built. */
 const rootOf = (s: Smith): RecipePart | undefined => s.first('Blade') ?? s.first('Fork root') ?? s.first('Blade segment');
@@ -464,16 +494,16 @@ const onMiddle = (raw: Array<[number, number]>): number[] =>
 
 const NAMED: Record<string, Maker> = {
   Blade: (b, p, s) => {
-    if (p.shape === 'sweep') return sickleBlade(b, p);
+    if (p.shape === 'sweep') return sickleBlade(b, p, s);
     if (!s.blade || s.blade.part !== p) return SHAPE.blade(b, p, s);
     if (STONES.has(p.mat)) {
-      knapped(b, s.blade.spec, s.rnd, s.blade.spec.len > 0.6 ? 11 : 7);
-      return { crease: 4, glow: 0.2, facet: 0.2 };
+      prism(b, s.blade.spec, s.rnd);
+      return { ...ground(s.blade.spec.len), crease: 0.4, mat: 'glass' };
     }
     blade(b, s.blade.spec, s.blade.spec.len > 0.6 ? 26 : 16);
     // A fuller is as dark as the recipe has it; one with light along it, dark steel for the light to stand on.
     const second = s.first('Fuller')?.tint ?? FULLER;
-    return { crease: 30, second, ...folded(s) };
+    return { ...ground(s.blade.spec.len), second, ...folded(s) };
   },
   Fuller: () => ({ none: true }),
   'Light fuller': (b, p, s) => {
@@ -481,10 +511,12 @@ const NAMED: Record<string, Maker> = {
     const g = f?.spec.groove;
     if (!f || !g) return SHAPE.box(b, p, s);
     // Its light lies along the floor of the groove.
+    // (In mirror glass it's a thread: any more, and its glare is all there is to see of the blade.)
+    const wide = s.glazed ? 0.16 : 0.34;
     const off = f.part.pos[1] - p.pos[1];
-    inlayLine(b, f.form, g.from + 0.012, g.to - 0.012, () => 0, (t) => g.half * 0.34 * Math.min(1, (1 - t) * 3.2, 0.4 + t * 8), 0.0004, 36);
+    inlayLine(b, f.form, g.from + 0.012, g.to - 0.012, () => 0, (t) => g.half * wide * Math.min(1, (1 - t) * 3.2, 0.4 + t * 8), 0.0004, 36);
     b.shift(0, (q) => ((q.y += off), (q.x += f.part.pos[0] - p.pos[0])));
-    return { glow: 2.2 };
+    return { glow: s.glazed ? 1.1 : 2 };
   },
   // The temper line: where the hard edge meets the soft back, still hot. Down both edges, wandering as a real one does.
   'Heat seam': (b, p, s) => {
@@ -506,7 +538,7 @@ const NAMED: Record<string, Maker> = {
         40,
       );
     b.shift(0, (q) => ((q.y += off), (q.x += f.part.pos[0] - p.pos[0])));
-    return { glow: STONES.has(p.mat) ? 1.15 : 1.7 };
+    return { glow: STONES.has(p.mat) ? 0.9 : calm(s) };
   },
   // A sleeve gripping the blade, drawn up to a point on each face.
   'Blade collar': (b, p, s) => {
@@ -643,12 +675,21 @@ const NAMED: Record<string, Maker> = {
     plate(b, line, { rings: [0, 0.0012, ground, ground + 0.0012, wide * 0.72], wear: [1, 0.7, 0.55, 0, 0.3], half: (_x, _y, d) => (depth / 2) * (0.1 + 0.9 * ramp(-ground * 0.25, ground, d)) });
     return { crease: 24, grain: 'steel', ...folded(s) };
   },
-  'Light seam': (b, p) => {
+  // Light along an axe's edge, down a bow's limbs, up a haft, between the parts of a blade: the recipe's own, and calm
+  // enough to see the piece by. (On mirror glass the edge's is a thread, as down a sword's.)
+  'Edge glow': (b, p, s) => {
+    SHAPE.sweep(b, s.glazed ? { ...p, params: { ...p.params, r: 0.0015, r2: 0.0015 } } : p, s);
+    return { glow: calm(s) };
+  },
+  'Limb inlay': (b, p, s) => ({ ...SHAPE[p.shape](b, p, s), glow: calm(s) }),
+  'Light rail': (b, p, s) => ({ ...SHAPE[p.shape](b, p, s), glow: calm(s) }),
+  'Light seam': (b, p, s) => {
     const w = num(p, 'w', 0.03) / 2;
     const h = num(p, 'h', 0.01);
     const d = num(p, 'd', 0.008) / 2;
     bar(b, [{ y: -h * 0.1, w: w * 0.8, d: d * 0.75, round: d * 0.4 }, { y: h * 0.5, w, d, round: d * 0.4 }, { y: h * 1.1, w: w * 0.8, d: d * 0.75, round: d * 0.4 }], { ease: 0.001 });
-    return { glow: 1.7 };
+    // (A whole joint of it, not a line: calmer again.)
+    return { glow: calm(s) * 0.45 };
   },
   Grip: (b, p, s) => {
     const rb = num(p, 'rb', 0.015);
@@ -741,10 +782,8 @@ const NAMED: Record<string, Maker> = {
     const from = ring ? clamp(ring.pos[1] + num(ring, 'r', 0) - p.pos[1], 0, num(p, 'h', 0.03) * 0.8) : 0;
     turned(b, [[num(p, 'rb', 0.008), from], [num(p, 'rt', 0.008), num(p, 'h', 0.03)]], { seg: 10 });
   },
-  Spine: (b, p, s) => {
-    // The metal rod a stone blade is set on: it shows as a rib down the back.
-    SHAPE.cylinder(b, p, s);
-  },
+  // The metal rod a stone blade is set on: it shows as a rib down the back. (Mirror glass would hide it.)
+  Spine: (b, p, s) => (s.blade && STONES.has(s.blade.part.mat) ? { none: true } : SHAPE.cylinder(b, p, s)),
   Rune: (b, p, s) => SHAPE.sphere(b, p, s),
   // ---------------------------------------------------------------- hafted tools
   Haft: (b, p) => {
@@ -784,7 +823,8 @@ const NAMED: Record<string, Maker> = {
 
 Object.assign(NAMED, {
   // Hammered cheeks, thin toward the bit, and a broad ground edge along it.
-  'Axe head': (b, p) => {
+  'Axe head': (b, p, s) => {
+    const glass = cutsAsGlass(p, s);
     const raw = ptsOf(p).map(([x, y]): [number, number] => [x, y]);
     const depth = num(p, 'depth', 0.03) + num(p, 'bevel', 0) * 2;
     const far = Math.max(...raw.map(([x]) => Math.abs(x)));
@@ -796,14 +836,15 @@ Object.assign(NAMED, {
     const thin = (x: number): number => 1 - 0.86 * clamp(Math.abs(x) / far, 0, 1) ** 0.85;
     plate(b, line, {
       rings: (i) => [0, lerp(0.0012, 0.0022, bit[i]), lerp(0.0028, ground, bit[i]), lerp(0.0042, ground + 0.0016, bit[i]), lerp(0.012, ground + 0.012, bit[i]), tall * 0.34],
-      wear: (i, r) => [1, lerp(0.8, 0.92, bit[i]), lerp(0.1, 0.86, bit[i]), 0, 0, 0][r],
+      // (Bare steel shows as far back as the stone took it; glass is bright only where it thins to nothing.)
+      wear: (i, r) => (glass ? [0.8, 0.3, 0, 0, 0, 0] : [1, lerp(0.8, 0.92, bit[i]), lerp(0.1, 0.86, bit[i]), 0, 0, 0])[r],
       half: (x, _y, d, i) => {
         const body = (depth / 2) * thin(x) * (1 - 0.16 * ramp(0.2, 0.5, Math.abs(x) / far));
         const edge = lerp(body - Math.max(0, 0.002 - d) * 0.8, Math.min(body, 0.0005 + d * 0.3), bit[i]);
         return Math.max(0.0003, edge);
       },
     });
-    return { crease: 7.5, grain: 'hammered', across: true, rough: 0.34, deep: 0.45, tone: 0.86 };
+    return { crease: 7.5, grain: 'hammered', across: true, rough: 0.2, deep: 0.4, tone: 0.92 };
   },
   // Struck to shape, not forged, whatever it's made of: chipped facets from the eye to a broad bit.
   'Knapped head': (b, p, s) => {
@@ -812,9 +853,12 @@ Object.assign(NAMED, {
     // From inside the eye (narrow there, so none of it comes through) to the bit.
     const L = 1.95 * sx * r;
     const stone = STONES.has(p.mat);
-    knapped(b, { len: L, w: 2 * sy * r, thick: 2 * sz * r, bevel: 0.5, tip: L * 0.2, taper: 0.1, curve: 0, pts: [[0, 0.4], [0.2, 0.5], [0.36, 0.84], [0.62, 1], [0.84, 0.9], [1, 0]] }, s.rnd, 7, stone ? 0.12 : 0);
+    const spec: BladeSpec = { len: L, w: 2 * sy * r, thick: 2 * sz * r, bevel: 0.5, tip: L * 0.2, taper: 0.1, curve: 0 };
+    // Stone is cut as a blade of it is, with a broad bit coming to a blunt point.
+    if (stone) prism(b, { ...spec, pts: [[0, 0.44], [0.3, 0.6], [0.7, 1], [0.86, 0.96], [1, 0]] }, s.rnd);
+    else knapped(b, { ...spec, pts: [[0, 0.4], [0.2, 0.5], [0.36, 0.84], [0.62, 1], [0.84, 0.9], [1, 0]] }, s.rnd, 7, 0);
     b.shift(0, (q) => q.set((q.y - 0.9 * sx * r) / sx, -q.x / sy, q.z / sz));
-    return stone ? { crease: 4, glow: 0.2, facet: 0.2 } : { crease: 4, facet: 0.08, grain: 'cast', deep: 0.3, rough: 0.3, tone: 1.2 };
+    return stone ? { crease: 0.4, mat: 'glass', mirror: { bow: [2.4, 1.6] } } : { crease: 4, facet: 0.08, grain: 'cast', deep: 0.3, rough: 0.3, tone: 1.2 };
   },
   // The eye: swelling round the haft, drawn down into langets.
   'Axe eye': (b, p) => {
@@ -835,9 +879,10 @@ Object.assign(NAMED, {
     return { crease: 60, grain: 'hammered', deep: 0.5 };
   },
   // Planks, or one sheet, domed as the recipe curves it.
-  'Shield face': (b, p) => {
+  'Shield face': (b, p, s) => {
+    const glass = s.glazed || STONES.has(p.mat);
     // (A cog shield's is a round: the recipe turned it, so its grain ran out from the middle like a mushroom's gills.)
-    const disc = p.shape === 'cylinder' && !STONES.has(p.mat);
+    const disc = p.shape === 'cylinder';
     if (p.shape !== 'extrude' && !disc) return SHAPE[p.shape](b, p, null as never);
     const f = shieldFace(p);
     // Cut to the rim's own curve (it's smoothed the same way), and a little further under it, or daylight shows between.
@@ -845,6 +890,15 @@ Object.assign(NAMED, {
       ? Array.from({ length: 48 }, (_, i): [number, number] => [Math.cos((i / 24) * Math.PI) * num(p, 'rt', 0.3), Math.sin((i / 24) * Math.PI) * num(p, 'rt', 0.3)])
       : smoothed(ptsOf(p).map(([x, y]): [number, number] => [x, y]), 40, 0.02);
     if (!disc) grow(line, 0.004);
+    if (glass) {
+      const boss = s.first('Boss');
+      glaze(b, lattice(line, (boss ? num(boss, 'r', 0.06) * 1.24 : 0.05) + 0.02), { bow: f.bow, front: f.half, back: f.half - 0.012 });
+      if (disc) b.shift(0, (q) => q.set(q.x, q.z + f.half, -q.y));
+      const iron = s.first('Shield rim') ?? s.first('Cog rim');
+      const tint = (STONES.has(p.mat) ? p.tint : null) ?? s.pane;
+      const lead = { name: 'Shield rim', mat: iron?.mat ?? 'forged', tint: iron?.tint ?? null };
+      return { crease: 38, mat: 'glass', tint, also: [lead, { name: p.name, mat: 'glass', tint }], mirror: { bow: [1.6, 1.6], flat: true, lean: 2.2, tilt: 0.05 } };
+    }
     const planks = p.mat === 'timber_stock';
     // One sheet: a rim, then a web in to its middle. (Rings from the edge fold where they meet.) A crescent has no middle.
     const web = !planks && middleOf(line);
@@ -890,6 +944,8 @@ Object.assign(NAMED, {
   'Heraldic pale': (b, p, s) => {
     const face = s.first('Shield face');
     if (!face || face.shape !== 'extrude') return SHAPE.extrude(b, p, s);
+    // (Nobody paints a mirror.)
+    if (s.glazed || STONES.has(face.mat)) return { none: true };
     const f = shieldFace(face);
     const pts = ptsOf(p);
     const x0 = Math.min(...pts.map((q) => q[0]));
@@ -907,7 +963,8 @@ Object.assign(NAMED, {
       );
     }
     b.skin(rows);
-    return { grain: 'wood', deep: 0.8, rough: 0.5 };
+    // On boards it's paint, with their grain in it; on hide, more hide; on a sheet of iron, enamel.
+    return face.mat === 'timber_stock' ? { grain: 'wood', deep: 0.8, rough: 0.5 } : face.mat === 'cloth' ? { grain: 'leather' } : { grain: 'plain', deep: 0, rough: 0.24 };
   },
   // An edging folded over the rim, front to back.
   'Shield rim': (b, p, s) => {
@@ -1097,22 +1154,42 @@ function crossbar(b: Billet, w: number, h: number, d: number, heart: number, kno
 }
 
 /** A sickle's or a claw's curved blade: a wedge along the recipe's path, its inside ground to an edge. */
-function sickleBlade(b: Billet, p: RecipePart): Made {
+function sickleBlade(b: Billet, p: RecipePart, s: Smith): Made {
   const pts = ptsOf(p).map(([x, y]) => new THREE.Vector3(x, y, 0));
   const r = num(p, 'r', 0.02);
   const r2 = num(p, 'r2', r);
-  tube(b, pts, (t) => lerp(r, r2, t), { sides: 12, steps: clamp((pts.length - 1) * 7, 16, 72), flat: num(p, 'flat', 1), wear: 0.4 });
+  tube(b, pts, (t) => lerp(r, r2, t), { sides: cutsAsGlass(p, s) ? 6 : 12, steps: clamp((pts.length - 1) * 7, 16, 72), flat: num(p, 'flat', 1), wear: 0.4 });
   return { crease: 40 };
 }
 
+/** What laps and shows in a glasswright's suit is ironglass, laid over the iron that carries it. */
+const GLAZED = new Set(['Lamellar row', 'Shoulder yoke', 'Lame', 'Pauldron lame', 'Finger lame', 'Hand plate', 'Sabaton lame', 'Fauld lame']);
+/** A plate of it: the form it was given, in glass between the piece's own crystal and the colour its row had. */
+function glazed(made: Made, p: RecipePart, s: Smith): Made {
+  const own = new THREE.Color(s.pane);
+  if (p.tint) own.lerp(new THREE.Color(p.tint), 0.55);
+  return { ...made, ...BARE, mat: 'glaze', tint: `#${own.getHexString()}` };
+}
+/** Nothing of how the steel it takes the place of was worked. */
+const BARE: Made = { grain: undefined, deep: undefined, rough: undefined, metal: undefined, tone: undefined, welded: undefined, glow: undefined };
+
+/** What cuts and bites in a glasswright's weapon or tool: the recipe draws most of it in steel, and it's ironglass. */
+const CUTS = new Set(['Blade', 'Blade segment', 'Fork tine', 'Axe head', 'Edge', 'Edge plate', 'Pick', 'Claw', 'Adze blade', 'Tooth', 'Hook', 'Flange', 'Spike', 'Top spike', 'Tine point']);
+const cutsAsGlass = (p: RecipePart, s: Smith | null): boolean => Boolean(s?.glazed) && CUTS.has(p.name) && !HARNESS_TYPES.has(s!.type) && !STONES.has(p.mat);
+/** One of those: the form it was given, cut in glass, with a hard line round every face. */
+const cutGlass = (made: Made, p: RecipePart, s: Smith): Made => {
+  const bent = p.shape === 'sweep';
+  return { ...made, ...BARE, crease: bent ? 14 : Math.min(made.crease ?? 6, 7), mat: 'glass', tint: s.pane, mirror: made.mirror ?? (p.shape === 'extrude' ? { bow: [2.4, 1.6] } : undefined) };
+};
 /** Shape a part. Null: the finish has no form for it (cloth, a printed face): the workshop's own build stands. */
 export function makePart(p: RecipePart, s: Smith): { billet: Billet; made: Made } | null {
   const billet = new Billet();
   if (HARNESS_TYPES.has(s.type)) {
-    const made = HARNESS[p.name]?.(billet, p, s);
-    if (made || billet.faces.length) return { billet, made: made ?? {} };
+    const made = HARNESS[p.name]?.(billet, p, s) ?? {};
+    if (billet.faces.length || made.none || made.world) return { billet, made: s.glazed && GLAZED.has(p.name) ? glazed(made, p, s) : made };
   }
   const maker = NAMED[p.name] ?? SHAPE[p.shape];
   if (!maker) return null;
-  return { billet, made: maker(billet, p, s) ?? {} };
+  const made = maker(billet, p, s) ?? {};
+  return { billet, made: cutsAsGlass(p, s) ? cutGlass(made, p, s) : made };
 }

@@ -196,3 +196,69 @@ export function knapped(b: Billet, s: BladeSpec, rnd: () => number, rows = 9, li
   });
   return f;
 }
+
+type Spot = [x: number, y: number];
+/** The part of a convex shape where `keep` isn't below 0. */
+function cut(shape: Spot[], keep: (p: Spot) => number): Spot[] {
+  const out: Spot[] = [];
+  shape.forEach((p, i) => {
+    const q = shape[(i + 1) % shape.length];
+    const a = keep(p);
+    const c = keep(q);
+    if (a >= 0) out.push(p);
+    if (a >= 0 !== c >= 0) out.push([lerp(p[0], q[0], a / (a - c)), lerp(p[1], q[1], a / (a - c))]);
+  });
+  return out;
+}
+
+/**
+ * A blade of mirror glass (ironglass), cut as a crystal grows: few faces, each dead flat, with hard edges between them. Its
+ * outline is a run of straight sides, turning where the recipe's turns but a little higher on one side than the other; from
+ * every side the same bevel climbs to one broad middle face, which ends in a point of its own where the bevels meet.
+ */
+export function prism(b: Billet, s: BladeSpec, rnd: () => number): BladeForm {
+  const f = bladeForm({ ...s, groove: undefined });
+  const L = s.len;
+  const lean = (0.024 + rnd() * 0.014) * (rnd() < 0.5 ? 1 : -1);
+  const inner = f.turns.filter((t) => t > 0.05 && t < 0.95);
+  if (!inner.length) inner.push(0.35, 0.82);
+  const side = (k: 1 | -1): Spot[] => [0, ...inner.map((t, i) => t + k * lean * (i % 2 ? -1 : 1) * Math.min(1, (1 - t) * 3))].map((t): Spot => [f.mid(t * L) + k * f.half(t * L), t * L]);
+  const outline: Spot[] = [...side(1), [f.mid(L), L], ...side(-1).reverse()];
+  // Struck off square: a side that turns inward would break the bevels' run.
+  for (let i = 0; i < outline.length; i++) {
+    const [p, q, r] = [outline.at(i - 1)!, outline[i], outline[(i + 1) % outline.length]];
+    if ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) <= 0) outline.splice(i, 1), (i = -1);
+  }
+  // How far in from each side a spot is. (Not from the blade's root, which is in its guard.)
+  const from = outline.slice(0, -1).map((p, i) => {
+    const q = outline[i + 1];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return (at: Spot): number => ((q[0] - p[0]) * (at[1] - p[1]) - (q[1] - p[1]) * (at[0] - p[0])) / l;
+  });
+  const wide = Math.max(...outline.map(([x, y]) => Math.abs(x - f.mid(y))));
+  const top = s.thick / 2;
+  const bevel = wide * clamp(s.bevel, 0.3, 0.72) * 0.88;
+  const hone = Math.min(0.0016, wide * 0.09);
+  const step = Math.min(top * 0.3, hone * 1.1);
+  const height = (d: number): number => (d < hone ? (d / hone) * step : lerp(step, top, clamp((d - hone) / (bevel - hone), 0, 1)));
+  const lay = (shape: Spot[], deep: (p: Spot) => number, bright: (d: number) => number): void => {
+    if (shape.length < 3) return;
+    for (const face of [1, -1]) {
+      const ring = shape.map((p) => b.point(p[0], p[1], face * height(deep(p)), p[0], p[1], bright(deep(p))));
+      if (face < 0) ring.reverse();
+      for (let i = 1; i + 1 < ring.length; i++) b.tri(ring[0], ring[i], ring[i + 1]);
+    }
+  };
+  from.forEach((d, i) => {
+    // What's nearer to this side than to any other.
+    const mine = from.reduce((shape, e, j) => (i === j ? shape : cut(shape, (p) => e(p) - d(p))), outline);
+    lay(cut(mine, (p) => hone - d(p)), d, (x) => 1 - 0.5 * (x / hone));
+    lay(cut(cut(mine, (p) => d(p) - hone), (p) => bevel - d(p)), d, () => 0);
+  });
+  lay(
+    from.reduce((shape, d) => cut(shape, (p) => d(p) - bevel), outline),
+    () => bevel,
+    () => 0,
+  );
+  return f;
+}
