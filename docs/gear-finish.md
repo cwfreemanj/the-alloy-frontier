@@ -214,6 +214,17 @@ in the address, for example:
 Found blueprints roll any of the workshop's designs, so `item` and `wear` also take a design by name: type, shape and blend
 (`packages/item-gen/src/designs.ts`). `wear` is a list, and goes on over the set.
 
+The Gear Lab's pieces mirror the painted hall. To see the live mirror, a hero has to stand in the world: `npm run world`, open
+**http://localhost:2568/?debug**, play as a guest, and type this in the browser's console (F12). It works on your own computer
+only.
+
+```
+for (const id of ['ironglass_longsword', 'ironglass_shield', 'ironglass_helmet', 'ironglass_chestplate']) await __alloy.wear(id)
+```
+
+`iron_longsword`, `iron_shield`, `iron_helmet` and `iron_chestplate` put on the red iron. Low graphics have no live mirror
+(Settings, Graphics).
+
 ## What the tests hold
 
 | File (`apps/web/test/`) | Holds |
@@ -262,8 +273,9 @@ each row across.
 - **Small faults:** mail over the shoulder stretches a little when no pauldrons are worn; the slim smith's parting and the
   broad smith's temple each have a slightly discoloured patch close up; in a block, the lowest shoulder lame stands off the
   arm; at a run, a raised thigh comes over the front of a breastplate's hem when no leg armour is worn.
-- **Nobody shows in the mirror.** It holds the world, the sky and the lights, not players, enemies or their gear. They could be
-  added on high, for the cost of drawing them again.
+- **Nobody shows in the mirror.** It holds the world, the sky and the lights, not players, enemies or their gear. A whole picture
+  takes six views, so it's new about four times a second at best: plenty for houses and hills, but people would move in it by
+  jerks. To show them well it would have to be drawn several times as often.
 - **On low, very close up,** the thin line of light down a sword breaks into dots.
 - **The village's fires** are about half of its draw calls (576 of 1,160). It has nothing to do with gear, and is a small
   fix of its own (`fx/Vfx.ts`).
