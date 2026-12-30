@@ -100,6 +100,9 @@
 .forge-skill p { margin: 0; font-size: 14px; line-height: 1.4; }
 .forge-skill b { margin-right: 8px; font: 600 16px/1.2 var(--display); color: #f0bb74; }
 .forge-skill span { display: block; color: #d8cab4; }
+/* Its way out has a row to itself: beside "Forge another" its three words took a line each in a small window. */
+.station .bag-card-actions > .own-row { flex: 1 0 100%; }
+.station .bag-card-actions > .own-row + .cs-btn:not(.primary) { flex: 1; }
 .parts-wrap { display: grid; justify-items: center; gap: 4px; }
 .parts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 130px); justify-content: center; gap: 6px; width: 100%; }
 .part { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 6px 4px 7px; font: 12px/1.15 var(--font); text-align: center; color: var(--words); background: linear-gradient(180deg, var(--tile), var(--tile-low)); border: 1px solid var(--tile-edge); border-top: 3px solid var(--rar); border-radius: 4px; cursor: pointer; }

@@ -1169,7 +1169,7 @@ export class ForgePanel {
       ],
       [
         this.firstMade()
-          ? h('button', { class: 'cs-btn primary bag-main', 'data-testid': 'to-the-trail', onclick: () => this.onClose() }, 'To the trail')
+          ? h('button', { class: 'cs-btn primary bag-main own-row', 'data-testid': 'to-the-trail', onclick: () => this.onClose() }, 'To the trail')
           : h('button', { class: 'cs-btn primary bag-main', disabled: worn, 'data-testid': 'equip-result', onclick: () => (this.onEquip(item.itemId), this.render()) }, worn ? 'Equipped' : 'Equip now'),
         h('button', { class: 'cs-btn', onclick: () => (this.resetMasterwork(), this.render()) }, icon('repick'), 'Forge another'),
       ],
