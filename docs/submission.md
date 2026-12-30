@@ -3,7 +3,11 @@
 Alloy is entered in a contest. The submission is due on **Fri 18 Dec 2026**, and we'll post it on **Wed 16 Dec**, which
 leaves two days for anything that goes wrong.
 
-**Status: a draft.** Neal proposed it on 10 Dec. The creative director will review it; change this page when they do.
+**Where it stands (30 Dec 2026):** entered, and being judged. The entry is the creative director's, with Neal credited as a
+helper. Entries have closed, the judges play the version that was live then (1.2.2), and winners are announced on 11 Jan 2027.
+The game on OpenGame can still be updated: [how](#updating-the-game-on-opengame). The rest of this page is the plan as it was.
+
+**The plan's status: a draft.** Neal proposed it on 10 Dec. The creative director will review it; change this page when they do.
 
 Owners, as in the [roadmap](roadmap.md):
 - **TD** is the technical director (Neal).
@@ -21,7 +25,7 @@ and how it looks.
 
 | The rule | Where we are |
 | --- | --- |
-| One person per entry, and no teams. Helpers can be credited. The organisers may ask for the development history. | **To settle first (TD and CD):** ask OpenGame whether our setup is allowed, and whose name it goes under. |
+| One person per entry, and no teams. Helpers can be credited. The organisers may ask for the development history. | Settled on 17 Dec: the entry is the creative director's, from their own account, and Neal is credited as a helper. |
 | Made during the contest, which opened on 18 Nov. Music and other assets may be older, AI-made ones too if the tool's terms allow it (rules of 15 Dec). | The first commit is from 21 Nov. Four of our 18 songs are older ([music.md](music.md), section 4). CD: confirm nothing made for this game, such as the Emberhold map, is older. |
 | Never ask a player for an account or a sign-in. | The contest copy has no accounts and never mentions them ([waking.md](waking.md), "The contest copy"). |
 | A complete game, not a prototype. | The title no longer says "Prototype". |
@@ -91,6 +95,28 @@ email address of the Meshy account.
 - TD: the description, the controls, the known issues and the credits.
 
 **Wed 16 Dec: post it.** Thu 17 and Fri 18 Dec are a buffer, for blockers only.
+
+## Updating the game on OpenGame
+
+An entered game can be updated after the close. From OpenGame's guides on [jams](https://docs.opengame.io/guides/jams.md) and
+[updates](https://docs.opengame.io/guides/updating.md), read on 30 Dec 2026:
+- The judges go on playing the version that was live at the close. Everyone else gets the newest one.
+- Players keep the version they have until the new one passes OpenGame's review. It then **goes live by itself**, with nothing to
+  confirm, so play its private preview first.
+- Saves carry over. At most 5 uploads in 24 hours.
+
+**Until 11 Jan 2027 the judged version plays on our live server too:** no change to the server or its messages that 1.2.2 can't
+follow.
+
+To make an update:
+1. Build main: `npm ci`, then `npm run build`. It's the same build as the live site's. The game notices by itself that it's on
+   OpenGame (`apps/web/src/edition.ts`).
+2. Try it the way OpenGame runs it: in a sandboxed frame at another address, without internet and with storage refused. No
+   screen may mention accounts: a release was returned for that on 19 Dec.
+3. For a file to hand over, zip what's inside `apps/web/dist`, with `index.html` at the top and forward slashes in the names.
+   PowerShell's own zip writes backslashes.
+4. The creative director uploads it from their account as a minor version, with a title and notes for players:
+   `opengame deploy . --minor --update-title "…" --notes-file …`.
 
 ## For agents
 

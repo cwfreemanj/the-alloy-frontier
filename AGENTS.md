@@ -3,11 +3,11 @@
 Instructions for AI coding agents (Codex, Claude Code, others) working in this repo.
 Read this file first, then `docs/NEEDED.md` and `docs/handoff/README.md`.
 
-## The deadline
+## The contest
 
-Alloy is entered in a contest: it is posted on **Wed 16 Dec 2026**, and due Fri 18 Dec. Until then, work to
-[`docs/submission.md`](docs/submission.md). Its benchmarks come first, and after the feature freeze at the end of Mon 14
-Dec only fixes go in, unless Neal says otherwise.
+Alloy is entered in OpenGame Game Jam #1. Entries have closed, and the judges play version 1.2.2 until the winners are
+announced on **11 Jan 2027**. That version plays on our live server: until then, make no change to the server or its messages
+that it can't follow. How to update the game on OpenGame: [`docs/submission.md`](docs/submission.md).
 
 ## Before you start: things people need to do
 

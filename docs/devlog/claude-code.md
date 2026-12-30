@@ -3,6 +3,19 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-30 09:38 — The update for OpenGame: built, and tried the way OpenGame runs it
+- **Asked for:** Neal (30 Dec): "Build it", to "Should I build the OpenGame update with both fixes?"
+- **Done:**
+  - Built from main at 7015a65, which is what the live site runs: the first weapon at the start of the first quest (#205), the larger text (#206) and the forged weapon's mastery on the quest's last screen (#199). A zip for the creative director to upload is with Neal: 163 files, 55.4 MB, index.html at the top, forward slashes in the names.
+  - Live before that: #205 and #206 were merged this morning on Neal's word. A new guest played the opening on the live site, from the title to a forged sword and through a reload.
+  - docs/submission.md says where the contest stands, whose entry it is, and how to update the game on OpenGame after the close. docs/NEEDED.md drops the dated items from before the close. AGENTS.md has the rule that matters until 11 Jan, that the judged version plays on our live server, in place of the old deadline.
+- **Not done / deferred:**
+  - Nothing is uploaded: that is the creative director's, from their account.
+  - The check that runs the game as OpenGame does is a script outside the repository.
+- **Verified:**
+  - The unpacked zip, in a sandboxed frame at OpenGame's addresses with everything kept on this computer: (1) as their review, at an address the game doesn't know and without internet: title, forge, first fight, and 18 screens without a word about accounts; (2) storage refused: the same; (3) the published address and two players on a private world server: they see each other, and one's kill reaches the other; (4) a world server that takes 45 seconds to answer: the title comes after 6 seconds, the player starts alone and joins by themselves; (5) a save from this morning's main, the judged version but for one screen: it continues at its step. Playing after 27 MB read (OpenGame's limit: 50), 231 MB of memory at most (1,200). No page errors in any of them.
+  - That same older build and the new version on one private server running the new code: both play, and see each other. Frame rates in turns of 1.5 seconds on this busy laptop: 40 a second now, 36.5 before.
+
 ## 2026-12-30 09:03 — The playtester's two fixes tried together, and merged on Neal's word
 - **PR:** 206
 - **Asked for:** Neal (30 Dec): "merge both once the checks pass": #205 (the first weapon first), then #206 (the bigger text).
