@@ -10,6 +10,8 @@ replaced two of them:
 Since then, on 13 Dec, **the Emberleaf** became a clump of the MegaKit's plants with its red-orange leaf
 (`apps/web/src/entities/Emberleaf.ts`). It was the Meshy shrub tinted orange, and read as an orange blob.
 
+And on 22 Dec, **the two smiths' undersuits** gave way to real clothes and faces ([gear-finish.md](gear-finish.md)).
+
 This page lists what is left, for Neal and the creative director to choose from. Each entry says:
 - what it is now;
 - where it is in the code;
@@ -50,7 +52,8 @@ This page lists what is left, for Neal and the creative director to choose from.
 
 | What | Now | Where | Quickest replacement |
 | --- | --- | --- | --- |
-| The bodies' undersuit | A placeholder look on the Mixamo bodies | `apps/web/src/entities/models/Characters.ts` | CD |
+| Maria and Exo Gray's own armour | Painted on the Mixamo bodies; forged armour doesn't show on them | `apps/web/public/models/` | CD, or the smiths' way ([gear-finish.md](gear-finish.md)) |
+| The cape | A flat board of cloth, now the plainest thing on a smith | `world/workshop/equipment.js`; its drape is `apps/web/src/entities/ClothCape.ts` | CD: a cut and a cloth of its own |
 | The Hrofsele Mail | The lamellar chest plate | docs/awakenings.md | CD (NEEDED.md, item 27) |
 | Weapon skills and Hildegicel | Clips borrowed from other moves | `apps/web/src/entities/models/skillMoves.ts`, `animSets.ts` | CD: the list in docs/weapon-skills.md, section 7 |
 

@@ -12,6 +12,7 @@
  *   animation that moves the body moves it.
  */
 import * as THREE from 'three';
+import { weld } from './finish/Billet';
 import type { CharacterBody } from './models/Characters';
 
 /** Grid cell size (m) for the nearest-vertex search. */
@@ -274,18 +275,54 @@ export function restPlacer(target: THREE.SkinnedMesh, mesh: THREE.SkinnedMesh, f
  * character's skeleton, with weights from the body under it. Adds it next to the body's skin and returns it.
  */
 export function skinToBody(body: CharacterBody, mesh: THREE.Mesh, limit: { bones: string[]; fallback: string } | null = null): THREE.SkinnedMesh | null {
+  const g = weighToBody(body, mesh.geometry, limit);
+  return g && bindToBody(body, g, mesh.material, mesh.name);
+}
+
+/** What a point hangs from: bones by name, and how much of each. */
+export type Hang = (at: THREE.Vector3) => Array<[bone: string, share: number]>;
+
+/**
+ * A copy of a geometry (the character's rest pose, metres) with bone weights, in the space of the body's own skin: the
+ * weights of the body under it, or (`Hang`) what each point is said to hang from.
+ */
+export function weighToBody(body: CharacterBody, geometry: THREE.BufferGeometry, by: { bones: string[]; fallback: string } | Hang | null = null): THREE.BufferGeometry | null {
   const skin = BodySkin.of(body);
   if (!skin) return null;
+  const hang = typeof by === 'function' ? by : null;
+  const limit = typeof by === 'function' ? null : by;
   const allow = limit ? skin.mask(limit.bones) : null;
   const fallback = limit ? Math.max(0, skin.boneIndex(limit.fallback)) : 0;
+  const index = new Map<string, number>();
+  const boneOf = (name: string): number => {
+    let i = index.get(name);
+    if (i === undefined) index.set(name, (i = Math.max(0, skin.boneIndex(name))));
+    return i;
+  };
   const t = skin.target;
-  const g = mesh.geometry.clone();
+  const g = geometry.clone();
   const P = g.getAttribute('position');
   const idx = new Uint16Array(P.count * 4);
   const wts = new Float32Array(P.count * 4);
   const v = new THREE.Vector3();
+  // Points in the same place (either side of a crease or a seam) are looked up once, and stay together.
+  const same = weld(P.array, P.count, 1e-5);
   for (let n = 0; n < P.count; n++) {
+    if (same[n] !== n) {
+      idx.copyWithin(n * 4, same[n] * 4, same[n] * 4 + 4);
+      wts.copyWithin(n * 4, same[n] * 4, same[n] * 4 + 4);
+      continue;
+    }
     v.fromBufferAttribute(P, n);
+    if (hang) {
+      const on = hang(v).filter(([, w]) => w > 1e-3).slice(0, 4);
+      const sum = on.reduce((a, [, w]) => a + w, 0) || 1;
+      on.forEach(([b, w], k) => {
+        idx[n * 4 + k] = boneOf(b);
+        wts[n * 4 + k] = w / sum;
+      });
+      continue;
+    }
     const s = skin.sample(v.x, v.y, v.z, allow, fallback);
     idx.set(s.i, n * 4);
     wts.set(s.w, n * 4);
@@ -294,8 +331,15 @@ export function skinToBody(body: CharacterBody, mesh: THREE.Mesh, limit: { bones
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
   // Metres -> bind space -> the body skin's geometry space (so its bind matrix applies as it does to the body).
   g.applyMatrix4(new THREE.Matrix4().copy(t.bindMatrix).invert().multiply(new THREE.Matrix4().makeScale(skin.f, skin.f, skin.f)));
-  const out = new THREE.SkinnedMesh(g, mesh.material);
-  out.name = `${mesh.name} (skinned)`;
+  return g;
+}
+
+/** Hang a weighted geometry (weighToBody) on a character's skeleton, next to its own skin. */
+export function bindToBody(body: CharacterBody, g: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], name: string): THREE.SkinnedMesh | null {
+  const t = BodySkin.of(body)?.target;
+  if (!t) return null;
+  const out = new THREE.SkinnedMesh(g, material);
+  out.name = `${name} (skinned)`;
   out.userData.worn = true; // armour, not the body (BodyTuck leaves it alone)
   out.castShadow = true;
   out.receiveShadow = true;

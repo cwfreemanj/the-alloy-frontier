@@ -2,7 +2,8 @@
  * Worn armour on the base bodies (docs/armour-lab.md), run on the real models in Node:
  * - every bone a forge piece's parts name has a place on the workshop mannequin (the right side is the left
  *   mirrored), so both halves of a pair are worn, not just the left;
- * - the body is tucked in under what's worn (and only the body: the armour keeps its shape), and put back after;
+ * - a painted body is tucked in under what's worn (and only the body: the armour keeps its shape), and put back after
+ *   (a smith's clothes give way instead: smiths.test.ts);
  * - boots reach this body's toes and heels (Y Bot's foot is longer than the mannequin's), glove fingers stand outside
  *   the fingers, and helmets cover the skull;
  * - every body mesh is read in the rest pose (the joint pieces were bound in a different pose from the surface).
@@ -22,6 +23,7 @@ import { buildModel } from '../src/world/workshop/core.js';
 import { workshopBank } from '../src/world/WorkshopModels';
 import { coversOf, tuckBody } from '../src/entities/BodyTuck';
 import { generateEquipment } from '../src/world/workshop/equipment.js';
+import { setGearFinish } from '../src/entities/GearBuild';
 
 const MODELS = resolve(__dirname, '../public/models');
 
@@ -53,6 +55,8 @@ describe('mannequin bones', () => {
 describe('worn on a base body', () => {
   let body: CharacterBody;
   let slim: CharacterBody;
+  /** Both without their smiths, as when those don't load: the body itself is what's drawn. */
+  let painted: CharacterBody[];
   beforeAll(async () => {
     // As in characters.test.ts: serve /models/* from disk and stub the browser image path.
     (globalThis as Record<string, unknown>).Request = class {
@@ -81,6 +85,9 @@ describe('worn on a base body', () => {
     expect(await loadCharacters()).toBe(true);
     body = createBody('ybot', 1.8, playerAnims('maria').loco)!;
     slim = createBody('xbot', 1.72, playerAnims('maria').loco)!;
+    setGearFinish(false);
+    painted = [createBody('ybot', 1.8, playerAnims('maria').loco)!, createBody('xbot', 1.72, playerAnims('maria').loco)!];
+    setGearFinish(true);
     expect(body).toBeTruthy();
     expect(slim).toBeTruthy();
   }, 60_000);
@@ -96,6 +103,7 @@ describe('worn on a base body', () => {
   }, 30_000);
 
   it('tucks the body in under the armour, leaves the armour alone, and puts the body back', () => {
+    const [body] = painted;
     const skin = (() => {
       let m: THREE.SkinnedMesh | null = null;
       body.root.traverse((o) => {
@@ -236,7 +244,7 @@ describe('worn on a base body', () => {
 
   it('never tucks a finger through itself', () => {
     // Fingers are about 1 cm thick: tucked the full 2.5 cm, the top of a finger came out of the underside of a glove.
-    for (const b of [body, slim]) {
+    for (const b of painted) {
       let skin: THREE.SkinnedMesh | null = null;
       b.root.traverse((o) => {
         if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh && !o.userData.worn) skin = o as THREE.SkinnedMesh;
@@ -706,6 +714,72 @@ describe('worn on a base body', () => {
         }
       }
     }
+  }, 120_000);
+
+  it('keeps a breastplate from showing through a cape, standing and running (22 Dec: its flared hem came out of the cloth)', () => {
+    const chests = FORGE.filter((x) => x.type === 'chest');
+    const found: string[] = [];
+    const [q, e1, e2, n, w] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3());
+    for (const b of [createBody('ybot', 1.8, playerAnims('maria').loco)!, createBody('xbot', 1.72, playerAnims('maria').loco)!]) {
+      for (const f of CAPES) {
+        for (const c of chests) {
+          const worn = wearPiece(b, c.type, c.spec) as THREE.Mesh[];
+          const capes = wearPiece(b, f.type, f.spec, { beneath: worn }) as THREE.Mesh[];
+          for (const speed of [0, 4.6]) {
+            for (let i = 0; i < 20; i++) b.update(1 / 30, { kind: 'loco', speed });
+            (capes[0].userData.cloth as ClothCape).settle(1);
+            b.root.updateMatrixWorld(true);
+            const spine = boneOf(b, 'Spine1').getWorldPosition(new THREE.Vector3());
+            const back = new THREE.Vector3(0, 0, -1).transformDirection(b.root.matrixWorld);
+            // The cloth's triangles as they hang, each with its normal away from the body.
+            const tris: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]> = [];
+            for (const m of capes) {
+              if (/^Collar/.test(m.name)) continue;
+              const pts = Array.from({ length: m.geometry.getAttribute('position').count }, (_, i) => m.localToWorld(new THREE.Vector3().fromBufferAttribute(m.geometry.getAttribute('position'), i)));
+              const at = m.geometry.index ? Array.from(m.geometry.index.array) : pts.map((_, i) => i);
+              for (let t = 0; t + 2 < at.length; t += 3) {
+                const [x, y, z] = [pts[at[t]], pts[at[t + 1]], pts[at[t + 2]]];
+                n.crossVectors(e1.subVectors(y, x), e2.subVectors(z, x));
+                if (n.lengthSq() < 1e-12) continue;
+                n.normalize();
+                if (n.dot(e1.subVectors(x, spine)) < 0) n.negate();
+                if (n.dot(back) > 0.3) tris.push([x, y, z, n.clone()]);
+              }
+            }
+            let through = 0;
+            let worst = 0;
+            for (const m of worn) {
+              const P = m.geometry.getAttribute('position');
+              for (let i = 0; i < P.count; i += 2) {
+                (m as THREE.SkinnedMesh).getVertexPosition(i, q);
+                m.localToWorld(q);
+                if (q.clone().sub(spine).dot(back) < 0.02) continue;
+                // Out past every layer of the cloth where it is: seen through it.
+                let out = Infinity;
+                for (const [x, y, z, nn] of tris) {
+                  const d = w.subVectors(q, x).dot(nn);
+                  if (d < -0.08 || d > 0.08) continue;
+                  w.addScaledVector(nn, -d);
+                  e1.subVectors(y, x);
+                  e2.subVectors(z, x);
+                  const [d11, d12, d22, dw1, dw2] = [e1.dot(e1), e1.dot(e2), e2.dot(e2), w.dot(e1), w.dot(e2)];
+                  const k = d11 * d22 - d12 * d12;
+                  const [u, v] = [(d22 * dw1 - d12 * dw2) / k, (d11 * dw2 - d12 * dw1) / k];
+                  if (u >= 0 && v >= 0 && u + v <= 1) out = Math.min(out, d);
+                }
+                if (out < Infinity && out > 0.002) {
+                  through++;
+                  worst = Math.max(worst, out);
+                }
+              }
+            }
+            if (through) found.push(`${b.id} ${f.id} over ${c.id}, ${speed ? 'running' : 'standing'}: ${through} points, the furthest ${(worst * 100).toFixed(1)} cm`);
+          }
+          for (const x of [...worn, ...capes]) x.removeFromParent();
+        }
+      }
+    }
+    expect(found).toEqual([]);
   }, 120_000);
 
   // 18 Dec 2026 (the creative director): the collar is a cowl round the neck, worn with pauldrons or without; until then it

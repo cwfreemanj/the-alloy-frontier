@@ -1,20 +1,23 @@
 /**
- * The base bodies dressed as people (Person.ts, 14 Dec 2026): paint, a face and hair, and nothing of the body's shape
- * changed, so worn armour, helmets and shields fit exactly as they did on the bare mannequins. Maria and Exo are set
- * aside as choices.
+ * The base bodies painted as people (Person.ts, 14 Dec 2026): paint, a face and hair, and nothing of the body's shape
+ * changed, so worn armour, helmets and shields fit exactly as they did on the bare mannequins. Since the smiths have files
+ * of their own (smiths.test.ts) this is what shows when one doesn't load. Maria and Exo are set aside as choices.
  */
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createBody, DEFAULT_PLAYER_CHARACTER, loadCharacters, PLAYER_CHARACTERS, playableCharacter, isPlayerCharacter } from '../src/entities/models/Characters';
 import { playerAnims } from '../src/entities/models/animSets';
 import { skullOf } from '../src/entities/Gear';
+import { setGearFinish } from '../src/entities/GearBuild';
 import { girthOf } from '../src/entities/WornArmour';
 import { serveModels } from './realModels';
 
 beforeAll(async () => {
   serveModels();
   expect(await loadCharacters()).toBe(true);
+  setGearFinish(false);
 }, 120_000);
+afterAll(() => setGearFinish(true));
 
 const skinned = (root: THREE.Object3D) => {
   const out: THREE.SkinnedMesh[] = [];
@@ -22,7 +25,7 @@ const skinned = (root: THREE.Object3D) => {
   return out;
 };
 
-describe('the smiths, dressed as people', () => {
+describe('the smiths, painted as people', () => {
   it('are the only characters a player can choose; Maria and Exo give way to them', () => {
     expect(PLAYER_CHARACTERS.map((c) => c.id)).toEqual(['ybot', 'xbot']);
     expect(DEFAULT_PLAYER_CHARACTER).toBe('ybot');

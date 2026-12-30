@@ -12,6 +12,7 @@ import { dist2, type Vec2 } from '@alloy/game-rules';
 import type * as THREE from 'three';
 import type { Session } from '../state/Session';
 import { MineWorld } from '../world/MineWorld';
+import { showInMirrors } from '../world/WorldMirror';
 
 /** What the HUD's banner says under each level's name. */
 const SUBTITLE: Partial<Record<PlaceId, string>> = {
@@ -39,10 +40,10 @@ export class MineClient {
   /** `ways`: this copy of the game has the hidden ways (the contest copy has no accounts, and they need one). */
   constructor(scene: THREE.Scene, quality: 'low' | 'medium' | 'high', private readonly ways = true) {
     this.world = new MineWorld(quality);
-    for (const g of this.world.groups) scene.add(g);
-    scene.add(MineWorld.mouth());
+    scene.add(...this.world.groups, MineWorld.mouth());
     this.portals = this.world.portals();
     for (const g of this.portals.values()) scene.add(g);
+    for (const g of this.world.groups) showInMirrors(g);
   }
 
   get inside(): boolean {
