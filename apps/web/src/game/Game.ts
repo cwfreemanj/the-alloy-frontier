@@ -1624,7 +1624,8 @@ export class Game {
   }
 
   private fightingKeys(): void {
-    this.hud.toast(`Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R${this.session.usableSkills().length ? ' · Skill: 1' : ''} · Lock: Tab`, 'info');
+    // A key stays with its name when the line wraps.
+    this.hud.toast(`Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R${this.session.usableSkills().length ? ' · Skill: 1' : ''} · Lock: Tab`.replaceAll(': ', ':\u00a0'), 'info');
   }
 
   // ---------------- Frame ----------------
