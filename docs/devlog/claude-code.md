@@ -3,6 +3,33 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-30 09:03 — The playtester's two fixes tried together, and merged on Neal's word
+- **PR:** 206
+- **Asked for:** Neal (30 Dec): "merge both once the checks pass": #205 (the first weapon first), then #206 (the bigger text).
+- **Done:**
+  - #205 is merged into #206's branch, with three small conflicts settled (stations.css, one line of Hud.ts, this log), so what goes live is the same tree that was tested.
+  - Looking at the first quest with the larger text, with every kind of weapon made and in seven window sizes, showed four small faults, all fixed: the forge's row of kinds ran past its edge at 1920 x 1080 with "Axes and maces" or "Bows and staves" open; "To the trail" took three lines in a small window and has a row to itself now; a long message lay over the quest's title at 1100 x 680; a key could be parted from its name in the list of fighting keys.
+- **Not done / deferred:**
+  - The new lines for Orla and the anvil are Chris's to settle; they can change after the merge (they're listed in #205).
+  - OpenGame's copy is still 1.2.2: an update goes up from Chris's account.
+  - #204 waits for Chris.
+- **Verified:** On the two together: npm run typecheck exit 0; npm test 1,461 of 1,461 in 192 files; npm run test:e2e 78 of 78 in 26.9 minutes, with the production build in it and the real cursor never held. The first quest's 17 screens, each kind of weapon's card among them, and the forge's 9 measured in seven window sizes from 1100 x 680 to 2560 x 1440: no text cut off or covered (a name over someone's head can still run past the window's edge, as before). GitHub's main check passed on both branches before this entry.
+
+## 2026-12-30 08:10 — Text that grows with the window, and a text size setting
+- **Asked for:** Neal (30 Dec): "Yes" to both fixes for the first playtester's note: a weapon to forge in the opening minutes (#205), then bigger text. This is the second, on a branch of its own from main.
+- **Done:**
+  - The interface grows with the window: 1.2 times its design size at 1920 x 1080, 1.6 times at 2560 x 1440. A px in a style sheet is now a design pixel, which the build turns into rem (apps/web/designPx.ts), and the page's font size comes from the window and the player's text size (apps/web/src/ui/textSize.ts). docs/text-size.md has the sums and the rules for new screens.
+  - A "Text size" setting in the pause menu: small, normal, large, very large. It's kept with the other settings, and stops growing where the screens would no longer fit.
+  - Larger text everywhere: nothing under 12px in a style sheet, 15px or more for what's read while playing. At 1920 x 1080 that's 14.4 and 18 on the screen; the quest and the chat were 12.5 to 13, the smallest text 8.4.
+  - Rules for small windows ask how much room there is (@container page) instead of measuring the window, so they work with a larger text size too.
+  - Layout that had to move: "Hint" and "Restart" beside the last strike (at 1366 x 768 and smaller Orla's advice used to cover them), wider side columns at the forge and the shop, long names on two lines, two lines for each player online, chat at the foot of the screen while a window is open, the activity log above the chat in low windows, and no time left on narrow contract cards, where the heading gives it.
+  - The Character screen's numbers use the room that stood empty under them: 21 px at 1920 x 1080 (they were 18), 28 at 2560 x 1440 (they were 19).
+  - The play screen writes its lines (health, name, levels, weapon, keys) only when they change. It used to write them all again every frame, which cost more with larger text.
+- **Not done / deferred:**
+  - Not merged. #205 changes the same line of stations.css: keep this branch's .craft-cols and #205's removal of .craft-wait.
+  - Looked at in Chrome only, in windows of each size, not on a real 1440p or 4K monitor.
+- **Verified:** npm run typecheck and npm run build exit 0; npm test 1,433 of 1,433 in 191 files; npm run test:e2e 78 of 78 in 22.7 minutes, then, after the play screen's last change, the 9 tests that use it: 9 of 9. The Character screen's sizes, a help line at the forge that now wraps, and a narrower duel bar in tiny windows came after those runs: checked in pictures and by the unit test. 44 screens measured in 13 window sizes from 1100 x 680 to 3440 x 1440, three of them with another text size too: no text cut off or covered. Trade, guild, trading post, chest, player list and sign-in the same, with two to four test players on a private local server. Time spent on styles and layout a frame, walking in the village at 1920 x 1080, old and new build in turns: 0.55 ms, and 1.39 for main.
+
 ## 2026-12-30 06:45 — The first weapon comes first: forged in the opening minutes, before the first fight
 - **Asked for:** Neal (30 Dec): yes to fixing two things from the first outside playtester's note of 27 Dec. This is the first: 'a simple weapon to craft in the first few minutes', as they had come for the forging and stopped before they reached it. (The second, bigger text, follows on its own branch.)
 - **Done:** The first quest's steps in a new order: the forge is second of ten (it was sixth), so commission, first weapon, first fight, gathering, Bram, masterwork. Orla hands over the makings of any one plain weapon (6 iron ore, 4 ironwood, an ironglass shard) in place of the training sword. The anvil shows only weapons until the first is made; the weapon goes into the hand, teaches its first skill, and the made card says which key it's on and leads out to the trail. The Masterwork stays shut until Orla teaches it, as before. Makings sold or spent, and no weapon: she lends the training sword, once. 'Your Own Edge' now asks for the masterwork in hand, or any forged weapon if the masterwork is gone. Characters from before keep their place: a save says which order its step is counted in (QuestDef.order, inTodaysOrder), and nobody is sent back to a step already done. New words for Orla, the anvil and the quest log. docs/first-hour.md, playtest-2026-12-11.md and weapon-skills.md follow.

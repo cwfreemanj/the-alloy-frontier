@@ -22,6 +22,9 @@ fewer sections to scroll through, and a proficiency screen that isn't a mess.
    (`DetailCard.ts`). The button that uses it (Equip, Forge, Craft, Buy, Sell, Repair) is always at that panel's foot.
 6. **The main screens fit the window.** Only a long list scrolls, inside its own box. Checked at 1100 × 680, 1366 × 768,
    1920 × 1080 and 2560 × 1440.
+7. **Text is big enough to read, and the player can make it bigger.** A px in a style sheet is a design pixel, which grows
+   with the window and the text size: no text under 12px, and see [text-size.md](text-size.md) before writing a rule for
+   small windows.
 
 ## The look
 

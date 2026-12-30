@@ -9,6 +9,7 @@ import { h } from './dom';
 import { wakingCard } from './Waking';
 import { drawShowcase } from './ItemThumbs';
 import { itemHeader, provenanceText, statTable, traitsBlock } from './ItemView';
+import { TEXT_SIZES, rem, type TextSize } from './textSize';
 
 export const panelHead = (title: string, onClose: () => void, extra?: Node) =>
   h('div', { class: 'panel-head' }, h('h2', null, title), extra ?? null, h('button', { class: 'close-x', onclick: onClose, 'aria-label': 'Close', title: 'Close (Esc)' }, '✕'));
@@ -44,6 +45,8 @@ export function dialogPanel(speaker: string, role: string, lines: string[], opti
 // ---------------- Pause / settings ----------------
 export interface Settings {
   quality: 'low' | 'medium' | 'high';
+  /** How big the interface's text is, and the interface with it (docs/text-size.md). */
+  textSize: TextSize;
   sensitivity: number;
   invertY: boolean;
   showPerf: boolean;
@@ -109,6 +112,7 @@ export function pausePanel(opts: {
       .catch(() => (reportNote.textContent = 'Select the text below and copy it.'));
   });
   const quality = h('select', { 'aria-label': 'Graphics quality' }, ...(['low', 'medium', 'high'] as const).map((q) => h('option', { value: q, selected: q === s.quality }, q))) as HTMLSelectElement;
+  const textSize = h('select', { 'aria-label': 'Text size', 'data-testid': 'text-size' }, ...(Object.keys(TEXT_SIZES) as TextSize[]).map((t) => h('option', { value: t, selected: t === s.textSize }, t))) as HTMLSelectElement;
   const sens = h('input', { type: 'range', min: 0.3, max: 2.5, step: 0.1, value: s.sensitivity, 'aria-label': 'Mouse sensitivity' }) as HTMLInputElement;
   const inv = h('input', { type: 'checkbox', checked: s.invertY, 'aria-label': 'Invert Y' }) as HTMLInputElement;
   const perf = h('input', { type: 'checkbox', checked: s.showPerf, 'aria-label': 'Show performance' }) as HTMLInputElement;
@@ -117,8 +121,8 @@ export function pausePanel(opts: {
   const music = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: s.musicVolume, 'aria-label': 'Music volume', 'data-testid': 'music-volume' }) as HTMLInputElement;
   const sfx = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: s.sfxVolume, 'aria-label': 'Sound effects volume', 'data-testid': 'sfx-volume' }) as HTMLInputElement;
   const apply = () =>
-    opts.onSettings({ quality: quality.value as Settings['quality'], sensitivity: Number(sens.value), invertY: inv.checked, showPerf: perf.checked, reducedShake: shake.checked, reduceFlashes: flashes.checked, musicVolume: Number(music.value), sfxVolume: Number(sfx.value) });
-  for (const el of [quality, sens, inv, perf, shake, flashes]) el.addEventListener('change', apply);
+    opts.onSettings({ quality: quality.value as Settings['quality'], textSize: textSize.value as TextSize, sensitivity: Number(sens.value), invertY: inv.checked, showPerf: perf.checked, reducedShake: shake.checked, reduceFlashes: flashes.checked, musicVolume: Number(music.value), sfxVolume: Number(sfx.value) });
+  for (const el of [quality, textSize, sens, inv, perf, shake, flashes]) el.addEventListener('change', apply);
   // Volume applies while dragging.
   for (const el of [music, sfx]) el.addEventListener('input', apply);
   let confirmNew = false;
@@ -150,7 +154,7 @@ export function pausePanel(opts: {
             'section',
             null,
             h('h3', null, 'Settings'),
-            h('div', { class: 'controls-grid' }, h('span', null, 'Graphics'), quality, h('span', null, 'Mouse sensitivity'), sens, h('span', null, 'Invert camera Y'), inv, h('span', null, 'Reduce camera shake'), shake, h('span', null, 'Reduce flashes'), flashes, h('span', null, 'Performance overlay'), perf, h('span', null, 'Music volume'), music, h('span', null, 'Sound effects volume'), sfx),
+            h('div', { class: 'controls-grid' }, h('span', null, 'Graphics'), quality, h('span', null, 'Text size'), textSize, h('span', null, 'Mouse sensitivity'), sens, h('span', null, 'Invert camera Y'), inv, h('span', null, 'Reduce camera shake'), shake, h('span', null, 'Reduce flashes'), flashes, h('span', null, 'Performance overlay'), perf, h('span', null, 'Music volume'), music, h('span', null, 'Sound effects volume'), sfx),
             h('div', { class: 'small dim' }, 'Graphics changes apply immediately (anti-aliasing applies after reload).'),
             opts.onPerfReport ? h('h3', null, 'Performance report') : null,
             opts.onPerfReport ? h('div', { class: 'row' }, reportBtn, reportNote) : null,
@@ -449,7 +453,7 @@ export function titleScreen(opts: TitleOptions): HTMLElement {
               h('button', { class: 'btn', 'data-testid': 'new-game', onclick: go(opts.onNew) }, opts.hasSave ? 'New guest game (overwrites)' : 'Play as guest'),
             ),
             h('div', { class: 'small dim' }, kept ?? 'Guest progress is saved in this browser only.'),
-            opts.loadError ? h('div', { class: 'small bad', style: 'margin-top:6px' }, opts.loadError) : null,
+            opts.loadError ? h('div', { class: 'small bad', style: `margin-top:${rem(6)}` }, opts.loadError) : null,
           );
 
   // The choices only: the title screen around them (the game's name, the opening) is ui/TitleStage.ts.
@@ -487,12 +491,12 @@ export function summaryPanel(session: Session, onClose: () => void): HTMLElement
   const p = d.progression;
   const mastery = summaryMastery(item, session.weaponFamily, p);
   const mins = d.stats.completedAt ? Math.round((d.stats.completedAt - d.stats.startedAt) / 60000) : null;
-  const canvas = h('canvas', { style: 'width:100%;height:120px' });
+  const canvas = h('canvas', { style: `width:100%;height:${rem(120)}` });
   const body = h(
     'div',
-    { class: 'panel-body', style: 'display:grid;gap:10px' },
+    { class: 'panel-body', style: `display:grid;gap:${rem(10)}` },
     h('div', { class: 'muted' }, '"That edge is yours. Not bought, not found — made. Every adventurer who carries one of yours carries a piece of your name." — Master Smith Orla'),
-    item ? h('div', { class: 'preview-wrap', style: 'height:120px' }, canvas) : null,
+    item ? h('div', { class: 'preview-wrap', style: `height:${rem(120)}` }, canvas) : null,
     item ? itemHeader(item) : h('div', { class: 'muted' }, 'No crafted weapon recorded.'),
     item ? traitsBlock(item) : null,
     item ? statTable(item, null) : null,

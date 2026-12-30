@@ -1005,6 +1005,7 @@ test('the stations fit the window, from a small laptop to a large monitor, with 
     await page.getByTestId('mw-heat-confirm').click();
     await fits('mw-hammer-done', `hammering ${at}`);
     await expect(page.locator('.cell').last(), at).toBeInViewport({ ratio: 1 });
+    for (const name of ['Hint', 'Restart']) await page.getByRole('button', { name }).click({ trial: true, timeout: 5000 }); // in the window, and nothing over it
     await open('openWorkbench', -18.86, 13.33);
     await page.locator('[data-recipe="iron_band"]').click();
     await fits('craft-iron_band', `workbench ${at}`);
@@ -1015,6 +1016,40 @@ test('the stations fit the window, from a small laptop to a large monitor, with 
     await fits('sell-chosen', `selling ${at}`);
     await page.getByTestId('pick-clear').click();
   }
+  expect(errors).toEqual([]);
+});
+
+test('text size: what is read in play is 18px at 1920x1080 and 24px at 2560x1440, and the pause menu makes it larger, for good (docs/text-size.md)', async ({ page }) => {
+  const errors = await newGame(page);
+  const px = (selector: string) => page.locator(selector).first().evaluate((e) => Math.round(parseFloat(getComputedStyle(e).fontSize) * 10) / 10);
+  const pick = async (size: string) => {
+    await page.evaluate(() => (window as unknown as { __alloy: { game: { openPause: () => void } } }).__alloy.game.openPause());
+    await page.getByTestId('text-size').selectOption(size);
+  };
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(() => px('.qt-desc')).toBe(18);
+  expect(await px('.chat')).toBe(18);
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await expect.poll(() => px('.qt-desc')).toBe(24);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect.poll(() => px('.qt-desc')).toBe(15);
+
+  // A larger size takes effect at once, the menu it's picked in included, which still fits the window.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await pick('very large');
+  await expect.poll(() => px('.qt-desc')).toBe(23.4);
+  await expect(page.getByTestId('text-size')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeInViewport({ ratio: 1 });
+
+  // It's kept, on the title screen and in the game; and normal is normal again.
+  await page.reload();
+  await expect(page.getByTestId('continue')).toBeVisible();
+  expect(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(16 * 1.2 * 1.3, 1);
+  await page.getByTestId('continue').click();
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await expect.poll(() => px('.qt-desc')).toBe(23.4);
+  await pick('normal');
+  await expect.poll(() => px('.qt-desc')).toBe(18);
   expect(errors).toEqual([]);
 });
 

@@ -7,6 +7,7 @@
 import { EMOTES, emoteDef } from '@alloy/protocol';
 import { EMOTE_CLIPS } from '../entities/models/animSets';
 import { h } from './dom';
+import { rem, uiScale } from './textSize';
 
 const KEY = 'alloy-frontier.emote-wheel.v1';
 export const WHEEL_SLOTS = 8;
@@ -114,7 +115,7 @@ export class EmoteWheel {
 
   private point(x: number, y: number): void {
     if (this.editing !== null) return;
-    const i = slotAt(x - this.centre.x, y - this.centre.y);
+    const i = slotAt((x - this.centre.x) / uiScale(), (y - this.centre.y) / uiScale());
     if (i === this.hovered) return;
     this.hovered = i;
     this.el.querySelectorAll('.ew-slot').forEach((s, k) => s.classList.toggle('on', k === i));
@@ -140,7 +141,7 @@ export class EmoteWheel {
           type: 'button',
           class: `ew-slot${EMOTE_CLIPS[id] ? '' : ' still'}${this.editing === i ? ' editing' : ''}`,
           'data-testid': `emote-slot-${i}`,
-          style: `left:${Math.sin(a) * R}px; top:${-Math.cos(a) * R}px`,
+          style: `left:${rem(Math.sin(a) * R)}; top:${rem(-Math.cos(a) * R)}`,
           title: EMOTE_CLIPS[id] ? def?.label ?? id : `${def?.label ?? id} (shown in chat; no animation yet)`,
           onclick: () => (this.editing !== null ? ((this.editing = i), this.render()) : this.choose(i)),
         },

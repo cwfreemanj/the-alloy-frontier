@@ -909,18 +909,23 @@ export class ForgePanel {
     const side = h(
       'div',
       { class: 'hammer-side' },
-      h('div', { class: 'choices strikes' }, ...STRIKE_KINDS.map(strikeBtn)),
+      h(
+        'div',
+        { class: 'choices strikes' },
+        ...STRIKE_KINDS.map(strikeBtn),
+        // After the last strike, not at the foot: always on screen.
+        h(
+          'div',
+          { class: 'strike-aids' },
+          tip(h('button', { class: 'cs-btn small', onclick: () => this.hint() }, 'Hint'), 'Shows the strike that does the most right now'),
+          h('button', { class: 'cs-btn small', onclick: () => ((this.hammer = startHammering(board, this.heat, this.mastery)), this.render()) }, icon('repick'), 'Restart'),
+        ),
+      ),
       gauge('Strikes left', left / st.strikesAllowed, `${left}/${st.strikesAllowed}`, 'Take as long as you like. Tab moves between squares, Enter strikes.'),
       gauge('Stress left', initial ? remaining / initial : 0, `${remaining}/${initial}`, 'Tension trapped in the metal (the numbers). What you leave behind lowers the quality.'),
       gauge('Wasted', Math.min(1, st.overworks / 5), String(st.overworks), `Strikes on metal that had no stress left. ${penalty ? `Each counts as ${penalty} more stress at this heat.` : 'They cost nothing at Dull Red.'}`, st.overworks && penalty ? 'wasted bad' : 'wasted'),
       gauge('Quality', score, pct(score), 'How well the metal is worked: more damage or defense, and it can awaken what sleeps in the piece', 'quality'),
       this.qualityEffects(score),
-      h(
-        'div',
-        { class: 'row' },
-        tip(h('button', { class: 'cs-btn small', onclick: () => this.hint() }, 'Hint'), 'Shows the strike that does the most right now'),
-        h('button', { class: 'cs-btn small', onclick: () => ((this.hammer = startHammering(board, this.heat, this.mastery)), this.render()) }, icon('repick'), 'Restart'),
-      ),
     );
     return h('div', { class: 'hammer' }, grid, side);
   }
