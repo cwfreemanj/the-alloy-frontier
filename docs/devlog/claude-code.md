@@ -3,6 +3,18 @@
 Detailed record of the work Claude did on Alloy Frontier. Newest first. Times are US Eastern. How to write entries: [README.md](README.md).
 Entries up to PR #29 (2026-11-25 14:41) were backfilled from pull requests and git history; later entries are written as the work happens.
 
+## 2026-12-30 09:03 — The playtester's two fixes tried together, and merged on Neal's word
+- **PR:** 206
+- **Asked for:** Neal (30 Dec): "merge both once the checks pass": #205 (the first weapon first), then #206 (the bigger text).
+- **Done:**
+  - #205 is merged into #206's branch, with three small conflicts settled (stations.css, one line of Hud.ts, this log), so what goes live is the same tree that was tested.
+  - Looking at the first quest with the larger text, with every kind of weapon made and in seven window sizes, showed four small faults, all fixed: the forge's row of kinds ran past its edge at 1920 x 1080 with "Axes and maces" or "Bows and staves" open; "To the trail" took three lines in a small window and has a row to itself now; a long message lay over the quest's title at 1100 x 680; a key could be parted from its name in the list of fighting keys.
+- **Not done / deferred:**
+  - The new lines for Orla and the anvil are Chris's to settle; they can change after the merge (they're listed in #205).
+  - OpenGame's copy is still 1.2.2: an update goes up from Chris's account.
+  - #204 waits for Chris.
+- **Verified:** On the two together: npm run typecheck exit 0; npm test 1,461 of 1,461 in 192 files; npm run test:e2e 78 of 78 in 26.9 minutes, with the production build in it and the real cursor never held. The first quest's 17 screens, each kind of weapon's card among them, and the forge's 9 measured in seven window sizes from 1100 x 680 to 2560 x 1440: no text cut off or covered (a name over someone's head can still run past the window's edge, as before). GitHub's main check passed on both branches before this entry.
+
 ## 2026-12-30 08:10 — Text that grows with the window, and a text size setting
 - **Asked for:** Neal (30 Dec): "Yes" to both fixes for the first playtester's note: a weapon to forge in the opening minutes (#205), then bigger text. This is the second, on a branch of its own from main.
 - **Done:**
