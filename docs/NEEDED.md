@@ -14,8 +14,8 @@ the creative director:
 
 - **Upload the update of 30 Dec**, from your account. About 10 minutes. It puts the first weapon at the start of the first quest
   and makes the text larger, two of the things a player asked for on the game's page. Build it from main, or use the file Neal
-  has. Play the private preview first: once OpenGame's review passes the update, it goes live by itself. The judged version
-  stays as it is. How: [submission.md](submission.md), "Updating the game on OpenGame".
+  has. Play the private preview right away: once OpenGame's review passes the update, it goes live by itself. The judged
+  version stays as it is. How: [submission.md](submission.md), "Updating the game on OpenGame".
   - Before you do, read Orla's new lines (they're listed in #205), and change any you like.
 - **Check the licence of "Chunky Knight"**, which the Quarry Sentinel's model is based on, and confirm nothing made for this
   game, such as the Emberhold map, is older than 18 Nov.

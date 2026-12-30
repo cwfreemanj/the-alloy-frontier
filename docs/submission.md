@@ -102,7 +102,8 @@ An entered game can be updated after the close. From OpenGame's guides on [jams]
 [updates](https://docs.opengame.io/guides/updating.md), read on 30 Dec 2026:
 - The judges go on playing the version that was live at the close. Everyone else gets the newest one.
 - Players keep the version they have until the new one passes OpenGame's review. It then **goes live by itself**, with nothing to
-  confirm, so play its private preview first.
+  confirm, so play its private preview as soon as it's there. The preview plays alone: our server lets in only the published
+  address.
 - Saves carry over. At most 5 uploads in 24 hours.
 
 **Until 11 Jan 2027 the judged version plays on our live server too:** no change to the server or its messages that 1.2.2 can't
@@ -115,8 +116,10 @@ To make an update:
    screen may mention accounts: a release was returned for that on 19 Dec.
 3. For a file to hand over, zip what's inside `apps/web/dist`, with `index.html` at the top and forward slashes in the names.
    PowerShell's own zip writes backslashes.
-4. The creative director uploads it from their account as a minor version, with a title and notes for players:
-   `opengame deploy . --minor --update-title "…" --notes-file …`.
+4. The creative director uploads it from their account as a minor version, with a title and notes for players. The command
+   runs on the folder with the built game (or the unpacked zip), not on the project, which the check refuses:
+   `opengame deploy <folder> --minor --update-title "…" --notes-file …`. If the folder isn't linked to the game yet, run
+   `opengame link <folder> --game <id>` first; `opengame games` lists the ids.
 
 ## For agents
 
