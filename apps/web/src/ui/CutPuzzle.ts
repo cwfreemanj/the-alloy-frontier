@@ -8,6 +8,7 @@ import { PATTERNS, canPlace, pieceCells, replayCut, type CutBoard, type CutEvide
 import type { ItemInstance } from '@alloy/item-gen';
 import { clear, h } from './dom';
 import { icon } from './icons';
+import { rem } from './textSize';
 import { hideTip, tip, tipBox } from './Tip';
 
 export interface CutPuzzleOpts {
@@ -134,7 +135,7 @@ export class CutPuzzle {
         return h(
           'div',
           { class: `cut-piece${done ? ' done' : i === b.pieces.length - left.length ? ' next' : ''}` },
-          h('div', { class: 'cut-shape', style: `grid-template-columns:repeat(${w}, 12px)` }, ...Array.from({ length: (Math.max(...cells.map((q) => q[1])) + 1) * w }, (_, k) => h('span', { class: cells.some(([cx, cy]) => cy * w + cx === k) ? 'on' : '' }))),
+          h('div', { class: 'cut-shape', style: `grid-template-columns:repeat(${w}, ${rem(12)})` }, ...Array.from({ length: (Math.max(...cells.map((q) => q[1])) + 1) * w }, (_, k) => h('span', { class: cells.some(([cx, cy]) => cy * w + cx === k) ? 'on' : '' }))),
         );
       }),
     );

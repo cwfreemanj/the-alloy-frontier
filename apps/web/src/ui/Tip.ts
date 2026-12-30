@@ -4,6 +4,7 @@
  * long list of tiles costs nothing.
  */
 import { h } from './dom';
+import { uiScale } from './textSize';
 
 type What = string | (() => string | Node | null);
 const tips = new WeakMap<Element, What>();
@@ -55,15 +56,16 @@ function show(el: Element): void {
 function place(el: Element): void {
   const a = el.getBoundingClientRect();
   const b = box!.getBoundingClientRect();
-  const gap = 10;
+  const k = uiScale();
+  const gap = 10 * k;
   const [W, H] = [window.innerWidth, window.innerHeight];
   let x: number;
   let y: number;
-  if (a.width <= 170) {
+  if (a.width <= 170 * k) {
     x = a.right + gap + b.width <= W - 6 ? a.right + gap : a.left - gap - b.width;
     y = a.top + a.height / 2 - b.height / 2;
   } else {
-    x = a.left + Math.min(24, a.width / 2);
+    x = a.left + Math.min(24 * k, a.width / 2);
     y = a.bottom + gap + b.height <= H - 6 ? a.bottom + gap : a.top - gap - b.height;
   }
   box!.style.left = `${Math.round(Math.max(6, Math.min(W - b.width - 6, x)))}px`;

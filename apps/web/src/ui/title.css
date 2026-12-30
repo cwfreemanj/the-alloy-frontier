@@ -32,7 +32,8 @@
 .ts-word {
   --spread: 0em;
   margin: 0 calc(-0.2em - var(--spread)) 0 0;
-  font: 600 clamp(56px, min(8.4vw, 14vh), 168px) / 1 var(--caps); letter-spacing: calc(0.2em + var(--spread)); text-transform: uppercase;
+  --word: clamp(56px, min(8.4vw, 14vh), 168px);
+  font: 600 var(--word) / 1 var(--caps); letter-spacing: calc(0.2em + var(--spread)); text-transform: uppercase;
   background: linear-gradient(180deg, #fff3dc 12%, #ecc68e 46%, #b27b45 86%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 26px rgba(255, 138, 61, 0.38)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
 }
@@ -59,7 +60,7 @@
 /* This file loads after styles.css: keep a character slot's buttons in a row. */
 .title-card .slot-card .btns { display: flex; }
 .title-panel .char-row > .small, .title-panel .guest .or {
-  font: 500 11px / 1.2 var(--caps); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold);
+  font: 500 12px / 1.2 var(--caps); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold);
 }
 .title-panel .guest .or::before, .title-panel .guest .or::after { background: var(--gold-line); }
 .title-panel .char-card b, .title-panel .slot-card .slot-name, .title-panel .acct-who b { font-family: var(--serif); font-size: 16px; font-weight: 600; }
@@ -69,18 +70,18 @@
 .title-panel .just-play .btn.primary { padding: 13px 16px; font: 600 17px / 1.1 var(--serif); letter-spacing: 0.04em; }
 .title-panel .just-play .play-as b { color: #f0d9b4; font-weight: 600; }
 
-.ts-foot { position: absolute; left: 5vw; bottom: 2.2vh; font-size: 11px; color: rgba(230, 220, 200, 0.42); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.ts-foot { position: absolute; left: 5vw; bottom: 2.2vh; font-size: 12px; color: rgba(230, 220, 200, 0.42); text-shadow: 0 1px 2px #000; pointer-events: none; }
 .ts-credits { pointer-events: auto; padding: 0; border: 0; background: none; font: inherit; color: rgba(236, 198, 142, 0.85); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ts-credits:hover, .ts-credits:focus-visible { color: #fff3dc; }
 .ts-hint {
   position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; pointer-events: none;
-  font: 500 12px / 1 var(--caps); letter-spacing: 0.5em; text-transform: uppercase; color: rgba(214, 170, 110, 0.7);
+  font: 500 13px / 1 var(--caps); letter-spacing: 0.5em; text-transform: uppercase; color: rgba(214, 170, 110, 0.7);
 }
 
 /* Narrow windows: the name above, the choices under it. */
-@media (max-width: 900px) {
+@container page (max-width: 900px) {
   .ts-layout { justify-content: center; padding: max(5vh, 46px) 5vw 6vh; }
-  .ts-word { font-size: clamp(46px, 12vw, 110px); }
+  .ts-word { --word: clamp(46px, 12vw, 110px); }
   .ts-shade { background: radial-gradient(ellipse 120% 90% at 50% 35%, transparent 40%, rgba(6, 4, 3, 0.6) 100%), linear-gradient(180deg, transparent 30%, rgba(8, 6, 5, 0.5)); }
   .ts-foot { left: 5vw; right: 5vw; text-align: center; }
 }
