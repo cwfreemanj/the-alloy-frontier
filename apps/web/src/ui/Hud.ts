@@ -345,7 +345,7 @@ export class Hud {
     // Weapon + abilities
     if (weapon) {
       this.write(this.weaponLine, `<b style="color:${RARITY_COLORS[weapon.result.rarity]}">${itemDisplayName(weapon)}</b> · ${weapon.result.damage} dmg · rating ${weapon.result.rating}${weapon.result.imbuements.length ? ` · <span class="cyan">⚡ ${weapon.result.imbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}</span>` : ''}`);
-    } else this.write(this.weaponLine, 'Unarmed — speak with Orla');
+    } else this.write(this.weaponLine, !session.passed('commission') ? 'Unarmed: speak with Orla' : session.passed('quick_forge') ? 'Unarmed' : 'Unarmed: forge a weapon at the anvil');
     // Worn abilities and their rest, and the hilt a melted blade leaves (docs/awakenings.md).
     const worn = [
       ...awake.worn.map((w) => `<span class="${w.rest > 0 ? 'dim' : 'cyan'}">${IMBUEMENTS[w.id]?.name ?? w.id}${w.rest > 0 ? ` rests ${Math.ceil(w.rest)}s` : ' ready'}</span>`),

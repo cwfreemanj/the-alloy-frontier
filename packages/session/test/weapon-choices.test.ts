@@ -4,10 +4,10 @@ import { CHOICE_FEE } from '@alloy/game-rules';
 import { deserialize, serialize } from '@alloy/save';
 import { Session, applyAction, characterStats, newSessionData, playerHit, type SessionEvent } from '../src';
 
-/** A new character with Orla's longsword in hand, at this longsword mastery. */
+/** A new character with Orla's training sword in hand, at this longsword mastery. */
 function swordsman(level: number, coins = 0): Session {
   const s = new Session(newSessionData(1000));
-  s.talk('orla');
+  s.grantStarterWeapon();
   s.data.progression.weaponMastery.longsword = { level, xp: 0 };
   s.data.inventory = { ...s.data.inventory, coins };
   return s;

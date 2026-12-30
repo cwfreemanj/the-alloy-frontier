@@ -4,7 +4,7 @@
  * validation on every upload that the game runs on load.
  */
 import { validateInventory, type InventoryState } from '@alloy/crafting';
-import { QUESTS, QUEST_LINE, validHonours, validItemBranches, validSkillBars, validWeaponChoices, type ProgressionState, type QuestState } from '@alloy/game-rules';
+import { QUESTS, QUEST_LINE, inTodaysOrder, validHonours, validItemBranches, validSkillBars, validWeaponChoices, type ProgressionState, type QuestState } from '@alloy/game-rules';
 import { hashHex, stableStringify } from '@alloy/item-gen';
 
 export interface NodeState {
@@ -180,6 +180,8 @@ export function deserialize(raw: string): LoadResult {
   if (!validGathered(d.stats?.gathered)) return { ok: false, reason: 'Gathered counts invalid' };
   if (!validExplore(d.explore)) return { ok: false, reason: 'Exploring invalid' };
   if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 32)) return { ok: false, reason: 'Character name invalid' };
+  // A step is saved as a number: one from before the first quest's steps moved is put where that step is now.
+  d.quest = inTodaysOrder(QUEST_LINE[0], d.quest);
   return { ok: true, data: d, source: 'primary' };
 }
 

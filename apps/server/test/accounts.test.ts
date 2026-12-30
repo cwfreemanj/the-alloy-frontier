@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { newDb } from 'pg-mem';
+import { materialTotal } from '@alloy/crafting';
 import { WORLD_PROTOCOL, type WorldServerMsg } from '@alloy/protocol';
 import { serialize } from '@alloy/save';
 import { newSessionData } from '@alloy/session';
@@ -315,7 +316,7 @@ describe('HTTP API and signed-in world', () => {
     };
     c.send(JSON.stringify({ t: 'hello', name: 'x', protocol: WORLD_PROTOCOL, token: reg.token }));
     await waitFor((m) => m.t === 'char');
-    // Stand next to Orla and talk: the server grants the starter sword.
+    // Stand next to Orla and talk: the server hands over the makings of a first weapon.
     c.send(JSON.stringify({ t: 'state', s: { x: -9, y: 0, z: 7.5, yaw: 0, spd: 0, ph: 'idle', atk: null, pr: 0, hp: 200, mhp: 200, wpn: null } }));
     c.send(JSON.stringify({ t: 'act', id: 1, a: { k: 'talk', npc: 'orla' } }));
     expect(await waitFor((m) => m.t === 'actResult' && m.id === 1)).toMatchObject({ ok: true });
@@ -330,8 +331,8 @@ describe('HTTP API and signed-in world', () => {
     server = null;
     const id = (await svc.accountFor(reg.token))!.id;
     const saved = JSON.parse((await svc.getSave(id))!.raw).data;
-    expect(saved.inventory.equipped.weapon).toBeTruthy();
-    expect(saved.quest.stepIndex).toBe(1);
+    expect(materialTotal(saved.inventory, 'iron_ore')).toBe(6);
+    expect(saved.quest).toMatchObject({ stepIndex: 1, order: 2 });
   });
 
   it('joining with slot 2 plays (and saves) the second character, leaving slot 1 alone', async () => {

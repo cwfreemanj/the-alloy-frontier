@@ -41,8 +41,14 @@ test('two players share one world: presence, movement, a shared fight and shared
   await call(b, 'teleport', 6, 12);
   await expect.poll(async () => (await state(a)).world.others.find((o) => o.name.startsWith('Bravo'))?.z, { timeout: 5_000 }).toBeGreaterThan(10);
 
-  // Both take the quest and a sword from Orla, then meet at the same scavenger.
-  for (const p of [a, b]) await p.evaluate(() => (window as unknown as { __alloy: { session: () => { talk: (n: string) => void } } }).__alloy.session().talk('orla'));
+  // Both take the quest from Orla and forge a sword of the makings she gives, then meet at the same scavenger.
+  for (const p of [a, b])
+    await p.evaluate(() => {
+      const s = (window as unknown as { __alloy: { session: () => { talk: (n: string) => void; forge: (r: object) => unknown } } }).__alloy.session();
+      s.talk('orla');
+      s.forge({ txId: 'tx-e2e-first', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 });
+    });
+  await expect.poll(async () => (await state(a)).quest.step).toBe('first_blood');
   const scav = (await state(a)).enemies.find((e) => e.id === 'scav-1')!;
   await call(a, 'teleport', scav.x, scav.z - 2);
   await call(b, 'teleport', scav.x, scav.z + 2);
@@ -252,7 +258,7 @@ test('a raid on Emberhold: the horn, raiders to fight, and a loss that leaves th
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const p = await ctx.newPage();
   await enter(p, 'Defender');
-  await p.evaluate(() => (window as unknown as { __alloy: { session: () => { talk: (n: string) => void } } }).__alloy.session().talk('orla'));
+  await p.evaluate(() => (window as unknown as { __alloy: { session: () => { grantStarterWeapon: () => void } } }).__alloy.session().grantStarterWeapon());
   const raiders = async () => (await state(p)).enemies.filter((e) => e.type === 'raider');
   const banner = p.getByTestId('raid-banner');
 

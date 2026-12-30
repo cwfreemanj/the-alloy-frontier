@@ -21,19 +21,38 @@ export function orlaDialogue(s: Session): DialogueSpec {
       return {
         lines: [
           '"You\'re the new apprentice. Good. The Survey has commissioned a blade for the Dormant Foundry, and I want you to make it."',
-          '"Take this old training sword. Learn to fight on the Ironwood Trail — scavengers there will test you. Bring me iron ore and ironwood from the trail, and ironglass shards from the quarry."',
-          '"Then we\'ll see what your hands can do with ordinary steel. Rather a staff or a bow? You\'ll forge your own, once you\'ve brought me the makings and seen what Bram charges."',
+          '"But nobody goes out of that gate with a borrowed sword. Here: iron, ironwood, a piece of ironglass. It\'ll make any one weapon you like. Sword, axe, staff, bow, whatever suits your hand."',
+          '"The anvil\'s inside the hall. Make it, and we\'ll see how it holds up on the trail."',
         ],
-        options: [{ label: 'Accept the commission (receive Worn Longsword)', kind: 'talk', primary: true }],
+        options: [{ label: 'Accept the commission (receive the makings)', kind: 'talk', primary: true }],
+      };
+    case 'quick_forge':
+      // Nothing in hand and nothing to make it of: she lends a sword, once. After that she says where the iron is.
+      if (s.canBorrowSword())
+        return {
+          lines: ['"Gone already? Take the old training sword off the wall, then. There\'s iron and ironwood up the trail, past the north gate. Fetch enough for a weapon of your own."'],
+          options: [{ label: 'Take the training sword', kind: 'talk', primary: true }],
+        };
+      if (!s.canMakeWeapon())
+        return {
+          lines: ['"Iron and ironwood, up the trail past the north gate, or off Bram\'s shelf if you\'d sooner pay. One of each makes a dagger. More makes something better."'],
+          options: [{ label: 'I\'ll be back', kind: 'close', primary: true }],
+        };
+      return {
+        lines: ['"Start with a Quick Forge: a standard pattern, reliable and plain. Pick what you want to fight with. I\'ll show you the masterwork way when you\'ve brought me better makings."'],
+        options: [
+          { label: 'Use the forge', kind: 'forge', primary: true },
+          { label: 'Later', kind: 'close' },
+        ],
       };
     case 'first_blood':
       return {
-        lines: ['"North gate, then the trail. Light attacks chain three times. Watch for the red glow on the ground — that\'s where a blow will land. Dodge through it or raise your guard."'],
+        lines: ['"North gate, then the trail. The scavengers there will test you and your weapon both. Light attacks chain three times. Watch for the red glow on the ground — that\'s where a blow will land. Dodge through it or raise your guard."'],
         options: [{ label: 'On my way', kind: 'close', primary: true }],
       };
     case 'gather':
       return {
-        lines: ['"Five iron ore, two ironwood, three ironglass. Look for veins with a blue shimmer — rich deposits make better steel. The quarry constructs raise shields: Guardbreaker (R) cracks them."'],
+        lines: ['"Now something better. Five iron ore, two ironwood, three ironglass, and what\'s already in your bag counts. Look for veins with a blue shimmer — rich deposits make better steel. The quarry constructs raise shields: Guardbreaker (R) cracks them."'],
         options: [{ label: 'I\'ll be back', kind: 'close', primary: true }],
       };
     case 'return':
@@ -43,14 +62,6 @@ export function orlaDialogue(s: Session): DialogueSpec {
       };
     case 'compare':
       return { lines: ['"Bram\'s stall is across the square. Go on."'], options: [{ label: 'Of course', kind: 'close', primary: true }] };
-    case 'quick_forge':
-      return {
-        lines: ['"Start with a Quick Forge: a standard pattern, reliable and plain. Then I\'ll show you the masterwork way."'],
-        options: [
-          { label: 'Use the forge', kind: 'forge', primary: true },
-          { label: 'Later', kind: 'close' },
-        ],
-      };
     case 'masterwork':
       return {
         lines: [

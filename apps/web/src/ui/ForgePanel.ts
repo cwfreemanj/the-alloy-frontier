@@ -42,7 +42,7 @@ import {
   type StrikeDir,
   type StrikeKind,
 } from '@alloy/crafting';
-import { PERK_EFFECTS, chosenPerks, smithXpToNext } from '@alloy/game-rules';
+import { PERK_EFFECTS, SKILLS, chosenPerks, isWeaponFamily, smithXpToNext } from '@alloy/game-rules';
 import {
   ARMOR_FINISH_MODS,
   ARMOR_PATTERN_MODS,
@@ -67,6 +67,7 @@ import {
   type TemperStrategy,
 } from '@alloy/item-gen';
 import { RARITY_COLORS } from '../entities/Weapons';
+import { skillIcon } from '../entities/models/skillMoves';
 import { branchGate, branchLabel, durabilityOf, type Session } from '../state/Session';
 import { detailCard, effectRow } from './DetailCard';
 import { clear, h } from './dom';
@@ -121,6 +122,8 @@ const CATEGORIES = [
   { id: 'tools', label: 'Tools', icon: 'tool', families: ['tool'] },
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]['id'];
+/** What a new smith's first forging is for: something to fight with. The rest comes after it. */
+const WEAPONS: readonly CategoryId[] = ['swords', 'maces', 'ranged'];
 const categoryOf = (bp: BlueprintDefinition | undefined): (typeof CATEGORIES)[number] => CATEGORIES.find((c) => (c.families as readonly string[]).includes(bp?.family ?? '')) ?? CATEGORIES[0];
 /** Armor and shields have defense; weapons have damage. */
 const isArmorBp = (bp: BlueprintDefinition | undefined): boolean => bp?.baseDefense !== undefined;
@@ -211,7 +214,7 @@ export class ForgePanel {
     const swords = CRAFTABLE_BLUEPRINTS.filter((b) => b.family === 'longsword');
     const first = swords.find((b) => this.canAfford(b.id)) ?? swords[0] ?? CRAFTABLE_BLUEPRINTS[0];
     this.selectBlueprint(first.id);
-    if (this.session.passed('quick_forge') && !this.session.passed('masterwork')) this.mode = 'masterwork';
+    if (this.masterworkAllowed() && !this.session.passed('masterwork')) this.mode = 'masterwork';
     this.render();
   }
 
@@ -222,11 +225,13 @@ export class ForgePanel {
     return this.tips ?? this.session.data.stats.crafted < 2;
   }
 
-  private quickAllowed(): boolean {
+  /** Orla teaches the Masterwork once she has what she sent you out for. */
+  private masterworkAllowed(): boolean {
     return this.session.passed('compare');
   }
-  private masterworkAllowed(): boolean {
-    return this.session.passed('quick_forge');
+  /** The first weapon is still to be made: the quest's second step. */
+  private get firstWeapon(): boolean {
+    return this.session.step()?.id === 'quick_forge';
   }
 
   private recipe(bp: BlueprintDefinition): Recipe {
@@ -402,8 +407,8 @@ export class ForgePanel {
           icon: 'smithing',
           name: 'Emberhold Forge',
           tabs: [
-            { id: 'quick', icon: 'hammer', label: 'Quick', attrs: { 'data-mode': 'quick' }, shut: shut ?? (this.quickAllowed() ? null : 'See what Bram sells first') },
-            { id: 'masterwork', icon: 'crown', label: 'Masterwork', attrs: { 'data-mode': 'masterwork' }, shut: working ? null : this.masterworkAllowed() ? null : 'Make something with Quick first' },
+            { id: 'quick', icon: 'hammer', label: 'Quick', attrs: { 'data-mode': 'quick' }, shut },
+            { id: 'masterwork', icon: 'crown', label: 'Masterwork', attrs: { 'data-mode': 'masterwork' }, shut: working || this.masterworkAllowed() ? null : 'Orla teaches this when you bring her what she asks for' },
             { id: 'repairs', icon: 'gear', label: 'Repairs', attrs: { 'data-testid': 'forge-repairs-toggle' }, n: worn.length, bad: worn.some((x) => x.d.broken), shut },
           ],
           open: this.view === 'repairs' ? 'repairs' : this.mode,
@@ -423,9 +428,7 @@ export class ForgePanel {
         },
         this.view === 'repairs'
           ? this.renderRepairs(worn)
-          : this.quickAllowed()
-            ? h('div', { class: 'cs-cols craft-cols' }, this.renderList(), this.renderAnvil(), this.card())
-            : h('div', { class: 'craft-wait' }, this.orla('Before you strike iron, go see what Bram sells. Know what coin buys, then show me what your hands can do.', true)),
+          : h('div', { class: 'cs-cols craft-cols' }, this.renderList(), this.renderAnvil(), this.card()),
       ),
     );
     this.drawPiece();
@@ -457,7 +460,7 @@ export class ForgePanel {
   /** The piece over the anvil as it will be made (or was), live in 3D over the pedestal (the flat drawing without WebGL). */
   private drawPiece(): void {
     const show = this.el.querySelector<HTMLElement>('.anvil-show');
-    // Repairs, or Orla's first words: no anvil, and the stage rests off the page until it's back.
+    // Repairs: no anvil, and the stage rests off the page until it's back.
     if (!show) return;
     this.pedestal ??= stationStage(this.quality());
     this.pedestal.mount(show, this);
@@ -479,8 +482,9 @@ export class ForgePanel {
   private renderList(): HTMLElement {
     const inv = this.session.inventory;
     const all = this.allBlueprints();
+    const kinds = this.firstWeapon ? CATEGORIES.filter((c) => WEAPONS.includes(c.id)) : CATEGORIES;
     const bar = kindBar(
-      [...CATEGORIES.map((c) => ({ id: c.id, icon: c.icon, label: c.label, attrs: { 'data-category': c.id } })), { id: 'carried', icon: 'box', label: 'Your materials', attrs: { 'data-testid': 'forge-materials' } }],
+      [...kinds.map((c) => ({ id: c.id, icon: c.icon, label: c.label, attrs: { 'data-category': c.id } })), { id: 'carried', icon: 'box', label: 'Your materials', attrs: { 'data-testid': 'forge-materials' } }],
       this.carried ? 'carried' : this.category,
       (id) => {
         if (this.busy) return;
@@ -587,18 +591,20 @@ export class ForgePanel {
   /** What Orla would tell you right now, in plain words. */
   private adviceNow(): string | null {
     const g = this.process.guide;
+    if (this.result && this.firstMade()) return 'That one is yours, and nobody else’s. Take it out through the north gate and try it on the trail.';
+    if (this.firstWeapon) return 'Pick what you want to fight with. The buttons over the list are swords, axes and maces, and bows and staves. Then press Forge.';
     if (this.result) return 'Look at what your hands made. Compare it with what you carry, then equip it or forge another.';
     if (this.mode === 'quick') return g.quick;
     return this.stage === 'setup' ? g.setup : this.stage === 'heat' ? g.heat : this.stage === 'hammer' ? g.work : this.stage === 'temper' ? g.finish : null;
   }
 
-  private orla(text: string, always = false): HTMLElement {
+  private orla(text: string): HTMLElement {
     return h(
       'div',
       { class: 'orla', 'data-testid': 'forge-guide' },
       icon('smithing'),
       h('p', null, h('b', null, 'Orla'), text),
-      always ? null : tip(h('button', { class: 'cs-close', 'aria-label': 'Hide advice', onclick: () => this.setTips(false) }, icon('close')), 'Hide her advice'),
+      tip(h('button', { class: 'cs-close', 'aria-label': 'Hide advice', onclick: () => this.setTips(false) }, icon('close')), 'Hide her advice'),
     );
   }
 
@@ -1130,6 +1136,19 @@ export class ForgePanel {
     );
   }
 
+  /** The piece just made is a new smith's first weapon, and it's in their hand. */
+  private firstMade(): boolean {
+    return this.session.step()?.id === 'first_blood' && !!this.result && this.session.equipped()?.itemId === this.result.itemId;
+  }
+
+  /** The skill on key 1 of a weapon in hand, on the card while the first quest teaches the keys. */
+  private keyOne(item: ItemInstance): HTMLElement | null {
+    if (this.session.data.quest.completed || this.session.equipped()?.itemId !== item.itemId || !isWeaponFamily(item.family)) return null;
+    const id = this.session.skillBarOf(item.family)[0];
+    const sk = id ? SKILLS[id] : null;
+    return sk ? h('div', { class: 'forge-skill', 'data-testid': 'forge-skill' }, icon(skillIcon(sk.id)), h('p', null, h('b', null, sk.name), h('kbd', null, '1'), h('span', null, sk.description))) : null;
+  }
+
   private madeCard(item: ItemInstance): HTMLElement {
     // In any slot (armor and shields go in their own).
     const worn = slotOf(this.session.inventory, item.itemId) !== null;
@@ -1144,6 +1163,7 @@ export class ForgePanel {
       `${typeName(item)} · ${tierText(item)}`,
       ratingBadge(item, before, worn),
       [
+        this.keyOne(item),
         gearStats(item, before),
         gearEffects(item),
         gearMakings(item),
@@ -1153,7 +1173,9 @@ export class ForgePanel {
         h('details', { class: 'bag-more' }, h('summary', null, icon('info'), `${sourceLabel(item)}, by ${item.forge.makerName}`), h('div', { class: 'prov' }, provenanceText(item))),
       ],
       [
-        h('button', { class: 'cs-btn primary bag-main', disabled: worn, 'data-testid': 'equip-result', onclick: () => (this.onEquip(item.itemId), this.render()) }, worn ? 'Equipped' : 'Equip now'),
+        this.firstMade()
+          ? h('button', { class: 'cs-btn primary bag-main own-row', 'data-testid': 'to-the-trail', onclick: () => this.onClose() }, 'To the trail')
+          : h('button', { class: 'cs-btn primary bag-main', disabled: worn, 'data-testid': 'equip-result', onclick: () => (this.onEquip(item.itemId), this.render()) }, worn ? 'Equipped' : 'Equip now'),
         h('button', { class: 'cs-btn', onclick: () => (this.resetMasterwork(), this.render()) }, icon('repick'), 'Forge another'),
       ],
     );
