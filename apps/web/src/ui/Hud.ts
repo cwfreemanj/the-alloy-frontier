@@ -7,13 +7,14 @@ import type { RaidInfo } from '@alloy/protocol';
 import { durabilityOf, holdsShield } from '@alloy/session';
 import type { Session } from '../state/Session';
 import { PATH, RIVERS, riverSamples, type Zone } from '@alloy/world';
-import { h } from './dom';
+import { h, tellHeight } from './dom';
 import { trackerHtml } from './Quests';
 import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { drawMinimapGround, type MapImage } from './mapPaint';
 import { icon } from './icons';
 import { SLOT_DEFS } from './Slots';
+import { rem } from './textSize';
 
 interface SlotRefs {
   el: HTMLElement;
@@ -182,6 +183,9 @@ export class Hud {
     this.death = h('div', { class: 'death' }, 'YOU HAVE FALLEN');
     this.vignette = h('div', { class: 'vignette' });
     this.hurtFlash = h('div', { class: 'hurt-flash', 'data-testid': 'hurt-flash' });
+    const vitals = h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery, this.wear);
+    // (One or two rows of chips: what's under the vitals starts where they end.)
+    tellHeight(vitals, '--vitals-height');
     this.root = h(
       'div',
       { class: 'hud' },
@@ -190,7 +194,7 @@ export class Hud {
       this.labels,
       this.reticle,
       h('div', { class: 'crosshair' }),
-      h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery, this.wear),
+      vitals,
       h('div', { class: 'hud-objective' }, this.minimap, this.zoneLabel, this.objective),
       h('div', { class: 'hud-bottom' }, this.brew.el, this.weaponLine, this.wornLine, abilities),
       this.prompt,
@@ -327,8 +331,8 @@ export class Hud {
       this.drawWear(session);
     }
     const hpPct = (combat.health / combat.maxHealth) * 100;
-    // (Of the track inside the bar's frame: 12px of it at each end, its rivets.)
-    const ofTrack = (pct: number): string => `calc((100% - 24px) * ${(Math.max(0, Math.min(100, pct)) / 100).toFixed(4)})`;
+    // (Of the track inside the bar's frame: 12 design pixels of it at each end, its rivets.)
+    const ofTrack = (pct: number): string => `calc((100% - ${rem(24)}) * ${(Math.max(0, Math.min(100, pct)) / 100).toFixed(4)})`;
     this.hpFill.style.width = ofTrack(hpPct);
     this.hpGhost.style.width = ofTrack(hpPct);
     this.write(this.hpLabel, `<span>HEALTH</span><span>${Math.ceil(combat.health)} / ${combat.maxHealth}</span>`);

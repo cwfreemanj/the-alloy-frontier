@@ -1048,8 +1048,61 @@ test('text size: what is read in play is 18px at 1920x1080 and 24px at 2560x1440
   await page.getByTestId('continue').click();
   await expect.poll(async () => (await state(page)).modal).toBeNull();
   await expect.poll(() => px('.qt-desc')).toBe(23.4);
+  // A full health bar ends as far from its frame's end as it starts from it: it ran over its rivet at a larger size (30 Dec 2026).
+  const ends = await page.locator('.hud-vitals .bar.hp').evaluate((bar) => {
+    const [frame, fill] = [bar, bar.querySelector('.fill')!].map((e) => e.getBoundingClientRect());
+    return { start: fill.left - frame.left, end: frame.right - fill.right };
+  });
+  expect(ends.start).toBeGreaterThan(15);
+  expect(Math.abs(ends.start - ends.end)).toBeLessThan(1);
   await pick('normal');
   await expect.poll(() => px('.qt-desc')).toBe(18);
+  expect(errors).toEqual([]);
+});
+
+test('the left side of the screen: a party of five under two rows of chips, the chat under them, and its older lines a scroll away', async ({ page }) => {
+  const errors = await newGame(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(async () => {
+    const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
+    const s = a.session() as { data: { quest: { stepIndex: number }; progression: { weaponMastery: Record<string, { level: number; xp: number }> } } };
+    s.data.quest.stepIndex = 8;
+    s.data.progression.weaponMastery.longsword = { level: 12, xp: 0 };
+    for (const id of ['iron_longsword', 'iron_shield', 'iron_helmet', 'iron_chestplate', 'iron_platelegs', 'iron_pauldrons', 'iron_gauntlets', 'iron_sabatons', 'iron_band', 'ironglass_ring', 'ember_pendant', 'emberleaf_cloak']) await a.wear(id);
+    const g = a.game as unknown as { party: { receive: (m: unknown) => void }; chat: { receive: (m: unknown) => void } };
+    g.party.receive({ t: 'party', party: { id: 'p', leader: '1', members: [1, 2, 3, 4, 5].map((n) => ({ id: `${n}`, name: `Member ${n}` })) } });
+    for (let n = 1; n <= 30; n++) g.chat.receive({ t: 'chat', ch: 'say', from: '1', name: 'Member 1', text: `line ${n}` });
+  });
+  await expect(page.locator('.hud-wear .chip')).toHaveCount(15);
+
+  // Each starts under the one above it; the chat's log is the one to give way.
+  const box = (id: string) => page.getByTestId(id).evaluate((e) => ({ top: e.getBoundingClientRect().top, foot: e.getBoundingClientRect().bottom }));
+  await expect.poll(async () => (await box('hud-wear')).foot - (await box('hud-wear')).top).toBeGreaterThan(50);
+  await expect.poll(async () => (await box('party')).top - (await box('hud-wear')).foot).toBeGreaterThan(4);
+  await expect.poll(async () => (await box('chat-log')).top - (await box('party')).foot).toBeGreaterThan(4);
+
+  // The newest line shows. With the chat open its log scrolls back to the oldest, stays there as another line comes in,
+  // and is at the newest again once the chat is closed.
+  const log = page.getByTestId('chat-log');
+  const shows = (text: string) =>
+    log.evaluate((e, t) => {
+      const l = [...e.querySelectorAll('.chat-line')].find((x) => x.textContent!.endsWith(` ${t}`))?.getBoundingClientRect();
+      const r = e.getBoundingClientRect();
+      return !!l && l.top >= r.top - 1 && l.bottom <= r.bottom + 1;
+    }, text);
+  await expect.poll(() => shows('line 30')).toBe(true);
+  expect(await shows('line 1')).toBe(false);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('chat-input')).toBeFocused();
+  await expect.poll(() => shows('line 30')).toBe(true);
+  await log.hover();
+  await page.mouse.wheel(0, -3000);
+  await expect.poll(() => shows('line 1')).toBe(true);
+  await page.evaluate(() => (window as unknown as { __alloy: { game: { chat: { system: (t: string) => void } } } }).__alloy.game.chat.system('and one more'));
+  await page.waitForTimeout(200);
+  expect(await shows('line 1')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => shows('one more')).toBe(true);
   expect(errors).toEqual([]);
 });
 

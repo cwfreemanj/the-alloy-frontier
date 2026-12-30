@@ -100,6 +100,9 @@ export class ChatBox {
   /** Emotes players started (for their animation): id -> emote and when it started. */
   readonly emotes = new Map<string, { e: string; at: number }>();
   typing = false;
+  /** In the open chat: is its log at the newest line, or has the player scrolled up to read older ones? */
+  private atEnd = true;
+  private scrolledTo = 0;
   /** The log's lines, and whose they are (an account's character, or a guest). */
   private shown: Shown[] = [];
   private logOf: string | null = null;
@@ -107,6 +110,16 @@ export class ChatBox {
   constructor(private hooks: ChatHooks) {
     this.accounts = hooks.accounts !== false;
     this.log = h('div', { class: 'chat-log', 'data-testid': 'chat-log', role: 'log', 'aria-live': 'polite' });
+    this.log.addEventListener('scroll', () => {
+      const { scrollTop, scrollHeight, clientHeight } = this.log;
+      // (Only a scroll up leaves the newest line: the log changing size under a still one doesn't.)
+      this.atEnd = scrollHeight - scrollTop - clientHeight < 8 || (this.atEnd && scrollTop >= this.scrolledTo);
+      this.scrolledTo = scrollTop;
+    });
+    // Scrolling with the bar at its side doesn't take the focus from the chat box, which would close it.
+    this.log.addEventListener('mousedown', (e) => e.preventDefault());
+    // Less room for it (a party's list above, the emotes below): the newest line stays in sight.
+    new ResizeObserver(() => this.toEnd()).observe(this.log);
     this.chanBtn = h('button', { class: 'chat-chan', type: 'button', title: 'Change channel', 'data-testid': 'chat-channel', onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => this.cycle() }, 'Say');
     this.input = h('input', { class: 'chat-input', type: 'text', maxlength: String(CHAT_LIMITS.maxLength + 40), placeholder: 'Say something… (/help)', 'data-testid': 'chat-input', 'aria-label': 'Chat message' });
     this.emoteMenu = h(
@@ -139,6 +152,7 @@ export class ChatBox {
       e.stopPropagation();
       if (e.key === 'Enter') {
         e.preventDefault();
+        this.atEnd = true;
         const sent = this.submit(this.input.value);
         this.input.value = '';
         if (sent !== 'keep') this.close();
@@ -164,7 +178,7 @@ export class ChatBox {
 
   open(prefill = ''): void {
     if (this.typing) return;
-    this.typing = true;
+    this.typing = this.atEnd = true;
     this.el.classList.add('open');
     this.hooks.opened();
     this.input.value = prefill;
@@ -177,8 +191,14 @@ export class ChatBox {
     this.el.classList.remove('open');
     this.emoteMenu.classList.remove('open');
     this.people.close();
+    this.toEnd();
     if (document.activeElement === this.input) this.input.blur();
     this.hooks.closed();
+  }
+
+  /** Keep the newest line in sight, unless older ones are being read. */
+  private toEnd(): void {
+    if (!this.typing || this.atEnd) this.log.scrollTop = this.log.scrollHeight;
   }
 
   private cycle(): void {
@@ -320,7 +340,7 @@ export class ChatBox {
     this.shown = [...kept, ...(this.logOf === null ? this.shown : [])].slice(-MAX_LINES);
     this.logOf = who;
     this.log.replaceChildren(...this.shown.map((l) => this.render(l)));
-    this.log.scrollTop = this.log.scrollHeight;
+    this.toEnd();
     this.store();
   }
 
@@ -418,7 +438,7 @@ export class ChatBox {
     if (this.shown.length > MAX_LINES) this.shown.splice(0, this.shown.length - MAX_LINES);
     this.log.append(this.render(l));
     while (this.log.childElementCount > MAX_LINES) this.log.firstElementChild!.remove();
-    this.log.scrollTop = this.log.scrollHeight;
+    this.toEnd();
     this.store();
   }
 

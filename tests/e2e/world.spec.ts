@@ -391,6 +391,12 @@ test('parties: invite by name, join with Y, party list with health, party chat, 
     await expect(p.getByTestId('party-member-Follower (guest)')).toBeVisible();
   }
   await expect(b.getByTestId('party-invite')).toBeHidden();
+  // The list starts under your own bars and what you wear, not over them (30 Dec 2026).
+  for (const p of [a, b]) {
+    const [worn, list] = [await p.getByTestId('hud-wear').boundingBox(), await p.getByTestId('party').boundingBox()];
+    expect(worn!.height).toBeGreaterThan(10);
+    expect(list!.y).toBeGreaterThan(worn!.y + worn!.height);
+  }
   // Health bars fill from the members' state.
   await expect.poll(async () => b.getByTestId('party-member-Leader (guest)').locator('.fill').evaluate((el) => (el as HTMLElement).style.width), { timeout: 5_000 }).toBe('100%');
 
