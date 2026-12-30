@@ -40,6 +40,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .boot-loading { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; background: #050403; font: 500 15px 'Cinzel', var(--display); color: #c9974f; letter-spacing: 0.24em; text-transform: uppercase; }
 
 /* ---------- HUD ---------- */
+/*
+ * The vitals (30 Dec 2026, the creative director: "a touch of that rustic sheen and charm"): bars set in a forged iron
+ * frame, riveted at the ends, the health glowing like hot metal and the stamina like brass, each with a sheen along its
+ * top. The frame's own look is .bar.hp and .bar.st only: the enemies', party's and players' small bars keep theirs.
+ */
 .hud-vitals { position: absolute; top: 18px; left: 20px; width: 330px; display: grid; gap: 6px; }
 .bar { position: relative; height: 20px; background: rgba(10, 10, 12, 0.75); border: 1px solid var(--steel); border-radius: 2px; overflow: hidden; }
 .bar > .fill { position: absolute; inset: 0 auto 0 0; transition: width 0.08s linear; }
@@ -48,6 +53,52 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .bar.st > .fill { background: linear-gradient(90deg, #8d6f22, var(--stamina)); }
 .bar.st.low > .fill { background: linear-gradient(90deg, #7a3a1a, #d97a2a); }
 .bar > .label { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; letter-spacing: 0.04em; }
+.hud-vitals .bar.hp, .hud-vitals .bar.st {
+  overflow: visible; border: 0; border-radius: 4px; padding: 3px 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 228, 190, 0.18), rgba(255, 228, 190, 0) 40%, rgba(0, 0, 0, 0.35)),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.025) 0 2px, rgba(0, 0, 0, 0.04) 2px 5px),
+    linear-gradient(180deg, #3a332c, #1c1915);
+  box-shadow: 0 0 0 1px #0b0a08, inset 0 1px 0 rgba(255, 215, 160, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.hud-vitals .bar.hp { height: 26px; }
+.hud-vitals .bar.st { height: 18px; width: 86%; }
+/* The well the metal runs in, and the rivets at its ends. */
+.hud-vitals .bar.hp::before, .hud-vitals .bar.st::before { content: ''; position: absolute; inset: 3px 12px; border-radius: 2px; background: rgba(6, 5, 4, 0.85); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 210, 150, 0.12); }
+.hud-vitals .bar.hp::after, .hud-vitals .bar.st::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 4px;
+  background:
+    radial-gradient(circle at 6px 50%, #d8b47a 0 1.6px, #6a4e2c 2.4px, transparent 3px),
+    radial-gradient(circle at calc(100% - 6px) 50%, #d8b47a 0 1.6px, #6a4e2c 2.4px, transparent 3px);
+}
+.hud-vitals .bar.hp > .fill, .hud-vitals .bar.hp > .ghost, .hud-vitals .bar.st > .fill, .hud-vitals .bar.st > .ghost { inset: 3px auto 3px 12px; border-radius: 2px; }
+.hud-vitals .bar.hp > .fill {
+  background: linear-gradient(180deg, rgba(255, 210, 170, 0.55), rgba(255, 210, 170, 0) 45%, rgba(60, 0, 0, 0.35)), linear-gradient(90deg, #5e140c, #a42a1a 45%, #e0542e 92%, #ff9a5a);
+  box-shadow: 0 0 10px rgba(230, 70, 30, 0.45);
+}
+.hud-vitals .bar.st > .fill {
+  background: linear-gradient(180deg, rgba(255, 240, 190, 0.6), rgba(255, 240, 190, 0) 45%, rgba(40, 20, 0, 0.35)), linear-gradient(90deg, #6a4a14, #b0862c 50%, #e6c25a 92%, #fff0a8);
+  box-shadow: 0 0 8px rgba(230, 180, 70, 0.35);
+}
+.hud-vitals .bar.st.low > .fill { background: linear-gradient(180deg, rgba(255, 220, 170, 0.55), rgba(255, 220, 170, 0) 45%), linear-gradient(90deg, #6a2a10, #c4561c 70%, #ff8a3d); animation: st-low 0.9s ease-in-out infinite alternate; }
+@keyframes st-low { to { filter: brightness(1.35); } }
+.hud-vitals .bar.hp > .ghost { background: rgba(255, 214, 170, 0.32); }
+.hud-vitals .bar > .label { inset: 0 14px; padding: 0 6px; font-family: var(--display); letter-spacing: 0.12em; font-variant: small-caps; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8); color: #f6e9d6; }
+.hud-vitals .bar > .label span:last-child { font-family: var(--mono); letter-spacing: 0.02em; font-variant: normal; }
+.hud-vitals .bar.st > .label { font-size: 12px; }
+/* Durability (30 Dec 2026): a chip for each item worn or held, its bar beneath. */
+.hud-wear { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
+.hud-wear .chip { position: relative; width: 26px; height: 28px; display: grid; justify-items: center; align-content: start; padding-top: 3px; border-radius: 3px; color: #d8cbb4; background: linear-gradient(180deg, #2c2722, #15130f); box-shadow: 0 0 0 1px #0b0a08, inset 0 1px 0 rgba(255, 215, 160, 0.18), 0 2px 5px rgba(0, 0, 0, 0.5); }
+.hud-wear .chip .ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px #000); }
+.hud-wear .chip .dur { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, 0.7); overflow: hidden; }
+.hud-wear .chip .dur > i { display: block; height: 100%; background: #8fd27a; border-radius: 2px; }
+.hud-wear .chip.worn .dur > i { background: #e6c25a; }
+.hud-wear .chip.low { color: #ffcf8a; box-shadow: 0 0 0 1px #6a3a10, 0 0 8px rgba(255, 138, 61, 0.45), inset 0 1px 0 rgba(255, 215, 160, 0.2); }
+.hud-wear .chip.low .dur > i { background: #ff8a3d; }
+.hud-wear .chip.broken { color: #ff8070; background: linear-gradient(180deg, #3a1a16, #1a0c0a); box-shadow: 0 0 0 1px #8a2a1a, 0 0 10px rgba(255, 80, 50, 0.55); animation: wear-broken 1.2s ease-in-out infinite alternate; }
+.hud-wear .chip.broken::after { content: ''; position: absolute; inset: 4px 6px 7px; background: linear-gradient(115deg, transparent 46%, #ff6a50 47% 53%, transparent 54%); opacity: 0.9; }
+@keyframes wear-broken { to { box-shadow: 0 0 0 1px #c0402a, 0 0 14px rgba(255, 80, 50, 0.85); } }
+.hud-wear .gap { width: 6px; }
 /* Who you are: your name and coins on one line, your levels on the next. */
 .hud-mastery { display: grid; gap: 2px; font-size: 14px; color: #c6beb1; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.7); }
 .hud-mastery b { color: #fff; font-weight: 600; }
@@ -73,22 +124,34 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .hud-bottom { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; }
 .weapon-line { font-size: 14px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 .weapon-line b { color: var(--text); }
-.abilities { display: flex; gap: 6px; }
-.slot { position: relative; width: 62px; height: 62px; background: rgba(16, 17, 20, 0.85); border: 1px solid var(--steel); border-radius: 3px; display: grid; place-items: center; overflow: hidden; }
-.slot .name { font-size: 12px; text-align: center; line-height: 1.1; padding: 0 2px; color: var(--text); }
-.slot .key { position: absolute; top: 2px; left: 3px; font-size: 13px; color: var(--ember); font-family: var(--mono); }
-.slot .cost { position: absolute; bottom: 2px; right: 3px; font-size: 12px; color: var(--stamina); font-family: var(--mono); }
-.slot .cd { position: absolute; inset: auto 0 0 0; background: rgba(0, 0, 0, 0.72); }
-.slot .cdtext { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 18px; font-weight: 700; }
-.slot.locked { opacity: 0.4; }
-.slot.imbued { border-color: var(--cyan-deep); box-shadow: inset 0 0 12px rgba(79, 227, 255, 0.25); }
-.slot.flash { border-color: var(--bad); }
-.slot-gap { width: 10px; }
-.slot.skill-slot { border-color: rgba(201, 151, 79, 0.45); }
-.slot.skill-slot .key { color: #ffd27a; }
-.slot.potion-slot.healing_salve { border-color: rgba(127, 210, 138, 0.55); }
-.slot.potion-slot.stamina_tonic { border-color: rgba(217, 180, 74, 0.55); }
-.slot.potion-slot .key { color: #bff0c4; }
+/*
+ * The ability bar (30 Dec 2026, the creative director: "more stylized to match the game ... cleaner and sleek"): one
+ * forged strip, each key a dark iron socket with a bevelled rim, its key on a small brass-edged tab, a thin coloured line
+ * along the foot saying what kind of key it is (moves ember, skills gold, potions their own). The one in use glows.
+ */
+.abilities { display: flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 6px; background: linear-gradient(180deg, rgba(40, 35, 30, 0.82), rgba(16, 14, 12, 0.88)); box-shadow: 0 0 0 1px #0b0a08, inset 0 1px 0 rgba(255, 215, 160, 0.16), 0 6px 18px rgba(0, 0, 0, 0.55); }
+.slot { --tone: var(--ember); position: relative; width: 60px; height: 66px; border: 1px solid #4a4038; border-radius: 4px; display: grid; place-items: start center; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 200, 140, 0.1), rgba(255, 200, 140, 0) 60%), linear-gradient(180deg, #24201c, #121010);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.18), inset 0 -2px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(0, 0, 0, 0.8);
+  transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s, opacity 0.2s; }
+.slot::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--tone); opacity: 0.75; box-shadow: 0 0 6px var(--tone); }
+.slot .name { font-size: 12px; text-align: center; line-height: 1.05; padding: 0 3px; margin-top: 20px; color: #eadcc6; font-family: var(--display); letter-spacing: 0.02em; text-shadow: 0 1px 2px #000; }
+.slot .key { position: absolute; top: 3px; left: 3px; min-width: 16px; padding: 0 3px; font-size: 12px; line-height: 15px; text-align: center; color: #ffcf96; font-family: var(--mono); font-weight: 700; border-radius: 3px; background: linear-gradient(180deg, #3a2a1c, #1e1610); box-shadow: 0 0 0 1px rgba(201, 151, 79, 0.5), inset 0 1px 0 rgba(255, 220, 170, 0.2); }
+/* (Under its name, the slot's whole width: in a corner, a two-line name or a long key ran into it.) */
+.slot .cost { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; font-size: 12px; line-height: 13px; color: var(--stamina); font-family: var(--mono); text-shadow: 0 1px 2px #000; }
+.slot .cd { position: absolute; inset: auto 0 0 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.82)); box-shadow: 0 -1px 0 rgba(255, 180, 110, 0.35); }
+.slot .cdtext { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 18px; font-weight: 700; text-shadow: 0 1px 3px #000; }
+.slot.locked { opacity: 0.38; filter: saturate(0.4); }
+.slot.locked::after { opacity: 0.25; box-shadow: none; }
+.slot[style*='border-color: var(--ember)'], .slot[style*='border-color: var(--cyan)'] { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.3), 0 0 12px rgba(255, 138, 61, 0.5); }
+.slot.imbued { --tone: var(--cyan); border-color: var(--cyan-deep); box-shadow: inset 0 0 12px rgba(79, 227, 255, 0.25), inset 0 1px 0 rgba(200, 245, 255, 0.2); }
+.slot.flash { border-color: var(--bad); box-shadow: 0 0 10px rgba(255, 90, 70, 0.6); }
+.slot-gap { width: 1px; height: 44px; margin: 0 5px; background: linear-gradient(180deg, transparent, rgba(201, 151, 79, 0.5), transparent); }
+.slot.skill-slot { --tone: #e0b25a; border-color: rgba(201, 151, 79, 0.5); }
+.slot.skill-slot .key { color: #ffe2a8; }
+.slot.potion-slot.healing_salve { --tone: #7fd28a; border-color: rgba(127, 210, 138, 0.5); }
+.slot.potion-slot.stamina_tonic { --tone: var(--stamina); border-color: rgba(217, 180, 74, 0.5); }
+.slot.potion-slot .key { color: #d6f6da; }
 
 .prompt { position: absolute; bottom: 152px; left: 50%; transform: translateX(-50%); background: rgba(16,17,20,0.85); border: 1px solid var(--steel); padding: 7px 14px; border-radius: 3px; font-size: 16px; display: none; white-space: nowrap; }
 .prompt kbd, kbd { font-family: var(--mono); background: var(--panel-3); border: 1px solid var(--steel-light); border-bottom-width: 2px; padding: 0 5px; border-radius: 3px; color: var(--ember); font-size: 14px; }
@@ -122,12 +185,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .raid-banner[data-phase='won'] { background: rgba(14, 34, 20, 0.8); border-color: rgba(90, 210, 130, 0.55); box-shadow: none; }
 .raid-banner[data-phase='won'] .n { color: #b8f0c8; }
 .world-labels { position: absolute; inset: 0; }
-.enemy-bar { position: absolute; width: 104px; transform: translate(-50%, -100%); display: grid; gap: 2px; justify-items: center; }
+/* As wide as its widest line, never less than its bar: a long name in a box of the bar's width spilled out to the right
+   only, and the name and bar, centred in what it spilled into, sat off to the right of the enemy (30 Dec 2026). */
+.enemy-bar { position: absolute; width: max-content; min-width: 104px; transform: translate(-50%, -100%); display: grid; gap: 2px; justify-items: center; }
 .enemy-bar .nm { font-size: 14px; text-shadow: 0 1px 2px #000; white-space: nowrap; display: flex; gap: 5px; align-items: baseline; }
 .enemy-bar .nm .lv { font-weight: 800; font-size: 14px; }
 .enemy-bar .nm .tag { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: #ffb347; border: 1px solid rgba(255, 179, 71, 0.6); border-radius: 3px; padding: 0 3px; }
 .enemy-bar .bar { height: 7px; width: 104px; }
-.enemy-bar.elite { width: 176px; }
+.enemy-bar.elite { min-width: 176px; }
 .enemy-bar.elite .bar { width: 176px; height: 9px; }
 .enemy-bar .state { font-size: 13px; color: #ffd27a; font-weight: 700; letter-spacing: 0.08em; }
 .npc-label { position: absolute; transform: translate(-50%, -100%); text-align: center; text-shadow: 0 1px 3px #000; }

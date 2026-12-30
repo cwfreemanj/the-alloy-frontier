@@ -30,5 +30,7 @@ export const GENERATOR_VERSION: number;
 export const EQUIPMENT_TYPES: Array<{ id: string }>;
 export function generateEquipment(type: string, spec?: { seed?: string; rarity?: string; blend?: string; ingredients?: EquipmentIngredients; shape?: string; size?: number; profile?: number }): EquipmentRecipe;
 /** The workshop's Ch36 mannequin: height (m) and T-pose bone positions (m, facing +Z, its left on +X). */
+/** Across a left foot, the middle of a boot `z` along it: under the ankle at the heel, out toward the toes ahead. */
+export function footCx(z: number): number;
 export const MANNEQUIN: { height: number; bones: Record<string, [number, number, number]>; torso: Array<[number, number, number, number, number]>; leg: Array<[number, number, number, number, number]>; arm: Array<[number, number, number, number, number]>; foot: [[number, number, number], [number, number, number]] };
 export const RARITIES: Array<{ id: string; label: string }>;

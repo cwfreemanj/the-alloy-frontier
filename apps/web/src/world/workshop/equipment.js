@@ -935,15 +935,25 @@ function legs(k, shape) {
 }
 
 /** Foot: loft along +z (heel to toe) for the left foot; ring "z" maps to world -y. */
+/**
+ * Across a left foot, the middle of a boot `z` along it: under the ankle at the heel, out toward the toes ahead, as a foot
+ * turns out (30 Dec 2026, the creative director: the boot's leg stood off the middle of its foot, which ran on one line
+ * through the middle of the foot's box, 2 cm outside the ankle).
+ */
+export function footCx(z) {
+  const [mn, mx] = MANNEQUIN.foot;
+  const t = Math.min(1, Math.max(0, (z + 0.02) / 0.14));
+  return lerp(legAt(0.11).cx, (mn[0] + mx[0]) / 2, t * t * (3 - 2 * t));
+}
 function footLoft(grow, toeLen = 1, height = 1) {
   const [mn, mx] = MANNEQUIN.foot;
-  const cx = (mn[0] + mx[0]) / 2;
   const z0 = mn[2] - grow * 0.6;
   const z1 = mx[2] + 0.012 + (toeLen - 1) * 0.08;
-  const prof = [[0, 0.035, 0.08], [0.18, 0.045, 0.1], [0.42, 0.05, 0.085], [0.7, 0.054, 0.06], [0.88, 0.05, 0.042], [1, 0.032, 0.028]];
+  const prof = [[0, 0.035, 0.08], [0.1, 0.041, 0.093], [0.18, 0.045, 0.1], [0.3, 0.048, 0.094], [0.42, 0.05, 0.085], [0.56, 0.052, 0.072], [0.7, 0.054, 0.06], [0.88, 0.05, 0.042], [1, 0.032, 0.028]];
   return prof.map(([t, hx, h]) => {
     const H = h * height + grow;
-    return [lerp(z0, z1, t), cx, -(H / 2), hx + grow * 0.8, H / 2, H / 2];
+    const z = lerp(z0, z1, t);
+    return [z, footCx(z), -(H / 2), hx + grow * 0.8, H / 2, H / 2];
   });
 }
 
@@ -956,7 +966,7 @@ function boots(k, shape) {
     const footRole = shape === 'sabatons' ? 'plate' : 'leather';
     k.add('loft', 'Foot', footRole, { pos: [0, soleH, 0], rot: [90, 0, 0], p: { pts: footLoft(0.012, pointed, shape === 'field' ? 1.1 : 1), power: 2.4, thick: 0, seg: 16 } });
     const [mn, mx] = MANNEQUIN.foot;
-    const cx = (mn[0] + mx[0]) / 2;
+    const cx = footCx;
     k.add('loft', 'Sole', 'dark', { pos: [0, soleH, 0], rot: [90, 0, 0], p: { pts: footLoft(0.016, pointed, 0.2).map((q) => [q[0], q[1], soleH / 2, q[3] + 0.003, soleH / 2, soleH / 2]), power: 3, thick: 0, seg: 14 } });
     const top = shape === 'pointed' || shape === 'leather' ? 0.34 : shape === 'field' ? 0.26 : 0.3;
     const shaftRole = shape === 'sabatons' ? 'plate' : shape === 'trail' ? 'leather' : 'leather';
@@ -965,7 +975,7 @@ function boots(k, shape) {
       case 'sabatons':
         for (let i = 0; i < 4; i++) {
           const z = lerp(0.03, 0.15, i / 3);
-          k.add('sphere', 'Sabaton lame', i % 2 ? 'trim' : 'plate', { pos: [cx, 0.035 + (0.08 - i * 0.016), z], rot: [-12 - i * 5, 0, 0], scale: [1, 0.42, 0.6], p: { r: 0.06 - i * 0.004, seg: 14, hemi: true } });
+          k.add('sphere', 'Sabaton lame', i % 2 ? 'trim' : 'plate', { pos: [cx(z), 0.035 + (0.08 - i * 0.016), z], rot: [-12 - i * 5, 0, 0], scale: [1, 0.42, 0.6], p: { r: 0.06 - i * 0.004, seg: 14, hemi: true } });
         }
         rim(k, L, top, 0.016, 0.005, 'trim', 'Cuff rim');
         k.feature('articulated sabatons');
@@ -975,29 +985,42 @@ function boots(k, shape) {
       case 'pointed': {
         const straps = shape === 'trail' ? 3 : 2;
         for (let i = 0; i < straps; i++) {
-          const y = 0.1 + i * ((top - 0.12) / straps);
+          // (From above the ankle, where the leg has flared down onto the foot: 30 Dec 2026.)
+          const y = 0.135 + i * ((top - 0.15) / straps);
           rim(k, L, y, 0.016, 0.0045, 'leather', 'Strap', 0);
           k.add('box', 'Buckle', 'trim', { pos: L.pt(y, Math.PI / 2, 0.018), p: { w: 0.008, h: 0.018, d: 0.014 } });
         }
         k.add('loft', 'Cuff', 'leather', { tint: k.roles.dark.tint, p: { pts: loftAlong(top - 0.03, top + 0.02, 2, legAt, 0.02, (t) => t * 0.008), power: 2.3, thick: 0.004, seg: 18 } });
-        if (shape === 'trail') for (let i = 0; i < 5; i++) k.rivet([cx + (i % 2 ? 0.03 : -0.03), 0.004, lerp(-0.06, 0.14, i / 4)], 0.005, 'dark');
-        if (shape === 'pointed') k.add('cone', 'Toe point', 'trim', { pos: [cx, 0.03, mx[2] + 0.05], rot: [90, 0, 0], p: { r: 0.016, h: 0.05, seg: 6 } });
+        if (shape === 'trail') for (let i = 0; i < 5; i++) k.rivet([cx(lerp(-0.06, 0.14, i / 4)) + (i % 2 ? 0.03 : -0.03), 0.004, lerp(-0.06, 0.14, i / 4)], 0.005, 'dark');
+        if (shape === 'pointed') k.add('cone', 'Toe point', 'trim', { pos: [cx(mx[2]), 0.03, mx[2] + 0.05], rot: [90, 0, 0], p: { r: 0.016, h: 0.05, seg: 6 } });
         k.feature(shape === 'trail' ? 'hob-nailed soles' : shape === 'pointed' ? 'long pointed toes' : 'buckled leather boots');
         break;
       }
-      case 'crystal':
-        k.growth([cx, 0.05, mn[2] - 0.005], [0, 0.4, -1], 0.02, 3);
+      case 'crystal': {
+        // The heel is grown crystal (30 Dec 2026, the creative director: none showed: the gems lay inside the heel). Spurs
+        // of it grow back out of the heel, the longest in the middle, and gems are pressed into the back of the leg.
+        const z = mn[2] - 0.006;
+        for (const [dx, y, len, r, lean] of [[0, 0.034, 0.075, 0.015, 0.004], [0.024, 0.026, 0.05, 0.011, 0.01], [-0.022, 0.028, 0.046, 0.01, -0.009], [0.01, 0.06, 0.038, 0.009, 0.006], [-0.008, 0.012, 0.03, 0.009, -0.004]]) {
+          k.crystal('Crystal heel', 'crystal', [cx(z) + dx * sx, y, z], [dx * sx * 1.6, 0.55, -1], r, len, { lean: lean * sx, tip: 0.25 } /* lean: metres the point leans */);
+        }
+        k.growth([cx(z), 0.15, legAt(0.15).cz - legAt(0.15).hz - 0.0165], [0, 0.1, -1], 0.012, 3);
         rim(k, L, top, 0.016, 0.005, 'trim');
         k.feature('crystal heels');
         break;
+      }
       default:
         rim(k, L, top, 0.024, 0.006, 'trim', 'Cuff rim');
-        k.add('box', 'Toe cap', 'plate', { pos: [cx, 0.016, mx[2] - 0.03], p: { w: 0.11, h: 0.05, d: 0.06 } });
+        k.add('box', 'Toe cap', 'plate', { pos: [cx(mx[2]), 0.016, mx[2] - 0.03], p: { w: 0.11, h: 0.05, d: 0.06 } });
         k.feature('wide field boots');
     }
+    // An ankle strap and its buckle on the designs that had none (30 Dec 2026: the plainest boots were "bland").
+    if (shape === 'crystal' || shape === 'field' || shape === 'sabatons') {
+      rim(k, L, 0.14, 0.017, 0.0048, 'leather', 'Strap', 0);
+      k.add('box', 'Buckle', 'trim', { pos: L.pt(0.14, Math.PI / 2, 0.019), p: { w: 0.008, h: 0.02, d: 0.016 } });
+    }
     if (k.techy && shape !== 'crystal') {
-      k.gear('Spur rowel', 'trim', [cx, 0.06, mn[2] - 0.03], [1, 0, 0], 0.02, { teeth: 9, tooth: 0.008, depth: 0.004, hole: 0.004 });
-      k.rod('Spur neck', 'trim', [cx, 0.06, mn[2] + 0.005], [cx, 0.06, mn[2] - 0.025], 0.004, 0.004, 6);
+      k.gear('Spur rowel', 'trim', [cx(mn[2]), 0.06, mn[2] - 0.03], [1, 0, 0], 0.02, { teeth: 9, tooth: 0.008, depth: 0.004, hole: 0.004 });
+      k.rod('Spur neck', 'trim', [cx(mn[2]), 0.06, mn[2] + 0.005], [cx(mn[2]), 0.06, mn[2] - 0.025], 0.004, 0.004, 6);
     }
     if (k.o >= 3) k.gem('Boot gem', L.pt(top - 0.05, Math.PI / 2, 0.02), 0.009, { scale: [0.6, 1, 1], stretch: 1 });
     k.bone = null;

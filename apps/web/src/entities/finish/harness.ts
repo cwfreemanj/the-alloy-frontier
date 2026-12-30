@@ -770,30 +770,79 @@ function footOf(p: RecipePart): (z: number, q: number, off: number) => V3 {
     return vec(g[1] + Math.sin(a) * (g[3] + off), p.pos[1] - g[2] + Math.cos(a) ** 0.86 * h, z);
   };
 }
-/** Boot leather is walked in: darker than a glove or a strap of the same hide. */
+/** Boot leather is walked in: darker than a glove or a strap of the same hide. The foot's darker than its leg (30 Dec 2026: two
+ * tones read as a made boot, one as a sock). */
 const BOOT = 0.66;
-/** The upper: flat underneath, where it meets the sole, and rounded in at the heel and the toe. */
-const Foot: Maker = (b, p) => {
+const BOOT_LEG = 0.8;
+
+/** A row of stitches: short dashes along a line on a surface, `out` off it at each place. */
+function stitches(b: Billet, line: V3[], out: V3[], every = 0.0058): void {
+  let run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const c = line[i];
+    const len = a.distanceTo(c);
+    for (let d = Math.ceil(run / every) * every - run; d + every * 0.55 < len; d += every) {
+      const p0 = a.clone().lerp(c, d / len);
+      const p1 = a.clone().lerp(c, (d + every * 0.55) / len);
+      const n = out[i - 1].clone().lerp(out[i], d / len).normalize();
+      ribbon(b, [p0.addScaledVector(n, 0.0006), p1.addScaledVector(n, 0.0006)], [n, n], 0.0017, 0.0008);
+    }
+    run += len;
+  }
+}
+
+/** How high the top of a boot's upper stands at (x, z), on its foot's own rings: null off it. */
+function footTop(foot: RecipePart): (x: number, z: number) => number | null {
+  const t = Trunk.of(foot);
+  const k = 2 / t.power;
+  return (x, z) => {
+    if (z < t.lo || z > t.hi) return null;
+    const g = t.girth(z);
+    const c = (Math.abs(x - g[1]) / g[3]) ** (1 / k);
+    return c >= 1 ? null : foot.pos[1] - g[2] + (1 - c * c) ** (k / 2) * g[4];
+  };
+}
+
+/** A boot's upper: its surface `z` along it and `a` round it (and `off` out of it), and where its toe cap and heel counter end. */
+function upperOf(p: RecipePart) {
   const own = Trunk.of(p);
   const [heel, toe] = [own.rings[0], own.rings[own.rings.length - 1]];
   // An end's ring, `out` past it and smaller by `k`, standing on the same sole.
   const end = (r: Girth, out: number, k: number, low: number): Girth => [r[0] + out, r[1], r[2] + r[5] * (1 - low), r[3] * k, r[4] * low, r[5] * low];
   const t = new Trunk([end(heel, -0.0125, 0.42, 0.6), end(heel, -0.0095, 0.72, 0.8), end(heel, -0.004, 0.93, 0.95), ...own.rings, end(toe, 0.006, 0.9, 0.93), end(toe, 0.0115, 0.66, 0.8), end(toe, 0.0145, 0.36, 0.62)], own.power);
   const soft = p.mat === 'leather' || p.mat === 'cloth';
-  const n = 20;
-  const rows = [];
-  const zs = [t.lo, own.lo - 0.0095, own.lo - 0.004, own.lo, ...Array.from({ length: 11 }, (_, i) => lerp(own.lo, own.hi, (i + 1) / 12)), own.hi, own.hi + 0.006, own.hi + 0.0115, t.hi];
-  for (const z of zs) {
+  // A leather boot is cut and sewn (30 Dec 2026, the creative director: "bland"): a toe cap laid over the vamp, its edge
+  // swept back along the sides, and a heel counter round the back, each a layer proud of the upper.
+  const capAt = (c: number): number => own.hi - 0.046 + 0.026 * c * c;
+  const counterAt = (c: number): number => own.lo + 0.036 - 0.014 * c * c;
+  const layer = (z: number, c: number, s: number): number => (!soft || s < -0.35 ? 0 : 0.0024 * (ramp(-0.001, 0.001, z - capAt(c)) + ramp(-0.001, 0.001, counterAt(c) - z)));
+  /** On the upper `z` along it and `a` round it, `off` out of it. */
+  const at = (z: number, a: number, off = 0): [number, number, number, number] => {
     const g = t.girth(z);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const pow = 2 / (s < 0 ? 5 : own.power);
+    // Leather gives where the toes bend.
+    const fold = soft && s > 0 ? 0.0016 * Math.sin(z * 260 + c) * bell(z, 0.075, 0.03) * s : 0;
+    const up = layer(z, c, s) + off;
+    return [g[1] + Math.sign(c) * Math.abs(c) ** pow * g[3] + c * up, p.pos[1] - g[2] + Math.sign(s) * Math.abs(s) ** pow * g[4] + fold - (s < 0 ? 0.002 : 0) + Math.max(0, s) * up, c, s];
+  };
+  return { own, t, soft, at, capAt, counterAt };
+}
+
+/** The upper: flat underneath, where it meets the sole, and rounded in at the heel and the toe. */
+const Foot: Maker = (b, p) => {
+  const { own, t, soft, at, capAt, counterAt } = upperOf(p);
+  const n = 24;
+  const rows = [];
+  const zs = [t.lo, own.lo - 0.0095, own.lo - 0.004, own.lo, ...Array.from({ length: 15 }, (_, i) => lerp(own.lo, own.hi, (i + 1) / 16)), own.hi, own.hi + 0.006, own.hi + 0.0115, t.hi];
+  for (const z of zs) {
     const row = [];
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * TAU - FRONT;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const pow = 2 / (s < 0 ? 5 : own.power);
-      // Leather gives where the toes bend.
-      const fold = soft && s > 0 ? 0.0016 * Math.sin(z * 260 + c) * bell(z, 0.075, 0.03) * s : 0;
-      row.push(b.point(g[1] + Math.sign(c) * Math.abs(c) ** pow * g[3], p.pos[1] - g[2] + Math.sign(s) * Math.abs(s) ** pow * g[4] + fold - (s < 0 ? 0.002 : 0), z, (i / n) * 0.3, z, s > 0.86 ? 0.25 : 0));
+      const [x, y, , s] = at(z, a);
+      row.push(b.point(x, y, z, (i / n) * 0.3, z, s > 0.86 ? 0.25 : 0));
     }
     rows.push(row);
   }
@@ -804,7 +853,38 @@ const Foot: Maker = (b, p) => {
     const mid = b.point(g[1], p.pos[1] - g[2], z, 0.15, z, 0);
     for (let i = 0; i < n; i++) flip ? b.tri(row[i], row[i + 1], mid) : b.tri(row[i + 1], row[i], mid);
   }
+  if (soft) {
+    // Sewn along the cap's and the counter's edges, just inside them.
+    for (const [seam, inside] of [[capAt, 0.0035], [counterAt, -0.0035]] as const) {
+      const line: V3[] = [];
+      const out: V3[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const a = lerp(-0.25, Math.PI + 0.25, i / 28);
+        const c = Math.cos(a);
+        const z = seam(c) + inside;
+        const [x, y] = at(z, a, 0.0003);
+        line.push(vec(x, y, z));
+        out.push(vec(c, Math.max(0, Math.sin(a)), 0).normalize());
+      }
+      stitches(b, line, out);
+    }
+  }
   return { world: true, crease: 50, deep: soft ? 0.5 : undefined, tone: soft ? BOOT : undefined };
+};
+/** A steel toe cap: a shell over the toe, its edge where the leather one's is (it was a box, whose corners stood out of it). */
+const ToeCap: Maker = (b, p, s) => {
+  const foot = s.recipe.parts.find((x) => x.name === 'Foot' && boneOf(x) === boneOf(p));
+  if (!foot) return undefined;
+  const { t, at, capAt } = upperOf(foot);
+  const S: Skin = (u, v) => {
+    const a = lerp(-1.42, Math.PI + 1.42, u);
+    const z = lerp(capAt(Math.cos(a)) - 0.0035, t.hi + 0.0008, v ** 0.7);
+    const [x, y] = at(z, a, 0.0026);
+    return vec(x, y, z);
+  };
+  const mid = at(lerp(t.hi - 0.03, t.hi, 0.5), FRONT, 0);
+  sheet(b, S, { thick: 0.0022, bead: [0.0016, 0.0016, 0.0022, 0], cols: 18, rows: 9, creases: [{ u: 0.5, w: 0.09, h: (v) => 0.0016 * (1 - v), soft: 1.3 }], back: 'lip', inner: vec(mid[0], mid[1] - 0.02, t.hi - 0.03) });
+  return { world: true };
 };
 /** Lames over the foot, each riding over the next toward the toe. */
 const SabatonLame: Maker = (b, p, s) => {
@@ -822,21 +902,90 @@ const SabatonLame: Maker = (b, p, s) => {
   }
   return { world: true, tint: foot.tint ?? undefined, mat: foot.mat };
 };
-const Shaft: Maker = (b, p) => {
-  const { S, t, inner } = limbSkin(p);
+/**
+ * A boot's leg grown out of its foot (30 Dec 2026, the creative director: it stood off the middle of the foot, and met it in a
+ * step). Its lowest part flares out and down until it lies on the upper all round: furthest over the instep, as a boot's
+ * vamp does, least at the heel. Above that, the leg as it was.
+ */
+const FLARE = 0.32;
+function flared(S: Skin, t: Trunk, foot: RecipePart): Skin {
+  const top = footTop(foot);
+  const y1 = Math.min(t.hi - 0.04, t.lo + 0.045);
+  const vOf = (y: number): number => clamp((y - t.lo) / (t.hi - t.lo), 0, 1);
+  const v1 = vOf(y1);
+  const c = t.middle(y1);
+  const feet = new Map<number, V3>();
+  /** Where it lies on the foot, `u` round. */
+  const onFoot = (u: number): V3 => {
+    const key = Math.round(u * 1e5);
+    const known = feet.get(key);
+    if (known) return known;
+    const p1 = S(u, v1);
+    const rl = Math.hypot(p1.x - c.x, p1.z - c.z) || 1e-4;
+    const ux = (p1.x - c.x) / rl;
+    const uz = (p1.z - c.z) / rl;
+    let r = rl + 0.009 + 0.026 * Math.max(0, uz) ** 1.4;
+    let h = top(c.x + ux * r, c.z + uz * r);
+    while (h === null && r > rl) h = top(c.x + ux * (r -= 0.0015), c.z + uz * r);
+    const q = vec(c.x + ux * r, Math.min(y1 - 0.012, (h ?? t.lo) - 0.0012), c.z + uz * r);
+    feet.set(key, q);
+    return q;
+  };
+  return (u, v) => {
+    if (v >= FLARE) return S(u, lerp(v1, 1, (v - FLARE) / (1 - FLARE)));
+    const k = v / FLARE;
+    const f = onFoot(u);
+    const y = lerp(f.y, y1, k);
+    const leg = S(u, vOf(y));
+    // Out fast near the foot, as leather is drawn over a last.
+    const w = (1 - k) ** 2;
+    const q = vec(lerp(leg.x, f.x, w), y, lerp(leg.z, f.z, w));
+    const h = top(q.x, q.z);
+    if (h !== null) q.y = Math.max(q.y, h - 0.0012);
+    return q;
+  };
+}
+
+const Shaft: Maker = (b, p, s) => {
+  const { S: leg, t, inner } = limbSkin(p);
+  const foot = s.recipe.parts.find((x) => x.name === 'Foot' && boneOf(x) === boneOf(p));
+  const S = foot ? flared(leg, t, foot) : leg;
   const soft = p.mat === 'leather' || p.mat === 'cloth';
+  const yOf = (v: number): number => (v < FLARE ? lerp(t.lo - 0.03, t.lo + 0.045, v / FLARE) : lerp(t.lo + 0.045, t.hi, (v - FLARE) / (1 - FLARE)));
   sheet(b, S, {
     thick: 0.003,
-    bead: [0, 0, 0, soft ? 0.003 : 0.0022],
-    cols: 18,
-    rows: soft ? 14 : 7,
+    bead: [0, 0, foot ? 0.0018 : 0, soft ? 0.003 : 0.0022],
+    cols: 22,
+    rows: soft ? 20 : 12,
     wrap: true,
     // Leather folds where the ankle bends.
-    lift: soft ? (u, v) => { const y = lerp(t.lo, t.hi, v); return 0.0022 * Math.sin(y * 210 + Math.sin(u * TAU) * 1.6) * bell(y, 0.105, 0.045); } : undefined,
-    creases: soft ? [{ u: 0.25, w: 0.012, h: () => 0.0014 }, { u: 0.75, w: 0.012, h: () => 0.0014 }] : [{ u: 0.5, w: 0.08, h: (v) => 0.004 * ramp(0.2, 0.5, v), soft: 1.35 }],
+    lift: soft ? (u, v) => { const y = yOf(v); return 0.0022 * Math.sin(y * 210 + Math.sin(u * TAU) * 1.6) * bell(y, 0.125, 0.04) * ramp(0.05, 0.2, v); } : undefined,
+    creases: soft ? [{ u: 0.25, w: 0.012, h: () => 0.0014 }, { u: 0.75, w: 0.012, h: () => 0.0014 }, { u: 0, w: 0.01, h: () => -0.0012 }, { u: 1, w: 0.01, h: () => -0.0012 }] : [{ u: 0.5, w: 0.08, h: (v) => 0.004 * ramp(0.2, 0.5, v), soft: 1.35 }],
     inner,
   });
-  return soft ? { deep: 0.5, tone: BOOT } : undefined;
+  if (soft) {
+    const centre = (q: V3): V3 => { const m = t.middle(clamp(q.y, t.lo, t.hi)); return vec(q.x - m.x, 0, q.z - m.z).normalize(); };
+    // Sewn where it lies on the foot, and up the seam at its back.
+    if (foot) {
+      const line = Array.from({ length: 49 }, (_, i) => S(i / 48, 0.035));
+      stitches(b, line, line.map((q) => centre(q).setY(0.6).normalize()));
+    }
+    for (const side of [0.012, -0.012]) {
+      const u = (side + 1) % 1;
+      const line = Array.from({ length: 25 }, (_, i) => S(u, lerp(FLARE * 0.4, 0.86, i / 24)));
+      stitches(b, line, line.map(centre), 0.0048);
+    }
+    // A turned-down cuff at the top, when it has none of its own: a fold of the same hide, a little proud and flared.
+    if (!s.has('Cuff')) {
+      const lo = t.hi - 0.036;
+      const hi = t.hi - 0.004;
+      const C: Skin = (u, v) => t.off(lerp(lo, hi, v), -FRONT - u * TAU, 0.0042 + 0.0035 * v);
+      sheet(b, C, { thick: 0.0024, bead: [0, 0, 0.0028, 0.0016], cols: 22, rows: 4, wrap: true, creases: [0.1, 0.35, 0.6, 0.85].map((u): Crease => ({ u, w: 0.03, h: (v) => -0.0016 * (1 - v), soft: 1.3 })), inner });
+      const line = Array.from({ length: 49 }, (_, i) => C(i / 48, 0.16));
+      stitches(b, line, line.map(centre));
+    }
+  }
+  return soft ? { deep: 0.5, tone: BOOT_LEG } : undefined;
 };
 /** A boot's sole: a leather slab a little proud of the upper all round. */
 const Sole: Maker = (b, p) => {
@@ -851,14 +1000,22 @@ const Sole: Maker = (b, p) => {
       return [g[1] + Math.sign(Math.sin(a)) * (g[3] + grow) * end, z + (z - (t.lo + t.hi) / 2) * grow * 8];
     });
   const y = p.pos[1];
-  const rows = ([[0, -0.0022, 0.2], [0.0012, 0.0008, 0.5], [y * 0.62, 0.0012, 0.35], [y * 0.78, -0.0004, -0.35], [y * 1.05, 0.0002, 0.3], [y * 1.3, -0.0026, 0.1], [y * 1.35, -0.012, -0.3]] as Array<[number, number, number]>).map(([h, grow, e]) => {
+  // Off the ground under the waist of the foot (30 Dec 2026): the heel stands as a block of its own, as a boot's does.
+  const waist = lerp(t.lo, t.hi, 0.46);
+  const arch = (z: number): number => 0.0062 * clamp(1.6 * bell(z, waist, 0.042), 0, 1);
+  const rows = ([[0, -0.0022, 0.2, 1], [0.0012, 0.0008, 0.5, 1], [y * 0.62, 0.0012, 0.35, 0.5], [y * 0.78, -0.0004, -0.35, 0.3], [y * 1.05, 0.0002, 0.3, 0], [y * 1.3, -0.0026, 0.1, 0], [y * 1.35, -0.012, -0.3, 0]] as Array<[number, number, number, number]>).map(([h, grow, e, lifts]) => {
     const l = line(grow);
-    return [...l, l[0]].map(([x, z], i) => b.point(x, h, z, i * 0.02, h, e));
+    return [...l, l[0]].map(([x, z], i) => b.point(x, h + arch(z) * lifts, z, i * 0.02, h, e));
   });
   b.skin(rows, true);
-  const mid = b.point(t.girth((t.lo + t.hi) / 2)[1], 0, (t.lo + t.hi) / 2, 0, 0, 0);
+  const mid = b.point(t.girth((t.lo + t.hi) / 2)[1], arch(waist), (t.lo + t.hi) / 2, 0, 0, 0);
   for (let i = 0; i < n; i++) b.tri(rows[0][i + 1], rows[0][i], mid);
-  return { world: true, mat: 'leather', tone: 0.62 };
+  // Its welt, stitched all round.
+  const welt = line(0.0014);
+  const ring = [...welt, welt[0]].map(([x, z]) => vec(x, y * 0.92, z));
+  const c = vec(t.girth((t.lo + t.hi) / 2)[1], 0, (t.lo + t.hi) / 2);
+  stitches(b, ring, ring.map((q) => vec(q.x - c.x, 0, q.z - c.z).normalize()), 0.0046);
+  return { world: true, mat: 'leather', tone: 0.48 };
 };
 
 // ---------------------------------------------------------------- what's worn under it
@@ -982,6 +1139,7 @@ export const HARNESS: Record<string, Maker> = Object.fromEntries(
     'Thumb pad': Knuckle,
     Palm,
     'Sabaton lame': SabatonLame,
+    'Toe cap': ToeCap,
     Foot,
     Shaft,
     Sole,

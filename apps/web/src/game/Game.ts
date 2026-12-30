@@ -2869,6 +2869,8 @@ export class Game {
     this.hud.drawMinimap({ x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw }, this.cam.yaw, markers, this.depths.inside || this.mine.inside ? null : this.objectivePos(), this.maps.imageAt(this.player.pos2));
   }
 
+  /** Where an enemy's label goes (reused each frame). */
+  private readonly labelSpot = new THREE.Vector3();
   private updateLabels(): void {
     const w = window.innerWidth;
     const hgt = window.innerHeight;
@@ -2906,7 +2908,7 @@ export class Game {
       rar.style.display = rt ? '' : 'none';
       if (rt) rar.style.cssText = `color:${rt.color};border-color:${rt.color};text-shadow:0 0 6px ${rt.color}`;
       el.style.setProperty('--rar', rt ? rt.color : 'transparent');
-      const sp = this.hud.project(this.camera, e.position, 2.15 * e.def.scale + 0.2, w, hgt);
+      const sp = this.hud.project(this.camera, e.labelPoint(this.labelSpot), 0, w, hgt);
       el.style.display = sp.visible ? '' : 'none';
       el.style.left = `${sp.x}px`;
       el.style.top = `${sp.y}px`;

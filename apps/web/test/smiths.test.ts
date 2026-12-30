@@ -232,7 +232,8 @@ describe('the smiths', () => {
       expect(moved).toBeGreaterThan(50);
       expect(moved).toBeLessThan(loose.length / 12);
       expect(most).toBeGreaterThan(0.01);
-      expect(most).toBeLessThan(0.027);
+      // (2.7 cm until 30 Dec 2026, when a boot's leg came to flare down over its foot: the ankle under it is drawn in a little further.)
+      expect(most).toBeLessThan(0.031);
       body.wearing([], []);
       expect(read()).toEqual(loose);
     });

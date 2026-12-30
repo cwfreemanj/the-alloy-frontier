@@ -25,6 +25,10 @@ const P: Record<string, string> = {
   feet: 'M8 3v11l-4 3v3h14v-3l-4-2V3z',
   ring: 'M12 9a6 6 0 1 0 0.01 0z M10 3h4l1 3H9z',
   tool: 'M4 20l9-9 M10 4c4-1 8 1 10 5-3-2-6-2-8 0 M12 9l3 3',
+  // The three tools apart (the durability chips under the vitals).
+  pickaxe: 'M12 9L4 21 M4 7c5-4 11-4 16 0 M12 5v4',
+  hatchet: 'M7 21L15 5 M12 4l7 3-2 6-5-2',
+  sickle: 'M6 21l3-4 M9 17c-3-6 1-13 9-13-4 2-6 6-5 10',
   weapon: 'M14 3h7v7L9 22l-3-3z M5 15l4 4 M3 21l3-3',
   offhand: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M12 7v10',
   // Screens

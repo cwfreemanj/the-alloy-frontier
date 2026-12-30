@@ -289,6 +289,36 @@ export class Enemy {
     return { x: this.position.x, z: this.position.z };
   }
 
+  /** Its head (a bone, or a part named for it), found once: null when its body has none. */
+  private head: THREE.Object3D | null | undefined;
+  /** Where its name and bar were last put, across the ground: they follow the head, eased so a bob doesn't shake them. */
+  private labelAt: { x: number; z: number } | null = null;
+  /**
+   * Where its name and health bar go: just over the top of its head (30 Dec 2026, the creative director: some sat off to
+   * one side). They stood over its feet, at a height from its type's scale alone: a creature whose head is forward of its
+   * feet (the hounds, the Minotaur) or taller or shorter than that (a creature's own height, a rarer one's size) had its
+   * name off its head.
+   */
+  labelPoint(out = new THREE.Vector3()): THREE.Vector3 {
+    const size = ENEMY_RARITY[this.rarity].size;
+    let top = (this.body instanceof CreatureBody ? this.body.height : 2.1 * this.def.scale) * size;
+    let x = this.position.x;
+    let z = this.position.z;
+    if (this.head === undefined) this.head = findHead(this.body.root);
+    // A body that isn't posed (far, or out of sight) has a stale matrix: its head could be anywhere.
+    if (this.head && this.seen && !this.far) {
+      const at = this.head.getWorldPosition(out);
+      if (Math.hypot(at.x - x, at.z - z) < Math.max(1.5, top)) {
+        x = at.x;
+        z = at.z;
+        top = Math.max(top, at.y - this.position.y + 0.18 * size);
+      }
+    }
+    const last = this.labelAt;
+    this.labelAt = last && Math.hypot(last.x - x, last.z - z) < 1 ? { x: last.x + (x - last.x) * 0.35, z: last.z + (z - last.z) * 0.35 } : { x, z };
+    return out.set(this.labelAt.x, this.position.y + top + 0.2, this.labelAt.z);
+  }
+
   respawn(): void {
     this.sim.reset();
     this.position.set(this.sim.x, this.sim.y, this.sim.z);
@@ -592,4 +622,19 @@ function hashString(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+/**
+ * A body's head: a bone (or part) named Head, as rigs name it ("Head", "mixamorig:Head", "mixamorigHead", "head_01", "Bip01 Head"), not
+ * its end ("HeadTop_End") or a neck. Bones first.
+ */
+export function findHead(root: THREE.Object3D): THREE.Object3D | null {
+  let bone: THREE.Object3D | null = null;
+  let other: THREE.Object3D | null = null;
+  root.traverse((o) => {
+    if (!/(^|[^A-Za-z])[Hh]ead(?![a-z])|[a-z]Head(?![a-z])/.test(o.name) || /top|end|nub|neck|band|gear|helm/i.test(o.name)) return;
+    if ((o as THREE.Bone).isBone) bone ??= o;
+    else other ??= o;
+  });
+  return bone ?? other;
 }
