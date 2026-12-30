@@ -8,6 +8,7 @@ import { BLEND_FAMILY, DESIGNS } from '@alloy/item-gen';
 import { lookMaterials } from '../src/entities/Gear';
 import { buildGear, mergeGear } from '../src/entities/GearBuild';
 import { finishRecipe } from '../src/entities/finish';
+import { weld } from '../src/entities/finish/Billet';
 import { gearBank } from '../src/world/WorkshopModels';
 import { generateEquipment } from '../src/world/workshop/equipment.js';
 import type { Recipe } from '../src/world/workshop/core.js';
@@ -62,6 +63,35 @@ describe('every design, finished', () => {
           }
         }
     }, 60_000);
+
+  // 30 Dec 2026: a kettle hat's brim had no underside, so from below it was only a hoop, and over a crown's near side its far
+  // side was missing. Gear is drawn from its front only: a shell that can be seen into needs an inside of its own.
+  it('a helmet has all of its inside, so nothing shows the world through it', () => {
+    /** How long the edges are that only one triangle has (metres): the rim of a hole. */
+    const rim = (g: THREE.BufferGeometry): number => {
+      const P = g.getAttribute('position');
+      const id = weld(P.array);
+      const index = g.index!.array;
+      const ways = new Map<string, [number, number]>();
+      for (let t = 0; t < index.length; t += 3)
+        for (let k = 0; k < 3; k++) {
+          const [a, b] = [index[t + k], index[t + ((k + 1) % 3)]];
+          if (id[a] === id[b]) continue;
+          if (!ways.delete(`${id[b]} ${id[a]}`)) ways.set(`${id[a]} ${id[b]}`, [a, b]);
+        }
+      const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
+      return [...ways.values()].reduce((sum, [a, b]) => sum + p.fromBufferAttribute(P, a).distanceTo(q.fromBufferAttribute(P, b)), 0);
+    };
+    const shells = new Set<string>();
+    for (const [i, shape] of DESIGNS.helmet.entries())
+      for (const m of meshes(buildGear(recipeOf('helmet', shape, BLENDS[(i * 3) % BLENDS.length], RARITIES[i % RARITIES.length]), true))) {
+        if (!/^(Brim|Crown|Cone|Kettle dome|Helm|Great helm|Hood|Cap|Circlet)$/.test(m.name)) continue;
+        shells.add(m.name);
+        // (Where a shell is drawn shut, a ring a fraction of a millimetre wide is left.)
+        expect(rim(m.geometry), `${shape}: ${m.name}`).toBeLessThan(0.005);
+      }
+    expect(shells.size).toBeGreaterThan(8);
+  });
 
   // 22 Dec 2026: a crescent guard hung by its horns, and the blade began 1 to 5 cm above its hollow.
   it('a sword is one piece from pommel to point: grip, guard and blade touch', () => {

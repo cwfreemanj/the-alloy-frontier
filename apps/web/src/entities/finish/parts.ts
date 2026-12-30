@@ -202,8 +202,8 @@ const SHAPE: Record<string, Maker> = {
     const fat = ro - ri;
     const k = Math.min(fat * 0.32, h * 0.16);
     const prof = h > 0.03 || ro > 0.05 ? eased([[ri, 0], [ro, 0], [ro, h], [ri, h]], Math.min(0.0022, fat * 0.3, h * 0.25)) : eased([[ri, 0], [ro - k * 0.6, 0], [ro, h * 0.16], [ro - k * 0.5, h * 0.32], [ro - k, h * 0.5], [ro - k * 0.5, h * 0.68], [ro, h * 0.84], [ro - k * 0.6, h], [ri, h]], Math.min(0.0009, k * 0.8));
-    // The inside only where it can be seen.
-    if (ri > ro * 0.9) prof.push([ri, 0]);
+    // The inside only where it can be seen (a crown's circlet is nine tenths open).
+    if (ri >= ro * 0.899) prof.push([ri, 0]);
     turned(b, prof, { seg: facetsFor(ro, 14, 40) });
   },
   lathe: (b, p) => {
@@ -243,7 +243,7 @@ const SHAPE: Record<string, Maker> = {
     plate(b, line, { rings: [0, ease, ease * 2.4], wear: [0.7, 1, 0], half: (_x, _y, d) => depth / 2 - Math.max(0, ease - d) * 0.8, hole: ring.length ? ring : undefined });
     return { crease: 32 };
   },
-  loft: (b, p) => shellLoft(b, p, {}),
+  loft: (b, p, s) => shellLoft(b, p, { lined: s?.type === 'helmet' }),
   crystal: (b, p, s) => {
     grown(b, p, s);
     return { crease: 8 };
@@ -335,6 +335,8 @@ export interface Shell {
   wear?: (t: number, a: number) => number;
   /** Extra angles (radians) to have points at, for a ridge. */
   at?: number[];
+  /** All of its inside too, not only a turned-in lip: a hat's shows from below, and an empty helmet's from in front. */
+  lined?: boolean;
 }
 
 /**
@@ -395,6 +397,13 @@ export function shellLoft(b: Billet, p: RecipePart, o: Shell): void {
     // Up the inside of the bottom edge, round the bead, up the outside, over the top bead, and down inside.
     const lip = Math.max(roll, thick * 0.55);
     const deep = Math.min(S * 0.35, Math.max(0.014, lip * 3));
+    if (o.lined) {
+      // First down all of its inside: from the crown, closed over, or from where the top edge's lip will end.
+      const from = crown ? S : S - deep;
+      const n = Math.max(1, Math.round((from - deep) / (gap * 1.5)));
+      if (crown) lay(S, -thick, 0, true, 0.999);
+      for (let i = 0; i < n; i++) lay(from - (i / n) * (from - deep), -thick, 0, true);
+    }
     lay(deep, -thick, 0, true);
     lay(lip * 0.4, -thick, -0.2, true);
     lay(-lip * 0.25, -thick * 0.6, 0.3, true);
@@ -1027,6 +1036,7 @@ Object.assign(NAMED, {
       seg: 36,
       gap: 0.014,
       at: [Math.PI / 2, -Math.PI / 2].flatMap((a) => ridge.map((k) => a + k)),
+      lined: true,
       swell: (t, a) => comb(a, 0.055) * 0.0062 * ramp(0.12, 0.45, t) * ramp(1, 0.84, t),
       wear: (t, a) => comb(a, 0.03) * 0.95 * ramp(0.12, 0.45, t) * ramp(1, 0.9, t),
     });
@@ -1062,7 +1072,7 @@ Object.assign(NAMED, {
     return { world: true, crease: 40 };
   },
   Brim: (b, p) => {
-    shellLoft(b, p, { roll: 1.5, seg: 44, gap: 0.02 });
+    shellLoft(b, p, { roll: 1.5, seg: 44, gap: 0.02, lined: true });
     return { grain: 'hammered', deep: 0.7, crease: 60 };
   },
   Helm: (b, p) => {
@@ -1072,6 +1082,7 @@ Object.assign(NAMED, {
       seg: 36,
       gap: 0.016,
       at: [Math.PI / 2, -Math.PI / 2].flatMap((a) => ridge.map((k) => a + k)),
+      lined: true,
       swell: (t, a) => comb(a, 0.06) * 0.005 * ramp(0.1, 0.4, t) * ramp(1, 0.84, t),
       wear: (t, a) => comb(a, 0.03) * 0.8 * ramp(0.1, 0.4, t) * ramp(1, 0.9, t),
     });
