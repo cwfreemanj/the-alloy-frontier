@@ -61,11 +61,15 @@ test('the same character on a different browser; one device at a time', async ({
   // The character has its own name, separate from the account's.
   expect((await state(a)).world.name).toBe(hero);
   expect((await state(a)).world.account).toBe(user);
-  // Talk to Orla through the server (it checks we're next to her, then grants the sword).
+  // Talk to Orla through the server (it checks we're next to her, then hands over the makings of a first weapon).
   await a.evaluate(({ x, z }) => (window as unknown as { __alloy: Hooks }).__alloy.teleport(x, z), ORLA);
   await actWhenThere(a, { k: 'talk', npc: 'orla' });
+  await expect.poll(async () => (await state(a)).quest.step, { timeout: 15_000 }).toBe('quick_forge');
+  // Forge it at the anvil: it goes into the hand, and the next step comes.
+  await a.evaluate(() => (window as unknown as { __alloy: Hooks }).__alloy.teleport(-14.2, 14.2));
+  await actWhenThere(a, { k: 'forge', req: { txId: `tx-e2e-first-${Date.now()}`, blueprintId: 'ironwood_bow', mode: 'quick', bufferQuantity: 1 } });
+  await expect.poll(async () => (await state(a)).quest.step, { timeout: 15_000 }).toBe('first_blood');
   const before = await state(a);
-  expect(before.quest.step).toBe('first_blood');
   expect(before.equipped?.name).toBeTruthy();
   await a.evaluate(() => (window as unknown as { __alloy: { game: { online: { disconnect: () => void } } } }).__alloy.game.online.disconnect());
   await a.waitForTimeout(500); // leaving the world makes the server write the character
@@ -154,7 +158,7 @@ test('a guest character can be brought into a new account', async ({ browser }) 
   await page.getByTestId('slot-1-name').fill(charName());
   await page.getByTestId('slot-1-import').click();
   await expect.poll(async () => (await state(page)).started).toBe(true);
-  expect((await state(page)).quest.step).toBe('first_blood');
+  expect((await state(page)).quest.step).toBe('quick_forge');
   expect((await state(page)).world.mode).toBe('account');
   await page.waitForTimeout(800);
 
@@ -231,7 +235,7 @@ test('two character slots: a second character, and a deliberate, confirmed delet
   await expect(page.getByTestId('slot-2')).toContainText('Empty slot');
   // Slot 1 is untouched and still plays.
   await page.getByTestId('slot-1-play').click();
-  await expect.poll(async () => (await state(page)).quest.step, { timeout: 15_000 }).toBe('first_blood');
+  await expect.poll(async () => (await state(page)).quest.step, { timeout: 15_000 }).toBe('quick_forge');
   await page.context().close();
 });
 
@@ -595,6 +599,7 @@ test('crafting orders: one player asks for a long sword, another makes one and h
   await teleport(a, -14.2, 14.2);
   await actWhenThere(a, { k: 'forge', req: { txId: `tx-e2e-order-${Date.now()}`, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 } });
   await expect.poll(() => swords(a), { timeout: 15_000 }).toEqual([smith]);
+  await actWhenThere(a, { k: 'unequip', slot: 'weapon' }); // their first weapon went into the hand: this one is for sale
 
   // The asker posts an order: a long sword, any rarity, for 20 coins (and a 1 coin fee).
   const b = await freshBrowser(browser);

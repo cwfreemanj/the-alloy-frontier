@@ -78,8 +78,6 @@
 
 /* ---------- The anvil ---------- */
 .craft-cols { grid-template-columns: clamp(292px, 22vw, 440px) minmax(0, 1fr) clamp(290px, 22vw, 390px); grid-template-rows: minmax(0, 1fr); }
-.craft-wait { display: grid; place-items: center; height: 100%; }
-.craft-wait .orla { max-width: 620px; padding: 22px 26px; font-size: 16px; background: rgba(20, 16, 13, 0.92); border: 1px solid #8a6238; }
 .anvil { background: linear-gradient(180deg, rgba(17, 14, 12, 0.82), rgba(12, 10, 9, 0.76)); }
 .anvil-show { position: relative; flex: 1 1 120px; min-height: 84px; overflow: hidden; background: radial-gradient(ellipse 60% 70% at 50% 62%, rgba(255, 130, 45, 0.3), transparent 70%); }
 .anvil-show canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -96,6 +94,15 @@
 .pattern-notes p { margin: 0; font-style: italic; }
 .pattern-notes p.dim { font-style: normal; opacity: 0.55; }
 .forge-answer { margin: 6px 0 0; font-style: italic; opacity: 0.9; }
+/* The skill on key 1 of the weapon just made, while the first quest teaches the keys. */
+.forge-skill { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #8a6238; border-radius: 4px; background: linear-gradient(90deg, rgba(224, 134, 58, 0.22), rgba(224, 134, 58, 0.06)); }
+.cs .forge-skill > .ico { flex: none; width: 34px; height: 34px; color: #f0bb74; }
+.forge-skill p { margin: 0; font-size: 14px; line-height: 1.4; }
+.forge-skill b { margin-right: 8px; font: 600 16px/1.2 var(--display); color: #f0bb74; }
+.forge-skill span { display: block; color: #d8cab4; }
+/* Its way out has a row to itself: beside "Forge another" its three words took a line each in a small window. */
+.station .bag-card-actions > .own-row { flex: 1 0 100%; }
+.station .bag-card-actions > .own-row + .cs-btn:not(.primary) { flex: 1; }
 .parts-wrap { display: grid; justify-items: center; gap: 4px; }
 .parts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 130px); justify-content: center; gap: 6px; width: 100%; }
 .part { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 6px 4px 7px; font: 12px/1.15 var(--font); text-align: center; color: var(--words); background: linear-gradient(180deg, var(--tile), var(--tile-low)); border: 1px solid var(--tile-edge); border-top: 3px solid var(--rar); border-radius: 4px; cursor: pointer; }

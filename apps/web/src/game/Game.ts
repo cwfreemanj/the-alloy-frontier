@@ -1264,6 +1264,8 @@ export class Game {
     this.modalEl?.remove();
     if (m !== null && m !== 'title' && m !== this.modal) this.audio.sfx('uiOpen');
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
+    // Out of the forge with a first weapon: how to use it.
+    if (this.modal === 'forge' && m === null && this.session.step()?.id === 'first_blood') this.fightingKeys();
     // Leaving the trade window (Esc, another menu) cancels the trade.
     if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
     if (this.modal === 'player' && m !== 'player') {
@@ -1615,9 +1617,15 @@ export class Game {
       return;
     }
     this.closeModal();
-    if (this.session.step()?.id === 'first_blood') {
-      this.hud.toast('Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R · Lock: Tab', 'info');
-    }
+    if (this.session.step()?.id !== 'quick_forge') return;
+    // The makings in the bag, or (those spent) her training sword in hand.
+    if (this.session.equipped()) this.fightingKeys();
+    else this.hud.toast('The anvil is inside the forge hall: walk up to it and press E.', 'info');
+  }
+
+  private fightingKeys(): void {
+    // A key stays with its name when the line wraps.
+    this.hud.toast(`Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R${this.session.usableSkills().length ? ' · Skill: 1' : ''} · Lock: Tab`.replaceAll(': ', ':\u00a0'), 'info');
   }
 
   // ---------------- Frame ----------------

@@ -9,11 +9,11 @@ import { Session, characterStats, holdsShield, newSessionData, wearItem } from '
 
 const fresh = () => {
   const s = new Session(newSessionData(1000));
-  s.talk('orla'); // the commission: a longsword in hand
+  s.grantStarterWeapon(); // a longsword in hand
   return s;
 };
 
-/** A session with an iron shield in the off-hand (and the commission's longsword). */
+/** A session with an iron shield in the off-hand (and the training sword). */
 function withShield() {
   const s = fresh();
   const r = grantItem(s.data.inventory, 'grant-shield', 'iron_shield', 1000);

@@ -6,14 +6,14 @@ import { Session, newSessionData } from '../src/state/Session';
 function playThrough(): Session {
   const s = new Session(newSessionData(1));
   s.talk('orla');
+  const q = s.forge({ txId: 'tx-q', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 });
+  if (!q.ok) throw new Error(q.message);
   s.recordKill('scavenger');
   s.gather('ore-t1', 'iron_ore', 6, 0.7, { purity: 0.7 });
   s.gather('wood-t1', 'ironwood', 3, 0.5, {});
   s.gather('glass-q1', 'ironglass', 3, 0.8, {});
   s.talk('orla');
   s.quest({ type: 'event', event: 'open_merchant' });
-  const q = s.forge({ txId: 'tx-q', blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 });
-  if (!q.ok) throw new Error(q.message);
   const board = boardFor(s.inventory, 'ironglass_longsword');
   let st = startHammering(board, 'cherry', s.smithMastery);
   for (;;) {
@@ -47,6 +47,8 @@ describe('session quest integration', () => {
   it('keeps partial gather progress so the tracker can show it', () => {
     const s = new Session(newSessionData(1));
     s.talk('orla');
+    // A greatsword takes all the iron she gave.
+    if (!s.forge({ txId: 'tx-g', blueprintId: 'iron_greatsword', mode: 'quick', bufferQuantity: 4 }).ok) throw new Error('not forged');
     s.recordKill('scavenger');
     expect(s.step()?.id).toBe('gather');
     const toasts: string[] = [];
@@ -54,7 +56,7 @@ describe('session quest integration', () => {
     s.gather('n1', 'iron_ore', 2, 0.6, {});
     expect(s.data.quest.progress.iron_ore).toBe(2);
     s.gather('n2', 'ironglass', 1, 0.7, {});
-    expect(s.data.quest.progress).toMatchObject({ iron_ore: 2, ironglass: 1 });
+    expect(s.data.quest.progress).toMatchObject({ iron_ore: 2, ironglass: 2 });
     expect(toasts.some((t) => t.includes('Iron Ore 2/5'))).toBe(true);
     expect(s.step()?.id).toBe('gather');
   });
@@ -97,6 +99,21 @@ describe('save/load integrity (M3 #6)', () => {
     if (r.ok) expect(r.source).toBe('backup');
     store.setItem(SAVE_KEY, '{not json');
     expect(deserialize('{not json').ok).toBe(false);
+  });
+
+  it('a save from before the first quest\u2019s steps moved opens at the step it was on', () => {
+    // The order until 30 Dec 2026, when the first forging came sixth.
+    const before = ['commission', 'first_blood', 'gather', 'return', 'compare', 'quick_forge', 'masterwork', 'equip', 'foundry', 'report'];
+    before.forEach((id, stepIndex) => {
+      const d = newSessionData(1);
+      d.quest = { questId: d.quest.questId, stepIndex, progress: {}, completed: false, log: [] };
+      const r = deserialize(serialize(d, 1));
+      if (!r.ok) throw new Error(r.reason);
+      expect(new Session(r.data).step()?.id, id).toBe(id === 'quick_forge' ? 'masterwork' : id);
+      // Saved again, it's in today's order and stays there.
+      const again = deserialize(serialize(r.data, 2));
+      expect(again.ok && again.data.quest).toEqual(r.data.quest);
+    });
   });
 
   it('refuses saves from a newer format', () => {
