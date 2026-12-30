@@ -504,6 +504,7 @@
 }
 @container page (max-width: 1250px) {
   .station .parts { grid-auto-columns: minmax(0, 120px); gap: 5px; }
+  .station .part-name { letter-spacing: 0.06em; }
   .forge-screen .steps li + li::after { display: none; }
   /* A strike's mark goes to the corner, and its words get the whole tile. */
   .station .choices .choice.strike { position: relative; grid-template-columns: minmax(0, 1fr); padding-inline: 8px; }
