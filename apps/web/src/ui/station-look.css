@@ -81,14 +81,16 @@
 .cs.station .st-level .ico { color: #e8b56c; }
 .station .st-level .thin-bar { height: 5px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.35); }
 .station .cs-coins { border-color: #8a6a3a; background: linear-gradient(180deg, #1c1510, #0f0b08); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 150, 60, 0.14); }
-/* Bram's bar with five tabs (the trading post, and a guild's chest): only the open one named, as stations.css does below
-   1250px, so the bar keeps its close button (Buy and Sell keep theirs: data-named). The others say their names in a tooltip (Station.ts). */
-@media (max-width: 1700px) { .shop-screen .cs-tabs:has(> .cs-tab:nth-child(5)) .cs-tab:not(.active):not([data-named]) span { display: none; } }
+/* Bram's bar with five tabs (the trading post, and a guild's chest): set closer in a narrower window, then only the open one
+   named, as stations.css does below 1250px, so the bar keeps its close button (Buy and Sell keep theirs: data-named). The
+   others say their names in a tooltip (Station.ts). */
+@container page (max-width: 1700px) { .shop-screen .cs-tabs:has(> .cs-tab:nth-child(5)) .cs-tab { padding-inline: clamp(10px, 0.95vw, 28px); } }
+@container page (max-width: 1420px) { .shop-screen .cs-tabs:has(> .cs-tab:nth-child(5)) .cs-tab:not(.active):not([data-named]) span { display: none; } }
 /* Under 900px with five tabs, the shop's name goes (its scales stay) so Buy and Sell keep theirs and the close button stays on screen. */
-@media (max-width: 900px) { .shop-screen .st-top:has(.cs-tabs > .cs-tab:nth-child(5)) .st-name { display: none; } }
+@container page (max-width: 900px) { .shop-screen .st-top:has(.cs-tabs > .cs-tab:nth-child(5)) .st-name { display: none; } }
 
 /* ---------- Headings: carved capitals on a gold rule with a lozenge ---------- */
-.station .fs-h { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 600 clamp(11px, 1.3vh, 16px) / 1.2 var(--caps); letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: #ebc68e; text-shadow: 0 0 10px rgba(255, 150, 60, 0.25); }
+.station .fs-h { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 600 clamp(12px, 1.45vh, 16px) / 1.2 var(--caps); letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: #ebc68e; text-shadow: 0 0 10px rgba(255, 150, 60, 0.25); }
 .station .fs-h::after { content: ''; flex: 1 1 auto; height: 9px; background: var(--fs-lozenge) left center / 9px 9px no-repeat, linear-gradient(90deg, rgba(214, 170, 110, 0.7), rgba(214, 170, 110, 0)) 13px center / calc(100% - 13px) 1px no-repeat; }
 .station .fs-h.centred { justify-content: center; }
 .station .fs-h.centred::before { content: ''; flex: 0 1 150px; height: 9px; background: var(--fs-lozenge) right center / 9px 9px no-repeat, linear-gradient(90deg, rgba(214, 170, 110, 0), rgba(214, 170, 110, 0.7)) left center / calc(100% - 13px) 1px no-repeat; }
@@ -185,7 +187,7 @@
 
 /* The piece made: its name on a plate before the pedestal (the game's toasts take the top of the screen), revealed once. */
 .station .anvil-made { top: auto; bottom: clamp(8px, 2.5cqh, 28px); z-index: 2; padding: 10px 0 12px; background: linear-gradient(90deg, transparent, rgba(8, 6, 5, 0.8) 22%, rgba(8, 6, 5, 0.8) 78%, transparent); }
-.station .anvil-made span { font: 600 clamp(11px, 1.3vh, 15px) / 1 var(--caps); color: #ffdca6; }
+.station .anvil-made span { font: 600 clamp(12px, 1.45vh, 16px) / 1 var(--caps); color: #ffdca6; }
 .station .anvil-made b { font-size: clamp(22px, 3vh, 40px); text-shadow: 0 0 18px color-mix(in srgb, var(--rar) 60%, transparent), 0 2px 10px #000; }
 .station .anvil-ask { z-index: 2; }
 /* --rv: minus the time since the reveal began, so a redraw during it carries on rather than starting over (REVEAL_MS). */
@@ -209,10 +211,10 @@
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 14px 18px -14px color-mix(in srgb, var(--rar) 45%, transparent), 0 4px 10px rgba(0, 0, 0, 0.4);
 }
-.station .part-name { font: 600 clamp(9px, 1.05vh, 12px) / 1.2 var(--caps); letter-spacing: 0.16em; color: #d8a868; }
+.station .part-name { font: 600 clamp(12px, 1.35vh, 14px) / 1.2 var(--caps); letter-spacing: 0.16em; color: #d8a868; }
 .station .part-pic { width: var(--fs-pic); height: var(--fs-pic); }
-.station .part b { min-height: 2.2em; font: 600 clamp(12px, 1.35vh, 16px) / 1.1 var(--display); color: #f6ead6; }
-.station .part i { font: 600 clamp(11px, 1.25vh, 14px) / 1 var(--mono); }
+.station .part b { min-height: 2.2em; font: 600 clamp(13px, 1.5vh, 17px) / 1.1 var(--display); color: #f6ead6; }
+.station .part i { font: 600 clamp(12px, 1.4vh, 15px) / 1 var(--mono); }
 .station .part i.good { color: #ebc68e; }
 .station .part.empty { background: rgba(16, 13, 10, 0.75); border: 1px dashed #5a4630; color: #9b8a72; box-shadow: none; }
 .station .part-pic.plus { width: calc(var(--fs-pic) * 0.62); height: calc(var(--fs-pic) * 0.62); margin: calc(var(--fs-pic) * 0.19) 0; font-size: calc(var(--fs-pic) * 0.36); color: #c8a063; border: 1px solid #6b5030; border-radius: 50%; }
@@ -233,7 +235,7 @@
 }
 .station .choice-block .choice, .station .choices.big .choice { min-height: var(--fs-choice); align-content: center; }
 .station .choice b, .station .choices.big .choice b { font: 600 clamp(14px, 1.75vh, 21px) / 1.1 var(--display); color: #f6ead6; }
-.station .choice small, .station .choices.big .choice small { font-size: clamp(11px, 1.25vh, 14px); line-height: 1.3; color: #c2b096; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.station .choice small, .station .choices.big .choice small { font-size: clamp(12px, 1.4vh, 15px); line-height: 1.3; color: #c2b096; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .station .choice small.good { color: var(--good); }
 .station .choice small.bad { color: var(--bad); }
 .cs.station .choice > .ico { width: clamp(20px, 2.7vh, 34px); height: clamp(20px, 2.7vh, 34px); color: #d6a866; }
@@ -247,7 +249,7 @@
 .station .pick-list { background: rgba(7, 6, 5, 0.9); border-color: #4a3a28; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7); }
 .station .pick { background: var(--fs-card); border: 1px solid #45362a; border-left: 3px solid var(--rar); border-radius: 3px; }
 .station .pick.on { background: var(--fs-chosen); border-color: #ffb45a; box-shadow: var(--fs-chosen-glow); }
-.station .pick b { font-family: var(--display); font-size: 14px; }
+.station .pick b { font-family: var(--display); font-size: 15px; }
 
 /* Orla's advice: a slim band under the work. */
 .station .orla { background: linear-gradient(90deg, rgba(70, 42, 18, 0.55), rgba(16, 12, 9, 0.95) 42%); border-top: 1px solid var(--fs-line); }
@@ -257,23 +259,23 @@
 .station .bag-card-head { grid-template-columns: clamp(72px, 9vh, 112px) minmax(0, 1fr); gap: 14px; padding: clamp(10px, 1.3vh, 16px) 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 16%, #15100c), #100c09 75%); border-bottom: 1px solid color-mix(in srgb, var(--rar) 40%, #4a3a28); }
 .station .bag-card-art { width: clamp(72px, 9vh, 112px); height: clamp(72px, 9vh, 112px); background: radial-gradient(circle at 50% 40%, #241c16, #0a0807); border: 1px solid color-mix(in srgb, var(--rar) 75%, #000); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 16px color-mix(in srgb, var(--rar) 32%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.8); }
 .station .bag-card-title h2 { font: 600 clamp(18px, 2.3vh, 27px) / 1.12 var(--display); }
-.station .bag-card-kind { font-size: clamp(12px, 1.35vh, 15px); color: #c9b79c; }
+.station .bag-card-kind { font-size: clamp(13px, 1.5vh, 16px); color: #c9b79c; }
 .station .bag-rar::after { content: '·'; margin-left: 8px; font-weight: 400; color: #8c7a60; }
 /* An order reads on from its rarity ("Rare or better"). */
 .station [data-testid='post-order-card'] .bag-rar::after { content: none; }
-.station .bag-rating { font-size: clamp(13px, 1.4vh, 16px); }
+.station .bag-rating { font-size: clamp(14px, 1.55vh, 17px); }
 .station .bag-rating b { font: 600 clamp(17px, 2.1vh, 25px) / 1 var(--display); font-variant-numeric: lining-nums; color: #fff1da; }
 .station .bag-card-body { gap: clamp(8px, 1.1vh, 14px); padding: clamp(10px, 1.3vh, 16px) 14px; }
 .station .bag-stats { gap: 6px; }
-.station .bag-stat { padding: clamp(6px, 0.85vh, 10px) 10px; font-size: clamp(12px, 1.3vh, 15px); background: linear-gradient(180deg, #1c1611, #110d0a); border: 1px solid #3d3024; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.04); }
+.station .bag-stat { padding: clamp(6px, 0.85vh, 10px) 10px; font-size: clamp(13px, 1.5vh, 16px); background: linear-gradient(180deg, #1c1611, #110d0a); border: 1px solid #3d3024; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.04); }
 .station .bag-stat span { color: #c2b096; }
-.station .bag-stat b { font: 600 clamp(13px, 1.55vh, 17px) var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.station .bag-stat b { font: 600 clamp(14px, 1.6vh, 18px) var(--display); font-variant-numeric: lining-nums tabular-nums; }
 .station .bag-fxs { gap: 0; background: rgba(14, 11, 9, 0.85); border: 1px solid #2f261d; border-radius: 3px; }
-.station .bag-fx { min-height: clamp(28px, 3.4vh, 40px); padding: 4px 10px; font-size: clamp(12px, 1.3vh, 15px); background: none; border-bottom: 1px solid #261f18; }
+.station .bag-fx { min-height: clamp(28px, 3.4vh, 40px); padding: 4px 10px; font-size: clamp(13px, 1.5vh, 16px); background: none; border-bottom: 1px solid #261f18; }
 .station .bag-fx:last-child { border-bottom: 0; }
 .station .bag-fx span { color: #ddd0bb; }
 .station .bag-fx.total { background: linear-gradient(90deg, rgba(110, 62, 24, 0.55), rgba(40, 26, 14, 0.4)); }
-.station .bag-more { font-size: clamp(12px, 1.35vh, 15px); color: #cdbb9f; background: rgba(14, 11, 9, 0.85); border: 1px solid #2f261d; border-radius: 3px; }
+.station .bag-more { font-size: clamp(13px, 1.5vh, 16px); color: #cdbb9f; background: rgba(14, 11, 9, 0.85); border: 1px solid #2f261d; border-radius: 3px; }
 .station .bag-more summary { min-height: clamp(30px, 3.6vh, 42px); padding: 0 12px; }
 .station .bag-more summary::after { content: ''; flex: none; margin: 0 2px 0 auto; width: 7px; height: 7px; border-right: 1.5px solid #c8a063; border-bottom: 1.5px solid #c8a063; rotate: -45deg; }
 .station .bag-more[open] summary::after { rotate: 45deg; }
@@ -313,7 +315,7 @@
 /* The price on Buy, Sell and Repair: the label's own colour (its small size needs the contrast). */
 .station .bag-card-actions > .cs-btn.primary .price, .station .bag-card-actions > .cs-btn.primary .price .ico { color: #fff3df; }
 .station .bag-card-actions > .cs-btn > * { pointer-events: none; }
-.station .bag-card-actions > .cs-btn:not(.primary) { flex: none; min-height: clamp(40px, 5vh, 60px); padding: 0 14px; white-space: nowrap; font: 600 clamp(12px, 1.4vh, 16px) / 1 var(--caps); letter-spacing: 0.1em; text-transform: uppercase; color: #ead8bb; background: linear-gradient(180deg, #2a2119, #16110d); border-color: #6b5030; }
+.station .bag-card-actions > .cs-btn:not(.primary) { flex: none; min-height: clamp(40px, 5vh, 60px); padding: 0 14px; white-space: nowrap; font: 600 clamp(13px, 1.5vh, 16px) / 1 var(--caps); letter-spacing: 0.1em; text-transform: uppercase; color: #ead8bb; background: linear-gradient(180deg, #2a2119, #16110d); border-color: #6b5030; }
 /* A card's only button (the trading post's Take down) still fills its foot. */
 .station .bag-card-actions > .cs-btn.bag-main:not(.primary) { flex: 1; }
 /* Beside another button (Back, Forge another, Cut carefully) or an amount, the big one gives up some of its spacing
@@ -333,7 +335,7 @@
 /* Keyboard focus shows on what's chosen too, over its transparent outline (the selected rules above). */
 .station :is(.rc-row, .part, .pick, .choice, .bag-tile):focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .station .bag-tile.priced > .price { background: linear-gradient(180deg, rgba(14, 11, 9, 0.7), rgba(8, 6, 5, 0.92)); border-top: 1px solid rgba(200, 160, 99, 0.25); }
-.station .bag-shelf h3 { font: 600 clamp(10px, 1.15vh, 13px) / 1.2 var(--caps); letter-spacing: 0.2em; color: #d9b07a; }
+.station .bag-shelf h3 { font: 600 clamp(12px, 1.4vh, 14px) / 1.2 var(--caps); letter-spacing: 0.2em; color: #d9b07a; }
 .station .bag-shelf h3::after { background: linear-gradient(90deg, rgba(214, 170, 110, 0.5), rgba(214, 170, 110, 0)); }
 
 /* ---------- The trading post and the guild chest ---------- */
@@ -410,7 +412,7 @@
   border-bottom: 1px solid var(--fs-line);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
-.forge-screen .steps li { gap: clamp(4px, 0.6vh, 8px); font: 500 clamp(11px, 1.3vh, 17px) / 1.15 var(--display); color: #a8937a; }
+.forge-screen .steps li { gap: clamp(4px, 0.6vh, 8px); font: 500 clamp(12px, 1.5vh, 17px) / 1.15 var(--display); color: #a8937a; }
 .forge-screen .steps i {
   width: var(--fs-ring);
   height: var(--fs-ring);
@@ -436,7 +438,7 @@
 .forge-screen .steps .done + li::before { background: linear-gradient(90deg, var(--fs-gold), #ffb45a); box-shadow: 0 0 6px rgba(255, 150, 60, 0.5); }
 
 /* In a Quick forge, a band where the steps would be. */
-.forge-screen .fs-band { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: clamp(40px, 5.5vh, 72px); padding: 6px 14px; font-size: clamp(12px, 1.3vh, 15px); color: #b9a78c; background: var(--fs-plate); border-bottom: 1px solid var(--fs-line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.forge-screen .fs-band { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: clamp(40px, 5.5vh, 72px); padding: 6px 14px; font-size: clamp(13px, 1.5vh, 16px); color: #b9a78c; background: var(--fs-plate); border-bottom: 1px solid var(--fs-line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
 .forge-screen .fs-band b { font: 600 clamp(13px, 1.55vh, 19px) / 1 var(--caps); letter-spacing: 0.2em; text-transform: uppercase; color: #ffe3b4; }
 .cs.forge-screen .fs-band .ico { width: 22px; height: 22px; color: #ffc070; }
 .forge-screen .anvil.at-hammer { --stage-min: clamp(72px, 9vh, 150px); }
@@ -484,23 +486,32 @@
 .forge-screen .gauge .thin-bar { height: 6px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(200, 160, 99, 0.3); }
 .forge-screen .gauge.quality .thin-bar { height: 8px; }
 .forge-screen .hammer-side .cs-btn.small { background: linear-gradient(180deg, #2a2119, #17120e); border-color: #6b5030; }
+/* If a window's too low for it all, it scrolls. */
+.forge-screen .at-hammer .anvil-work { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }
 
 /* ---------- Smaller and larger windows (as stations.css) ---------- */
-@media (max-height: 780px) {
+@container page (max-height: 780px) {
   .station .anvil-work { gap: 6px; padding: 7px 9px; }
   .station .part { padding: 4px 3px 5px; }
   .station .choice { padding: 6px 4px; }
-  .forge-screen .hammer-side { gap: 5px; }
+  .forge-screen .hammer-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; }
+  .forge-screen .hammer-side > :not(.gauge) { grid-column: 1 / -1; }
   .forge-screen .board { padding: 6px; }
+  /* Hammering, the stage gives up its room first. */
+  .forge-screen .at-hammer .anvil-show { flex-shrink: 1000; min-height: 34px; }
   /* A part's materials open over the stage's room. */
   .station .anvil:has(.pick-tray) .anvil-show { flex-grow: 0; }
 }
-@media (max-width: 1250px) {
+@container page (max-width: 1250px) {
   .station .parts { grid-auto-columns: minmax(0, 120px); gap: 5px; }
+  .station .part-name { letter-spacing: 0.06em; }
   .forge-screen .steps li + li::after { display: none; }
+  /* A strike's mark goes to the corner, and its words get the whole tile. */
+  .station .choices .choice.strike { position: relative; grid-template-columns: minmax(0, 1fr); padding-inline: 8px; }
+  .station .choice.strike .g { position: absolute; top: 5px; right: 6px; font-size: 14px; }
   .station .bag-card-actions > .cs-btn.primary { padding: 4px 22px; letter-spacing: 0.1em; }
 }
-@media (max-width: 900px) {
+@container page (max-width: 900px) {
   .station .anvil-show { min-height: 180px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -12,6 +12,7 @@ import { MAP_CELL, WORLD_SAMPLER, buildWorldMapData, fitView, mapAt, panBy, plac
 import { bakeMap, drawMap, type MapImage } from './mapPaint';
 import { h } from './dom';
 import { icon } from './icons';
+import { uiScale } from './textSize';
 import './map.css';
 
 /** Map a generator's progress (0..1) into [a, b] of a longer job. */
@@ -136,6 +137,7 @@ export class AreaMapPanel {
   private readonly canvas: HTMLCanvasElement;
   private readonly where: HTMLElement;
   private readonly note: HTMLElement;
+  /** In design pixels (textSize.ts), as the map is drawn, so its words and marks are as big as the rest of the screen's. */
   private view: MapView | null = null;
   private area = '';
   private drag: { x: number; y: number } | null = null;
@@ -179,8 +181,8 @@ export class AreaMapPanel {
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (!this.view) return;
-      const r = this.canvas.getBoundingClientRect();
-      this.view = zoomAbout(this.view, e.clientX - r.left, e.clientY - r.top, Math.pow(1.0018, -e.deltaY), this.minScale(), this.maxScale());
+      const [u, v] = this.under(e);
+      this.view = zoomAbout(this.view, u, v, Math.pow(1.0018, -e.deltaY), this.minScale(), this.maxScale());
       this.lastDraw = 0;
     }, { passive: false });
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -191,7 +193,8 @@ export class AreaMapPanel {
     this.canvas.addEventListener('pointermove', (e) => {
       if (!this.drag || !this.view) return;
       const img = this.image();
-      this.view = panBy(this.view, e.clientX - this.drag.x, e.clientY - this.drag.y, img?.bounds ?? this.data().bounds);
+      const k = uiScale();
+      this.view = panBy(this.view, (e.clientX - this.drag.x) / k, (e.clientY - this.drag.y) / k, img?.bounds ?? this.data().bounds);
       this.drag = { x: e.clientX, y: e.clientY };
       this.lastDraw = 0;
     });
@@ -200,11 +203,22 @@ export class AreaMapPanel {
     this.canvas.addEventListener('pointercancel', stop);
     this.canvas.addEventListener('dblclick', (e) => {
       if (!this.view) return;
-      const r = this.canvas.getBoundingClientRect();
-      this.view = zoomAbout(this.view, e.clientX - r.left, e.clientY - r.top, 2, this.minScale(), this.maxScale());
+      const [u, v] = this.under(e);
+      this.view = zoomAbout(this.view, u, v, 2, this.minScale(), this.maxScale());
       this.lastDraw = 0;
     });
     requestAnimationFrame(() => this.tick());
+  }
+
+  /** Where on the map the mouse is, in design pixels. */
+  private under(e: MouseEvent): [number, number] {
+    const r = this.canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) / uiScale(), (e.clientY - r.top) / uiScale()];
+  }
+
+  /** The canvas's size in design pixels. */
+  private size(): [number, number] {
+    return [(this.canvas.clientWidth || 800) / uiScale(), (this.canvas.clientHeight || 600) / uiScale()];
   }
 
   private data(): AreaMapData {
@@ -219,7 +233,7 @@ export class AreaMapPanel {
   private fitScale(): number {
     const img = this.image();
     const b = img?.focus ?? this.data().bounds;
-    return fitView(b, this.canvas.clientWidth || 800, this.canvas.clientHeight || 600).scale;
+    return fitView(b, ...this.size()).scale;
   }
 
   private minScale(): number {
@@ -233,7 +247,7 @@ export class AreaMapPanel {
   /** The whole area in view. */
   fit(): void {
     const b = this.image()?.focus ?? this.data().bounds;
-    this.view = fitView(b, this.canvas.clientWidth || 800, this.canvas.clientHeight || 600);
+    this.view = fitView(b, ...this.size());
     this.lastDraw = 0;
   }
 
@@ -267,15 +281,15 @@ export class AreaMapPanel {
     const s = this.state();
     const data = this.maps.dataAt(s);
     const img = this.maps.imageAt(s);
-    const w = this.canvas.clientWidth;
-    const hgt = this.canvas.clientHeight;
-    if (!w || !hgt) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!this.canvas.clientWidth || !this.canvas.clientHeight) return;
+    const k = uiScale();
+    const [w, hgt] = this.size();
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * k;
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(hgt * dpr)) {
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(hgt * dpr);
-      if (this.view) this.view = { ...this.view, w, h: hgt };
     }
+    if (this.view && (this.view.w !== w || this.view.h !== hgt)) this.view = { ...this.view, w, h: hgt };
     // A new area (walked into a place, or out of one), or a first look: the whole of it.
     if (data.id !== this.area || !this.view) {
       this.area = data.id;
@@ -293,10 +307,10 @@ export class AreaMapPanel {
     if (this.where.textContent !== s.where) this.where.textContent = s.where;
     this.note.textContent = img ? '' : `Drawing the map… ${Math.round(this.maps.progress * 100)}%`;
     this.note.style.display = img ? 'none' : '';
-    // For the browser tests and anyone reading the page: where the player's mark is.
+    // For the browser tests and anyone reading the page: where the player's mark is, in the page's pixels.
     this.el.dataset.area = data.id;
-    this.el.dataset.playerU = me.u.toFixed(1);
-    this.el.dataset.playerV = me.v.toFixed(1);
+    this.el.dataset.playerU = (me.u * k).toFixed(1);
+    this.el.dataset.playerV = (me.v * k).toFixed(1);
     this.el.dataset.scale = v.scale.toFixed(3);
     const c = toScreen(v, s.x, s.z);
     this.el.dataset.playerInView = c.u >= 0 && c.v >= 0 && c.u <= w && c.v <= hgt ? '1' : '0';

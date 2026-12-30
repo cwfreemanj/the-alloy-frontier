@@ -27,6 +27,8 @@ import {
   equippedItems,
   equippedWeapon,
   normalizeEquipped,
+  minBufferFor,
+  planForge,
   toolTier,
   equippedTool,
   TOOL_SLOT,
@@ -116,7 +118,7 @@ import {
   SKILL_LEVELS,
   weaponXpToNext,
 } from '@alloy/game-rules';
-import { RARITY_LABEL, type Rarity, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
+import { CRAFTABLE_BLUEPRINTS, RARITY_LABEL, type Rarity, isMaterialId, itemDisplayName, materialName, validateItem, type GeneratedBlueprint, type ItemInstance, type MaterialId, type ToolKind, type WeaponFamily, questBlueprint, shopBlueprints, shopDay, shopPrice } from '@alloy/item-gen';
 
 export const PLAYER_ID = 'player-01';
 export const PLAYER_NAME = 'You';
@@ -177,6 +179,19 @@ export function newSessionData(now: number): SessionData {
 
 /** Adventurer XP for the first reading of a bench mark, times how far out it is (1 to 3). */
 const MARK_XP = 40;
+
+/**
+ * What Orla hands a new apprentice (30 Dec 2026): the makings of any one weapon of iron and ironwood, down to the
+ * greatsword's iron, the bow's ironwood and the staff's piece of ironglass. What's left over is a start on the next.
+ */
+export const FIRST_MAKINGS: ReadonlyArray<readonly [MaterialId, number]> = [['iron_ore', 6], ['ironwood', 4], ['ironglass', 1]];
+/** Their quality: about what the trail's own nodes give. */
+const FIRST_QUALITY = 0.55;
+/** The training sword is handed out once a character, by this transaction. */
+const TRAINING_SWORD = 'grant-worn-longsword';
+
+/** A weapon out of a forge, not a shop, a chest or Orla's rack. */
+const forged = (i: ItemInstance | null | undefined): boolean => i?.source === 'quick_forge' || i?.source === 'masterwork_forge';
 
 /** Whether the character has brewed anything: only brewing trains Alchemy (ALCHEMY_XP_PER_POTION a potion). */
 const hasBrewed = (p: SessionData['progression']): boolean => {
@@ -441,10 +456,10 @@ export class Session {
   }
 
   /**
-   * Equipping the first weapon they forged teaches its first skill (Neal, 12 Dec 2026), so everyone has one for the
-   * Foundry Warden: from hits alone a whole first quest left most at mastery 1. The rest of the practice to that lesson
-   * is given as if from hits, so the level, the skill and its key come the usual way. Once a character, for the weapon
-   * in hand; one already past it learns nothing more.
+   * Equipping the first weapon they forged teaches its first skill (Neal, 12 Dec 2026): from hits alone a whole first quest
+   * left most at mastery 1. The rest of the practice to that lesson is given as if from hits, so the level, the skill and
+   * its key come the usual way. The masterwork they take to the Foundry Warden teaches its own, if it's another kind of
+   * weapon. One already past the lesson learns nothing more.
    */
   private teachFirstLesson(): void {
     const family = this.weaponFamily;
@@ -464,8 +479,10 @@ export class Session {
     if (s?.objective.type === 'have') this.quest({ type: 'inventory', totals: this.totals() });
     if (s?.objective.type === 'marks') this.quest({ type: 'marks', read: this.data.marks ?? [] });
     if (s?.id === 'equip') {
+      // The masterwork in hand. The first weapon will do for someone who hasn't got their masterwork any more.
       const eq = this.equipped();
-      if (eq && (eq.source === 'quick_forge' || eq.source === 'masterwork_forge')) this.quest({ type: 'event', event: 'equip_crafted' });
+      const kept = Object.values(this.data.inventory.items).some((i) => i.source === 'masterwork_forge' && isWeaponFamily(i.family));
+      if (eq && (kept ? eq.source === 'masterwork_forge' : forged(eq))) this.quest({ type: 'event', event: 'equip_crafted' });
     }
     // Potions brewed before count, as the stones read before do. Only brewing trains Alchemy, and every recipe has a herb in it.
     if (s?.objective.type === 'event' && s.objective.event === 'brew_herbs' && hasBrewed(this.data.progression)) this.quest({ type: 'event', event: 'brew_herbs' });
@@ -509,8 +526,33 @@ export class Session {
     return true;
   }
 
+  /** The makings of a first weapon, from Orla. */
+  private giveMakings(): void {
+    const got = FIRST_MAKINGS.filter(([id, n]) => this.gather('orla', id, n, FIRST_QUALITY, {}));
+    if (got.length) this.emit({ type: 'toast', text: `Received ${got.map(([id, n]) => `${n} ${materialName(id)}`).join(', ')}`, tone: 'good' });
+  }
+
+  /** Whether they carry what any one weapon asks, at their skill. */
+  canMakeWeapon(): boolean {
+    const maker = { id: PLAYER_ID, name: PLAYER_NAME, mastery: this.smithMastery, perks: chosenPerks(this.data.progression) };
+    return CRAFTABLE_BLUEPRINTS.some(
+      (b) => isWeaponFamily(b.family) && planForge(this.data.inventory, { txId: 'plan', blueprintId: b.id, mode: 'quick', bufferQuantity: minBufferFor(b.buffer.min, maker.perks), maker, createdAt: 0 }).ok,
+    );
+  }
+
+  /**
+   * At their first weapon with none in the bag and nothing to make one of (the makings sold, say), Orla lends the old
+   * training sword, once: nobody has to go out for iron with empty hands.
+   */
+  canBorrowSword(): boolean {
+    const inv = this.data.inventory;
+    if (this.step()?.id !== 'quick_forge' || inv.journal.some((j) => j.txId === TRAINING_SWORD)) return false;
+    return !Object.values(inv.items).some((i) => isWeaponFamily(i.family)) && !this.canMakeWeapon();
+  }
+
+  /** The old training sword, into an empty hand. */
   grantStarterWeapon(): void {
-    const r = grantItem(this.data.inventory, 'grant-worn-longsword', 'worn_longsword', Date.now());
+    const r = grantItem(this.data.inventory, TRAINING_SWORD, 'worn_longsword', Date.now());
     if (!r.ok || !r.item) return;
     let inv = r.inventory;
     if (!inv.equipped.weapon) {
@@ -562,6 +604,8 @@ export class Session {
       return r;
     }
     if (r.duplicate) return r;
+    // The first weapon they make goes into an empty hand.
+    const first = this.step()?.id === 'quick_forge' && isWeaponFamily(r.item.family) && !this.data.inventory.equipped.weapon;
     this.data.inventory = r.inventory;
     this.data.stats.crafted++;
     const bp = resolveBlueprint(this.data.inventory, req.blueprintId)!;
@@ -585,6 +629,7 @@ export class Session {
     this.emit({ type: 'inventory' });
     // The quest asks for a forged weapon: armor and shields don't count.
     if (isWeaponFamily(bp.family)) this.quest({ type: 'event', event: req.mode === 'quick' ? 'craft_quick' : 'craft_masterwork' });
+    if (first) this.equip(r.item.itemId);
     // The second quest's: something made of materials the player chose.
     const chose = r.item.forge.slots && req.slots ? Object.keys(req.slots) : [];
     if (chose.length && bp.branch === 'crafting') this.quest({ type: 'event', event: 'craft_bench' });
@@ -673,7 +718,10 @@ export class Session {
     const item = r.inventory.items[itemId];
     this.emit({ type: 'inventory' });
     if (r.inventory.equipped.weapon !== before) this.emit({ type: 'equip', item: this.equipped() });
-    if (r.slot === 'weapon' && (item.source === 'quick_forge' || item.source === 'masterwork_forge')) this.quest({ type: 'event', event: 'equip_crafted' });
+    if (r.slot === 'weapon' && forged(item)) {
+      if (this.passed('quick_forge') && !this.passed('equip') && !this.learnedSkills().length) this.teachFirstLesson();
+      this.settleStep();
+    }
     return true;
   }
 
@@ -1315,13 +1363,14 @@ export class Session {
 
   talk(npc: string): void {
     const step = this.step();
-    if (npc === 'orla' && step?.id === 'commission') this.grantStarterWeapon();
+    if (npc === 'orla' && step?.id === 'commission') this.giveMakings();
+    if (npc === 'orla' && this.canBorrowSword()) this.grantStarterWeapon();
     if (npc === 'orla' && step?.id === 'report') {
       // Snapshot the best crafted weapon for the summary.
-      const crafted = Object.values(this.data.inventory.items).filter((i) => i.source === 'masterwork_forge' || i.source === 'quick_forge');
+      const crafted = Object.values(this.data.inventory.items).filter(forged);
       crafted.sort((a, b) => b.result.rating - a.result.rating);
       const eq = this.equipped();
-      const best = eq && (eq.source === 'masterwork_forge' || eq.source === 'quick_forge') ? eq : crafted[0];
+      const best = forged(eq) ? eq! : crafted[0];
       this.data.summary = { itemId: best?.itemId ?? null, masteryAtStart: 10, weaponLevelAtStart: 1 };
       this.addCoins(25);
       // Orla's thanks include a blueprint (AF-025): a quest-reward blueprint, found in the foundry.

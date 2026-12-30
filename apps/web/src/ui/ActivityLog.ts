@@ -9,6 +9,7 @@
  */
 import { clear, h } from './dom';
 import { icon } from './icons';
+import { rem } from './textSize';
 
 export type ActivityKind = 'items' | 'trade' | 'gather' | 'combat' | 'progress' | 'other';
 export interface ActivityEntry {
@@ -204,7 +205,7 @@ export class ActivityLog {
             .slice()
             .reverse()
             .map((e) => h('div', { class: `activity-row ${e.tone}`, 'data-kind': e.kind }, h('span', { class: 'activity-time' }, time(e.t)), h('span', { class: `activity-kind k-${e.kind}`, title: e.kind }, icon(KINDS.find((k) => k.id === e.kind)?.icon ?? 'info')), h('span', { class: 'activity-text' }, e.text)))
-        : [h('div', { class: 'small muted', style: 'padding:8px' }, this.entries.length ? 'Nothing like that yet.' : 'Nothing yet. What you gather, buy, sell, trade, drop, make and fight shows up here.')]),
+        : [h('div', { class: 'small muted', style: `padding:${rem(8)}` }, this.entries.length ? 'Nothing like that yet.' : 'Nothing yet. What you gather, buy, sell, trade, drop, make and fight shows up here.')]),
     );
     // The newest are at the top: move down by what was added above.
     this.rows.scrollTop = top || was <= 0 ? 0 : was + this.rows.scrollHeight - height;

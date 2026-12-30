@@ -91,11 +91,22 @@ What a new character does, using what's in the game now. The numbers are checked
 
 | Minutes | What | Where |
 |---|---|---|
-| 0–5 | Talk to Master Smith Orla: "The Edge You Make" begins, and she gives a worn longsword. Starter pickaxe, hatchet and sickle (tier 1). | The forge, Emberhold |
-| 5–20 | Gather the commons: iron ore and ironglass seams, ironwood. Kill a scavenger. | The Ironwood Trail and the quarry (48 nodes, 40–90 m out), or the adit of Wheal Orla, the mine in the quarry's west cliff (20 seams of common ore; [mine.md](mine.md)) |
-| 20–35 | Quick-forge, then masterwork a longsword; equip one you made. Sell spares to Bram. | The anvil, Bram's stall |
+| 0–5 | Talk to Master Smith Orla: "The Edge You Make" begins, and she gives the makings of one weapon. Forge it at the anvil, any kind: it goes into the hand and teaches its first skill. Starter pickaxe, hatchet and sickle (tier 1). | The forge, Emberhold |
+| 5–20 | Kill a scavenger with it. Gather the commons: iron ore and ironglass seams, ironwood. | The Ironwood Trail and the quarry (48 nodes, 40–90 m out), or the adit of Wheal Orla, the mine in the quarry's west cliff (20 seams of common ore; [mine.md](mine.md)) |
+| 20–35 | See what Bram sells, then masterwork a better weapon and equip it. Quick-forge spares and sell them to Bram. | The anvil, Bram's stall |
 | 35–55 | Fight zone-1 enemies (level 3–8) and work zone 1's common and uncommon sites. Read Bench Marks' near stones. Kill the Foundry Warden (level 4). | Cinder Steps, Frostbit Pass, Briar Gate; the Dormant Foundry |
 | 55–60 | Report to Orla. Forge an iron piece or two of armour for the next zones. | The forge |
+
+**The first weapon comes first since 30 Dec 2026.** Until then it was the sixth of the quest's ten steps, after the gathering
+and the visit to Bram, at 20 to 35 minutes here and at 6:11 for the scripted players of 11 Dec. A player of the contest's
+version who had come for the forging stopped before they reached it. Two scripted players who stop to read everything now
+have a weapon of their own in hand 55 seconds after they first stand in the village.
+- **The makings** (`FIRST_MAKINGS` in `packages/session/src/session.ts`): 6 iron ore, 4 ironwood and an ironglass shard, enough
+  for any one plain weapon. What's left over counts for the gathering, and can't finish it.
+- **Spent on something else:** with no weapon and nothing to make one of, Orla lends the old training sword, once.
+- **The anvil** shows only weapons until the first is made, and the Masterwork stays shut until Orla teaches it, as before.
+- **Characters from before** keep their place: a save says which order its step is counted in (`QuestDef.order` in
+  `packages/game-rules/src/quest.ts`), and none is sent back to a step already done.
 
 **Across the hour, roughly:**
 - 120 strokes at ore and 40 at timber (about 20 minutes with the walking);
@@ -135,7 +146,8 @@ No XP rule needed changing for this: the hour already lands on its targets.
 - **Tests:**
   - `packages/frontier/test/frontier.test.ts`: the sites, and nothing above rare;
   - `packages/session/test/findable.test.ts`: everything up to rare can be found, nothing rarer on the surface;
-  - `packages/session/test/first-hour.test.ts`.
+  - `packages/session/test/first-hour.test.ts`;
+  - `packages/session/test/first-weapon.test.ts`: the makings, the anvil, and the makings spent.
 - **The Model Workshop's `frontier.js` (the creative director's) still places the old layout.**
   - `frontier.test.ts` no longer compares the plan with its golden file.
   - Found blueprints still match it wherever the cap leaves them alone.

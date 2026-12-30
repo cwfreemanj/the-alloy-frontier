@@ -8,12 +8,15 @@ import { GRINDS, brewScore, brewStart, brewStep, essenceVector, type BrewBoard, 
 import { materialName, type MaterialId } from '@alloy/item-gen';
 import { brewQualityBonus } from '@alloy/session';
 import { clear, h } from './dom';
+import { rem } from './textSize';
 
 const SIZE = 260;
 /** Chart units (-1..1) to SVG pixels; Radiance is up. */
 const px = (x: number) => ((x + 1) / 2) * SIZE;
 const py = (y: number) => ((1 - y) / 2) * SIZE;
 const n = (v: number) => v.toFixed(1);
+/** The chart's words, in its own pixels: they grow with it. */
+const LABEL = 'class="bp-label" font-size="12"';
 
 export interface BrewPuzzleOpts {
   board: BrewBoard;
@@ -52,8 +55,8 @@ export class BrewPuzzle {
     parts.push(`<rect x="0" y="0" width="${SIZE}" height="${SIZE}" rx="6" class="bp-bg"/>`);
     parts.push(`<line x1="${n(px(0))}" y1="0" x2="${n(px(0))}" y2="${SIZE}" class="bp-axis"/><line x1="0" y1="${n(py(0))}" x2="${SIZE}" y2="${n(py(0))}" class="bp-axis"/>`);
     parts.push(`<circle cx="${n(px(0))}" cy="${n(py(0))}" r="${n(SIZE / 4)}" class="bp-ring"/>`);
-    parts.push(`<text x="${SIZE - 6}" y="${n(py(0) - 5)}" text-anchor="end" class="bp-label">Vigour</text><text x="6" y="${n(py(0) - 5)}" class="bp-label">Calm</text>`);
-    parts.push(`<text x="${n(px(0) + 5)}" y="14" class="bp-label">Radiance</text><text x="${n(px(0) + 5)}" y="${SIZE - 6}" class="bp-label">Umbra</text>`);
+    parts.push(`<text x="${SIZE - 6}" y="${n(py(0) - 5)}" text-anchor="end" ${LABEL}>Vigour</text><text x="6" y="${n(py(0) - 5)}" ${LABEL}>Calm</text>`);
+    parts.push(`<text x="${n(px(0) + 5)}" y="14" ${LABEL}>Radiance</text><text x="${n(px(0) + 5)}" y="${SIZE - 6}" ${LABEL}>Umbra</text>`);
     const t = board.target;
     parts.push(`<circle cx="${n(px(t.x))}" cy="${n(py(t.y))}" r="${n((t.r * SIZE) / 2)}" class="bp-target"/>`);
     parts.push(`<circle cx="${n(px(t.x))}" cy="${n(py(t.y))}" r="3" class="bp-target-dot"/>`);
@@ -87,7 +90,7 @@ export class BrewPuzzle {
       h('div', { class: 'cs-note' }, 'Each herb pushes the brew its own way (the dotted lines). Steer it into the gold ring: the closer to its centre, the better the potion. Red spots curdle it. Diluting pulls it back toward the middle.'),
       h(
         'div',
-        { class: 'row', style: 'gap:6px;margin:6px 0' },
+        { class: 'row', style: `gap:${rem(6)};margin:${rem(6)} 0` },
         h('span', { class: 'cs-note' }, 'Grind:'),
         ...Object.entries(GRINDS).map(([id, g]) =>
           h('button', { class: `cs-btn small${this.grind === id ? ' primary' : ''}`, 'data-testid': `brew-grind-${id}`, title: g.description, disabled: started && this.grind !== id, onclick: () => ((this.grind = id), this.render()) }, g.name),
@@ -97,7 +100,7 @@ export class BrewPuzzle {
       h('div', { class: 'bp-chart', 'data-testid': 'brew-chart', html: this.chart() }),
       h(
         'div',
-        { class: 'row', style: 'gap:6px;margin:6px 0;flex-wrap:wrap' },
+        { class: 'row', style: `gap:${rem(6)};margin:${rem(6)} 0;flex-wrap:wrap` },
         ...board.ingredients.map((id) => h('button', { class: 'cs-btn small', 'data-testid': `brew-add-${id}`, disabled: left <= 0, onclick: () => this.move(id) }, `Add ${materialName(id as MaterialId)}`)),
         h('button', { class: 'cs-btn small', 'data-testid': 'brew-dilute', disabled: left <= 0, onclick: () => this.move('dilute') }, 'Dilute'),
         h('button', { class: 'cs-btn small', 'data-testid': 'brew-undo', disabled: !started, onclick: () => (this.states.length > 1 && this.states.pop(), this.render()) }, 'Undo'),
@@ -109,7 +112,7 @@ export class BrewPuzzle {
       ),
       h(
         'div',
-        { class: 'row', style: 'gap:6px;margin-top:6px' },
+        { class: 'row', style: `gap:${rem(6)};margin-top:${rem(6)}` },
         h('button', { class: 'cs-btn small primary', 'data-testid': 'brew-bottle-1', disabled: !herbs || !this.o.canBrew(1), onclick: () => this.o.onBottle({ grind: this.grind, moves: [...s.log] }, 1) }, 'Bottle 1'),
         h('button', { class: 'cs-btn small primary', disabled: !herbs || !this.o.canBrew(5), onclick: () => this.o.onBottle({ grind: this.grind, moves: [...s.log] }, 5) }, 'Bottle 5'),
         herbs ? null : h('span', { class: 'cs-note' }, 'Add at least one herb.'),

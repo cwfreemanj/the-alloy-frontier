@@ -102,6 +102,7 @@ import { GuildChest } from '../ui/GuildChest';
 import { WorkbenchPanel } from '../ui/WorkbenchPanel';
 import { MerchantPanel, dialogPanel, pausePanel, summaryPanel, titleScreen, type Settings } from '../ui/Panels';
 import { h } from '../ui/dom';
+import { isTextSize, setTextSize } from '../ui/textSize';
 import { CONTAINERS, POCKET_CHESTS, POCKET_KEEPERS, CONTRACT_BOARD, ENEMY_SPAWNS, FORGE_ANVIL, WORKBENCH, SEARCH_HEIGHT, SEARCH_RANGE, NPCS, RESPAWN_POINT, TOWNSFOLK, ZONES, blueprintWhereOf, worldClock, zoneAt, type EnemySpawn, type TownsfolkId, type Zone } from '@alloy/world';
 import { outOfRiver, placeAt, surfaceExit, terrainHeight, type PlaceId, type PlaceSpot } from '@alloy/world';
 import type { DepthsView } from '@alloy/protocol';
@@ -177,7 +178,7 @@ type Interact = 'npc' | 'anvil' | 'bench' | 'node' | 'inspect' | 'search' | 'boa
 type Modal = null | 'title' | 'pause' | 'forge' | 'workbench' | 'inventory' | 'merchant' | 'dialog' | 'summary' | 'trade' | 'guild' | 'friends' | 'contracts' | 'player' | 'quests' | 'records' | 'map';
 
 const SETTINGS_KEY = 'alloy-frontier.settings.v1';
-const DEFAULT_SETTINGS: Settings = { quality: 'medium', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
+const DEFAULT_SETTINGS: Settings = { quality: 'medium', textSize: 'normal', sensitivity: 1, invertY: false, showPerf: false, reducedShake: false, reduceFlashes: false, musicVolume: 0.55, sfxVolume: 0.8 };
 
 /** The settings as they're kept. `picked`: the player picked the graphics preset; otherwise it's automatic (AutoGraphics.ts). */
 type Kept = Settings & { picked: boolean };
@@ -187,6 +188,7 @@ function loadSettings(): Kept {
     const raw = localStorage.getItem(SETTINGS_KEY);
     const kept = raw ? (JSON.parse(raw) as Partial<Kept>) : {};
     const s = { ...DEFAULT_SETTINGS, ...kept };
+    if (!isTextSize(s.textSize)) s.textSize = DEFAULT_SETTINGS.textSize;
     // Until automatic graphics (13 Dec 2026) nothing said whether it was picked: any preset but the default was.
     return { ...s, picked: kept.picked ?? s.quality !== DEFAULT_SETTINGS.quality };
   } catch {
@@ -1058,6 +1060,7 @@ export class Game {
   // ---------------- Setup ----------------
   applySettings(): void {
     this.audio.setVolumes(this.settings.musicVolume, this.settings.sfxVolume);
+    setTextSize(this.settings.textSize);
     if (this.drawn === null) this.usePreset(this.preset);
     else if (this.preset !== this.drawn) void this.changePreset(this.preset);
     else if (this.scale !== this.drawnScale) this.resize();
@@ -1270,6 +1273,8 @@ export class Game {
     this.modalEl?.remove();
     if (m !== null && m !== 'title' && m !== this.modal) this.audio.sfx('uiOpen');
     else if (m === null && this.modal !== null && this.modal !== 'title') this.audio.sfx('uiClose');
+    // Out of the forge with a first weapon: how to use it.
+    if (this.modal === 'forge' && m === null && this.session.step()?.id === 'first_blood') this.fightingKeys();
     // Leaving the trade window (Esc, another menu) cancels the trade.
     if (this.modal === 'trade' && m !== 'trade') this.trade.closedByPlayer();
     if (this.modal === 'player' && m !== 'player') {
@@ -1281,7 +1286,7 @@ export class Game {
     if (m !== null) this.chat?.close();
     if (m !== null) this.activity?.close(); // it would draw over the window, and H doesn't work there
     // A full screen (the forge, the workbench...) covers the party frame's corner: hide it while one is open.
-    this.party?.el.classList.toggle('under-modal', m !== null && m !== 'title');
+    for (const x of [this.party, this.chat]) x?.el.classList.toggle('under-modal', m !== null && m !== 'title');
     // The forge and the workbench hold a 3D stage: release it when they close or open anew (before the new one is kept).
     if (this.forgePanel && this.forgePanel.el !== el) {
       this.forgePanel.dispose();
@@ -1621,9 +1626,15 @@ export class Game {
       return;
     }
     this.closeModal();
-    if (this.session.step()?.id === 'first_blood') {
-      this.hud.toast('Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R · Lock: Tab', 'info');
-    }
+    if (this.session.step()?.id !== 'quick_forge') return;
+    // The makings in the bag, or (those spent) her training sword in hand.
+    if (this.session.equipped()) this.fightingKeys();
+    else this.hud.toast('The anvil is inside the forge hall: walk up to it and press E.', 'info');
+  }
+
+  private fightingKeys(): void {
+    // A key stays with its name when the line wraps.
+    this.hud.toast(`Light: LMB/J · Heavy: F · Block: RMB/L · Dodge: Q · Guardbreaker: R${this.session.usableSkills().length ? ' · Skill: 1' : ''} · Lock: Tab`.replaceAll(': ', ':\u00a0'), 'info');
   }
 
   // ---------------- Frame ----------------

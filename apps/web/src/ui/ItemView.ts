@@ -3,6 +3,7 @@ import { IMBUEMENTS, RARITY_LABEL, awakeningOf, SLOT_IDS, blueprintOf, processFo
 import { RARITY_COLORS } from '../entities/Weapons';
 import { h } from './dom';
 import { icon } from './icons';
+import { rem } from './textSize';
 
 interface StatDef {
   label: string;
@@ -126,7 +127,7 @@ export function traitsBlock(item: ItemInstance): HTMLElement {
     const named = item.potentialImbuements.some((i) => awakeningOf(i)?.signs);
     parts.push(h('div', { class: 'small dim' }, `Dormant potential: ${item.potentialImbuements.map((i) => IMBUEMENTS[i]?.name ?? i).join(', ')} (${named ? 'needs a masterwork forged as its pattern’s notes say' : 'needs a strong masterwork'})`));
   }
-  return h('div', { style: 'display:grid;gap:3px;margin-top:6px' }, ...parts);
+  return h('div', { style: `display:grid;gap:${rem(3)};margin-top:${rem(6)}` }, ...parts);
 }
 
 export function provenanceText(item: ItemInstance): string {

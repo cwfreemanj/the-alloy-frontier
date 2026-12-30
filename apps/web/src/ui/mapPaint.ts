@@ -455,15 +455,15 @@ function halo(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
 }
 
 const LABEL_LOOK: Record<MapLabel['kind'], { font: string; color: string; upper?: boolean; spacing?: number }> = {
-  zone: { font: '600 13px Georgia, "Palatino Linotype", serif', color: '#f3d49b', upper: true },
-  room: { font: '600 12px Georgia, "Palatino Linotype", serif', color: '#f3d49b', upper: true },
-  entrance: { font: '600 12.5px "Segoe UI", system-ui, sans-serif', color: '#ffb27a' },
-  way: { font: '600 12.5px "Segoe UI", system-ui, sans-serif', color: '#7eeaff' },
-  gate: { font: '600 11.5px "Segoe UI", system-ui, sans-serif', color: '#e6e1d8' },
-  npc: { font: '600 12px "Segoe UI", system-ui, sans-serif', color: '#ffffff' },
-  ledge: { font: 'italic 11.5px Georgia, "Palatino Linotype", serif', color: '#ddd3bf' },
-  station: { font: '11.5px "Segoe UI", system-ui, sans-serif', color: '#e6e1d8' },
-  crossing: { font: 'italic 11px "Segoe UI", system-ui, sans-serif', color: '#bfe0ee' },
+  zone: { font: '600 15px Georgia, "Palatino Linotype", serif', color: '#f3d49b', upper: true },
+  room: { font: '600 14px Georgia, "Palatino Linotype", serif', color: '#f3d49b', upper: true },
+  entrance: { font: '600 14px "Segoe UI", system-ui, sans-serif', color: '#ffb27a' },
+  way: { font: '600 14px "Segoe UI", system-ui, sans-serif', color: '#7eeaff' },
+  gate: { font: '600 13px "Segoe UI", system-ui, sans-serif', color: '#e6e1d8' },
+  npc: { font: '600 14px "Segoe UI", system-ui, sans-serif', color: '#ffffff' },
+  ledge: { font: 'italic 13px Georgia, "Palatino Linotype", serif', color: '#ddd3bf' },
+  station: { font: '13px "Segoe UI", system-ui, sans-serif', color: '#e6e1d8' },
+  crossing: { font: 'italic 13px "Segoe UI", system-ui, sans-serif', color: '#bfe0ee' },
 };
 
 /** A small mark under a name: a person, a way in, a way up or down, a station. */
@@ -541,22 +541,22 @@ function drawLabels(ctx: CanvasRenderingContext2D, labels: readonly MapLabel[], 
     ctx.font = look.font;
     const tw = ctx.measureText(text).width;
     const sub = l.sub ?? '';
-    const subFont = '10.5px "Cascadia Mono", Consolas, monospace';
+    const subFont = '12px "Cascadia Mono", Consolas, monospace';
     ctx.font = subFont;
     const sw = sub ? ctx.measureText(sub).width : 0;
     const w = Math.max(tw, sw) + 6;
-    const hgt = 15 + (sub ? 12 : 0);
+    const hgt = 17 + (sub ? 14 : 0);
     // A mark's name goes below it, or above, right or left when that's taken; an area's name sits on its centre.
     const spots: Array<[number, number]> = icon
       ? [
-          [u, vv + 14],
-          [u, vv - 14 - (sub ? 12 : 0)],
+          [u, vv + 15],
+          [u, vv - 15 - (sub ? 14 : 0)],
           [u + 10 + w / 2, vv],
           [u - 10 - w / 2, vv],
         ]
       : [[u, vv]];
     const free = spots
-      .map(([x, y]): [number, number, [number, number, number, number]] => [x, y, [x - w / 2, y - 8, x + w / 2, y - 8 + hgt]])
+      .map(([x, y]): [number, number, [number, number, number, number]] => [x, y, [x - w / 2, y - 9, x + w / 2, y - 9 + hgt]])
       .find(([, , box]) => !placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1]));
     if (icon) {
       labelIcon(ctx, l, u, vv);
@@ -571,7 +571,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, labels: readonly MapLabel[], 
     ctx.letterSpacing = '0px';
     if (sub) {
       ctx.font = subFont;
-      halo(ctx, sub, x, ty + 13, '#c9b48a', 3);
+      halo(ctx, sub, x, ty + 15, '#c9b48a', 3);
     }
   }
 }
@@ -644,7 +644,7 @@ function drawFurniture(ctx: CanvasRenderingContext2D, v: MapView): void {
   ctx.closePath();
   ctx.fillStyle = MAP_STYLE.objective;
   ctx.fill();
-  ctx.font = '600 11px Georgia, serif';
+  ctx.font = '600 12px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   halo(ctx, 'N', x, y + 8, '#f3d49b', 3);
@@ -652,7 +652,7 @@ function drawFurniture(ctx: CanvasRenderingContext2D, v: MapView): void {
   const bx = 18;
   const by = v.h - 22;
   ctx.fillStyle = 'rgba(14, 11, 9, 0.72)';
-  ctx.fillRect(bx - 8, by - 18, bar.px + 16 + 34, 28);
+  ctx.fillRect(bx - 8, by - 18, bar.px + 16 + 42, 28);
   ctx.strokeStyle = '#e6e1d8';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -661,14 +661,14 @@ function drawFurniture(ctx: CanvasRenderingContext2D, v: MapView): void {
   ctx.lineTo(bx + bar.px, by);
   ctx.lineTo(bx + bar.px, by - 5);
   ctx.stroke();
-  ctx.font = '11px "Cascadia Mono", Consolas, monospace';
+  ctx.font = '13px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'left';
   halo(ctx, `${bar.metres} m`, bx + bar.px + 6, by - 3, '#e6e1d8', 3);
 }
 
 /**
  * Draw a map in a view: the kept image (or plain ground while it's still being drawn), doors, names, the way to go, the
- * party and the player. Returns where the player was drawn (canvas pixels).
+ * party and the player. Returns where the player was drawn (in the view's pixels).
  */
 export function drawMap(ctx: CanvasRenderingContext2D, img: MapImage | null, data: AreaMapData, v: MapView, o: MapOverlay): { u: number; v: number } {
   ctx.fillStyle = MAP_STYLE.background;
@@ -705,7 +705,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, img: MapImage | null, dat
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#0d1a0b';
     ctx.stroke();
-    ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
     halo(ctx, m.name, p.u + 8, p.v, '#cdeec4', 3);
   }
   const me = toScreen(v, o.player.x, o.player.z);

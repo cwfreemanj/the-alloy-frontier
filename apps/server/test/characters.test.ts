@@ -317,7 +317,7 @@ describe('server-owned characters', () => {
   it('refuses skills a character has not learned, and reuse during the cooldown', async () => {
     const ctx = setup();
     const p = await signedIn(ctx, 'acct-skill');
-    p.char.session.talk('orla');
+    p.char.session.grantStarterWeapon();
     const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
     p.at(e.x + 1.2, e.z);
     const before = ctx.room.stats.rejectedHits;
@@ -338,7 +338,7 @@ describe('server-owned characters', () => {
   it('rolls kill rewards on the server for signed-in contributors', async () => {
     const ctx = setup();
     const p = await signedIn(ctx, 'acct-6');
-    p.char.session.talk('orla'); // the starter longsword: weapon XP needs a weapon in hand
+    p.char.session.grantStarterWeapon(); // weapon XP needs a weapon in hand
     const coins = p.char.session.inventory.coins;
     const e = ctx.room.enemies.find((x) => x.id === scav.id)!;
     p.at(e.x + 1.2, e.z);
@@ -516,7 +516,8 @@ describe('server-owned characters', () => {
     p.act({ k: 'forge', req: { txId: 'tx-cut2', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut: { pattern: 'flowing', placed: 'all' } } });
     p.act({ k: 'forge', req: { txId: 'tx-cut3', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut: { pattern: 'flowing', placed: [{ key: 'I4', rot: 9, x: 0, y: 0 }] } } });
     expect(ctx.room.stats.malformed).toBe(before + 2);
-    expect(p.act({ k: 'forge', req: { txId: 'tx-cut4', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut } })).toMatchObject({ ok: false, error: 'invalid_evidence' });
+    // A cut one piece short holds on no hide. (The first hide's layout can happen to fit the next one.)
+    expect(p.act({ k: 'forge', req: { txId: 'tx-cut4', blueprintId: 'iron_band', mode: 'masterwork', bufferQuantity: 2, cut: { ...cut, placed: cut.placed.slice(1) } } })).toMatchObject({ ok: false, error: 'invalid_evidence' });
   });
 
   it('grows Vitality from the enemy attacks the server aims at a signed-in player', async () => {

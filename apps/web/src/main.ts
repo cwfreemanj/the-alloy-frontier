@@ -6,6 +6,7 @@ import { Game, raiseStage } from './game/Game';
 import { loadCharacters } from './entities/models/Characters';
 import { loadCreatures } from './entities/models/Creatures';
 import { keepLoaded, startKeeping } from './net/keep';
+import { setTextSize } from './ui/textSize';
 
 const bootStart = performance.now();
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -13,6 +14,8 @@ const ui = document.getElementById('ui-root') as HTMLElement;
 const loading = document.getElementById('boot-loading');
 
 async function boot(): Promise<void> {
+  // The interface at the window's size from the first word on. The player's own text size comes with their settings (Game.ts).
+  setTextSize('normal');
   // A copy of the game kept in this browser, so it can open while the world server sleeps (docs/waking.md).
   startKeeping();
   // Character models and animations (~9 MB since the 9 Dec 2026 enemies). If they can't load, the game falls back to its

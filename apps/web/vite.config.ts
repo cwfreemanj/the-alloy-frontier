@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { designPx } from './designPx.ts';
 
 // Build identity shown in the game and in performance reports. Render and Vercel provide the
 // commit in the environment; locally it comes from git.
@@ -21,6 +22,8 @@ export default defineConfig({
     __BUILD_SHA__: JSON.stringify(commit()),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
+  // The interface's px are design pixels, which grow with the window and the player's text size (docs/text-size.md).
+  css: { postcss: { plugins: [designPx()] } },
   server: { port: 5178, strictPort: true },
   preview: { port: 4178, strictPort: true },
   build: {

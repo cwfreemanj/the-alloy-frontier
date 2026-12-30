@@ -61,7 +61,7 @@ async function player(ctx: Ctx, name: string) {
 type P = Awaited<ReturnType<typeof player>>;
 
 let tx = 0;
-/** Forge an iron longsword at the anvil (a quick forge), and come back to Bram's stall. Returns the piece. */
+/** Forge an iron longsword at the anvil (a quick forge), and come back to Bram's stall with it in the bag. Returns the piece. */
 function smith(p: P) {
   p.char.session.gather('test', 'iron_ore', 3, 0.6, {});
   p.char.session.gather('test', 'ironwood', 1, 0.6, {});
@@ -70,6 +70,8 @@ function smith(p: P) {
   p.at(FORGE_ANVIL.x, FORGE_ANVIL.z);
   const r = p.act({ k: 'forge', req: { txId: `tx-order-${++tx}`, blueprintId: 'iron_longsword', mode: 'quick', bufferQuantity: 2 } });
   expect(r.ok).toBe(true);
+  // A first weapon goes into the hand: off it comes, to be sold.
+  if (p.inv().equipped.weapon === r.item!.itemId) expect(p.act({ k: 'unequip', slot: 'weapon' }).ok).toBe(true);
   p.at(BRAM.x, BRAM.z);
   return r.item!;
 }

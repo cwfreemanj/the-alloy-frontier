@@ -32,6 +32,11 @@ const MINIMAP_RES = 2;
 /** Names are letters, spaces, ' and - only, but escape anyway (guest names are freer). */
 const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Write a text only when it changes: this runs every frame, and the same text written again still costs a new layout. */
+const setText = (el: HTMLElement, text: string): void => {
+  if (el.textContent !== text) el.textContent = text;
+};
+
 /** The awakened abilities the HUD shows (docs/awakenings.md): worn ones with their rest (s), and a melted blade's hilt (s). */
 export interface AwakeView {
   worn: Array<{ id: string; rest: number }>;
@@ -51,6 +56,7 @@ export class Hud {
   private trackedAt = -1e9;
   private zoneLabel: HTMLElement;
   private weaponLine: HTMLElement;
+  private readonly written = new Map<HTMLElement, string>();
   /** Worn abilities (Herenet) and a melted blade's hilt, beside the weapon line (docs/awakenings.md). */
   private wornLine: HTMLElement;
   private slots: Record<string, SlotRefs> = {};
@@ -281,12 +287,19 @@ export class Hud {
       return;
     }
     this.prompt.style.display = 'block';
-    this.prompt.replaceChildren(h('kbd', null, key), ` ${text}`);
+    if (this.prompt.textContent !== `${key} ${text}`) this.prompt.replaceChildren(h('kbd', null, key), ` ${text}`);
   }
 
   setGather(progress: number | null): void {
     this.gatherBar.style.display = progress === null ? 'none' : 'block';
     if (progress !== null) this.gatherFill.style.width = `${Math.round(progress * 100)}%`;
+  }
+
+  /** The same as setText, for a line with markup in it. Only update() writes these lines. */
+  private write(el: HTMLElement, html: string): void {
+    if (this.written.get(el) === html) return;
+    this.written.set(el, html);
+    el.innerHTML = html;
   }
 
   update(dt: number, combat: PlayerCombat, session: Session, weapon: ItemInstance | null, zone: Zone, lowHpFlash: boolean, awake: AwakeView = { worn: [], hilt: 0 }): void {
@@ -297,17 +310,22 @@ export class Hud {
     const hpPct = (combat.health / combat.maxHealth) * 100;
     this.hpFill.style.width = `${hpPct}%`;
     this.hpGhost.style.width = `${hpPct}%`;
-    this.hpLabel.innerHTML = `<span>HEALTH</span><span>${Math.ceil(combat.health)} / ${combat.maxHealth}</span>`;
+    this.write(this.hpLabel, `<span>HEALTH</span><span>${Math.ceil(combat.health)} / ${combat.maxHealth}</span>`);
     const st = combat.stamina;
     this.stFill.style.width = `${(st.current / st.max) * 100}%`;
     this.stBar.classList.toggle('low', st.current < st.max * STAMINA_CONFIG.lowThreshold);
-    this.stLabel.innerHTML = `<span>STAMINA${st.regenDelayRemaining > 0 ? '' : st.current < st.max ? ' ↑' : ''}</span><span>${st.current.toFixed(1)} / ${st.max}</span>`;
+    this.write(this.stLabel, `<span>STAMINA${st.regenDelayRemaining > 0 ? '' : st.current < st.max ? ' ↑' : ''}</span><span>${st.current.toFixed(1)} / ${st.max}</span>`);
     const p = session.data.progression;
     // Mastery of the family in hand (longsword when unarmed, as before).
     const fam = session.weaponFamily ?? 'longsword';
     const wm = p.weaponMastery[fam] ?? { level: 1, xp: 0 };
     const who = session.data.name ? `<span class="hud-name">${escapeHtml(session.data.name)}</span>` : '';
-    this.mastery.innerHTML = `${who}<span>${WEAPON_FAMILIES[fam].name} <b>${wm.level}</b> <span style="opacity:.7">(${Math.floor(wm.xp)}/${weaponXpToNext(wm.level)})</span></span><span>Blacksmith <b>${p.professions.blacksmithing.mastery}</b></span><span>Rank <b>${p.adventurer.rank}</b></span><span><b>${session.inventory.coins}</b> c</span>`;
+    const coins = session.inventory.coins;
+    this.write(
+      this.mastery,
+      `<div class="hud-who">${who}<span class="hud-coins"><b>${coins.toLocaleString('en-US')}</b> ${coins === 1 ? 'coin' : 'coins'}</span></div>` +
+        `<div class="hud-levels"><span>${WEAPON_FAMILIES[fam].name} <b>${wm.level}</b> <span class="of">(${Math.floor(wm.xp)}/${weaponXpToNext(wm.level)})</span></span><span>Blacksmith <b>${p.professions.blacksmithing.mastery}</b></span><span>Rank <b>${p.adventurer.rank}</b></span></div>`,
+    );
     this.vignette.style.boxShadow = lowHpFlash ? 'inset 0 0 160px rgba(160,20,10,0.55)' : 'inset 0 0 160px rgba(160,20,10,0)';
 
     // The quest tracker (Quests.ts): the story step and the contracts held, redrawn when it changes. Contracts are
@@ -322,12 +340,12 @@ export class Hud {
       this.objective.innerHTML = objHtml;
       this.lastObjective = objHtml;
     }
-    this.zoneLabel.textContent = zone.name;
+    setText(this.zoneLabel, zone.name);
 
     // Weapon + abilities
     if (weapon) {
-      this.weaponLine.innerHTML = `<b style="color:${RARITY_COLORS[weapon.result.rarity]}">${itemDisplayName(weapon)}</b> · ${weapon.result.damage} dmg · rating ${weapon.result.rating}${weapon.result.imbuements.length ? ` · <span class="cyan">⚡ ${weapon.result.imbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}</span>` : ''}`;
-    } else this.weaponLine.textContent = 'Unarmed — speak with Orla';
+      this.write(this.weaponLine, `<b style="color:${RARITY_COLORS[weapon.result.rarity]}">${itemDisplayName(weapon)}</b> · ${weapon.result.damage} dmg · rating ${weapon.result.rating}${weapon.result.imbuements.length ? ` · <span class="cyan">⚡ ${weapon.result.imbuements.map((i) => IMBUEMENTS[i]?.name).join(', ')}</span>` : ''}`);
+    } else this.write(this.weaponLine, !session.passed('commission') ? 'Unarmed: speak with Orla' : session.passed('quick_forge') ? 'Unarmed' : 'Unarmed: forge a weapon at the anvil');
     // Worn abilities and their rest, and the hilt a melted blade leaves (docs/awakenings.md).
     const worn = [
       ...awake.worn.map((w) => `<span class="${w.rest > 0 ? 'dim' : 'cyan'}">${IMBUEMENTS[w.id]?.name ?? w.id}${w.rest > 0 ? ` rests ${Math.ceil(w.rest)}s` : ' ready'}</span>`),
@@ -353,10 +371,10 @@ export class Hud {
     this.brew.update(session.activeBrew);
     for (const p of this.potionSlots) {
       const n = totals[p.id] ?? 0;
-      p.cost.textContent = `×${n}`;
+      setText(p.cost, `×${n}`);
       p.el.classList.toggle('locked', n <= 0);
       p.cd.style.height = potionCd > 0 ? `${(potionCd / POTION_COOLDOWN) * 100}%` : '0';
-      p.cdText.textContent = potionCd > 0 ? potionCd.toFixed(1) : '';
+      setText(p.cdText, potionCd > 0 ? potionCd.toFixed(1) : '');
       p.el.title = n > 0 ? `${p.id === 'healing_salve' ? 'Healing Salve' : 'Stamina Tonic'} (${n})` : 'None: brew them from Emberleaf (I → Inventory) or buy salves from Bram';
     }
     // Skill bar
@@ -365,23 +383,23 @@ export class Hud {
       const id = bar[i];
       const def = id ? ATTACKS[id as AttackId] : null;
       const label = def ? def.name.replace(' ', '\n') : '—';
-      if (s.name.textContent !== label) s.name.textContent = label;
+      setText(s.name, label);
       s.el.classList.toggle('locked', !def);
       s.el.title = def ? `${def.name} (${i + 1})` : 'Empty: using a weapon teaches its skills (I → Skills)';
-      s.cost.textContent = def ? (STAMINA_CONFIG.costs[def.stamina] * mult).toFixed(1) : '';
+      setText(s.cost, def ? (STAMINA_CONFIG.costs[def.stamina] * mult).toFixed(1) : '');
       const total = id ? session.cooldownOf(id) : 0;
       const remaining = id ? (combat.cooldowns[id] ?? 0) : 0;
       s.cd.style.height = total > 0 ? `${(remaining / total) * 100}%` : '0';
-      s.cdText.textContent = remaining > 0 ? remaining.toFixed(1) : '';
+      setText(s.cdText, remaining > 0 ? remaining.toFixed(1) : '');
       s.el.style.borderColor = combat.attack && combat.attack.id === id ? 'var(--ember)' : '';
     });
     for (const [id, s] of Object.entries(this.slots)) {
       if (id.startsWith('skill')) continue;
-      s.cost.textContent = id === 'block' ? `${costs.block}/s` : costs[id].toFixed(1);
+      setText(s.cost, id === 'block' ? `${costs.block}/s` : costs[id].toFixed(1));
       const total = id === 'guardbreaker' ? (ATTACKS.guardbreaker.cooldown ?? 8) : id === 'storm_arc' ? (IMBUEMENTS[key ?? 'storm_arc']?.cooldown ?? 12) : id === 'shield_throw' ? (ATTACKS.shield_throw.cooldown ?? 12) : 0;
       const remaining = combat.cooldowns[id === 'storm_arc' ? (key ?? 'storm_arc') : id] ?? 0;
       s.cd.style.height = total > 0 ? `${(remaining / total) * 100}%` : '0';
-      s.cdText.textContent = remaining > 0 ? remaining.toFixed(1) : '';
+      setText(s.cdText, remaining > 0 ? remaining.toFixed(1) : '');
       if (id === 'shield_throw') {
         const shield = holdsShield(session);
         s.el.classList.toggle('locked', !shield);
@@ -394,7 +412,7 @@ export class Hud {
         s.el.title = def ? `${def.name}: ${def.description}` : 'Needs a weapon with an awakened ability: a strong ironglass masterwork may wake the Storm Arc';
         const name = this.slotNames.storm_arc?.el;
         const label = def?.name ?? 'Storm Arc';
-        if (name && name.textContent !== label) name.textContent = label;
+        if (name) setText(name, label);
       }
       const active = combat.attack && (combat.attack.id.startsWith(id) || (id === 'light' && combat.attack.id.startsWith('light')) || (id === 'storm_arc' && combat.attack.id === key));
       s.el.style.borderColor = active ? 'var(--ember)' : '';
@@ -579,14 +597,14 @@ export class Hud {
     const nx = W / 2 + Math.sin(camYaw) * (W / 2 - 11);
     const ny = W / 2 - Math.cos(camYaw) * (W / 2 - 11);
     c.beginPath();
-    c.arc(nx, ny, 8, 0, Math.PI * 2);
+    c.arc(nx, ny, 9, 0, Math.PI * 2);
     c.fillStyle = 'rgba(14,11,9,0.85)';
     c.fill();
     c.lineWidth = 1;
     c.strokeStyle = 'rgba(201,151,79,0.8)';
     c.stroke();
     c.fillStyle = '#f3d49b';
-    c.font = '600 10px Georgia, serif';
+    c.font = '600 12px Georgia, serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('N', nx, ny + 0.5);
