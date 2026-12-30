@@ -42,6 +42,8 @@ part its real form and stuff. A new shape, size or colour belongs in the worksho
    **A sword is one piece from pommel to point.** In the recipe, blades stand 1 to 5 cm above a crescent guard, and a winged
    guard stops just short of its blade. The finish seats both in a forged block. A tower shield's face, one flat sheet between
    its corners there, follows the shield's curve, so its boss, stones and straps lie on it.
+   **A helmet has its inside too** (`lined` in `shellLoft`). Gear is drawn from its front only, so the world shows through a
+   shell seen from behind. Other shells have only a lip turned in at their edges: nothing else shows more of its inside.
 3. **It's shaded by its own form** (`shade.ts`): how open each point is to the light, worked out once. A plate is one
    smooth surface, ridges and all, and its rolled edge another (`Billet.surfaces`); everything else creases by its angle.
 4. **It's joined** into one mesh drawn with one material (`mergeFinished`), whatever the piece is made of.
@@ -229,7 +231,7 @@ for (const id of ['ironglass_longsword', 'ironglass_shield', 'ironglass_helmet',
 
 | File (`apps/web/test/`) | Holds |
 | --- | --- |
-| `gear-designs.test.ts` | Every design but the capes, in two blends each: sound numbers, 400 to 40,000 triangles, near the workshop's own size; shield faces on their curve; no gap in a sword |
+| `gear-designs.test.ts` | Every design but the capes, in two blends each: sound numbers, 400 to 40,000 triangles, near the workshop's own size; shield faces on their curve; no gap in a sword; a helmet with all of its inside |
 | `gear-plates.test.ts` | A plate is one smooth surface with a crease at the foot of its rolled edge; sleeves close at a bent elbow; a gauntlet's stone stays on its knuckles |
 | `gear-material.test.ts` | Each piece of the shader finds its place in three's; corner values are read within 0 to 1; gear takes the world's light out in the world and the room's in the menus; only something polished and near calls for a mirror |
 | `gear-glass.test.ts` | Glass in every design cut from ironglass, and in none with only a crumb of it; a grown crystal closed all round; panes that fill every shape of shield; every facet of a blade bowed; nothing stretched inside a stone |

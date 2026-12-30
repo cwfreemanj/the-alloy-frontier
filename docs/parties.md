@@ -6,8 +6,8 @@ Built 2026-11-30, the second social feature. It comes after chat ([chat.md](chat
 
 - **Invite:** `/invite Name` (any case; a guest can be named without "(guest)"). The other player sees a prompt and
   presses **Y** to join or **N** to decline, or types `/accept` or `/decline`. Invites last 60 s.
-- **The party list** sits under your health bars. It shows each member's health, and a ★ for the leader. Members who
-  are offline or out of sight are dimmed, and members who are down are struck through.
+- **The party list** sits under your health bars and the icons of your gear. It shows each member's health, and a ★ for the
+  leader. Members who are offline or out of sight are dimmed, and members who are down are struck through.
 - **Party chat:** `/p message`, heard by every member anywhere in the world.
 - **Leaving:** `/leave`, or the Leave button.
 - **The leader** can:

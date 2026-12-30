@@ -24,7 +24,10 @@ Built 2026-11-30, the first of the social features (then parties, the trade wind
   The Guild button shows only for guild leaders and officers.
 - **Clicking a name** in the log opens the people list on that player.
 - The buttons run the same commands as typing them, and the server decides as usual.
-- **Layout:** the chat box sits above the skill bar, or beside it on screens 1800 px or wider.
+- **Scrolling back:** with the chat open, the mouse wheel or the bar at the log's side goes to older lines. New lines don't
+  move the log while you read, and closing the chat brings back the newest.
+- **Layout:** the chat box sits above the skill bar, or beside it on screens 1800 px or wider. Where there's little room under
+  a party's list, the log gets shorter.
 
 ## Channels
 
