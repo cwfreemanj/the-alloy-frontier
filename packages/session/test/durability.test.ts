@@ -23,12 +23,13 @@ import {
 
 const fresh = () => {
   const s = new Session(newSessionData(1000));
-  s.talk('orla'); // the commission: a longsword in hand
+  s.talk('orla');
+  s.grantStarterWeapon(); // a longsword in hand
   return s;
 };
 const at = (p: { x: number; z: number }) => ({ pos: { x: p.x, z: p.z } });
 
-/** A session wearing an iron chestplate (and the commission's longsword). */
+/** A session wearing an iron chestplate (and the training sword). */
 function armoured() {
   const s = fresh();
   const r = grantItem(s.data.inventory, 'grant-chest', 'iron_chestplate', 1000);

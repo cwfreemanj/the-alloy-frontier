@@ -110,15 +110,8 @@ test('A and D strafe toward screen left and right', async ({ page }) => {
 
 test('combat: combo damages the training post exactly once per swing', async ({ page }) => {
   await newGame(page);
-  await call(page, 'teleport', -8, 4.5);
-  await call(page, 'face', 0.6);
-  await page.waitForTimeout(200);
-  // Talk (press E again if a slow frame missed the key), then pick the first option.
-  await expect(async () => {
-    await page.keyboard.press('KeyE');
-    await expect(page.locator('[data-option="0"]')).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
-  await page.locator('[data-option="0"]').click();
+  // The old training sword in hand: 14 damage, so a hit's worth is known.
+  await page.evaluate(() => (window as unknown as { __alloy: { session: () => { grantStarterWeapon: () => void } } }).__alloy.session().grantStarterWeapon());
   await expect.poll(async () => (await state(page)).equipped?.damage).toBe(14);
   await call(page, 'teleport', 5, -7.6);
   await call(page, 'face', Math.PI);
@@ -167,13 +160,43 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
     await expect(page.locator('[data-option="0"]')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 15_000 });
   await page.locator('[data-option="0"]').click();
+  // The first weapon, of the makings she gave, before going out: only weapons at the anvil, and the Masterwork not taught yet.
+  await expect.poll(async () => (await state(page)).quest.step).toBe('quick_forge');
+  await call(page, 'teleport', -14.94, 13.4); // inside the forge, in front of the anvil
+  await page.waitForTimeout(200);
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('forge-guide')).toContainText('Pick what you want to fight with');
+  await expect(page.locator('[data-category]')).toHaveCount(3);
+  await expect(page.locator('[data-mode="masterwork"]')).toBeDisabled();
+  // Everything on the forge screen is visible at once: no panel overflows.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.craft-cols > *')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
+  // Nothing covers the Forge button and the game hasn't captured the mouse (a late pointer lock
+  // would send every click to the game canvas instead).
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+  expect(
+    await page.evaluate(() => {
+      const b = document.querySelector('[data-testid="quick-forge-confirm"]')!;
+      const r = b.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+    }),
+  ).toBe(true);
+  await page.getByTestId('quick-forge-confirm').click();
+  await expect(page.getByTestId('forge-result')).toContainText('Quick Forge');
+  // It's in the hand already, and it taught its first skill.
+  await expect(page.getByTestId('forge-skill')).toContainText('Lunging Thrust');
+  await page.getByTestId('to-the-trail').click();
+  await expect.poll(async () => (await state(page)).modal).toBeNull();
+  await expect(page.locator('#ui-root')).toContainText('Skill: 1');
+  expect((await state(page)).quest.step).toBe('first_blood');
+  expect((await state(page)).equipped!.source).toBe('quick_forge');
   // Real gather at a node
+  const ore = (await state(page)).totals.iron_ore;
   await call(page, 'teleport', -6, 38.2);
   await call(page, 'face', 0);
   await page.waitForTimeout(300);
   await expect(page.getByTestId('prompt')).toContainText('Gather');
   await page.keyboard.press('KeyE');
-  await expect.poll(async () => (await state(page)).totals.iron_ore, { timeout: 5000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await state(page)).totals.iron_ore, { timeout: 5000 }).toBeGreaterThan(ore);
   // Debug top-up to skip travel time; the quest still requires a kill.
   await call(page, 'give', 'iron_ore', 6, 0.6);
   await call(page, 'give', 'ironwood', 3, 0.55);
@@ -190,28 +213,14 @@ test('full loop: gather, forge (quick + masterwork UI), equip, elite, report, sa
   await page.keyboard.press('KeyE');
   await expect(page.getByText(/Bram.s Frontier Goods/)).toBeVisible();
   await page.keyboard.press('Escape');
-  // Forge: Quick
-  await call(page, 'teleport', -14.94, 13.4); // inside the forge, in front of the anvil
+  // The forge again: everything can be made now, and Orla explains the current step in plain words.
+  await call(page, 'teleport', -14.94, 13.4);
   await page.waitForTimeout(200);
   await page.keyboard.press('KeyE');
-  // Orla explains the current step in plain words.
+  await expect(page.locator('[data-category]')).toHaveCount(7);
+  await page.locator('[data-mode="quick"]').click();
   await expect(page.getByTestId('forge-guide')).toContainText('Quick Forge makes a solid blade');
-  // Everything on the forge screen is visible at once: no panel overflows.
-  expect(await page.evaluate(() => [...document.querySelectorAll('.craft-cols > *')].map((c) => c.scrollHeight - c.clientHeight))).toEqual([0, 0, 0]);
-  // Nothing covers the Forge button and the game hasn't captured the mouse (a late pointer lock
-  // would send every click to the game canvas instead).
-  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
-  expect(
-    await page.evaluate(() => {
-      const b = document.querySelector('[data-testid="quick-forge-confirm"]')!;
-      const r = b.getBoundingClientRect();
-      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
-    }),
-  ).toBe(true);
-  await page.getByTestId('quick-forge-confirm').click();
-  await expect(page.getByTestId('forge-result')).toContainText('Quick Forge');
   // Forge: Masterwork (heat, hammer via hint, temper)
-  await page.getByRole('button', { name: 'Forge another' }).click();
   await page.locator('[data-blueprint="ironglass_longsword"]').click();
   await page.locator('[data-mode="masterwork"]').click();
   await page.locator('[data-spec="heavy"]').click();
@@ -394,8 +403,8 @@ test('skills: learned at a mastery milestone, used from the skill bar, rearrange
   const errors = await newGame(page);
   // A longsword in hand, then longsword mastery 3 (debug shortcut for the XP).
   await page.evaluate(() => {
-    const s = (window as unknown as { __alloy: { session: () => { talk: (n: string) => void; gainWeaponXp: (x: number) => void; weaponLevel: number } } }).__alloy.session();
-    s.talk('orla');
+    const s = (window as unknown as { __alloy: { session: () => { grantStarterWeapon: () => void; gainWeaponXp: (x: number) => void; weaponLevel: number } } }).__alloy.session();
+    s.grantStarterWeapon();
     while (s.weaponLevel < 3) s.gainWeaponXp(50);
   });
   await expect(page.getByTestId('skill-slot-1')).toContainText('Lunging');
@@ -463,15 +472,15 @@ test('weapon skills: each weapon has its own bar, five lessons (four of them cho
 
 test('weapon choices: take the other skill on the Skills screen, use it from its key, and change back for coins', async ({ page }) => {
   const errors = await newGame(page);
-  type S = { talk: (n: string) => void; gainWeaponXp: (x: number) => void; weaponLevel: number; data: { inventory: { coins: number }; progression: { weaponChoices?: object } } };
+  type S = { grantStarterWeapon: () => void; gainWeaponXp: (x: number) => void; weaponLevel: number; data: { inventory: { coins: number }; progression: { weaponChoices?: object } } };
   const session = () => page.evaluate(() => {
     const s = (window as unknown as { __alloy: { session: () => S } }).__alloy.session();
     return { coins: s.data.inventory.coins, choices: s.data.progression.weaponChoices ?? null };
   });
-  // Orla's longsword, to mastery 6: Final Slash is learned (the first of the two) and goes on key 2.
+  // The training sword, to mastery 6: Final Slash is learned (the first of the two) and goes on key 2.
   await page.evaluate(() => {
     const s = (window as unknown as { __alloy: { session: () => S } }).__alloy.session();
-    s.talk('orla');
+    s.grantStarterWeapon();
     while (s.weaponLevel < 6) s.gainWeaponXp(50);
   });
   await expect(page.getByTestId('skill-slot-2')).toContainText('Final');
@@ -560,7 +569,7 @@ test('the bag: one kind at a time, details of what is chosen, a tooltip, and dou
   const errors = await newGame(page);
   await page.evaluate(() => {
     const a = (window as unknown as { __alloy: Record<string, (...x: unknown[]) => unknown> }).__alloy;
-    (a.session() as { talk: (n: string) => void }).talk('orla');
+    (a.session() as { grantStarterWeapon: () => void }).grantStarterWeapon();
     for (const m of ['iron_ore', 'ironwood', 'emberleaf']) a.give(m, 6, 0.6);
   });
   await page.keyboard.press('KeyI');
@@ -1574,7 +1583,7 @@ test('the quest log (N) and Ubrella the herb-wife (quest tiers, 9 Dec 2026)', as
   expect((await state(page)).modal).toBeNull();
   await page.keyboard.press('KeyN');
   await expect.poll(async () => (await state(page)).modal).toBe('quests');
-  await expect(page.getByTestId('quest-story-the_edge_you_make')).toContainText('Learn the Blade');
+  await expect(page.getByTestId('quest-story-the_edge_you_make')).toContainText('Your First Weapon');
   await page.getByTestId('quest-tab-board').click();
   await expect(page.locator('[data-testid^="quest-contract-w"]')).toHaveCount(3);
   await expect(page.locator('[data-testid^="quest-contract-w"][data-tier="mythic"]')).toHaveCount(1);

@@ -31,6 +31,8 @@ export interface QuestDef {
   tier?: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
   /** An honour (titles.ts) for finishing it. */
   honour?: string;
+  /** Set once its steps have been put in another order: which order this is (the first is 1), and the ids as they came before. */
+  order?: { n: number; before: readonly string[] };
 }
 
 export interface QuestState {
@@ -39,6 +41,8 @@ export interface QuestState {
   progress: Record<string, number>;
   completed: boolean;
   log: Array<{ stepId: string; at: number }>;
+  /** Which order of the steps `stepIndex` counts in (QuestDef.order). Missing: the first, in a save from before they moved. */
+  order?: number;
 }
 
 export type QuestEvent =
@@ -49,19 +53,24 @@ export type QuestEvent =
   /** Every bench mark read so far. */
   | { type: 'marks'; read: readonly string[] };
 
+/**
+ * A new smith makes the weapon they'll fight with before they first go out (30 Dec 2026): until then the forge came sixth,
+ * and a playtester who had come for it stopped before they got there. The masterwork is what the gathering trip is for.
+ */
 export const QUEST_EDGE_YOU_MAKE: QuestDef = {
   id: 'the_edge_you_make',
   name: 'The Edge You Make',
   tier: 'rare',
+  order: { n: 2, before: ['commission', 'first_blood', 'gather', 'return', 'compare', 'quick_forge', 'masterwork', 'equip', 'foundry', 'report'] },
   steps: [
     { id: 'commission', title: 'A Smith\'s Commission', description: 'Speak with Master Smith Orla at the Emberhold forge.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
+    { id: 'quick_forge', title: 'Your First Weapon', description: 'Forge a weapon at the anvil in the forge hall: a sword, an axe, a staff, a bow, any kind.', objective: { type: 'event', event: 'craft_quick' }, marker: 'forge' },
     { id: 'first_blood', title: 'Learn the Blade', description: 'Defeat an Ironwood Scavenger on the trail north of the village.', objective: { type: 'kill', enemy: 'scavenger', count: 1 }, marker: 'trail' },
     { id: 'gather', title: 'Raw Materials', description: 'Gather iron ore and ironwood on the trail, and ironglass in the quarry.', objective: { type: 'have', items: { iron_ore: 5, ironwood: 2, ironglass: 3 } }, marker: 'quarry' },
     { id: 'return', title: 'Back to the Anvil', description: 'Return to Orla at the forge.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
     { id: 'compare', title: 'Know the Market', description: 'Compare Bram\'s merchant stock with what you could forge.', objective: { type: 'event', event: 'open_merchant' }, marker: 'bram' },
-    { id: 'quick_forge', title: 'Quick Forge', description: 'Forge a weapon at the anvil using Quick Forge: a longsword, a staff, a bow, any kind.', objective: { type: 'event', event: 'craft_quick' }, marker: 'forge' },
     { id: 'masterwork', title: 'Masterwork', description: 'Forge a weapon in the Masterwork Forge (heat, hammer, temper). Any kind counts.', objective: { type: 'event', event: 'craft_masterwork' }, marker: 'forge' },
-    { id: 'equip', title: 'Your Own Edge', description: 'Equip a weapon you forged (Inventory: I).', objective: { type: 'event', event: 'equip_crafted' } },
+    { id: 'equip', title: 'Your Own Edge', description: 'Equip your masterwork (Inventory: I).', objective: { type: 'event', event: 'equip_crafted' } },
     { id: 'foundry', title: 'The Dormant Foundry', description: 'Defeat the Foundry Warden in the ruins beyond the quarry. Your weapon’s first skill is on key 1.', objective: { type: 'kill', enemy: 'warden', count: 1 }, marker: 'foundry' },
     { id: 'report', title: 'The Edge You Made', description: 'Report to Orla.', objective: { type: 'talk', npc: 'orla' }, marker: 'orla' },
   ],
@@ -72,7 +81,19 @@ export const QUEST_LINE: readonly QuestDef[] = [QUEST_EDGE_YOU_MAKE, QUEST_BENCH
 export const QUESTS: Record<string, QuestDef> = Object.fromEntries(QUEST_LINE.map((q) => [q.id, q]));
 
 export function createQuestState(def: QuestDef): QuestState {
-  return { questId: def.id, stepIndex: 0, progress: {}, completed: false, log: [] };
+  return { questId: def.id, stepIndex: 0, progress: {}, completed: false, log: [], ...(def.order ? { order: def.order.n } : {}) };
+}
+
+/**
+ * A saved quest in the order its steps come in today (QuestDef.order): at the step it was on, or past it if everything up to
+ * there is done but the step itself now comes earlier. Nothing already done is asked for again.
+ */
+export function inTodaysOrder(def: QuestDef, s: QuestState): QuestState {
+  if (!def.order || s.order === def.order.n) return s;
+  const at = (id: string) => def.steps.findIndex((x) => x.id === id);
+  const on = def.order.before[s.stepIndex];
+  const done = def.order.before.slice(0, s.stepIndex).map(at);
+  return { ...s, stepIndex: Math.max(on === undefined ? 0 : at(on), 1 + Math.max(-1, ...done)), order: def.order.n };
 }
 
 export function currentStep(def: QuestDef, s: QuestState): QuestStepDef | null {

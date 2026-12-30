@@ -61,6 +61,7 @@ describe('applyAction', () => {
     expect(applyAction(s, { k: 'talk', npc: 'orla' }, at({ x: 50, z: 50 }))).toMatchObject({ ok: false, error: 'out_of_range' });
     expect(applyAction(s, { k: 'talk', npc: 'orla' }, at(NPCS.orla.pos)).ok).toBe(true);
     expect(applyAction(s, { k: 'forge', req }, at({ x: 0, z: 0 }))).toMatchObject({ ok: false, error: 'out_of_range' });
+    const iron = s.totals().iron_ore!;
     const r = applyAction(s, { k: 'forge', req }, at(FORGE_ANVIL));
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -68,7 +69,7 @@ describe('applyAction', () => {
       // The maker's mastery comes from the character (before this forge's XP), not from the request.
       expect(r.item?.forge.mastery).toBeLessThanOrEqual(s.smithMastery);
     }
-    expect(s.totals().iron_ore).toBe(0);
+    expect(s.totals().iron_ore).toBe(iron - 3);
     // Same transaction again: no second sword, no extra materials consumed.
     const before = Object.keys(s.inventory.items).length;
     applyAction(s, { k: 'forge', req }, at(FORGE_ANVIL));
@@ -78,11 +79,11 @@ describe('applyAction', () => {
   it('refuses a masterwork forge without replayable evidence', () => {
     const s = fresh();
     s.talk('orla');
-    s.gather('test', 'iron_ore', 3, 0.6, {});
-    s.gather('test', 'ironwood', 1, 0.6, {});
+    const iron = s.totals().iron_ore;
     const r = applyAction(s, { k: 'forge', req: { txId: 'tx-m', blueprintId: 'iron_longsword', mode: 'masterwork', bufferQuantity: 2 } }, at(FORGE_ANVIL));
     expect(r).toMatchObject({ ok: false, error: 'missing_evidence' });
-    expect(s.totals().iron_ore).toBe(3);
+    expect(iron).toBeGreaterThanOrEqual(3); // enough for the sword
+    expect(s.totals().iron_ore).toBe(iron);
   });
 
   it('buys only next to the trader and never into negative coins', () => {
@@ -99,7 +100,7 @@ describe('applyAction', () => {
   it('equips and discards only owned items', () => {
     const s = fresh();
     expect(applyAction(s, { k: 'equip', item: 'itm-fake' }, { pos: null }).ok).toBe(false);
-    s.talk('orla'); // grants the worn longsword and equips it
+    s.grantStarterWeapon(); // in the hand
     const id = s.equipped()!.itemId;
     expect(applyAction(s, { k: 'discard', item: id }, { pos: null })).toMatchObject({ ok: false, error: 'discard' });
   });
@@ -120,7 +121,7 @@ describe('rewards', () => {
   it('computes hit damage from the equipped weapon, and refuses abilities the weapon lacks', () => {
     const s = fresh();
     const bare = playerHit(s, 'light1', () => 0.99)!;
-    s.talk('orla');
+    s.grantStarterWeapon();
     const armed = playerHit(s, 'light1', () => 0.99)!;
     expect(armed.damage).toBeGreaterThan(bare.damage);
     expect(playerHit(s, 'storm_arc', () => 0.5)).toBeNull();
@@ -158,7 +159,7 @@ describe('attributes in the session', () => {
 
   it('announces a level-up and applies its bonus to damage and health', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     const base = playerHit(s, 'light1', () => 0.99)!.damage;
     const ups: unknown[] = [];
     s.on((e) => e.type === 'progress' && e.kind === 'attribute' && ups.push(e));
@@ -206,7 +207,7 @@ describe('stat points in the session', () => {
 
   it('contests hits against the target: more Strength staggers harder, more Dexterity crits more', () => {
     const s = ranked(11); // 30 points
-    s.talk('orla');
+    s.grantStarterWeapon();
     const weak = { strength: 1, dexterity: 1, vitality: 1, endurance: 1 };
     const tough = { strength: 20, dexterity: 20, vitality: 20, endurance: 20 };
     const atk = ATTACKS.light1;
@@ -253,7 +254,7 @@ describe('equipment in the session', () => {
 
   it('adds gear defense and bonuses to the character', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     const sword = s.equipped()!;
     const before = characterStats(s);
     expect(before.defense).toBe(0);
@@ -272,7 +273,7 @@ describe('weapon families', () => {
   const withMace = () => {
     BLUEPRINTS.test_mace = { ...(BLUEPRINTS.worn_longsword as BlueprintDefinition), id: 'test_mace', name: 'Test Mace', family: 'mace' };
     const s = fresh();
-    s.talk('orla'); // longsword in hand
+    s.grantStarterWeapon(); // longsword in hand
     const r = grantItem(s.inventory, 'grant-test-mace', 'test_mace', 1000);
     if (!r.ok || !r.item) throw new Error('grant failed');
     s.data.inventory = r.inventory;
@@ -363,7 +364,7 @@ describe('combat skills in the session', () => {
 
   it('learns Lunging Thrust at longsword 3, announces it and puts it on key 1', () => {
     const s = fresh();
-    s.talk('orla'); // longsword in hand
+    s.grantStarterWeapon(); // longsword in hand
     const learned: unknown[] = [];
     s.on((e) => e.type === 'skill_learned' && learned.push(e));
     toLevel(s, 3);
@@ -374,7 +375,7 @@ describe('combat skills in the session', () => {
 
   it('moves skills on the bar only through the action, and only learned ones', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     expect(applyAction(s, { k: 'skillbar', slot: 0, skill: 'lunging_thrust' }, { pos: null })).toMatchObject({ ok: false, error: 'not_learned' });
     toLevel(s, 6);
     expect(applyAction(s, { k: 'skillbar', slot: 3, skill: 'lunging_thrust' }, { pos: null }).ok).toBe(true);
@@ -386,7 +387,7 @@ describe('combat skills in the session', () => {
 
   it('keeps a bar for each weapon', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     toLevel(s, 6);
     s.data.progression.weaponMastery.mace = { level: 7, xp: 0 };
     // A weapon never set up has its skills in order; the longsword's stays as it was.
@@ -406,7 +407,7 @@ describe('combat skills in the session', () => {
 
   it('starts the longsword’s bar from the one older saves had, with what it has learned since', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     s.data.progression.weaponMastery.longsword.level = 12;
     s.data.progression.skillBar = [null, 'final_slash', null, 'lunging_thrust'];
     expect(s.skillBar).toEqual(['moulinet', 'final_slash', null, 'lunging_thrust']);
@@ -421,7 +422,7 @@ describe('combat skills in the session', () => {
 
   it('a weapon’s habits show in the character’s stats, with that weapon in hand', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     const at = (level: number) => {
       s.data.progression.weaponMastery.longsword.level = level;
       return characterStats(s).weapon;
@@ -439,7 +440,7 @@ describe('combat skills in the session', () => {
 
   it('some skills go past armor', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     const armored = { defense: 100 };
     expect(damageAgainst(s, 100, armored, 'light1').damage).toBeCloseTo(50, 6);
     expect(damageAgainst(s, 100, armored, 'in_the_gap').damage).toBeCloseTo(80, 6); // a quarter of the defense left
@@ -447,7 +448,7 @@ describe('combat skills in the session', () => {
 
   it('refuses a skill hit when it is not learned or its weapon is not in hand', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     expect(playerHit(s, 'lunging_thrust', () => 0.5)).toBeNull();
     toLevel(s, 3);
     expect(playerHit(s, 'lunging_thrust', () => 0.5)).not.toBeNull();
@@ -457,7 +458,7 @@ describe('combat skills in the session', () => {
 
   it('Lunging Thrust deals piercing damage', () => {
     const s = fresh();
-    s.talk('orla');
+    s.grantStarterWeapon();
     expect(damageAgainst(s, 100, ENEMIES.scavenger, 'lunging_thrust').type).toBe('pierce');
     expect(damageAgainst(s, 100, ENEMIES.scavenger, 'light1').type).toBe('slash');
   });
