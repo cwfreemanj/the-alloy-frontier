@@ -94,7 +94,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .prompt kbd, kbd { font-family: var(--mono); background: var(--panel-3); border: 1px solid var(--steel-light); border-bottom-width: 2px; padding: 0 5px; border-radius: 3px; color: var(--ember); font-size: 14px; }
 .gather-bar { position: absolute; bottom: 196px; left: 50%; width: 200px; transform: translateX(-50%); display: none; }
 
-.toasts { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; }
+/* Messages keep clear of the bars on the left and the quest on the right, and take two lines in a narrow window. */
+.toasts { position: absolute; top: 90px; left: 50%; width: max-content; max-width: max(300px, calc(100% - 690px)); transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; text-align: center; text-wrap: balance; }
 .toast { background: rgba(16,17,20,0.88); border: 1px solid var(--steel); padding: 6px 14px; font-size: 15px; border-radius: 3px; animation: toast 3.2s ease forwards; text-shadow: 0 1px 2px #000; }
 .toast.good { border-color: #4a7a52; }
 .toast.warn { border-color: #8a4a2a; color: #ffc9a8; }
