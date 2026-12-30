@@ -2011,3 +2011,22 @@ test('the map (M): the area you are in, with you on it; not over a waiting quest
   await expect.poll(async () => (await state(page)).modal).toBeNull();
   expect(errors).toEqual([]);
 });
+
+// 30 Dec 2026, the creative director: each worn and held item's durability on screen, small, with its icon.
+test('the HUD shows the durability of what is worn and held, worn and broken ones marked', async ({ page }) => {
+  const errors = await newGame(page);
+  const wear = page.getByTestId('hud-wear');
+  // A new smith holds the three tools.
+  for (const slot of ['tool', 'tool_wood', 'tool_herb']) await expect(wear.locator(`.chip[data-slot="${slot}"]`)).toHaveClass(/\bok\b/);
+  await page.evaluate(() => {
+    const inv = (window as unknown as { __alloy: { session: () => { data: { inventory: { equipped: Record<string, string | null>; wear?: Record<string, unknown> } } } } }).__alloy.session().data.inventory;
+    inv.wear ??= {};
+    inv.wear[inv.equipped.tool!] = { cur: 0, max: 30, broken: true };
+    inv.wear[inv.equipped.tool_wood!] = { cur: 5, max: 30 };
+  });
+  await expect(wear.locator('.chip[data-slot="tool"]')).toHaveClass(/\bbroken\b/);
+  await expect(wear.locator('.chip[data-slot="tool"]')).toHaveAttribute('title', /broken/);
+  await expect(wear.locator('.chip[data-slot="tool_wood"]')).toHaveClass(/\blow\b/);
+  await expect(wear.locator('.chip[data-slot="tool_wood"]')).toHaveAttribute('title', /durability 5 \/ 30/);
+  expect(errors).toEqual([]);
+});

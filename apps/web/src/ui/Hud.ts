@@ -1,10 +1,10 @@
 /** Main HUD (GDD 7.2): vitals upper-left, minimap + objective upper-right, abilities bottom-centre. */
-import { POTION_COOLDOWN } from '@alloy/crafting';
+import { POTION_COOLDOWN, equippedItems, type EquipSlot } from '@alloy/crafting';
 import * as THREE from 'three';
 import { ATTACKS, STAMINA_CONFIG, keyAwakeningOf, weaponXpToNext, type AttackId, type PlayerCombat, type StaminaAction, WEAPON_FAMILIES } from '@alloy/game-rules';
 import { IMBUEMENTS, itemDisplayName, type ItemInstance, type Rarity } from '@alloy/item-gen';
 import type { RaidInfo } from '@alloy/protocol';
-import { holdsShield } from '@alloy/session';
+import { durabilityOf, holdsShield } from '@alloy/session';
 import type { Session } from '../state/Session';
 import { PATH, RIVERS, riverSamples, type Zone } from '@alloy/world';
 import { h } from './dom';
@@ -12,6 +12,8 @@ import { trackerHtml } from './Quests';
 import { BrewStrip } from './Herbs';
 import { RARITY_COLORS } from '../entities/Weapons';
 import { drawMinimapGround, type MapImage } from './mapPaint';
+import { icon } from './icons';
+import { SLOT_DEFS } from './Slots';
 
 interface SlotRefs {
   el: HTMLElement;
@@ -31,6 +33,15 @@ const MINIMAP_RES = 2;
 
 /** Names are letters, spaces, ' and - only, but escape anyway (guest names are freer). */
 const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** A slot's icon as markup, drawn once. Tools have their own: the menus draw all three alike. */
+const WEAR_ICONS = new Map<string, string>();
+const TOOL_ICON: Partial<Record<EquipSlot, string>> = { tool: 'pickaxe', tool_wood: 'hatchet', tool_herb: 'sickle' };
+function wearIcon(slot: EquipSlot): string {
+  let svg = WEAR_ICONS.get(slot);
+  if (!svg) WEAR_ICONS.set(slot, (svg = icon(TOOL_ICON[slot] ?? SLOT_DEFS[slot].icon).outerHTML));
+  return svg;
+}
 
 /** Write a text only when it changes: this runs every frame, and the same text written again still costs a new layout. */
 const setText = (el: HTMLElement, text: string): void => {
@@ -82,6 +93,9 @@ export class Hud {
   /** A red rush in from the screen's edges when you're hit (hurt). */
   private hurtFlash: HTMLElement;
   private hpBar: HTMLElement;
+  /** Each worn and held item's durability, under the vitals. */
+  private wear: HTMLElement;
+  private wearDue = 0;
   readonly minimap: HTMLCanvasElement;
   private mapCtx: CanvasRenderingContext2D;
   private bannerTimer = 0;
@@ -105,6 +119,7 @@ export class Hud {
     this.stLabel = st.label;
     this.stBar = st.el;
     this.mastery = h('div', { class: 'hud-mastery' });
+    this.wear = h('div', { class: 'hud-wear', 'data-testid': 'hud-wear' });
     // Drawn at twice its size, so it stays sharp on high-density screens.
     this.minimap = h('canvas', { class: 'minimap', width: 170 * MINIMAP_RES, height: 170 * MINIMAP_RES, 'aria-label': 'Minimap', 'data-testid': 'minimap' });
     this.mapCtx = this.minimap.getContext('2d')!;
@@ -175,7 +190,7 @@ export class Hud {
       this.labels,
       this.reticle,
       h('div', { class: 'crosshair' }),
-      h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery),
+      h('div', { class: 'hud-vitals' }, hp.el, st.el, this.mastery, this.wear),
       h('div', { class: 'hud-objective' }, this.minimap, this.zoneLabel, this.objective),
       h('div', { class: 'hud-bottom' }, this.brew.el, this.weaponLine, this.wornLine, abilities),
       this.prompt,
@@ -307,12 +322,18 @@ export class Hud {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) this.banner.classList.remove('show');
     }
+    if ((this.wearDue -= dt) <= 0) {
+      this.wearDue = 0.25;
+      this.drawWear(session);
+    }
     const hpPct = (combat.health / combat.maxHealth) * 100;
-    this.hpFill.style.width = `${hpPct}%`;
-    this.hpGhost.style.width = `${hpPct}%`;
+    // (Of the track inside the bar's frame: 12px of it at each end, its rivets.)
+    const ofTrack = (pct: number): string => `calc((100% - 24px) * ${(Math.max(0, Math.min(100, pct)) / 100).toFixed(4)})`;
+    this.hpFill.style.width = ofTrack(hpPct);
+    this.hpGhost.style.width = ofTrack(hpPct);
     this.write(this.hpLabel, `<span>HEALTH</span><span>${Math.ceil(combat.health)} / ${combat.maxHealth}</span>`);
     const st = combat.stamina;
-    this.stFill.style.width = `${(st.current / st.max) * 100}%`;
+    this.stFill.style.width = ofTrack((st.current / st.max) * 100);
     this.stBar.classList.toggle('low', st.current < st.max * STAMINA_CONFIG.lowThreshold);
     this.write(this.stLabel, `<span>STAMINA${st.regenDelayRemaining > 0 ? '' : st.current < st.max ? ' ↑' : ''}</span><span>${st.current.toFixed(1)} / ${st.max}</span>`);
     const p = session.data.progression;
@@ -426,6 +447,30 @@ export class Hud {
     if (!s) return;
     s.el.classList.add('flash');
     setTimeout(() => s.el.classList.remove('flash'), 250);
+  }
+
+  /**
+   * Durability at a glance (30 Dec 2026, the creative director): a small chip for each item worn or held, tools too, with
+   * its slot's icon and a bar of what's left of it. Worn low it warms to amber, and broken it glows red and cracks, so a
+   * look tells you what needs the anvil. Hover one for its name and numbers.
+   */
+  private drawWear(session: Session): void {
+    const inv = session.data.inventory;
+    const chips: string[] = [];
+    let tools = false;
+    for (const { slot, item } of equippedItems(inv)) {
+      const d = durabilityOf(inv, item);
+      const k = d.max > 0 ? d.cur / d.max : 0;
+      const state = d.broken ? 'broken' : k <= 0.25 ? 'low' : k <= 0.5 ? 'worn' : 'ok';
+      const tool = slot === 'tool' || slot === 'tool_wood' || slot === 'tool_herb';
+      if (tool && !tools) {
+        tools = true;
+        chips.push('<i class="gap"></i>');
+      }
+      const name = `${escapeHtml(itemDisplayName(item))}: ${d.broken ? 'broken' : `durability ${d.cur} / ${d.max}`}`;
+      chips.push(`<span class="chip ${state}" data-slot="${slot}" title="${name}" aria-label="${name}">${wearIcon(slot)}<i class="dur"><i style="width:${Math.round(k * 100)}%"></i></i></span>`);
+    }
+    this.write(this.wear, chips.join(''));
   }
 
   /** Screen-space labels: enemy bars, NPC names, damage numbers, lock reticle. */
