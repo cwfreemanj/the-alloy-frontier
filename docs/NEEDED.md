@@ -6,30 +6,19 @@ every session, before any other work, and tell the person you're working with ab
 
 Most important first. When an item is done, remove it here in the same pull request as its result.
 
-## First: the submission (posted Wed 16 Dec, due Fri 18 Dec)
+## First: the game on OpenGame
 
-The plan and its benchmarks are in [submission.md](submission.md). It's a draft until the creative director has
-reviewed it. These dated items come before everything below.
+Alloy is in OpenGame Game Jam #1. Entries have closed, the judges play version 1.2.2, and winners are announced on
+11 Jan 2027 ([submission.md](submission.md)). The dated items that led up to it are gone from this list. Still open, both for
+the creative director:
 
-- **Creative director:**
-  - review the plan, and change what you'd change;
-  - by Sat 12: play the live build and send notes;
-  - by Mon 14: your most visible model or effect, and the Hrofsele notes' words (your item 27);
-  - by Mon 14: check the licence of "Chunky Knight", which the Quarry Sentinel's model is based on, and confirm nothing made
-    for this game, such as the Emberhold map, is older than 18 Nov;
-  - by Tue 15: 6 to 8 screenshots (16:9, at least 1920×1080), and a video of 60 seconds at most.
-- **Technical director:**
-  - by Sat 12: with the creative director, settle the open names;
-  - by Mon 14: the always-on server for judging, yes or no;
-  - by Tue 15: the description, the controls, the known issues and the credits;
-  - on Wed 16: post it.
-- **Both:**
-  - **first:** settle who enters. The contest takes one person per entry and no teams, so ask OpenGame whether our setup is
-    allowed, and whose name it goes under (the rules are summed up in [submission.md](submission.md));
-  - by Mon 14: upload a private preview to OpenGame, to see what its automatic check says;
-  - by Sun 13: two people who've never played try the first hour;
-  - by Sun 13: a session of 3 or 4 players on the live server;
-  - a performance report from the slowest computer you can find (Neal's item 7).
+- **Upload the update of 30 Dec**, from your account. About 10 minutes. It puts the first weapon at the start of the first quest
+  and makes the text larger, two of the things a player asked for on the game's page. Build it from main, or use the file Neal
+  has. Play the private preview right away: once OpenGame's review passes the update, it goes live by itself. The judged
+  version stays as it is. How: [submission.md](submission.md), "Updating the game on OpenGame".
+  - Before you do, read Orla's new lines (they're listed in #205), and change any you like.
+- **Check the licence of "Chunky Knight"**, which the Quarry Sentinel's model is based on, and confirm nothing made for this
+  game, such as the Emberhold map, is older than 18 Nov.
 
 ## Creative director (git name `cwfreemanj`)
 
