@@ -460,8 +460,9 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 
 /* Chat (docs/chat.md) */
 .chat { position: absolute; left: 12px; bottom: 14px; width: min(460px, 46vw); display: grid; gap: 4px; pointer-events: none; font-size: 15px; z-index: 5; }
-.chat-log { max-height: 210px; overflow-y: auto; display: grid; gap: 1px; align-content: end; scrollbar-width: thin; padding: 4px 6px; border-radius: 3px; }
-.chat.open .chat-log { background: rgba(14, 15, 18, 0.72); pointer-events: auto; }
+/* Scrolled back while the chat is open. (Its lines start at its top: with align-content: end the older ones were out of reach.) */
+.chat-log { max-height: 210px; overflow-y: hidden; scrollbar-gutter: stable; display: grid; gap: 1px; scrollbar-width: thin; padding: 4px 6px; border-radius: 3px; }
+.chat.open .chat-log { overflow-y: auto; background: rgba(14, 15, 18, 0.72); pointer-events: auto; }
 .chat-line { text-shadow: 0 1px 2px #000, 0 0 3px #000; line-height: 1.35; overflow-wrap: anywhere; animation: chat-fade 30s ease forwards; }
 .chat.open .chat-line { animation: none; opacity: 1; }
 /* Before the lines the server kept (docs/chat.md, "History"). */
@@ -498,8 +499,14 @@ select, input[type=number] { background: var(--panel-2); color: var(--text); bor
 .chat.under-modal .chat-line { justify-self: start; padding: 0 5px; border-radius: 2px; background: rgba(10, 9, 8, 0.84); }
 @container page (max-width: 1180px) { .chat { width: min(380px, 70vw); } .chat-log { max-height: 140px; } }
 
+/* The left side, from the top down (tellHeight in dom.ts keeps the heights): the vitals, 8px, a party's list, 8px, the chat.
+ * Where there's little room between the list and the skill bar, the chat's log is the one to give way. */
+.party { top: calc(26px + var(--vitals-height, 132px)); }
+.chat { top: calc(34px + var(--vitals-height, 132px) + var(--party-height, 0px)); align-content: end; grid-template-rows: minmax(0, auto); }
+.chat:has(.chat-people.open) { top: auto; z-index: 6; }
+
 /* Party (docs/parties.md) */
-.party { position: absolute; top: 128px; left: 20px; width: 240px; display: grid; gap: 6px; font-size: 14px; z-index: 5; }
+.party { position: absolute; left: 20px; width: 240px; display: grid; gap: 6px; font-size: 14px; z-index: 5; }
 .party.under-modal { display: none; }
 .prompt-card { background: rgba(14, 15, 18, 0.9); border: 1px solid #4a7a52; border-radius: 4px; padding: 8px; display: grid; gap: 6px; }
 .prompt-card .row { display: flex; gap: 6px; }

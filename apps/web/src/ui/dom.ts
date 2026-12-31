@@ -26,6 +26,11 @@ export function clear(el: HTMLElement): void {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
 
+/** Keep a CSS variable of the page at how tall `el` is (0px while it's hidden), for what's laid out under it. */
+export function tellHeight(el: HTMLElement, variable: string): void {
+  new ResizeObserver(() => document.documentElement.style.setProperty(variable, `${el.offsetHeight}px`)).observe(el);
+}
+
 export const fmt = {
   pct: (x: number, dp = 0) => `${(x * 100).toFixed(dp)}%`,
   num: (x: number, dp = 0) => x.toFixed(dp),

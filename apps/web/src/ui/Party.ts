@@ -3,7 +3,7 @@
  * invite question (Y to join, N to decline), and the party commands typed in chat.
  */
 import { PARTY_LIMITS, type PartyInfo, type PartyOp, type WorldServerMsg } from '@alloy/protocol';
-import { clear, h } from './dom';
+import { clear, h, tellHeight } from './dom';
 import type { Prompts } from './Prompts';
 
 export interface PartyHooks {
@@ -27,6 +27,7 @@ export class PartyFrame {
     // The buttons are used with the mouse free (chat open): don't take the focus from the chat box.
     this.el.addEventListener('mousedown', (e) => e.preventDefault());
     this.render();
+    tellHeight(this.el, '--party-height');
     setInterval(() => this.tick(), 250);
   }
 

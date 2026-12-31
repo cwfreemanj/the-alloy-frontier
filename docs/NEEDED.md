@@ -13,9 +13,11 @@ Alloy is in OpenGame Game Jam #1. Entries have closed, the judges play version 1
 the creative director:
 
 - **Upload the update of 30 Dec**, from your account. About 10 minutes. It puts the first weapon at the start of the first quest
-  and makes the text larger, two of the things a player asked for on the game's page. Build it from main, or use the file Neal
-  has. Play the private preview right away: once OpenGame's review passes the update, it goes live by itself. The judged
-  version stays as it is. How: [submission.md](submission.md), "Updating the game on OpenGame".
+  and makes the text larger, two of the things a player asked for on the game's page. It also has the new look: weapons, armor,
+  smiths, boots, name labels and bars. Build it from main, or use the file Neal has (`alloy-update-30-dec-new-look.zip`; the one
+  without "new-look" in its name is from that morning, with the old look). Play the private preview right away: once OpenGame's
+  review passes the update, it goes live by itself. The judged version stays as it is. How: [submission.md](submission.md),
+  "Updating the game on OpenGame".
   - Before you do, read Orla's new lines (they're listed in #205), and change any you like.
 - **Check the licence of "Chunky Knight"**, which the Quarry Sentinel's model is based on, and confirm nothing made for this
   game, such as the Emberhold map, is older than 18 Nov.

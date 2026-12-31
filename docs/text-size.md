@@ -68,6 +68,8 @@ The Character screen's numbers use the room that stood empty under them: 21 px a
 3. **Every screen has to work with 1180 × 640 design pixels.** That's the least a larger text size leaves
    (`LEAST_ROOM`).
 4. **No sizes in px in code.** Use `rem()`.
+5. **What's under something that can grow starts where it ends,** not at a fixed distance from the top. On the left of the play
+   screen, `tellHeight` (`apps/web/src/ui/dom.ts`) keeps how tall the vitals and a party's list are for the style sheet.
 
 `apps/web/test/text-size.test.ts` checks the first two in every style sheet, and the sizes above. The browser tests check
 the sizes in the running game, that the setting is kept, and that the stations fit four windows.
